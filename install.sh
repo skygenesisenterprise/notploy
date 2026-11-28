@@ -1,44 +1,45 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# ---------------------------------------------------------------------------
+# Notploy Linux installer — validated release, clean five-service deployment.
+#
+# Topology (identical to docker-compose.yml):
+#   notploy-postgres  PostgreSQL 16, private overlay network
+#   notploy-redis     Redis 7, private overlay network
+#   notploy-api       role `api`    on container port 4000 and host port 4000
+#   notploy           role `client` on container port 3000 and host port 3000
+#   notploy-traefik   reverse proxy on host ports 80/443
+#
+# All roles use the SAME single image. `NOTPLOY_ROLE` chooses api/client and
+# NOTPLOY_PRODUCT / NOTPLOY_FLAVOR / IS_CLOUD choose the edition at run time.
+#
+# A fresh install of this release is a CLEAN install. An older v1.2.0 host has
+# a different single-service topology: use `--clean` (or `--reinstall`) to
+# purge it before installing v1.2.2. No in-place schema migration is attempted.
+#
+# This file doubles as a library: the container entrypoint sources it with
+# NOTPLOY_SOURCE_ONLY=1 and calls `bootstrap_identity`. Keep the identity
+# helpers independent from the installer state below.
+# ---------------------------------------------------------------------------
 
-# Notploy version to install and maintain
+# Toolchain versions.
 DOCKER_VERSION="28.5.2"
+TRAEFIK_IMAGE="${NOTPLOY_TRAEFIK_IMAGE:-traefik:v3.6.25}"
 
-# docker-publish.yml rewrites the marker below in the install.sh release asset
-# so a script downloaded from a release pins that exact release. The canonical
-# script (including the website copy) leaves it empty and discovers the newest
-# platform release at run time.
+# Validated platform release. Leave this unset here: `docker-publish.yml`
+# replaces the marker below in the released copy, and `detect_version()` applies
+# v1.2.2 to the canonical script (and its website copy). --version and
+# NOTPLOY_VERSION override the pin for validated test runs.
 NOTPLOY_VERSION="${NOTPLOY_VERSION:-}"
 # __NOTPLOY_RELEASE_PIN__
 
-# Official Notploy CLI. Installed by default with `npm i -g @notploy/cli`;
-# installs and `update` runs refresh it from npm after the server converges.
+# Official CLI, installed through npm and exposed through a stable launcher.
 NOTPLOY_CLI_PACKAGE="${NOTPLOY_CLI_PACKAGE:-@notploy/cli}"
 NOTPLOY_CLI_VERSION="${NOTPLOY_CLI_VERSION:-latest}"
 NOTPLOY_CLI_BIN="${NOTPLOY_CLI_BIN:-/usr/local/bin/notploy}"
 NOTPLOY_CLI_NODE_VERSION="${NOTPLOY_CLI_NODE_VERSION:-24.4.0}"
-# Private fallback runtime, used only when the host has no Node >= 20.19 + npm.
 NOTPLOY_CLI_HOME="${NOTPLOY_CLI_HOME:-/usr/local/lib/notploy-cli}"
 
-# ---------------------------------------------------------------------------
-# Editions
-#
-# There are exactly two editions: `self` (default, self-hosted) and `cloud`.
-# Both run the SAME single Docker image (`notploy`); the edition is a runtime
-# decision (NOTPLOY_PRODUCT / NOTPLOY_FLAVOR / IS_CLOUD), never a second image.
-# The two roles of that image (`client` on 3000 and `api` on 4000) share one
-# Swarm network, notploy-network, together with the deployed applications.
-#
-# `--self` generates a local trust anchor and identity on this host, with no
-# contact with Notploy services. `--cloud` is protected: it requires a
-# Notploy-signed entitlement and fails closed without a verifiable one.
-# ---------------------------------------------------------------------------
-# Edition resolution:
-#   1. explicit NOTPLOY_PRODUCT (self | cloud), else
-#   2. NOTPLOY_FLAVOR (self/selfhosted | cloud), else
-#   3. the legacy IS_CLOUD=true signal (cloud), else
-#   4. self-hosted.
-# ---------------------------------------------------------------------------
-
+# Edition resolution: NOTPLOY_PRODUCT > NOTPLOY_FLAVOR > IS_CLOUD > self.
 NOTPLOY_PRODUCT="${NOTPLOY_PRODUCT:-}"
 if [ -z "$NOTPLOY_PRODUCT" ]; then
     case "${NOTPLOY_FLAVOR:-}" in
@@ -53,94 +54,126 @@ if [ -z "$NOTPLOY_PRODUCT" ]; then
             ;;
     esac
 fi
+
 FORCE_IDENTITY=0
 ACTION="install"
-
-# Migration controls. `MIGRATION_REQUESTED` is tri-state:
-#   ""   -> migrate automatically when a supported Dokploy installation is detected
-#   "1"  -> explicitly force the migration (--migrate)
-#   "-1" -> force a fresh installation, never touching Dokploy (--fresh)
 MIGRATION_REQUESTED="${NOTPLOY_MIGRATION:-}"
 DRY_RUN="${NOTPLOY_DRY_RUN:-0}"
 ASSUME_YES="${NOTPLOY_ASSUME_YES:-0}"
 OUTPUT_JSON="${NOTPLOY_OUTPUT_JSON:-0}"
-# Complete clean reinstall: purge every Notploy resource left on the host
-# before installing. Explicit opt-in because the database volume is deleted.
 REINSTALL="${NOTPLOY_REINSTALL:-0}"
-case "$REINSTALL" in
-    1|true|yes|reinstall|clean|reset) REINSTALL=1 ;;
-    *) REINSTALL=0 ;;
-esac
 SWARM_OWNED_BY_NOTPLOY=0
 
-# Normalize the environment-provided migration choice before arguments override it.
+case "$REINSTALL" in
+    1 | true | yes | reinstall | clean | reset) REINSTALL=1 ;;
+    *) REINSTALL=0 ;;
+esac
 case "$MIGRATION_REQUESTED" in
-    1|true|yes|migrate) MIGRATION_REQUESTED="1" ;;
-    0|false|no|fresh) MIGRATION_REQUESTED="-1" ;;
+    1 | true | yes | migrate) MIGRATION_REQUESTED="1" ;;
+    0 | false | no | fresh) MIGRATION_REQUESTED="-1" ;;
     *) MIGRATION_REQUESTED="" ;;
 esac
 
-# `NOTPLOY_SOURCE_ONLY=1` turns this script into a library: the container
-# entrypoint sources it to reuse the exact same identity bootstrap instead of
-# duplicating the PKI logic. Argument parsing and installation are then skipped.
+case "$NOTPLOY_PRODUCT" in
+    self | cloud) ;;
+    *)
+        echo "Error: unknown edition '$NOTPLOY_PRODUCT' (expected self or cloud)." >&2
+        exit 1
+        ;;
+esac
+
+# One image for both editions. Keep all three runtime signals in sync so a
+# stale IS_CLOUD=true cannot silently enable the protected edition.
+if [ "$NOTPLOY_PRODUCT" = "self" ]; then
+    export NOTPLOY_FLAVOR=selfhosted IS_CLOUD=false
+else
+    export NOTPLOY_FLAVOR=cloud IS_CLOUD=true
+fi
+export NOTPLOY_PRODUCT
+NOTPLOY_IMAGE="${NOTPLOY_IMAGE:-${NOTPLOY_REGISTRY:-ghcr.io/skygenesisenterprise}/notploy}"
+
+# Instance paths. The directory holds private keys: least privilege by default.
+NOTPLOY_CONFIG_DIR="${NOTPLOY_CONFIG_PATH:-/etc/notploy}"
+INSTANCE_IDENTITY_DIR="$NOTPLOY_CONFIG_DIR/identity"
+INSTANCE_VALIDITY_DAYS="${NOTPLOY_INSTANCE_VALIDITY_DAYS:-825}"
+CA_VALIDITY_DAYS="${NOTPLOY_CA_VALIDITY_DAYS:-3650}"
+NOTPLOY_CONFIG_GROUP="${NOTPLOY_CONFIG_GROUP:-}"
+if [ -n "${NOTPLOY_CONFIG_MODE:-}" ]; then
+    CONFIG_DIR_MODE="$NOTPLOY_CONFIG_MODE"
+elif [ -n "$NOTPLOY_CONFIG_GROUP" ]; then
+    CONFIG_DIR_MODE="750"
+else
+    CONFIG_DIR_MODE="700"
+fi
+CONFIG_FILE_MODE="600"
+
+# Runtime state, filled in by the release and install functions.
+VERSION_TAG=""
+DOCKER_IMAGE=""
+REDIS_URL_VALUE=""
+POSTGRES_PASSWORD=""
+AUTH_SECRET=""
+DOCKER_CALL_TIMEOUT="${NOTPLOY_DOCKER_TIMEOUT:-300}"
+
 if [ "${NOTPLOY_SOURCE_ONLY:-0}" != "1" ]; then
     while [ $# -gt 0 ]; do
         case "$1" in
             --self) NOTPLOY_PRODUCT="self" ;;
             --cloud) NOTPLOY_PRODUCT="cloud" ;;
             --force-identity) FORCE_IDENTITY=1 ;;
-            --migrate|--migration) MIGRATION_REQUESTED="1" ;;
-            --fresh|--no-migration) MIGRATION_REQUESTED="-1" ;;
+            --migrate | --migration) MIGRATION_REQUESTED="1" ;;
+            --fresh | --no-migration) MIGRATION_REQUESTED="-1" ;;
             --dry-run) DRY_RUN=1 ;;
-            --reinstall|--clean|--reset) REINSTALL=1 ;;
-            -y|--yes) ASSUME_YES=1 ;;
+            --version)
+                shift
+                [ $# -gt 0 ] || {
+                    echo "Error: --version requires a release tag (e.g. v1.2.2)." >&2
+                    exit 1
+                }
+                NOTPLOY_VERSION="$1"
+                ;;
+            --version=*) NOTPLOY_VERSION="${1#*=}" ;;
+            --reinstall | --clean | --reset) REINSTALL=1 ;;
+            -y | --yes) ASSUME_YES=1 ;;
             --json) OUTPUT_JSON=1 ;;
             update) ACTION="update" ;;
-            -h|--help)
+            -h | --help)
                 cat <<'USAGE'
 Usage: install.sh [--self|--cloud] [--force-identity] [options] [update]
 
 Installation options:
-  --self|--cloud             Select the Notploy edition (same image).
-  --force-identity           Regenerate the local instance identity and PKI.
-  --reinstall                Purge a previous Notploy installation/config, then
-                             install from scratch (aliases: --clean, --reset).
-                             Interactive runs ask for confirmation; -y assumes yes.
-                             WARNING: this deletes the Notploy database volume.
-
-Platforms:
-  This script is the Linux installer (native Linux or WSL).
-  Windows Server 2022/2025/2026 uses the standalone install.ps1 instead.
+  --self|--cloud        Select the Notploy edition (same single image).
+  --version TAG         Install a validated release (default v1.2.2). The image
+                        is verified before any host change.
+  --force-identity      Regenerate the local instance identity and PKI.
+  --reinstall           Purge previous Notploy resources/config, then install
+                        from scratch (aliases: --clean, --reset). Deletes the
+                        database volume. Interactive runs ask for confirmation.
 
 Migration options:
-  --migrate                  Perform the Dokploy → Notploy migration (the default
-                             whenever Dokploy is detected).
-  --fresh                    Force a fresh installation even if Dokploy is present;
-                             Dokploy is never modified.
-  --dry-run                  Never install; only run the read-only preflight and
-                             the Dokploy assessment.
-  -y, --yes                  Assume yes for migration prompts (non-interactive).
-  --json                     Emit the detection result as JSON and exit.
+  --migrate             Dokploy -> Notploy configuration migration (default when
+                        Dokploy is detected).
+  --fresh               Force a fresh install even if Dokploy is present.
+  --dry-run             Read-only preflight and Dokploy assessment.
+  -y, --yes             Assume yes for prompts (non-interactive).
+  --json                Emit the detection result as JSON and exit.
+  update                Update an existing Notploy install in place.
 
 Environment:
-  NOTPLOY_MIGRATION          Same as --migrate (1) or --fresh (0).
-  NOTPLOY_CONFIG_MODE        Permissions for the config dir (default 700; 750 when
-                             NOTPLOY_CONFIG_GROUP is set).
-  NOTPLOY_CONFIG_GROUP       Group granted access to the config dir (optional).
-  NOTPLOY_DOKPLOY_AUTH_SECRET  Dokploy's BETTER_AUTH_SECRET, to supply it explicitly
-                             when it cannot be read from the running container.
-  NOTPLOY_CLI_PACKAGE        CLI package installed with npm (default @notploy/cli).
-  NOTPLOY_CLI_VERSION        CLI version or dist-tag (default latest).
-  NOTPLOY_CLI_BIN            CLI launcher path (default /usr/local/bin/notploy).
-  NOTPLOY_CLI_NODE_VERSION   Node.js version for a managed runtime (default 24.4.0).
-  NOTPLOY_REINSTALL          Same as --reinstall (1/true/yes).
-  NOTPLOY_IMAGE              Single Notploy image (default ghcr.io/skygenesisenterprise/notploy).
-  NOTPLOY_REGISTRY           Registry prefix when NOTPLOY_IMAGE is unset.
+  NOTPLOY_VERSION       Validated release (default v1.2.2).
+  NOTPLOY_IMAGE         Single image (default ghcr.io/skygenesisenterprise/notploy).
+  NOTPLOY_REGISTRY      Registry prefix when NOTPLOY_IMAGE is unset.
+  NOTPLOY_DOCKER_TIMEOUT   Timeout for ordinary Docker calls (default 300s).
+  NOTPLOY_PULL_TIMEOUT     Timeout for image pulls (default 900s).
+  NOTPLOY_CLI_PACKAGE   npm package (default @notploy/cli).
+  NOTPLOY_CLI_VERSION   CLI version or dist-tag (default latest).
+  NOTPLOY_REINSTALL     Same as --reinstall.
+  NOTPLOY_CONFIG_PATH   Config directory (default /etc/notploy).
+  NOTPLOY_IMAGE_*       Advanced image overrides.
 
 Safety:
-  An active Docker Swarm that this installer did not create is never left or
-  modified. Run `docker swarm leave` manually first if you really intend to
-  replace it.
+  A Docker Swarm this installer did not create is never left or modified.
+  The CLI is installed after the services converge, on every install/update.
 USAGE
                 exit 0
                 ;;
@@ -151,107 +184,44 @@ USAGE
         shift
     done
 fi
-
-case "$NOTPLOY_PRODUCT" in
-    self|cloud) ;;
-    *)
-        echo "Error: unknown edition '$NOTPLOY_PRODUCT' (expected self or cloud)" >&2
-        exit 1
-        ;;
-esac
-
-# One image for both editions: the flavour is decided at runtime, never at build
-# time. Keep all three runtime signals in sync so cloud cannot be reached with a
-# stale IS_CLOUD=true inherited from the environment. Exported as well because
-# install.sh is sourced by the container entrypoint to bootstrap the identity.
-if [ "$NOTPLOY_PRODUCT" = "self" ]; then
-    export NOTPLOY_FLAVOR=selfhosted IS_CLOUD=false
-else
-    export NOTPLOY_FLAVOR=cloud IS_CLOUD=true
-fi
-export NOTPLOY_PRODUCT
-NOTPLOY_IMAGE="${NOTPLOY_IMAGE:-${NOTPLOY_REGISTRY:-ghcr.io/skygenesisenterprise}/notploy}"
-
-NOTPLOY_CONFIG_DIR="${NOTPLOY_CONFIG_PATH:-/etc/notploy}"
-INSTANCE_IDENTITY_DIR="$NOTPLOY_CONFIG_DIR/identity"
-INSTANCE_VALIDITY_DAYS="${NOTPLOY_INSTANCE_VALIDITY_DAYS:-825}"
-CA_VALIDITY_DAYS="${NOTPLOY_CA_VALIDITY_DAYS:-3650}"
-
-# Permission model. The config directory holds the instance private keys, so it
-# is private by default (0700 root-owned). Set NOTPLOY_CONFIG_GROUP to grant a
-# single trusted group access (0750) when a non-root service must read it; the
-# mode is never widened beyond that and never world-readable.
-NOTPLOY_CONFIG_GROUP="${NOTPLOY_CONFIG_GROUP:-}"
-if [ -n "${NOTPLOY_CONFIG_MODE:-}" ]; then
-    CONFIG_DIR_MODE="$NOTPLOY_CONFIG_MODE"
-elif [ -n "$NOTPLOY_CONFIG_GROUP" ]; then
-    CONFIG_DIR_MODE="750"
-else
-    CONFIG_DIR_MODE="700"
-fi
-
-# Reports are not secrets, but they describe the host: keep them private too.
-CONFIG_FILE_MODE="600"
-
 # ---------------------------------------------------------------------------
-# Privilege elevation (rootless + sudo)
-#
-# Mirrors the server setup script: the installer can run as a non-root user that
-# has passwordless sudo. `SUDO_CMD` is empty when already root and `sudo`
-# otherwise, and every privileged operation (Docker, writes under /etc, service
-# management) is prefixed with it. When neither root nor a passwordless sudoer
-# is available, read-only detection still runs, but mutating actions fail
-# closed through require_elevation.
+# Execution helpers
 # ---------------------------------------------------------------------------
-CURRENT_USER=""
+# Elevation is detected once. Non-root users with passwordless sudo are
+# supported; a non-interactive root check never prompts for a password.
+CURRENT_USER="${USER:-$(id -un 2>/dev/null || echo root)}"
 SUDO_CMD=""
-ELEVATED=0
 
 detect_elevation() {
-    CURRENT_USER="$(id -un 2>/dev/null || echo "${USER:-unknown}")"
-    if [ "$(id -u)" = "0" ]; then
+    if [ "$(id -u 2>/dev/null)" = "0" ]; then
         SUDO_CMD=""
-        ELEVATED=1
-        [ "$OUTPUT_JSON" = "1" ] || echo "Running as root"
-    elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+        return 0
+    fi
+    if command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; then
         SUDO_CMD="sudo"
-        ELEVATED=1
-        [ "$OUTPUT_JSON" = "1" ] || echo "Running as $CURRENT_USER with sudo privileges"
-    else
-        SUDO_CMD=""
-        ELEVATED=0
-        if [ "$OUTPUT_JSON" != "1" ]; then
-            echo "Not running as root and passwordless sudo is unavailable." >&2
-        fi
+        return 0
+    fi
+    echo "Not running as root and passwordless sudo is unavailable." >&2
+    return 1
+}
+
+require_elevation() {
+    if ! detect_elevation; then
+        echo "Error: this operation requires root or passwordless sudo." >&2
+        exit 1
     fi
 }
 
-# Fails closed when a mutating action cannot obtain privileges.
-require_elevation() {
-    [ "$ELEVATED" = "1" ] && return 0
-    echo "Error: root (or a non-root user with passwordless sudo) is required." >&2
-    echo "Run this installer as root, or grant passwordless sudo first:" >&2
-    echo "  echo '$CURRENT_USER ALL=(ALL) NOPASSWD:ALL' | sudo tee /etc/sudoers.d/$CURRENT_USER" >&2
-    echo "and re-run it." >&2
-    exit 1
-}
-
-# Elevates a single command when running as a non-root sudoer.
 sudo_run() {
     # shellcheck disable=SC2086
     $SUDO_CMD "$@"
 }
 
-# Every Docker call in the installer goes through this wrapper. A stalled
-# daemon (slow disk, serialized Swarm operation, image pull on a tiny host)
-# used to block the script for tens of minutes with no output. Calls are now
-# bounded and the slow ones are reported, so an install either progresses or
-# fails with an actionable message.
-DOCKER_CALL_TIMEOUT="${NOTPLOY_DOCKER_TIMEOUT:-300}"
+# Every Docker call goes through this wrapper. A stalled daemon on a small host
+# used to block the installer for tens of minutes; calls are bounded and slow
+# ones are reported. Pulls get a larger budget than ordinary operations.
 docker_cmd() {
     local rc=0 start elapsed call_timeout="$DOCKER_CALL_TIMEOUT"
-    # A large image can legitimately take longer than the normal call budget on
-    # a small machine; give pulls a dedicated, larger default.
     [ "$1" = "pull" ] && call_timeout="${NOTPLOY_PULL_TIMEOUT:-900}"
     start="$(date +%s 2>/dev/null || echo 0)"
     if [ -n "$SUDO_CMD" ]; then
@@ -274,8 +244,6 @@ docker_cmd() {
     fi
     return "$rc"
 }
-
-# True when the `node` already on PATH can run the Notploy CLI (>= 20.19).
 node_supports_notploy_cli() {
     command -v node >/dev/null 2>&1 || return 1
     node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 20 || (major === 20 && minor >= 19) ? 0 : 1)' >/dev/null 2>&1
@@ -1106,6 +1074,73 @@ write_migration_report() {
 
 # Prints the read-only system preflight shown before detection. Never exits:
 # a missing Docker install is handled later by the fresh-install path.
+# ---------------------------------------------------------------------------
+# Validated release contract
+#
+# The installer never guesses which image to deploy: a release tag is selected
+# (pinned to v1.2.2 by default), normalised to the single platform image and
+# verified through the registry BEFORE any host resource is changed. This is
+# what makes a clean v1.2.0 -> v1.2.2 deployment reproducible.
+# ---------------------------------------------------------------------------
+
+validate_version_tag() {
+    local tag="${1:-}"
+    if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]] \
+        || [ "$tag" = "latest" ] || [ "$tag" = "canary" ] || [ "$tag" = "feature" ]; then
+        return 0
+    fi
+    echo "Error: invalid release '$tag' (expected vX.Y.Z, e.g. v1.2.2, or latest)." >&2
+    return 1
+}
+
+# Selects the validated platform release. The default is explicit: no implicit
+# "latest" lookup can silently move a clean install to an unvalidated image.
+detect_version() {
+    local version="${NOTPLOY_VERSION:-}"
+
+    [ -n "$version" ] || version="v1.2.2"
+
+    # Legacy release tags name the old app/cloud image variants. The current
+    # release only publishes the bare vX.Y.Z tag of the single platform image.
+    case "$version" in
+        *-app | *-cloud) version="${version%-*}" ;;
+    esac
+
+    if ! validate_version_tag "$version"; then
+        echo "Error: refusing to deploy an unvalidated release '$version'." >&2
+        return 1
+    fi
+    printf '%s\n' "$version"
+}
+
+# POSIX-safe: `curl ... | sh` must work even where /bin/sh is dash.
+resolve_docker_image() {
+    local tag="$1"
+    case "$tag" in
+        *-app | *-cloud) tag="${tag%-*}" ;;
+    esac
+    printf '%s:%s' "$NOTPLOY_IMAGE" "$tag"
+}
+
+# Read-only registry check. `docker manifest inspect` fetches the manifest
+# without pulling layers or touching local containers/services.
+validate_target_release() {
+    local tag="$1" image="$2"
+    echo "Validating release ${tag} (image ${image})..."
+    if ! docker_cmd manifest inspect "$image" >/dev/null 2>&1; then
+        cat >&2 <<EOF
+Error: the image ${image} is not available from the registry.
+Nothing was changed on this host.
+Check the release tag (--version), registry connectivity and credentials.
+EOF
+        return 1
+    fi
+    echo "Release validated: ${tag}."
+    return 0
+}
+
+# Prints the read-only system preflight shown before detection. Never exits:
+# a missing Docker install is handled later by the fresh-install path.
 check_system_preflight() {
     echo "Checking system..."
 
@@ -1159,59 +1194,6 @@ run_migration_assessment() {
     echo "The Notploy migration engine will use this inventory to build a"
     echo "reviewable plan before any production-impacting operation."
 }
-
-# Detect the platform release. Other workflows publish browser, desktop and
-# editor releases into the same repository, so `/releases/latest` is not a
-# trustworthy source for the server image; select the newest bare vX.Y.Z tag.
-detect_version() {
-    local version="${NOTPLOY_VERSION}"
-
-    if [ -z "$version" ]; then
-        echo "Detecting latest stable platform release from GitHub..." >&2
-
-        version=$(curl -fsSL --connect-timeout 10 \
-            "https://api.github.com/repos/${NOTPLOY_GITHUB_REPOSITORY:-skygenesisenterprise/notploy}/releases?per_page=100" 2>/dev/null | \
-            grep -Eo '"tag_name"[[:space:]]*:[[:space:]]*"v[0-9]+\.[0-9]+\.[0-9]+(-app|-cloud)?"' 2>/dev/null | \
-            head -n 1 | \
-            sed -E 's/.*"(v[^"]+)"/\1/')
-    fi
-
-    # Legacy release tags collapse to the one tag docker-publish.yml pushes.
-    case "$version" in
-        *-app | *-cloud) version="${version%-*}" ;;
-    esac
-
-    case "$version" in
-        v[0-9]*.[0-9]*.[0-9]* | latest | canary | feature) ;;
-        *)
-            if [ -n "$version" ]; then
-                echo "Warning: Unsupported version '$version', using fallback version latest" >&2
-            else
-                echo "Warning: Could not detect latest version from GitHub, using fallback version latest" >&2
-            fi
-            version="latest"
-            ;;
-    esac
-
-    if [ "$version" != "latest" ] && [ -n "$version" ]; then
-        echo "Latest stable platform release detected: $version" >&2
-    fi
-
-    echo "$version"
-}
-
-# Maps a release tag to THE single Notploy image. Both editions use this image;
-# the historical `-app` / `-cloud` suffixes are normalised away. Kept POSIX-safe
-# so `curl ... | sh` works even where /bin/sh is dash.
-resolve_docker_image() {
-    local tag="$1"
-    case "$tag" in
-        *-app | *-cloud) tag="${tag%-*}" ;;
-    esac
-    printf '%s:%s' "$NOTPLOY_IMAGE" "$tag"
-}
-
-# Function to detect if running in Proxmox LXC container
 is_proxmox_lxc() {
     if [ -n "$container" ] && [ "$container" = "lxc" ]; then
         return 0
@@ -1293,6 +1275,8 @@ EOF
 # exists before it decides whether it is allowed to mutate the host.
 # ---------------------------------------------------------------------------
 
+# Echoes one of: none | inactive | active-manager | active-worker | active-unknown.
+# `none` means Docker is unavailable (or not a Swarm); it is not an active node.
 # Echoes one of: none | inactive | active-manager | active-worker | active-unknown.
 # `none` means Docker is unavailable (or not a Swarm); it is not an active node.
 detect_swarm_state() {
@@ -2001,7 +1985,7 @@ assert_docker_ready() {
 # automatic fallback to another (major/minor) version: a pull failure and a
 # start failure are distinguished and reported instead of silently downgrading.
 ensure_traefik_container() {
-    local image="traefik:v3.6.25"
+    local image="$TRAEFIK_IMAGE"
 
     if docker_cmd inspect notploy-traefik >/dev/null 2>&1; then
         echo "Container 'notploy-traefik' already exists; leaving it untouched."
@@ -2853,6 +2837,7 @@ EOF
     VERSION_TAG="$(detect_version)"
     DOCKER_IMAGE="$(resolve_docker_image "$VERSION_TAG")"
     echo "Installing Notploy version: ${VERSION_TAG} (image: ${DOCKER_IMAGE})"
+    validate_target_release "$VERSION_TAG" "$DOCKER_IMAGE" || exit 1
 
     # Same image, two roles; the edition is runtime configuration only.
     product_env="$(notploy_product_env)"
@@ -2922,156 +2907,42 @@ EOF
     echo ""
 }
 
-install_notploy() {
-    if [ "$(uname)" = "Darwin" ]; then
-        echo "This script must be run on Linux" >&2
-        exit 1
+# ---------------------------------------------------------------------------
+# Install / update flows
+# ---------------------------------------------------------------------------
+
+print_ready_banner() {
+    local public_ip="$1" private_ip="$2" formatted_addr
+    formatted_addr="$(format_ip_for_url "$public_ip")"
+    local GREEN="\033[0;32m" YELLOW="\033[1;33m" NC="\033[0m"
+    echo ""
+    printf "${GREEN}Congratulations, Notploy ${VERSION_TAG} is installed and running!${NC}\n"
+    printf "${YELLOW}Please go to http://${formatted_addr}:3000${NC}\n"
+    if [ -n "$private_ip" ] && [ "$private_ip" != "$public_ip" ]; then
+        printf "${YELLOW}If you are on the same local network, use http://${private_ip}:3000${NC}\n"
     fi
+    echo ""
+}
 
-    # Native Windows (Git Bash/MSYS/Cygwin) is covered by the standalone
-    # PowerShell installer (install.ps1). Failing here is deliberate: this
-    # script only knows how to provision a Linux host.
-    if is_windows_host; then
-        windows_install_hint
+# Selects the Swarm endpoint mode before services are created. Proxmox LXC
+# cannot use VIP-based published ports, so those hosts use dnsrr explicitly.
+resolve_endpoint_mode() {
+    ENDPOINT_MODE_VALUE=""
+    if [ "${ENDPOINT_MODE:-}" = "dnsrr" ]; then
+        echo "ENDPOINT_MODE=dnsrr set"
+        ENDPOINT_MODE_VALUE="--endpoint-mode dnsrr"
+    elif is_proxmox_lxc; then
+        echo "⚠️ WARNING: Detected a Proxmox LXC container environment!"
+        echo "Using DNSRR; no Swarm VIP or published ports are available."
+        ENDPOINT_MODE_VALUE="--endpoint-mode dnsrr"
+        sleep 5
     fi
+}
 
-    if [ -f /.dockerenv ]; then
-        echo "This script must be run on Linux" >&2
-        exit 1
-    fi
-
-    if [ "$OUTPUT_JSON" != "1" ]; then
-        check_system_preflight
-    fi
-
-    # -----------------------------------------------------------------------
-    # Read-only preflight: detect a supported existing installation before any
-    # destructive or state-changing operation. A host running Dokploy must never
-    # be treated as a fresh host by accident. This runs before the root check
-    # because detection and the migration assessment are strictly read-only.
-    # -----------------------------------------------------------------------
-    if command -v docker >/dev/null 2>&1; then
-        detect_dokploy
-    else
-        DOKPLOY_DETECTED=0
-    fi
-
-    if [ "$OUTPUT_JSON" = "1" ]; then
-        if [ "$DOKPLOY_DETECTED" = "1" ]; then
-            dokploy_inventory
-        fi
-        dokploy_json
-        exit 0
-    fi
-
-    if [ "$DOKPLOY_DETECTED" = "1" ]; then
-        if [ "$DRY_RUN" = "1" ]; then
-            run_migration_assessment dry
-            exit 0
-        fi
-        show_dokploy_detected
-
-        if [ "$MIGRATION_REQUESTED" = "-1" ]; then
-            echo "Fresh installation explicitly requested (--fresh)."
-            echo "Dokploy will not be modified by this installer."
-            echo ""
-        else
-            # Automatic migration: a host running Dokploy is never treated as a
-            # fresh host. `migrate_dokploy` performs its own root/safety checks.
-            migrate_dokploy
-            exit 0
-        fi
-    else
-        echo "No supported existing installation detected."
-    fi
-
-    if [ "$MIGRATION_REQUESTED" = "1" ]; then
-        echo "Error: --migrate was requested but no Dokploy installation was detected." >&2
-        exit 1
-    fi
-
-    if [ "$DRY_RUN" = "1" ]; then
-        echo "Dry-run: preflight complete, no changes were made."
-        leftovers="$(notploy_leftovers)"
-        if [ -n "$leftovers" ]; then
-            echo "Previous Notploy state that would be purged before reinstalling:"
-            printf '%s\n' "$leftovers" | sed 's/^/  - /'
-        fi
-        exit 0
-    fi
-
-    # From here on the installer mutates the host and therefore requires root
-    # or a non-root user with passwordless sudo.
-    require_elevation
-
-    # Requisites are validated up-front so we never start mutating a host we
-    # cannot finish configuring.
-    if ! command -v docker >/dev/null 2>&1; then
-        echo "Installing Docker $DOCKER_VERSION..."
-        curl -fsSL https://get.docker.com | $SUDO_CMD sh -s -- --version "$DOCKER_VERSION" || {
-            echo "Error: failed to install Docker." >&2
-            exit 1
-        }
-        if command -v apt-mark >/dev/null 2>&1; then
-            $SUDO_CMD apt-mark hold docker-ce docker-ce-cli docker-ce-rootless-extras 2>/dev/null \
-                || echo "Warning: could not pin the Docker packages (apt-mark hold failed)." >&2
-        fi
-        if command -v systemctl >/dev/null 2>&1; then
-            $SUDO_CMD systemctl enable --now docker >/dev/null 2>&1 \
-                || echo "Warning: could not enable the Docker service automatically." >&2
-        fi
-    else
-        echo "Docker already installed"
-    fi
-
-    assert_docker_ready
-
-    command -v openssl >/dev/null 2>&1 || {
-        echo "Error: openssl is required to bootstrap the instance identity." >&2
-        exit 1
-    }
-
-    detect_notploy_installation
-    local leftovers
-    leftovers="$(notploy_leftovers)"
-    if [ "$NOTPLOY_INSTALLED" = "1" ] || [ -n "$leftovers" ]; then
-        # A Swarm hosting our own resources stays ours after the purge. Remember
-        # it before they disappear so the safety check below still passes.
-        if [ -n "$(notploy_docker_leftovers)" ]; then
-            case "$(detect_swarm_state)" in
-                active-manager|active-worker|active-unknown) SWARM_OWNED_BY_NOTPLOY=1 ;;
-            esac
-        fi
-        # Without an explicit opt-in, offer the clean reinstall instead of the
-        # old hard failure (interactive prompt, or -y/--reinstall for scripts).
-        purge_notploy
-        detect_notploy_installation
-        if [ "$NOTPLOY_INSTALLED" = "1" ]; then
-            echo "Error: the previous Notploy installation could not be fully removed." >&2
-            exit 1
-        fi
-        # Docker can keep a published port bound briefly after a task is gone.
-        wait_for_required_ports_free 30 || true
-    fi
-
-    # Refuse before touching the host if a Swarm this installer does not own is
-    # active. `docker swarm leave` is never run automatically.
-    assert_swarm_safe_to_install
-
-    assert_required_ports
-
-    VERSION_TAG="$(detect_version)"
-    # The single notploy image is published under the bare vX.Y.Z tag; legacy
-    # -app release tags are normalised by resolve_docker_image.
-    DOCKER_IMAGE="$(resolve_docker_image "$VERSION_TAG")"
-
-    echo "Installing Notploy version: ${VERSION_TAG} (image: ${DOCKER_IMAGE})"
-
-    # --- Parallel preparation ------------------------------------------------
-    # The three slowest operations do not depend on each other: downloading the
-    # single (fat) platform image, generating the instance keys and installing
-    # the npm CLI. Start them now and collect the results later so they overlap
-    # with Swarm init, config dir setup and Postgres initialization.
+# Runs the four slowest independent preparations in parallel: image pull, CLI
+# installation, public address lookup and identity bootstrap. The last one needs
+# the config directory, so it is started by install_notploy after that exists.
+start_prep_jobs() {
     PREP_DIR=""
     if command -v mktemp >/dev/null 2>&1; then
         PREP_DIR="$(mktemp -d 2>/dev/null)" || PREP_DIR=""
@@ -3108,26 +2979,9 @@ install_notploy() {
             exit 1
         }
     fi
+}
 
-    endpoint_mode=""
-    if [ "$ENDPOINT_MODE" = "dnsrr" ]; then
-        echo "ENDPOINT_MODE=dnsrr set"
-        endpoint_mode="--endpoint-mode dnsrr"
-    elif is_proxmox_lxc; then
-        echo "⚠️ WARNING: Detected Proxmox LXC container environment!"
-        endpoint_mode="--endpoint-mode dnsrr"
-        echo "Waiting for 5 seconds before continuing..."
-        sleep 5
-    fi
-
-    initialize_swarm
-
-    ensure_network
-    ensure_config_dir
-
-    # Generate (self) or verify (cloud) the instance identity before the
-    # application starts, so it never boots without a trust anchor. Key
-    # generation runs in the background and overlaps the pull/DB init.
+start_identity_job() {
     if [ -n "$PREP_DIR" ]; then
         (
             bootstrap_identity > "$PREP_DIR/identity.log" 2>&1
@@ -3137,23 +2991,9 @@ install_notploy() {
     else
         bootstrap_identity
     fi
+}
 
-    POSTGRES_PASSWORD="$(generate_random_password)"
-    REDIS_PASSWORD="$(generate_random_password)"
-    REDIS_URL_VALUE="redis://:${REDIS_PASSWORD}@notploy-redis:6379"
-    ensure_secret notploy_postgres_password "$POSTGRES_PASSWORD"
-    ensure_secret notploy_redis_password "$REDIS_PASSWORD"
-    AUTH_SECRET="$(openssl rand -hex 32)"
-    ensure_secret notploy_auth_secret "$AUTH_SECRET"
-    echo "Secure database credentials, Redis password and auth secret stored as Docker Secrets."
-
-    create_notploy_postgres_service "$endpoint_mode"
-    create_notploy_redis_service "$endpoint_mode"
-
-    # Do not hand a half-initialized database to the API: wait for the real
-    # pg_isready signal, then collect the background preparation jobs.
-    wait_for_postgres_ready 90 || exit 1
-    wait_for_redis_ready 60 || exit 1
+finish_identity_and_pull() {
     if ! finish_bg "$BG_IDENTITY_PID" "$PREP_DIR/identity.log" "instance identity bootstrap" 1 600; then
         exit 1
     fi
@@ -3163,35 +3003,56 @@ install_notploy() {
         fi
         echo "Image ready: $DOCKER_IMAGE"
     fi
+}
 
-    # Same image, two roles; the edition is runtime configuration only.
-    product_env="$(notploy_product_env)"
+finish_cli_and_address() {
+    if [ -n "$BG_CLI_PID" ]; then
+        finish_bg "$BG_CLI_PID" "$PREP_DIR/cli.log" "Notploy CLI install" 0 300 || true
+    else
+        install_notploy_cli || true
+    fi
 
-    release_tag_env=""
-    case "$VERSION_TAG" in
-        v[0-9]*.[0-9]*.[0-9]*)
-            release_tag_env="-e RELEASE_TAG=$VERSION_TAG"
-            ;;
-        v[0-9]*.[0-9]*.[0-9]*-app)
-            release_tag_env="-e RELEASE_TAG=$VERSION_TAG"
-            ;;
-        latest)
-            release_tag_env="-e RELEASE_TAG=latest"
-            ;;
-        *)
-            release_tag_env="-e RELEASE_TAG=$VERSION_TAG"
-            ;;
-    esac
+    local private_ip public_ip
+    private_ip="$(get_private_ip)"
+    if [ -n "${ADVERTISE_ADDR:-}" ]; then
+        public_ip="$ADVERTISE_ADDR"
+    elif [ -n "$BG_IP_PID" ] && [ -n "$PREP_DIR" ]; then
+        finish_bg "$BG_IP_PID" "$PREP_DIR/ip.txt" "public address lookup" 0 90 || true
+        public_ip="$(tr -d '\n\r' < "$PREP_DIR/ip.txt" 2>/dev/null)"
+    else
+        public_ip="$(get_ip)"
+    fi
+    [ -n "$public_ip" ] || public_ip="$private_ip"
+    print_ready_banner "$public_ip" "$private_ip"
+}
 
-    # One image, two roles. Start the API first: the client renders pages that
-    # query the database, so it must not be created until the API has applied
-    # all migrations. Waiting for readiness also stops us from doing a Swarm
-    # `service create` while the API is performing its own Docker writes.
+# Creates the private database/cache credentials and the API/client secret.
+prepare_secrets() {
+    POSTGRES_PASSWORD="$(generate_random_password)"
+    REDIS_PASSWORD="$(generate_random_password)"
+    REDIS_URL_VALUE="redis://:${REDIS_PASSWORD}@notploy-redis:6379"
+    ensure_secret notploy_postgres_password "$POSTGRES_PASSWORD"
+    ensure_secret notploy_redis_password "$REDIS_PASSWORD"
+    AUTH_SECRET="$(openssl rand -hex 32)"
+    ensure_secret notploy_auth_secret "$AUTH_SECRET"
+    echo "Secure database credentials, Redis password and auth secret stored as Docker Secrets."
+}
+
+# API first: the client performs SSR queries during its first request, so it
+# must not be started until migrations have completed.
+start_platform_services() {
+    local endpoint_mode="$1" product_env="$2" release_tag_env="$3"
+
+    create_notploy_postgres_service "$endpoint_mode"
+    create_notploy_redis_service "$endpoint_mode"
+    wait_for_postgres_ready 90 || exit 1
+    wait_for_redis_ready 60 || exit 1
+
     create_notploy_api_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
     if ! wait_for_api_ready "${NOTPLOY_API_READY_TIMEOUT:-300}"; then
         echo "Error: the API did not become ready after migrations." >&2
         docker_cmd service ps notploy-api --no-trunc >&2 2>/dev/null || true
-        docker_cmd service logs notploy-api >&2 2>/dev/null || true
+        docker_cmd service logs notploy-api --tail 100 >&2 2>/dev/null || true
         exit 1
     fi
     create_notploy_client_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
@@ -3206,83 +3067,178 @@ install_notploy() {
     fi
     echo "Services 'notploy-api' and 'notploy' converged."
     verify_notploy_service_ports "$endpoint_mode" || exit 1
-
-    ensure_traefik_container
-    if [ -n "$BG_CLI_PID" ]; then
-        finish_bg "$BG_CLI_PID" "$PREP_DIR/cli.log" "Notploy CLI install" 0 300 || true
-    else
-        install_notploy_cli || true
-    fi
-
-    GREEN="\033[0;32m"
-    YELLOW="\033[1;33m"
-    BLUE="\033[0;34m"
-    NC="\033[0m"
-
-    private_ip=$(get_private_ip)
-    if [ -n "${ADVERTISE_ADDR:-}" ]; then
-        public_ip="$ADVERTISE_ADDR"
-    elif [ -n "$BG_IP_PID" ]; then
-        # The public lookup was started in parallel at the beginning; reading
-        # it here avoids sequential curl timeouts at the end. The lookup itself
-        # is now bounded with curl --max-time as well.
-        finish_bg "$BG_IP_PID" "$PREP_DIR/ip.txt" "public address lookup" 0 90 || true
-        public_ip="$(tr -d '\n\r' < "$PREP_DIR/ip.txt" 2>/dev/null)"
-    else
-        public_ip="$(get_ip)"
-    fi
-    [ -n "$public_ip" ] || public_ip="$private_ip"
-    formatted_addr=$(format_ip_for_url "$public_ip")
-    echo ""
-    printf "${GREEN}Congratulations, Notploy is installed and the service is running!${NC}\n"
-    printf "${YELLOW}Please go to http://${formatted_addr}:3000${NC}\n"
-    if [ -n "$private_ip" ] && [ "$private_ip" != "$public_ip" ]; then
-        printf "${YELLOW}If you are on the same local network, use http://${private_ip}:3000${NC}\n"
-    fi
-    printf "\n"
 }
 
-# Updating is a distinct operation from installing. It verifies the target is a
-# real Notploy installation, pulls the image, updates the service, and waits for
-# a bounded convergence before reporting success. On failure it prints a recovery
-# procedure; note that rolling back the image does NOT undo database migrations.
-update_notploy() {
+install_notploy() {
+    if [ "$(uname)" = "Darwin" ] || [ -f /.dockerenv ]; then
+        echo "This script must be run on a Linux host (not macOS or inside a container)." >&2
+        exit 1
+    fi
+    if is_windows_host; then
+        windows_install_hint
+    fi
+
+    if [ "$OUTPUT_JSON" != "1" ]; then
+        check_system_preflight
+    fi
+
+    # Read-only detection runs before any mutation, including the root check.
+    if command -v docker >/dev/null 2>&1; then
+        detect_dokploy
+    else
+        DOKPLOY_DETECTED=0
+    fi
+
+    if [ "$OUTPUT_JSON" = "1" ]; then
+        [ "$DOKPLOY_DETECTED" = "1" ] && dokploy_inventory
+        dokploy_json
+        exit 0
+    fi
+
+    if [ "$DOKPLOY_DETECTED" = "1" ]; then
+        if [ "$DRY_RUN" = "1" ]; then
+            run_migration_assessment dry
+            exit 0
+        fi
+        show_dokploy_detected
+        if [ "$MIGRATION_REQUESTED" = "-1" ]; then
+            echo "Fresh installation explicitly requested (--fresh)."
+            echo "Dokploy will not be modified by this installer."
+            echo ""
+        else
+            migrate_dokploy
+            exit 0
+        fi
+    else
+        echo "No supported existing installation detected."
+    fi
+
+    if [ "$MIGRATION_REQUESTED" = "1" ]; then
+        echo "Error: --migrate was requested but no Dokploy installation was detected." >&2
+        exit 1
+    fi
+
+    if [ "$DRY_RUN" = "1" ]; then
+        VERSION_TAG="$(detect_version)"
+        DOCKER_IMAGE="$(resolve_docker_image "$VERSION_TAG")"
+        echo "Dry-run: preflight complete, no changes were made."
+        echo "Validated release target: ${VERSION_TAG} (image ${DOCKER_IMAGE})"
+        local leftovers
+        leftovers="$(notploy_leftovers)"
+        if [ -n "$leftovers" ]; then
+            echo "Previous Notploy state that would be purged before reinstalling:"
+            printf '%s\n' "$leftovers" | sed 's/^/  - /'
+        fi
+        exit 0
+    fi
+
     require_elevation
 
-    assert_docker_ready
-    detect_notploy_installation
-    if [ "$NOTPLOY_INSTALLED" != "1" ]; then
-        echo "Error: no existing Notploy installation was found on this host." >&2
-        echo "Run the installer without the 'update' action to install it first." >&2
-        exit 1
+    if ! command -v docker >/dev/null 2>&1; then
+        echo "Installing Docker $DOCKER_VERSION..."
+        curl -fsSL https://get.docker.com | $SUDO_CMD sh -s -- --version "$DOCKER_VERSION" || {
+            echo "Error: failed to install Docker." >&2
+            exit 1
+        }
+        if command -v apt-mark >/dev/null 2>&1; then
+            $SUDO_CMD apt-mark hold docker-ce docker-ce-cli docker-ce-rootless-extras 2>/dev/null \
+                || echo "Warning: could not pin the Docker packages." >&2
+        fi
+        if command -v systemctl >/dev/null 2>&1; then
+            $SUDO_CMD systemctl enable --now docker >/dev/null 2>&1 \
+                || echo "Warning: could not enable the Docker service automatically." >&2
+        fi
+    else
+        echo "Docker already installed"
     fi
-    if ! service_exists notploy; then
-        echo "Error: the 'notploy' service is missing, so it cannot be updated." >&2
-        echo "This is not a standard Swarm install; repair or reinstall it manually." >&2
+    assert_docker_ready
+
+    command -v openssl >/dev/null 2>&1 || {
+        echo "Error: openssl is required to bootstrap the instance identity." >&2
         exit 1
+    }
+
+    # A clean v1.2.0 -> v1.2.2 deployment purges the old single-service topology.
+    detect_notploy_installation
+    local leftovers
+    leftovers="$(notploy_leftovers)"
+    if [ "$NOTPLOY_INSTALLED" = "1" ] || [ -n "$leftovers" ]; then
+        if [ -n "$(notploy_docker_leftovers)" ]; then
+            case "$(detect_swarm_state)" in
+                active-manager | active-worker | active-unknown) SWARM_OWNED_BY_NOTPLOY=1 ;;
+            esac
+        fi
+        purge_notploy
+        detect_notploy_installation
+        if [ "$NOTPLOY_INSTALLED" = "1" ]; then
+            echo "Error: the previous Notploy installation could not be fully removed." >&2
+            exit 1
+        fi
+        wait_for_required_ports_free 30 || true
     fi
 
+    assert_swarm_safe_to_install
+    assert_required_ports
+
+    # Resolve and VERIFY the release before any further host mutation.
+    validate_version_tag "$NOTPLOY_VERSION" || exit 1
     VERSION_TAG="$(detect_version)"
     DOCKER_IMAGE="$(resolve_docker_image "$VERSION_TAG")"
-    # Both roles always receive the same single image and the same edition.
+    echo "Installing Notploy version: ${VERSION_TAG} (image ${DOCKER_IMAGE})"
+    validate_target_release "$VERSION_TAG" "$DOCKER_IMAGE" || exit 1
+
+    start_prep_jobs
+    resolve_endpoint_mode
+    initialize_swarm
+    ensure_network
+    ensure_config_dir
+    start_identity_job
+
+    prepare_secrets
+    finish_identity_and_pull
+
     product_env="$(notploy_product_env)"
     release_tag_env="-e RELEASE_TAG=$VERSION_TAG"
+    start_platform_services "$ENDPOINT_MODE_VALUE" "$product_env" "$release_tag_env"
 
-    echo "Preparing to update Notploy to version: ${VERSION_TAG} (image: ${DOCKER_IMAGE})"
-    echo "Existing service configuration, secrets, volumes and mounts are preserved."
+    ensure_traefik_container
+    finish_cli_and_address
+}
 
-    # Precondition: the image must be fetchable before the running service is
-    # touched, so a registry failure leaves the installation untouched.
-    if ! docker_cmd pull "$DOCKER_IMAGE" >/dev/null 2>&1; then
-        echo "Error: could not pull ${DOCKER_IMAGE}." >&2
-        echo "Nothing was changed; the running version is untouched." >&2
-        echo "Check the version tag and registry connectivity, then retry." >&2
+# In-place update of an existing Notploy install. No database purge and no
+# topology migration is attempted here; use --clean for a fresh v1.2.2 install.
+update_notploy() {
+    require_elevation
+    assert_docker_ready
+
+    detect_notploy_installation
+    if [ "$NOTPLOY_INSTALLED" != "1" ] || ! service_exists notploy; then
+        echo "Error: no supported Notploy Swarm installation was found on this host." >&2
+        echo "Run the installer without 'update' to install v1.2.2 from scratch." >&2
         exit 1
     fi
 
-    # Bring older installations up to the canonical five-service topology.
-    # Redis is optional in the application, but the installer always provides
-    # it so cache/queue behaviour matches docker-compose.yml.
+    validate_version_tag "$NOTPLOY_VERSION" || exit 1
+    VERSION_TAG="$(detect_version)"
+    DOCKER_IMAGE="$(resolve_docker_image "$VERSION_TAG")"
+    echo "Preparing to update Notploy to version: ${VERSION_TAG} (image ${DOCKER_IMAGE})"
+    validate_target_release "$VERSION_TAG" "$DOCKER_IMAGE" || exit 1
+
+    # Precondition: the image must be fetchable before services are touched.
+    if ! docker_cmd pull "$DOCKER_IMAGE" >/dev/null 2>&1; then
+        echo "Error: could not pull ${DOCKER_IMAGE}. Nothing was changed." >&2
+        exit 1
+    fi
+
+    product_env="$(notploy_product_env)"
+    release_tag_env="-e RELEASE_TAG=$VERSION_TAG"
+    endpoint_mode=""
+    if docker_cmd service inspect notploy \
+        --format '{{json .Spec.EndpointSpec.Mode}}' 2>/dev/null | grep -q DNSRR; then
+        endpoint_mode="--endpoint-mode dnsrr"
+    fi
+
+    # Bring older installs up to the five-service topology without deleting data.
     if ! docker_cmd secret inspect notploy_redis_password >/dev/null 2>&1; then
         REDIS_PASSWORD="$(generate_random_password)"
         ensure_secret notploy_redis_password "$REDIS_PASSWORD"
@@ -3292,34 +3248,53 @@ update_notploy() {
             --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' 2>/dev/null \
             | sed -n 's/^REDIS_URL=//p' | head -n 1)"
     fi
+    if ! service_exists notploy-postgres; then
+        ensure_secret notploy_postgres_password "$(generate_random_password)" || true
+        create_notploy_postgres_service "$endpoint_mode"
+    fi
     if ! service_exists notploy-redis; then
-        echo "Creating the 'notploy-redis' service..."
-        create_notploy_redis_service ""
+        create_notploy_redis_service "$endpoint_mode"
+    fi
+    if [ -z "$REDIS_URL_VALUE" ]; then
+        # Swarm secrets are write-only through the API: recover the password
+        # from a running task so both roles receive the same REDIS_URL.
+        local redis_task redis_password
+        redis_task="$(docker_cmd ps -q \
+            --filter 'label=com.docker.swarm.service.name=notploy-redis' 2>/dev/null | head -n 1)"
+        if [ -n "$redis_task" ]; then
+            redis_password="$(docker_cmd exec "$redis_task" cat /run/secrets/redis_password 2>/dev/null \
+                | tr -d '\n\r')"
+            [ -n "$redis_password" ] \
+                && REDIS_URL_VALUE="redis://:${redis_password}@notploy-redis:6379"
+        fi
     fi
 
-    # Upgrades from the former single-service topology gain the API role
-    # automatically; the existing `notploy` service becomes the client.
     if ! service_exists notploy-api; then
         echo "Creating the 'notploy-api' role (same image, NOTPLOY_ROLE=api)..."
-        create_notploy_api_service "" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
+        if [ -z "$REDIS_URL_VALUE" ]; then
+            REDIS_URL_VALUE="redis://:$(generate_random_password)@notploy-redis:6379"
+        fi
+        create_notploy_api_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
         docker_cmd service update \
             --env-add NOTPLOY_ROLE=client \
             --env-add API_INTERNAL_URL=http://notploy-api:4000 \
             notploy >/dev/null 2>&1 || true
+    else
+        wait_for_postgres_ready 90 || exit 1
+        wait_for_redis_ready 60 || exit 1
     fi
 
-    # Reassert the role ports: older installs inherited PORT=4000 from the
-    # image for both roles, which left the client bound to the API's port.
+    # Reassert the role ports: older installs inherited PORT=4000 from the image
+    # for both roles, which left the client bound to the API's port.
     docker_cmd service update --env-add PORT=4000 --env-add HOST=0.0.0.0 \
         --env-add NOTPLOY_MODE=production notploy-api >/dev/null 2>&1 || true
     docker_cmd service update --env-add PORT=3000 --env-add HOST=0.0.0.0 \
         --env-add NOTPLOY_MODE=production notploy >/dev/null 2>&1 || true
 
+    local redis_env_arg=""
+    [ -n "$REDIS_URL_VALUE" ] && redis_env_arg="--env-add=REDIS_URL=$REDIS_URL_VALUE"
+    local svc
     for svc in notploy-api notploy; do
-        # Keep the deployed channel in sync with the image: update detection and
-        # the Cloud CLI both read RELEASE_TAG from the running service.
-        redis_env_arg=""
-        [ -n "$REDIS_URL_VALUE" ] && redis_env_arg="--env-add=REDIS_URL=$REDIS_URL_VALUE"
         if ! docker_cmd service update \
             --image "$DOCKER_IMAGE" \
             --env-add "RELEASE_TAG=$VERSION_TAG" \
@@ -3333,28 +3308,41 @@ update_notploy() {
 
     echo "Waiting for the 'notploy-api' and 'notploy' services to converge (up to 180s)..."
     if wait_for_services_convergence 180 "notploy-api notploy"; then
-        verify_notploy_service_ports "" || exit 1
+        wait_for_api_ready "${NOTPLOY_API_READY_TIMEOUT:-300}" || exit 1
+        verify_notploy_service_ports "$endpoint_mode" || exit 1
         echo "Notploy has been updated to version: ${VERSION_TAG}."
         install_notploy_cli || true
     else
-        echo "Error: the update did not converge to a running state within the timeout." >&2
+        echo "Error: the update did not converge to a running state within 180s." >&2
         docker_cmd service ps notploy-api --no-trunc >&2 2>/dev/null || true
         docker_cmd service ps notploy --no-trunc >&2 2>/dev/null || true
-        echo "Recovery: 'docker service rollback notploy-api' then 'docker service rollback notploy'" >&2
-        echo "Note: an image rollback does not undo database schema migrations;" >&2
-        echo "check the release notes if the new version changed the schema." >&2
+        echo "Recovery: docker service rollback notploy-api / docker service rollback notploy" >&2
         exit 1
     fi
 }
-
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
 # When sourced (NOTPLOY_SOURCE_ONLY=1) only the definitions above are used.
 if [ "${NOTPLOY_SOURCE_ONLY:-0}" != "1" ]; then
-    # Applies to every action, including `update`: this script is the Linux
-    # installer; Windows Server uses the standalone install.ps1.
     if is_windows_host; then
         windows_install_hint
     fi
-    detect_elevation
+
+    if ! detect_elevation; then
+        # Read-only modes are allowed without elevation; they exit before any
+        # mutation and print their own diagnostics.
+        if [ "$DRY_RUN" != "1" ] && [ "$OUTPUT_JSON" != "1" ]; then
+            exit 1
+        fi
+    fi
+
+    if [ -n "$NOTPLOY_VERSION" ]; then
+        validate_version_tag "$NOTPLOY_VERSION" || exit 1
+    fi
+    NOTPLOY_VERSION="$(detect_version)" || exit 1
+    validate_version_tag "$NOTPLOY_VERSION" || exit 1
+
     if [ "$ACTION" = "update" ]; then
         update_notploy
     else
