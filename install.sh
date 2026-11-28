@@ -1838,6 +1838,39 @@ wait_for_service_convergence() {
     wait_for_services_convergence "${2:-180}" "${1:-}"
 }
 
+# A Swarm task being "Running" only means the container started: the API is
+# still waiting for PostgreSQL and applying migrations. The client must not be
+# created before that finishes, otherwise its first SSR requests query tables
+# that do not exist yet (`relation "member" does not exist`). Probe the API
+# process itself from inside its task, which works with both published ports
+# and dnsrr (LXC) endpoints, and fall back to the published /health URL.
+wait_for_api_ready() {
+    local timeout="${1:-300}" waited=0 task probe
+    echo "Waiting for 'notploy-api' to finish migrations and start (up to ${timeout}s)..."
+    while [ "$waited" -lt "$timeout" ]; do
+        task="$(docker_cmd ps -q --filter name=notploy-api --filter status=running \
+            --format '{{.ID}}' 2>/dev/null | head -n 1)"
+        if [ -n "$task" ]; then
+            if docker_cmd exec "$task" node -e \
+                'fetch("http://127.0.0.1:4000/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))' \
+                >/dev/null 2>&1; then
+                echo "API is ready (migrations complete)."
+                return 0
+            fi
+        fi
+        if curl -fsS --max-time 3 http://127.0.0.1:4000/health >/dev/null 2>&1; then
+            echo "API is ready (migrations complete)."
+            return 0
+        fi
+        if [ "$waited" -gt 0 ] && [ $((waited % 30)) -eq 0 ]; then
+            echo "  API still starting/migrating after ${waited}s..."
+        fi
+        sleep 3
+        waited=$((waited + 3))
+    done
+    return 1
+}
+
 # Waits until the Postgres task actually accepts connections. The installer
 # used to start the API right after the postgres task became "Running", i.e.
 # while initdb was still in progress; the API then crashed/restarted a few
@@ -2674,11 +2707,19 @@ EOF
     product_env="$(notploy_product_env)"
     release_tag_env="-e RELEASE_TAG=$VERSION_TAG"
 
-    # Create the client before the API: the API immediately starts doing its
-    # own Docker writes over the mounted socket, and on a slow host those can
-    # starve a concurrent Swarm `service create`.
-    create_notploy_client_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
+    # Create the API first and wait until it has finished booting/migrating.
+    # The client queries the database during server-side rendering, so starting
+    # it earlier produces `relation "member" does not exist` on a fresh install.
+    # Waiting here also avoids racing the API's own Docker writes, which was
+    # the cause of the long stall after "Created service 'notploy-api'".
     create_notploy_api_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
+    if ! wait_for_api_ready "${NOTPLOY_API_READY_TIMEOUT:-300}"; then
+        echo "Error: the API did not become ready after migrations." >&2
+        docker_cmd service ps notploy-api --no-trunc >&2 2>/dev/null || true
+        docker_cmd service logs notploy-api >&2 2>/dev/null || true
+        exit 1
+    fi
+    create_notploy_client_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
 
     echo "Waiting for the 'notploy-api' and 'notploy' services to converge (up to 180s)..."
     if ! wait_for_services_convergence 180 "notploy-api notploy"; then
@@ -2985,15 +3026,18 @@ install_notploy() {
             ;;
     esac
 
-    # One image, two roles. Create the client FIRST: as soon as the API task
-    # starts it uses the mounted Docker socket for its own initialization
-    # (gateway-errors, Traefik files, DNS, cron). On a small/slow host those
-    # serialized Swarm writes can starve a concurrent `service create`, which
-    # looked like the installer hanging right after "Created service
-    # 'notploy-api'". Creating the client before the API removes that lock
-    # contention; both are created before the single shared convergence wait.
-    create_notploy_client_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
+    # One image, two roles. Start the API first: the client renders pages that
+    # query the database, so it must not be created until the API has applied
+    # all migrations. Waiting for readiness also stops us from doing a Swarm
+    # `service create` while the API is performing its own Docker writes.
     create_notploy_api_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
+    if ! wait_for_api_ready "${NOTPLOY_API_READY_TIMEOUT:-300}"; then
+        echo "Error: the API did not become ready after migrations." >&2
+        docker_cmd service ps notploy-api --no-trunc >&2 2>/dev/null || true
+        docker_cmd service logs notploy-api >&2 2>/dev/null || true
+        exit 1
+    fi
+    create_notploy_client_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
 
     echo "Waiting for the 'notploy-api' and 'notploy' services to converge (up to 180s)..."
     if ! wait_for_services_convergence 180 "notploy-api notploy"; then
