@@ -2124,6 +2124,9 @@ create_notploy_api_service() {
         $release_tag_env \
         $product_env \
         -e NOTPLOY_ROLE=api \
+        -e NOTPLOY_MODE=production \
+        -e PORT=4000 \
+        -e HOST=0.0.0.0 \
         -e NOTPLOY_RUN_MIGRATIONS=1 \
         -e NOTPLOY_TEMPLATES_DIR=/app/templates/blueprints \
         -e POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password \
@@ -2158,6 +2161,9 @@ create_notploy_client_service() {
         $release_tag_env \
         $product_env \
         -e NOTPLOY_ROLE=client \
+        -e NOTPLOY_MODE=production \
+        -e PORT=3000 \
+        -e HOST=0.0.0.0 \
         -e API_INTERNAL_URL=http://notploy-api:4000 \
         -e POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password \
         -e BETTER_AUTH_SECRET_FILE=/run/secrets/notploy_auth_secret \
@@ -2167,6 +2173,58 @@ create_notploy_client_service() {
         exit 1
     }
     echo "Created service 'notploy' (client)."
+}
+
+# Guards the port contract against image defaults and silent env drift. The
+# platform image ships PORT=4000 for the API role; without an explicit override
+# the client would also bind 4000 while the installer publishes 3000->3000.
+verify_notploy_service_ports() {
+    local endpoint_mode="${1:-}" svc port env_list ports task probe_path waited=0
+    for svc in notploy:3000 notploy-api:4000; do
+        port="${svc##*:}"
+        svc="${svc%%:*}"
+        env_list="$(docker_cmd service inspect "$svc" \
+            --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' 2>/dev/null)"
+        if ! printf '%s\n' "$env_list" | grep -qx "PORT=$port"; then
+            echo "Error: service '$svc' does not declare PORT=$port." >&2
+            return 1
+        fi
+        if ! printf '%s\n' "$env_list" | grep -qx 'HOST=0.0.0.0'; then
+            echo "Error: service '$svc' does not declare HOST=0.0.0.0." >&2
+            return 1
+        fi
+        # dnsrr (Proxmox LXC) intentionally publishes nothing; the env check
+        # above still guarantees the in-container port.
+        if [ "$endpoint_mode" != "--endpoint-mode dnsrr" ]; then
+            ports="$(docker_cmd service inspect "$svc" \
+                --format '{{json .Spec.EndpointSpec.Ports}}' 2>/dev/null)"
+            if ! printf '%s\n' "$ports" | grep -qE "\"TargetPort\":[[:space:]]*${port}(,|})" \
+                || ! printf '%s\n' "$ports" | grep -qE "\"PublishedPort\":[[:space:]]*${port}(,|})"; then
+                echo "Error: service '$svc' does not publish ${port}->${port}." >&2
+                return 1
+            fi
+        fi
+        task="$(docker_cmd ps -q --filter "label=com.docker.swarm.service.name=$svc" 2>/dev/null \
+            | head -n 1)"
+        probe_path="/"
+        [ "$svc" = "notploy-api" ] && probe_path="/api/health"
+        if [ -n "$task" ]; then
+            waited=0
+            while [ "$waited" -lt 60 ]; do
+                docker_cmd exec "$task" node -e \
+                    "fetch('http://127.0.0.1:${port}${probe_path}').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))" \
+                    >/dev/null 2>&1 && break
+                sleep 2
+                waited=$((waited + 2))
+            done
+            if [ "$waited" -ge 60 ]; then
+                echo "Error: '$svc' is not answering on container port $port." >&2
+                return 1
+            fi
+        fi
+    done
+    echo "Port contract verified: client=3000, API=4000."
+    return 0
 }
 
 # ---------------------------------------------------------------------------
@@ -2823,6 +2881,7 @@ EOF
         exit 1
     fi
     echo "Services 'notploy-api' and 'notploy' converged."
+    verify_notploy_service_ports "$endpoint_mode" || exit 1
 
     ensure_traefik_container
     connect_dokploy_network
@@ -3146,6 +3205,7 @@ install_notploy() {
         exit 1
     fi
     echo "Services 'notploy-api' and 'notploy' converged."
+    verify_notploy_service_ports "$endpoint_mode" || exit 1
 
     ensure_traefik_container
     if [ -n "$BG_CLI_PID" ]; then
@@ -3248,6 +3308,13 @@ update_notploy() {
             notploy >/dev/null 2>&1 || true
     fi
 
+    # Reassert the role ports: older installs inherited PORT=4000 from the
+    # image for both roles, which left the client bound to the API's port.
+    docker_cmd service update --env-add PORT=4000 --env-add HOST=0.0.0.0 \
+        --env-add NOTPLOY_MODE=production notploy-api >/dev/null 2>&1 || true
+    docker_cmd service update --env-add PORT=3000 --env-add HOST=0.0.0.0 \
+        --env-add NOTPLOY_MODE=production notploy >/dev/null 2>&1 || true
+
     for svc in notploy-api notploy; do
         # Keep the deployed channel in sync with the image: update detection and
         # the Cloud CLI both read RELEASE_TAG from the running service.
@@ -3266,6 +3333,7 @@ update_notploy() {
 
     echo "Waiting for the 'notploy-api' and 'notploy' services to converge (up to 180s)..."
     if wait_for_services_convergence 180 "notploy-api notploy"; then
+        verify_notploy_service_ports "" || exit 1
         echo "Notploy has been updated to version: ${VERSION_TAG}."
         install_notploy_cli || true
     else
