@@ -1339,7 +1339,7 @@ detect_notploy_installation() {
 notploy_docker_leftovers() {
     local name containers
     command -v docker >/dev/null 2>&1 || return 0
-    for name in notploy notploy-api notploy-postgres; do
+    for name in notploy notploy-api notploy-postgres notploy-redis; do
         docker_cmd service inspect "$name" >/dev/null 2>&1 \
             && echo "Swarm service '$name'"
     done
@@ -1348,11 +1348,11 @@ notploy_docker_leftovers() {
     [ -n "$containers" ] && printf '%s\n' "$containers" | while IFS= read -r name; do
         echo "Container '$name'"
     done
-    for name in notploy_postgres_password notploy_auth_secret; do
+    for name in notploy_postgres_password notploy_auth_secret notploy_redis_password; do
         docker_cmd secret inspect "$name" >/dev/null 2>&1 \
             && echo "Docker secret '$name'"
     done
-    for name in notploy notploy-postgres; do
+    for name in notploy notploy-postgres notploy-redis; do
         docker_cmd volume inspect "$name" >/dev/null 2>&1 \
             && echo "Docker volume '$name'"
     done
@@ -1412,7 +1412,7 @@ EOF
     fi
 
     echo "Removing Notploy Swarm services..."
-    for name in notploy notploy-api notploy-postgres; do
+    for name in notploy notploy-api notploy-postgres notploy-redis; do
         if docker_cmd service inspect "$name" >/dev/null 2>&1; then
             docker_cmd service rm "$name" >/dev/null 2>&1 \
                 || echo "Warning: could not remove service '$name'." >&2
@@ -1431,13 +1431,13 @@ EOF
     fi
 
     echo "Removing Notploy secrets and volumes..."
-    for name in notploy_postgres_password notploy_auth_secret; do
+    for name in notploy_postgres_password notploy_auth_secret notploy_redis_password; do
         if docker_cmd secret inspect "$name" >/dev/null 2>&1; then
             docker_cmd secret rm "$name" >/dev/null 2>&1 \
                 || echo "Warning: could not remove secret '$name'." >&2
         fi
     done
-    for name in notploy notploy-postgres; do
+    for name in notploy notploy-postgres notploy-redis; do
         if docker_cmd volume inspect "$name" >/dev/null 2>&1; then
             docker_cmd volume rm "$name" >/dev/null 2>&1 \
                 || echo "Warning: could not remove volume '$name'." >&2
@@ -1469,7 +1469,7 @@ EOF
     waited=0
     while [ "$waited" -lt 30 ]; do
         busy=0
-        for name in notploy notploy-api notploy-postgres; do
+        for name in notploy notploy-api notploy-postgres notploy-redis; do
             docker_cmd service inspect "$name" >/dev/null 2>&1 && busy=1
         done
         containers="$(docker_cmd ps -a --format '{{.Names}}' 2>/dev/null \
@@ -1841,24 +1841,55 @@ wait_for_service_convergence() {
 # A Swarm task being "Running" only means the container started: the API is
 # still waiting for PostgreSQL and applying migrations. The client must not be
 # created before that finishes, otherwise its first SSR requests query tables
-# that do not exist yet (`relation "member" does not exist`). Probe the API
-# process itself from inside its task, which works with both published ports
-# and dnsrr (LXC) endpoints, and fall back to the published /health URL.
+# that do not exist yet (`relation "member" does not exist`).
+#
+# Readiness is deliberately detected in several independent ways. Some builds
+# bind the published port only on the node address (not 127.0.0.1), some expose
+# /health and some /api/health, and `docker exec` may be unavailable in a
+# restricted runtime. The API's own startup log is the authoritative signal:
+# it is printed only after migrations succeeded and the server is listening.
 wait_for_api_ready() {
-    local timeout="${1:-300}" waited=0 task probe
+    local timeout="${1:-300}" waited=0 task running ready path logs
     echo "Waiting for 'notploy-api' to finish migrations and start (up to ${timeout}s)..."
     while [ "$waited" -lt "$timeout" ]; do
-        task="$(docker_cmd ps -q --filter name=notploy-api --filter status=running \
-            --format '{{.ID}}' 2>/dev/null | head -n 1)"
+        task="$(docker_cmd ps -q \
+            --filter 'label=com.docker.swarm.service.name=notploy-api' 2>/dev/null \
+            | head -n 1)"
+        if [ -z "$task" ]; then
+            task="$(docker_cmd ps -q --filter name=notploy-api 2>/dev/null | head -n 1)"
+        fi
+        running="$(docker_cmd service ps notploy-api --filter desired-state=running \
+            --format '{{.CurrentState}}' 2>/dev/null | grep -c '^Running')"
+
+        ready=0
         if [ -n "$task" ]; then
-            if docker_cmd exec "$task" node -e \
-                'fetch("http://127.0.0.1:4000/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))' \
-                >/dev/null 2>&1; then
-                echo "API is ready (migrations complete)."
-                return 0
+            for path in /health /api/health; do
+                if docker_cmd exec "$task" node -e \
+                    "fetch('http://127.0.0.1:4000${path}').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" \
+                    >/dev/null 2>&1; then
+                    ready=1
+                    break
+                fi
+            done
+        fi
+        if [ "$ready" = "0" ]; then
+            for path in /health /api/health; do
+                if curl -fsS --max-time 3 "http://127.0.0.1:4000${path}" >/dev/null 2>&1; then
+                    ready=1
+                    break
+                fi
+            done
+        fi
+        # Authoritative fallback: the API prints this only after migrations and
+        # initialization finished. Only accept it once a task is actually up.
+        if [ "$ready" = "0" ] && [ "${running:-0}" -ge 1 ] 2>/dev/null; then
+            logs="$(docker_cmd service logs --tail 200 notploy-api 2>&1 || true)"
+            if printf '%s' "$logs" | grep -qE 'Server Started on:|Server started on:'; then
+                ready=1
             fi
         fi
-        if curl -fsS --max-time 3 http://127.0.0.1:4000/health >/dev/null 2>&1; then
+
+        if [ "$ready" = "1" ]; then
             echo "API is ready (migrations complete)."
             return 0
         fi
@@ -1868,6 +1899,7 @@ wait_for_api_ready() {
         sleep 3
         waited=$((waited + 3))
     done
+    echo "  Diagnostics: api task='${task:-none}', running replicas='${running:-0}'" >&2
     return 1
 }
 
@@ -1894,6 +1926,33 @@ wait_for_postgres_ready() {
     done
     echo "Error: Postgres did not accept connections within ${timeout}s." >&2
     docker_cmd service logs notploy-postgres --tail 20 >&2 2>/dev/null || true
+    return 1
+}
+
+# Waits until Redis actually answers PONG. Redis is internally reachable by
+# service name on notploy-network; the installer itself has no redis-cli, so
+# run it in the existing task (same trick as pg_isready for Postgres).
+wait_for_redis_ready() {
+    local timeout="${1:-60}" waited=0 task
+    while [ "$waited" -lt "$timeout" ]; do
+        task="$(docker_cmd ps -q \
+            --filter 'label=com.docker.swarm.service.name=notploy-redis' 2>/dev/null \
+            | head -n 1)"
+        if [ -z "$task" ]; then
+            task="$(docker_cmd ps --format '{{.ID}}|{{.Names}}' 2>/dev/null \
+                | awk -F'|' '$2 ~ /^notploy-redis/ {print $1; exit}')"
+        fi
+        if [ -n "$task" ] && docker_cmd exec "$task" sh -c \
+            'redis-cli --no-auth-warning -a "$(cat /run/secrets/redis_password)" ping 2>/dev/null | grep -q PONG' \
+            >/dev/null 2>&1; then
+            echo "Redis is ready."
+            return 0
+        fi
+        sleep 2
+        waited=$((waited + 2))
+    done
+    echo "Error: Redis did not answer PING within ${timeout}s." >&2
+    docker_cmd service logs notploy-redis --tail 20 >&2 2>/dev/null || true
     return 1
 }
 
@@ -2004,6 +2063,30 @@ create_notploy_postgres_service() {
     echo "Created service 'notploy-postgres'."
 }
 
+# Cache/queue service from the canonical Compose topology. Internal only: no
+# published port; the API reaches it as `notploy-redis` on notploy-network.
+create_notploy_redis_service() {
+    local endpoint_mode="$1"
+    if service_exists notploy-redis; then
+        echo "Service 'notploy-redis' already exists; leaving it untouched."
+        return 0
+    fi
+    docker_cmd service create \
+        --name notploy-redis \
+        --constraint 'node.role==manager' \
+        --network notploy-network \
+        --secret source=notploy_redis_password,target=/run/secrets/redis_password \
+        --env REDIS_PASSWORD_FILE=/run/secrets/redis_password \
+        --mount type=volume,source=notploy-redis,target=/data \
+        $endpoint_mode \
+        redis:7-alpine \
+        sh -c 'exec redis-server --appendonly yes --appendfsync everysec --requirepass "$(cat /run/secrets/redis_password)"' >/dev/null || {
+        echo "Error: failed to create the 'notploy-redis' service." >&2
+        exit 1
+    }
+    echo "Created service 'notploy-redis'."
+}
+
 # Both roles run the SAME image: NOTPLOY_ROLE chooses the role at runtime, and
 # the edition (self | cloud) is passed as environment to both. One network,
 # two roles, one image — never a second image for cloud.
@@ -2031,7 +2114,9 @@ create_notploy_api_service() {
         --mount type=volume,source=notploy,target=/root/.docker \
         --secret source=notploy_postgres_password,target=/run/secrets/postgres_password \
         --secret source=notploy_auth_secret,target=/run/secrets/notploy_auth_secret \
+        --secret source=notploy_redis_password,target=/run/secrets/redis_password \
         --publish published=4000,target=4000,mode=host \
+        --publish published=53,target=53,protocol=udp,mode=host \
         --update-parallelism 1 \
         --update-order stop-first \
         --constraint 'node.role == manager' \
@@ -2043,6 +2128,7 @@ create_notploy_api_service() {
         -e NOTPLOY_TEMPLATES_DIR=/app/templates/blueprints \
         -e POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password \
         -e BETTER_AUTH_SECRET_FILE=/run/secrets/notploy_auth_secret \
+        -e "REDIS_URL=$REDIS_URL_VALUE" \
         "$image" >/dev/null || {
         echo "Error: failed to create the 'notploy-api' service." >&2
         exit 1
@@ -2063,6 +2149,7 @@ create_notploy_client_service() {
         --network notploy-network \
         --secret source=notploy_postgres_password,target=/run/secrets/postgres_password \
         --secret source=notploy_auth_secret,target=/run/secrets/notploy_auth_secret \
+        --secret source=notploy_redis_password,target=/run/secrets/redis_password \
         --publish published=3000,target=3000,mode=host \
         --update-parallelism 1 \
         --update-order stop-first \
@@ -2074,6 +2161,7 @@ create_notploy_client_service() {
         -e API_INTERNAL_URL=http://notploy-api:4000 \
         -e POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password \
         -e BETTER_AUTH_SECRET_FILE=/run/secrets/notploy_auth_secret \
+        -e "REDIS_URL=$REDIS_URL_VALUE" \
         "$image" >/dev/null || {
         echo "Error: failed to create the 'notploy' (client) service." >&2
         exit 1
@@ -2673,7 +2761,10 @@ EOF
     fi
 
     POSTGRES_PASSWORD="$(generate_random_password)"
+    REDIS_PASSWORD="$(generate_random_password)"
+    REDIS_URL_VALUE="redis://:${REDIS_PASSWORD}@notploy-redis:6379"
     ensure_secret notploy_postgres_password "$POSTGRES_PASSWORD"
+    ensure_secret notploy_redis_password "$REDIS_PASSWORD"
     if [ -n "$DOKPLOY_AUTH_SECRET" ]; then
         echo "Reusing the Dokploy auth secret so imported encrypted values stay readable."
         AUTH_SECRET="$DOKPLOY_AUTH_SECRET"
@@ -2681,9 +2772,10 @@ EOF
         AUTH_SECRET="$(openssl rand -hex 32)"
     fi
     ensure_secret notploy_auth_secret "$AUTH_SECRET"
-    echo "Secure database credentials and auth secret stored as Docker Secrets."
+    echo "Secure database credentials, Redis password and auth secret stored as Docker Secrets."
 
     create_notploy_postgres_service "$endpoint_mode"
+    create_notploy_redis_service "$endpoint_mode"
     echo "Waiting for the 'notploy-postgres' service to converge (up to 120s)..."
     if ! wait_for_service_convergence notploy-postgres 120; then
         echo "Error: the 'notploy-postgres' service did not converge." >&2
@@ -2691,6 +2783,7 @@ EOF
         exit 1
     fi
     wait_for_postgres_ready 90 || exit 1
+    wait_for_redis_ready 60 || exit 1
     # Engine rule: no direct internal database copy. Notploy starts on a fresh
     # database; user data moves afterwards via an explicit, validated
     # dump-and-restore as a SEPARATE data-transfer step (see migration-plan.json).
@@ -2987,16 +3080,21 @@ install_notploy() {
     fi
 
     POSTGRES_PASSWORD="$(generate_random_password)"
+    REDIS_PASSWORD="$(generate_random_password)"
+    REDIS_URL_VALUE="redis://:${REDIS_PASSWORD}@notploy-redis:6379"
     ensure_secret notploy_postgres_password "$POSTGRES_PASSWORD"
+    ensure_secret notploy_redis_password "$REDIS_PASSWORD"
     AUTH_SECRET="$(openssl rand -hex 32)"
     ensure_secret notploy_auth_secret "$AUTH_SECRET"
-    echo "Secure database credentials and auth secret stored as Docker Secrets."
+    echo "Secure database credentials, Redis password and auth secret stored as Docker Secrets."
 
     create_notploy_postgres_service "$endpoint_mode"
+    create_notploy_redis_service "$endpoint_mode"
 
     # Do not hand a half-initialized database to the API: wait for the real
     # pg_isready signal, then collect the background preparation jobs.
     wait_for_postgres_ready 90 || exit 1
+    wait_for_redis_ready 60 || exit 1
     if ! finish_bg "$BG_IDENTITY_PID" "$PREP_DIR/identity.log" "instance identity bootstrap" 1 600; then
         exit 1
     fi
@@ -3122,6 +3220,23 @@ update_notploy() {
         exit 1
     fi
 
+    # Bring older installations up to the canonical five-service topology.
+    # Redis is optional in the application, but the installer always provides
+    # it so cache/queue behaviour matches docker-compose.yml.
+    if ! docker_cmd secret inspect notploy_redis_password >/dev/null 2>&1; then
+        REDIS_PASSWORD="$(generate_random_password)"
+        ensure_secret notploy_redis_password "$REDIS_PASSWORD"
+        REDIS_URL_VALUE="redis://:${REDIS_PASSWORD}@notploy-redis:6379"
+    else
+        REDIS_URL_VALUE="$(docker_cmd service inspect notploy \
+            --format '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' 2>/dev/null \
+            | sed -n 's/^REDIS_URL=//p' | head -n 1)"
+    fi
+    if ! service_exists notploy-redis; then
+        echo "Creating the 'notploy-redis' service..."
+        create_notploy_redis_service ""
+    fi
+
     # Upgrades from the former single-service topology gain the API role
     # automatically; the existing `notploy` service becomes the client.
     if ! service_exists notploy-api; then
@@ -3136,9 +3251,12 @@ update_notploy() {
     for svc in notploy-api notploy; do
         # Keep the deployed channel in sync with the image: update detection and
         # the Cloud CLI both read RELEASE_TAG from the running service.
+        redis_env_arg=""
+        [ -n "$REDIS_URL_VALUE" ] && redis_env_arg="--env-add=REDIS_URL=$REDIS_URL_VALUE"
         if ! docker_cmd service update \
             --image "$DOCKER_IMAGE" \
             --env-add "RELEASE_TAG=$VERSION_TAG" \
+            $redis_env_arg \
             "$svc" >/dev/null 2>&1; then
             echo "Error: updating service '$svc' failed." >&2
             echo "Recover with: docker service rollback $svc" >&2
