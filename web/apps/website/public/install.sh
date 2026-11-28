@@ -64,6 +64,14 @@ MIGRATION_REQUESTED="${NOTPLOY_MIGRATION:-}"
 DRY_RUN="${NOTPLOY_DRY_RUN:-0}"
 ASSUME_YES="${NOTPLOY_ASSUME_YES:-0}"
 OUTPUT_JSON="${NOTPLOY_OUTPUT_JSON:-0}"
+# Complete clean reinstall: purge every Notploy resource left on the host
+# before installing. Explicit opt-in because the database volume is deleted.
+REINSTALL="${NOTPLOY_REINSTALL:-0}"
+case "$REINSTALL" in
+    1|true|yes|reinstall|clean|reset) REINSTALL=1 ;;
+    *) REINSTALL=0 ;;
+esac
+SWARM_OWNED_BY_NOTPLOY=0
 
 # Normalize the environment-provided migration choice before arguments override it.
 case "$MIGRATION_REQUESTED" in
@@ -84,6 +92,7 @@ if [ "${NOTPLOY_SOURCE_ONLY:-0}" != "1" ]; then
             --migrate|--migration) MIGRATION_REQUESTED="1" ;;
             --fresh|--no-migration) MIGRATION_REQUESTED="-1" ;;
             --dry-run) DRY_RUN=1 ;;
+            --reinstall|--clean|--reset) REINSTALL=1 ;;
             -y|--yes) ASSUME_YES=1 ;;
             --json) OUTPUT_JSON=1 ;;
             update) ACTION="update" ;;
@@ -94,6 +103,10 @@ Usage: install.sh [--self|--cloud] [--force-identity] [options] [update]
 Installation options:
   --self|--cloud             Select the Notploy edition (same image).
   --force-identity           Regenerate the local instance identity and PKI.
+  --reinstall                Purge a previous Notploy installation/config, then
+                             install from scratch (aliases: --clean, --reset).
+                             Interactive runs ask for confirmation; -y assumes yes.
+                             WARNING: this deletes the Notploy database volume.
 
 Platforms:
   This script is the Linux installer (native Linux or WSL).
@@ -120,6 +133,7 @@ Environment:
   NOTPLOY_CLI_VERSION        CLI version or dist-tag (default latest).
   NOTPLOY_CLI_BIN            CLI launcher path (default /usr/local/bin/notploy).
   NOTPLOY_CLI_NODE_VERSION   Node.js version for a managed runtime (default 24.4.0).
+  NOTPLOY_REINSTALL          Same as --reinstall (1/true/yes).
   NOTPLOY_IMAGE              Single Notploy image (default ghcr.io/skygenesisenterprise/notploy).
   NOTPLOY_REGISTRY           Registry prefix when NOTPLOY_IMAGE is unset.
 
@@ -1286,6 +1300,160 @@ detect_notploy_installation() {
     return 0
 }
 
+# Read-only inventory of the Docker resources this installer may have left
+# behind. A failed install can leave only part of that list, which is why
+# detection must not rely on services alone.
+notploy_docker_leftovers() {
+    local name containers
+    command -v docker >/dev/null 2>&1 || return 0
+    for name in notploy notploy-api notploy-postgres; do
+        $SUDO_CMD docker service inspect "$name" >/dev/null 2>&1 \
+            && echo "Swarm service '$name'"
+    done
+    containers="$($SUDO_CMD docker ps -a --format '{{.Names}}' 2>/dev/null \
+        | grep -E '^notploy([.-]|$)' || true)"
+    [ -n "$containers" ] && printf '%s\n' "$containers" | while IFS= read -r name; do
+        echo "Container '$name'"
+    done
+    for name in notploy_postgres_password notploy_auth_secret; do
+        $SUDO_CMD docker secret inspect "$name" >/dev/null 2>&1 \
+            && echo "Docker secret '$name'"
+    done
+    for name in notploy notploy-postgres; do
+        $SUDO_CMD docker volume inspect "$name" >/dev/null 2>&1 \
+            && echo "Docker volume '$name'"
+    done
+    $SUDO_CMD docker network inspect notploy-network >/dev/null 2>&1 \
+        && echo "Overlay network 'notploy-network'"
+    return 0
+}
+
+# Full read-only inventory: Docker resources + host-side config and launcher.
+notploy_leftovers() {
+    notploy_docker_leftovers
+    [ -e "$NOTPLOY_CONFIG_DIR" ] && echo "Config directory '$NOTPLOY_CONFIG_DIR'"
+    [ -e "$NOTPLOY_CLI_BIN" ] && echo "CLI launcher '$NOTPLOY_CLI_BIN'"
+    return 0
+}
+
+# Destructive. Removes every Notploy resource owned by this installer so the
+# next step can install from scratch. It never touches other Swarm services,
+# other containers or the Swarm cluster itself. Explicit opt-in only: the
+# database volume and the local instance identity are permanently deleted.
+purge_notploy() {
+    require_elevation
+
+    local leftovers answer name containers waited=0 busy
+    leftovers="$(notploy_leftovers)"
+    if [ -z "$leftovers" ]; then
+        return 0
+    fi
+
+    echo "Previous Notploy installation/config detected:"
+    printf '%s\n' "$leftovers" | sed 's/^/  - /'
+    echo ""
+    echo "This PERMANENTLY deletes the Notploy database volume, secrets, instance"
+    echo "identity, Traefik config and generated CLI launcher. Other Swarm services"
+    echo "and the Swarm cluster itself are left untouched."
+    echo ""
+
+    if [ "$REINSTALL" = "1" ]; then
+        echo "Purging previous Notploy state (--reinstall)..."
+    elif [ "$ASSUME_YES" = "1" ]; then
+        echo "Purging previous Notploy state (-y/--yes was provided)..."
+    elif [ ! -t 0 ]; then
+        cat >&2 <<'EOF'
+Error: a previous Notploy installation was detected in a non-interactive run.
+Re-run with --reinstall (or -y/--yes) to purge it and install from scratch,
+or with 'update' to keep the existing installation.
+No change was made to this host.
+EOF
+        exit 1
+    else
+        printf 'Type YES to delete the resources above and reinstall from scratch: '
+        read -r answer
+        if [ "$answer" != "YES" ]; then
+            echo "Reinstall aborted: nothing was removed." >&2
+            exit 1
+        fi
+    fi
+
+    echo "Removing Notploy Swarm services..."
+    for name in notploy notploy-api notploy-postgres; do
+        if $SUDO_CMD docker service inspect "$name" >/dev/null 2>&1; then
+            $SUDO_CMD docker service rm "$name" >/dev/null 2>&1 \
+                || echo "Warning: could not remove service '$name'." >&2
+        fi
+    done
+
+    echo "Removing Notploy containers..."
+    containers="$($SUDO_CMD docker ps -a --format '{{.Names}}' 2>/dev/null \
+        | grep -E '^notploy([.-]|$)' || true)"
+    if [ -n "$containers" ]; then
+        printf '%s\n' "$containers" | while IFS= read -r name; do
+            [ -n "$name" ] || continue
+            $SUDO_CMD docker rm -f "$name" >/dev/null 2>&1 \
+                || echo "Warning: could not remove container '$name'." >&2
+        done
+    fi
+
+    echo "Removing Notploy secrets and volumes..."
+    for name in notploy_postgres_password notploy_auth_secret; do
+        if $SUDO_CMD docker secret inspect "$name" >/dev/null 2>&1; then
+            $SUDO_CMD docker secret rm "$name" >/dev/null 2>&1 \
+                || echo "Warning: could not remove secret '$name'." >&2
+        fi
+    done
+    for name in notploy notploy-postgres; do
+        if $SUDO_CMD docker volume inspect "$name" >/dev/null 2>&1; then
+            $SUDO_CMD docker volume rm "$name" >/dev/null 2>&1 \
+                || echo "Warning: could not remove volume '$name'." >&2
+        fi
+    done
+
+    if $SUDO_CMD docker network inspect notploy-network >/dev/null 2>&1; then
+        if $SUDO_CMD docker network rm notploy-network >/dev/null 2>&1; then
+            echo "Removed network 'notploy-network'."
+        else
+            echo "Warning: could not remove 'notploy-network' (still in use by another service); reusing it." >&2
+        fi
+    fi
+
+    if [ -e "$NOTPLOY_CONFIG_DIR" ]; then
+        $SUDO_CMD rm -rf -- "$NOTPLOY_CONFIG_DIR" || {
+            echo "Error: could not remove $NOTPLOY_CONFIG_DIR." >&2
+            exit 1
+        }
+        echo "Removed config directory $NOTPLOY_CONFIG_DIR"
+    fi
+    if [ -e "$NOTPLOY_CLI_BIN" ]; then
+        $SUDO_CMD rm -f -- "$NOTPLOY_CLI_BIN" || true
+        echo "Removed CLI launcher $NOTPLOY_CLI_BIN"
+    fi
+
+    # Swarm task removal is asynchronous: wait until no Notploy task remains,
+    # otherwise service_create would silently reuse a dying service.
+    waited=0
+    while [ "$waited" -lt 30 ]; do
+        busy=0
+        for name in notploy notploy-api notploy-postgres; do
+            $SUDO_CMD docker service inspect "$name" >/dev/null 2>&1 && busy=1
+        done
+        containers="$($SUDO_CMD docker ps -a --format '{{.Names}}' 2>/dev/null \
+            | grep -E '^notploy([.-]|$)' || true)"
+        [ -n "$containers" ] && busy=1
+        [ "$busy" = "0" ] && break
+        sleep 2
+        waited=$((waited + 2))
+    done
+    if [ "$busy" = "1" ]; then
+        echo "Error: Notploy services/containers are still present after the purge." >&2
+        exit 1
+    fi
+
+    echo "Purge complete. Installing from scratch."
+}
+
 # True when `ss` is unavailable: the port check is then inconclusive. We warn
 # instead of pretending the ports are free.
 port_check_available() {
@@ -1440,7 +1608,9 @@ assert_swarm_safe_to_install() {
     SWARM_STATE="$(detect_swarm_state)"
     case "$SWARM_STATE" in
         active-manager|active-worker|active-unknown)
-            if [ "$NOTPLOY_INSTALLED" = "1" ]; then
+            # A Swarm that hosted a Notploy install stays ours even after the
+            # purge removed every Notploy service from it.
+            if [ "$NOTPLOY_INSTALLED" = "1" ] || [ "$SWARM_OWNED_BY_NOTPLOY" = "1" ]; then
                 return 0
             fi
             echo "Error: an active Docker Swarm was detected on this host, and it was" >&2
@@ -1590,30 +1760,93 @@ service_exists() {
 # Polls a service until it converges (all replicas running, no update in
 # progress / no rollback) or the bounded timeout expires. Returns non-zero on
 # timeout or rollback so callers never report success prematurely.
-wait_for_service_convergence() {
-    local service="$1" timeout="${2:-180}" waited=0 replicas update_state running desired
+# Waits for several services with ONE shared deadline. Service names are
+# whitespace-separated. A service is ready when all desired replicas are
+# Running and no update/rollback is in progress. Progress is printed every
+# 15s so a slow pull on a small host does not look like a hang.
+wait_for_services_convergence() {
+    local timeout="${1:-180}" services="${2:-}" waited=0 svc update_state running desired ready
+    [ -n "$services" ] || return 0
     while [ "$waited" -lt "$timeout" ]; do
-        if service_exists "$service"; then
-            update_state="$($SUDO_CMD docker service inspect "$service" \
+        ready=1
+        for svc in $services; do
+            if ! service_exists "$svc"; then
+                ready=0
+                continue
+            fi
+            update_state="$($SUDO_CMD docker service inspect "$svc" \
                 --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' 2>/dev/null)"
             case "$update_state" in
                 rollback_started|rollback_paused|rollback_completed) return 1 ;;
             esac
-            desired="$($SUDO_CMD docker service inspect "$service" \
+            desired="$($SUDO_CMD docker service inspect "$svc" \
                 --format '{{.Spec.Mode.Replicated.Replicas}}' 2>/dev/null)"
             [ -n "$desired" ] || desired=1
-            running="$($SUDO_CMD docker service ps "$service" \
+            running="$($SUDO_CMD docker service ps "$svc" \
                 --filter desired-state=running \
                 --format '{{.CurrentState}}' 2>/dev/null | grep -c '^Running')"
-            if [ "$desired" != "0" ] && [ "$running" = "$desired" ] \
-                && [ "$update_state" != "updating" ] && [ "$update_state" != "paused" ]; then
-                return 0
+            if [ "$desired" = "0" ] || [ "$running" != "$desired" ] \
+                || [ "$update_state" = "updating" ] || [ "$update_state" = "paused" ]; then
+                ready=0
             fi
+        done
+        [ "$ready" = "1" ] && return 0
+        if [ "$waited" -gt 0 ] && [ $((waited % 15)) -eq 0 ]; then
+            echo "  still converging after ${waited}s..."
         fi
         sleep 3
         waited=$((waited + 3))
     done
     return 1
+}
+
+# Backwards-compatible single-service wrapper (same argument order as before).
+wait_for_service_convergence() {
+    wait_for_services_convergence "${2:-180}" "${1:-}"
+}
+
+# Waits until the Postgres task actually accepts connections. The installer
+# used to start the API right after the postgres task became "Running", i.e.
+# while initdb was still in progress; the API then crashed/restarted a few
+# times and ate most of its 180s convergence window. pg_isready runs *inside*
+# the existing postgres container, so no extra image is pulled.
+wait_for_postgres_ready() {
+    local timeout="${1:-90}" waited=0 cid
+    while [ "$waited" -lt "$timeout" ]; do
+        cid="$(sudo_run docker ps -q \
+            --filter 'label=com.docker.swarm.service.name=notploy-postgres' 2>/dev/null | head -n1)"
+        if [ -z "$cid" ]; then
+            cid="$(sudo_run docker ps --format '{{.ID}}|{{.Names}}' 2>/dev/null \
+                | awk -F'|' '$2 ~ /^notploy-postgres/ {print $1; exit}')"
+        fi
+        if [ -n "$cid" ] && sudo_run docker exec "$cid" pg_isready -U notploy -d notploy >/dev/null 2>&1; then
+            echo "Postgres is ready."
+            return 0
+        fi
+        sleep 2
+        waited=$((waited + 2))
+    done
+    echo "Error: Postgres did not accept connections within ${timeout}s." >&2
+    sudo_run docker service logs notploy-postgres --tail 20 >&2 2>/dev/null || true
+    return 1
+}
+
+# Waits for a background preparation job and reports its failure once.
+# finish_bg <pid> <log> <label> [required=1]
+finish_bg() {
+    local pid="$1" log="${2:-}" label="${3:-background job}" required="${4:-1}" rc=0
+    [ -n "$pid" ] || return 0
+    wait "$pid" || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        if [ "$required" = "1" ]; then
+            echo "Error: $label failed (exit $rc)." >&2
+            [ -s "$log" ] && tail -n 20 "$log" >&2
+            return 1
+        fi
+        echo "Warning: $label failed (exit $rc); continuing." >&2
+        [ -s "$log" ] && tail -n 5 "$log" >&2
+    fi
+    return 0
 }
 
 assert_docker_ready() {
@@ -1890,6 +2123,22 @@ format_ip_for_url() {
 # install path and the migration path: a host running the Compose-based Dokploy
 # has no Swarm yet, and Notploy cannot schedule its services without one.
 initialize_swarm() {
+    # A reinstall keeps the Swarm cluster itself (leaving a Swarm is a manual
+    # decision), so make this idempotent instead of trying to init twice.
+    local state
+    state="$(detect_swarm_state)"
+    case "$state" in
+        active-manager|active-unknown)
+            echo "Reusing the existing Docker Swarm (this host is already a manager)."
+            return 0
+            ;;
+        active-worker)
+            echo "Error: this host is a Docker Swarm worker node." >&2
+            echo "Notploy must be installed on a manager node." >&2
+            exit 1
+            ;;
+    esac
+
     local advertise_addr="${ADVERTISE_ADDR:-$(get_private_ip)}"
     if [ -z "$advertise_addr" ]; then
         advertise_addr="$(get_ip)"
@@ -2362,6 +2611,7 @@ EOF
         $SUDO_CMD docker service ps notploy-postgres --no-trunc >&2 2>/dev/null || true
         exit 1
     fi
+    wait_for_postgres_ready 90 || exit 1
     # Engine rule: no direct internal database copy. Notploy starts on a fresh
     # database; user data moves afterwards via an explicit, validated
     # dump-and-restore as a SEPARATE data-transfer step (see migration-plan.json).
@@ -2378,28 +2628,20 @@ EOF
     product_env="$(notploy_product_env)"
     release_tag_env="-e RELEASE_TAG=$VERSION_TAG"
 
-    # One image, two roles. Start the API first so /api/* is proxied to a
-    # healthy backend, then the client on port 3000.
+    # One image, two roles. Create both tasks and wait once, with a shared
+    # deadline, instead of burning two sequential 180s windows.
     create_notploy_api_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
-    echo "Waiting for the 'notploy-api' service to converge (up to 180s)..."
-    if ! wait_for_service_convergence notploy-api 180; then
-        echo "Error: the 'notploy-api' service did not converge within the timeout." >&2
-        $SUDO_CMD docker service ps notploy-api --no-trunc >&2 2>/dev/null || true
-        echo "Diagnose with: docker service ps notploy-api" >&2
-        exit 1
-    fi
-    echo "Service 'notploy-api' converged."
-
     create_notploy_client_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
-    echo "Waiting for the 'notploy' (client) service to converge (up to 180s)..."
-    if wait_for_service_convergence notploy 180; then
-        echo "Service 'notploy' (client) converged."
-    else
-        echo "Error: the 'notploy' (client) service did not converge within the timeout." >&2
+
+    echo "Waiting for the 'notploy-api' and 'notploy' services to converge (up to 180s)..."
+    if ! wait_for_services_convergence 180 "notploy-api notploy"; then
+        echo "Error: the API and/or client service did not converge within 180s." >&2
+        $SUDO_CMD docker service ps notploy-api --no-trunc >&2 2>/dev/null || true
         $SUDO_CMD docker service ps notploy --no-trunc >&2 2>/dev/null || true
-        echo "Diagnose with: docker service ps notploy" >&2
+        echo "Diagnose with: docker service ps notploy-api / docker service ps notploy" >&2
         exit 1
     fi
+    echo "Services 'notploy-api' and 'notploy' converged."
 
     ensure_traefik_container
     connect_dokploy_network
@@ -2510,6 +2752,11 @@ install_notploy() {
 
     if [ "$DRY_RUN" = "1" ]; then
         echo "Dry-run: preflight complete, no changes were made."
+        leftovers="$(notploy_leftovers)"
+        if [ -n "$leftovers" ]; then
+            echo "Previous Notploy state that would be purged before reinstalling:"
+            printf '%s\n' "$leftovers" | sed 's/^/  - /'
+        fi
         exit 0
     fi
 
@@ -2545,11 +2792,26 @@ install_notploy() {
     }
 
     detect_notploy_installation
-    if [ "$NOTPLOY_INSTALLED" = "1" ]; then
-        echo "Error: an existing Notploy installation was detected on this host." >&2
-        echo "A fresh install would disrupt it. To update it instead, run:" >&2
-        echo "  curl -fsSL https://notploy.com/install.sh | sh -s -- update" >&2
-        exit 1
+    local leftovers
+    leftovers="$(notploy_leftovers)"
+    if [ "$NOTPLOY_INSTALLED" = "1" ] || [ -n "$leftovers" ]; then
+        # A Swarm hosting our own resources stays ours after the purge. Remember
+        # it before they disappear so the safety check below still passes.
+        if [ -n "$(notploy_docker_leftovers)" ]; then
+            case "$(detect_swarm_state)" in
+                active-manager|active-worker|active-unknown) SWARM_OWNED_BY_NOTPLOY=1 ;;
+            esac
+        fi
+        # Without an explicit opt-in, offer the clean reinstall instead of the
+        # old hard failure (interactive prompt, or -y/--reinstall for scripts).
+        purge_notploy
+        detect_notploy_installation
+        if [ "$NOTPLOY_INSTALLED" = "1" ]; then
+            echo "Error: the previous Notploy installation could not be fully removed." >&2
+            exit 1
+        fi
+        # Docker can keep a published port bound briefly after a task is gone.
+        wait_for_required_ports_free 30 || true
     fi
 
     # Refuse before touching the host if a Swarm this installer does not own is
@@ -2564,6 +2826,48 @@ install_notploy() {
     DOCKER_IMAGE="$(resolve_docker_image "$VERSION_TAG")"
 
     echo "Installing Notploy version: ${VERSION_TAG} (image: ${DOCKER_IMAGE})"
+
+    # --- Parallel preparation ------------------------------------------------
+    # The three slowest operations do not depend on each other: downloading the
+    # single (fat) platform image, generating the instance keys and installing
+    # the npm CLI. Start them now and collect the results later so they overlap
+    # with Swarm init, config dir setup and Postgres initialization.
+    PREP_DIR=""
+    if command -v mktemp >/dev/null 2>&1; then
+        PREP_DIR="$(mktemp -d 2>/dev/null)" || PREP_DIR=""
+    fi
+    [ -n "$PREP_DIR" ] && trap 'rm -rf "$PREP_DIR"' EXIT
+
+    BG_PULL_PID=""
+    BG_CLI_PID=""
+    BG_IP_PID=""
+    BG_IDENTITY_PID=""
+    if [ -n "$PREP_DIR" ]; then
+        echo "Preparing in parallel: image pull, CLI install, public address lookup..."
+        (
+            sudo_run docker pull "$DOCKER_IMAGE" > "$PREP_DIR/pull.log" 2>&1
+            printf '%s\n' "$?" > "$PREP_DIR/pull.status"
+        ) &
+        BG_PULL_PID=$!
+        (
+            install_notploy_cli > "$PREP_DIR/cli.log" 2>&1
+            printf '%s\n' "$?" > "$PREP_DIR/cli.status"
+        ) &
+        BG_CLI_PID=$!
+        if [ -z "${ADVERTISE_ADDR:-}" ]; then
+            (
+                get_ip > "$PREP_DIR/ip.txt" 2>/dev/null
+                printf '%s\n' "$?" > "$PREP_DIR/ip.status"
+            ) &
+            BG_IP_PID=$!
+        fi
+    else
+        echo "Pulling $DOCKER_IMAGE..."
+        sudo_run docker pull "$DOCKER_IMAGE" >/dev/null 2>&1 || {
+            echo "Error: could not pull $DOCKER_IMAGE." >&2
+            exit 1
+        }
+    fi
 
     endpoint_mode=""
     if [ "$ENDPOINT_MODE" = "dnsrr" ]; then
@@ -2582,8 +2886,17 @@ install_notploy() {
     ensure_config_dir
 
     # Generate (self) or verify (cloud) the instance identity before the
-    # application starts, so it never boots without a trust anchor.
-    bootstrap_identity
+    # application starts, so it never boots without a trust anchor. Key
+    # generation runs in the background and overlaps the pull/DB init.
+    if [ -n "$PREP_DIR" ]; then
+        (
+            bootstrap_identity > "$PREP_DIR/identity.log" 2>&1
+            printf '%s\n' "$?" > "$PREP_DIR/identity.status"
+        ) &
+        BG_IDENTITY_PID=$!
+    else
+        bootstrap_identity
+    fi
 
     POSTGRES_PASSWORD="$(generate_random_password)"
     ensure_secret notploy_postgres_password "$POSTGRES_PASSWORD"
@@ -2592,6 +2905,19 @@ install_notploy() {
     echo "Secure database credentials and auth secret stored as Docker Secrets."
 
     create_notploy_postgres_service "$endpoint_mode"
+
+    # Do not hand a half-initialized database to the API: wait for the real
+    # pg_isready signal, then collect the background preparation jobs.
+    wait_for_postgres_ready 90 || exit 1
+    if ! finish_bg "$BG_IDENTITY_PID" "$PREP_DIR/identity.log" "instance identity bootstrap" 1; then
+        exit 1
+    fi
+    if [ -n "$BG_PULL_PID" ]; then
+        if ! finish_bg "$BG_PULL_PID" "$PREP_DIR/pull.log" "image pull" 1; then
+            exit 1
+        fi
+        echo "Image ready: $DOCKER_IMAGE"
+    fi
 
     # Same image, two roles; the edition is runtime configuration only.
     product_env="$(notploy_product_env)"
@@ -2612,39 +2938,46 @@ install_notploy() {
             ;;
     esac
 
-    # One image, two roles. Start the API first so /api/* is proxied to a
-    # healthy backend, then the client on port 3000.
+    # One image, two roles. Create both tasks now (the image is already local,
+    # so the client starts while we wait for the API) and wait with a single
+    # shared deadline instead of two sequential 180s windows.
     create_notploy_api_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
-    echo "Waiting for the 'notploy-api' service to converge (up to 180s)..."
-    if ! wait_for_service_convergence notploy-api 180; then
-        echo "Error: the 'notploy-api' service did not converge within the timeout." >&2
-        $SUDO_CMD docker service ps notploy-api --no-trunc >&2 2>/dev/null || true
-        echo "Diagnose with: docker service ps notploy-api" >&2
-        exit 1
-    fi
-    echo "Service 'notploy-api' converged."
-
     create_notploy_client_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
-    echo "Waiting for the 'notploy' (client) service to converge (up to 180s)..."
-    if wait_for_service_convergence notploy 180; then
-        echo "Service 'notploy' (client) converged."
-    else
-        echo "Error: the 'notploy' (client) service did not converge within the timeout." >&2
+
+    echo "Waiting for the 'notploy-api' and 'notploy' services to converge (up to 180s)..."
+    if ! wait_for_services_convergence 180 "notploy-api notploy"; then
+        echo "Error: the API and/or client service did not converge within 180s." >&2
+        $SUDO_CMD docker service ps notploy-api --no-trunc >&2 2>/dev/null || true
         $SUDO_CMD docker service ps notploy --no-trunc >&2 2>/dev/null || true
-        echo "Diagnose with: docker service ps notploy" >&2
+        echo "Diagnose with: docker service ps notploy-api / docker service ps notploy" >&2
         exit 1
     fi
+    echo "Services 'notploy-api' and 'notploy' converged."
 
     ensure_traefik_container
-    install_notploy_cli || true
+    if [ -n "$BG_CLI_PID" ]; then
+        finish_bg "$BG_CLI_PID" "$PREP_DIR/cli.log" "Notploy CLI install" 0 || true
+    else
+        install_notploy_cli || true
+    fi
 
     GREEN="\033[0;32m"
     YELLOW="\033[1;33m"
     BLUE="\033[0;34m"
     NC="\033[0m"
 
-    public_ip="${ADVERTISE_ADDR:-$(get_ip)}"
     private_ip=$(get_private_ip)
+    if [ -n "${ADVERTISE_ADDR:-}" ]; then
+        public_ip="$ADVERTISE_ADDR"
+    elif [ -n "$BG_IP_PID" ]; then
+        # The public lookup was started in parallel at the beginning; reading
+        # it here avoids up to 30s of sequential curl timeouts at the end.
+        wait "$BG_IP_PID" 2>/dev/null || true
+        public_ip="$(tr -d '\n\r' < "$PREP_DIR/ip.txt" 2>/dev/null)"
+    else
+        public_ip="$(get_ip)"
+    fi
+    [ -n "$public_ip" ] || public_ip="$private_ip"
     formatted_addr=$(format_ip_for_url "$public_ip")
     echo ""
     printf "${GREEN}Congratulations, Notploy is installed and the service is running!${NC}\n"
@@ -2718,7 +3051,7 @@ update_notploy() {
     done
 
     echo "Waiting for the 'notploy-api' and 'notploy' services to converge (up to 180s)..."
-    if wait_for_service_convergence notploy-api 180 && wait_for_service_convergence notploy 180; then
+    if wait_for_services_convergence 180 "notploy-api notploy"; then
         echo "Notploy has been updated to version: ${VERSION_TAG}."
         install_notploy_cli || true
     else
