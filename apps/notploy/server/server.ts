@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import {
 	createDefaultMiddlewares,
@@ -93,6 +94,35 @@ if (!installation.healthy) {
 if (dev && process.env.TURBOPACK !== "1") {
 	process.env.TURBOPACK = "";
 }
+
+/**
+ * One image is built for both roles, so `next build` bakes the client `/api/*`
+ * rewrite into .next/routes-manifest.json. The api role serves that same
+ * manifest and would otherwise proxy every API request back to itself (which
+ * surfaces as a socket hang up and a 500 from /api/health). Remove the rewrite
+ * before Next reads the manifest. `next dev` reads next.config.mjs at runtime,
+ * so it never needs this.
+ */
+const stripClientApiRewrite = () => {
+	if (process.env.NOTPLOY_ROLE !== "api" || dev) return;
+	const manifestPath = `${process.cwd()}/.next/routes-manifest.json`;
+	try {
+		const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+		const beforeFiles = manifest.rewrites?.beforeFiles;
+		if (!Array.isArray(beforeFiles)) return;
+		const kept = beforeFiles.filter(
+			(rewrite: { source?: string }) =>
+				!rewrite.source?.includes("/api/:path*"),
+		);
+		if (kept.length === beforeFiles.length) return;
+		manifest.rewrites.beforeFiles = kept;
+		writeFileSync(manifestPath, JSON.stringify(manifest));
+	} catch (error) {
+		console.warn("[next] could not strip the client API rewrite", error);
+	}
+};
+stripClientApiRewrite();
+
 const app = next({ dev, turbopack: process.env.TURBOPACK === "1" });
 const handle = app.getRequestHandler();
 void app.prepare().then(async () => {

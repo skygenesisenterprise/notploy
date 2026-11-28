@@ -130,13 +130,28 @@ COMPOSE_ENV = NOTPLOY_FLAVOR=$(NOTPLOY_FLAVOR) NOTPLOY_BUILD_TARGET=platform NOT
 	NOTPLOY_PRODUCT=$(NOTPLOY_PRODUCT) NOTPLOY_ENTITLEMENT=$(NOTPLOY_ENTITLEMENT) \
 	NOTPLOY_ENTITLEMENT_FILE=$(NOTPLOY_ENTITLEMENT_FILE) NOTPLOY_ENTITLEMENT_PUBLIC_KEY_FILE=$(NOTPLOY_ENTITLEMENT_PUBLIC_KEY_FILE)
 
-# A legacy `notploy-traefik` created outside Compose (install.sh, or the app's
-# own traefik-setup) carries no `com.docker.compose.project` label, yet it
-# occupies the fixed `container_name: notploy-traefik` the Compose `traefik`
-# service needs — so `docker compose up` aborts with "Conflict. The container
-# name ... is already in use". Remove it, but only when no Compose label is
-# present, so a Compose-managed traefik is left untouched.
-CLEAN_EXTERNAL_TRAEFIK = [ -z "$$(docker ps -aq -f 'name=^notploy-traefik$$')" ] || docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' notploy-traefik 2>/dev/null | grep -q . || { echo "==> removing non-Compose notploy-traefik container"; docker rm -f notploy-traefik >/dev/null; }
+# Every service declares a fixed `container_name`, so any leftover container
+# holding one of those names (install.sh, an older checkout, a different Compose
+# project) makes `docker compose up` abort with "Conflict. The container name
+# ... is already in use". Compose recognises its own containers by label and
+# recreates them itself, so only holders that Compose does NOT list need to be
+# removed. Asking Compose instead of comparing labels by hand also covers
+# unlabeled containers and containers from foreign projects.
+FIXED_CONTAINER_NAMES := notploy-postgres notploy-redis notploy-traefik notploy-client notploy-api
+
+CLEAN_CONFLICTING_CONTAINERS = \
+	if managed=$$(docker compose --profile prod --profile dev ps -aq 2>/dev/null); then \
+		for name in $(FIXED_CONTAINER_NAMES); do \
+			id=$$(docker ps -aq -f "name=^$$name$$" 2>/dev/null | head -n 1); \
+			[ -n "$$id" ] || continue; \
+			case "$$managed" in *"$$id"*) continue ;; esac; \
+			project=$$(docker inspect -f '{{ or (index .Config.Labels "com.docker.compose.project") "" }}' "$$id" 2>/dev/null); \
+			echo "==> removing container $$name ($${id:0:12}) left by $${project:-an external process}"; \
+			docker rm -f "$$id" >/dev/null; \
+		done; \
+	else \
+		echo "==> warning: cannot list Compose containers; skipping stale-name cleanup" >&2; \
+	fi
 
 # `notploy-network` is `external` in docker-compose.yml (it must not be deleted
 # by `docker compose down` while deployed apps are attached to it), so Compose no
@@ -163,7 +178,7 @@ COMPOSE_DEV_SERVICE := api client
 # variable reference (with an undefined name) and would pass an empty value,
 # making Compose fall back to port 53. env-file-default also honours .env.
 COMPOSE_DEV_ENV := NOTPLOY_VERSION=dev NOTPLOY_BUILD_TARGET=dev NOTPLOY_MODE=development NODE_ENV=development NOTPLOY_DNS_HOST_PORT=$(call env-file-default,NOTPLOY_DNS_DEV_HOST_PORT,5300) NOTPLOY_DEV_APP_HOST=app.notploy.localhost NOTPLOY_DEV_API_HOST=api.notploy.localhost NEXT_PUBLIC_API_URL=http://api.notploy.localhost NOTPLOY_TEMPLATES_DIR=/usr/src/app/templates/blueprints NOTPLOY_GATEWAY_ERRORS_IMAGE=$(NOTPLOY_IMAGE):dev NOTPLOY_GATEWAY_ERRORS_COMMAND='pnpm exec tsx /usr/src/app/packages/server/src/gateway-errors/entry.ts' NOTPLOY_GATEWAY_ERRORS_WORKDIR=/usr/src/app NOTPLOY_ALLOW_UNLICENSED_DEV=$(call env-file-default,NOTPLOY_ALLOW_UNLICENSED_DEV,1) NOTPLOY_RESTART_POLICY=no
-STACK_PREPARE = $(CLEAN_EXTERNAL_TRAEFIK) ; $(ENSURE_NETWORK)
+STACK_PREPARE = $(CLEAN_CONFLICTING_CONTAINERS) ; $(ENSURE_NETWORK)
 
 .PHONY: help install dev build test typecheck lint \
         docker-build docker-up docker-down docker-restart docker-logs docker-ps docker-config docker-dev \

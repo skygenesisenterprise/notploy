@@ -36,7 +36,9 @@
 # ---------------------------------------------------------------------------
 FROM node:24.4.0-slim AS base
 ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
+# pnpm 12 puts globally installed binaries in $PNPM_HOME/bin (not $PNPM_HOME),
+# and refuses `pnpm install -g` if that directory is missing from PATH.
+ENV PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH"
 # Compile native addons (node-pty, bcrypt, ssh2, cpu-features) against the
 # headers already shipped in the Node image. Without this node-gyp downloads
 # node-v24.4.0-headers.tar.gz from nodejs.org during pnpm install, which fails

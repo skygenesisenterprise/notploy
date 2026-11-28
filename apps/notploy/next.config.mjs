@@ -65,9 +65,9 @@ const nextConfig = {
 	 */
 	async rewrites() {
 		// The API service uses this same Next config for its own route handlers.
-		// Applying the client proxy there rewrites `/api/*` to `http://api:4000`
-		// again, so every request loops back into the same server until the socket
-		// is reset (and `/api/health` never answers).
+		// In production the rewrite below is baked into .next/routes-manifest.json
+		// at build time, so the api role strips it before Next starts (server.ts).
+		// This runtime check covers `next dev`, which reads this file on boot.
 		if (process.env.NOTPLOY_ROLE === "api") return [];
 
 		const apiInternalUrl = process.env.API_INTERNAL_URL ?? "http://api:4000";
