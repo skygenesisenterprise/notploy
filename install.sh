@@ -242,6 +242,39 @@ sudo_run() {
     $SUDO_CMD "$@"
 }
 
+# Every Docker call in the installer goes through this wrapper. A stalled
+# daemon (slow disk, serialized Swarm operation, image pull on a tiny host)
+# used to block the script for tens of minutes with no output. Calls are now
+# bounded and the slow ones are reported, so an install either progresses or
+# fails with an actionable message.
+DOCKER_CALL_TIMEOUT="${NOTPLOY_DOCKER_TIMEOUT:-300}"
+docker_cmd() {
+    local rc=0 start elapsed call_timeout="$DOCKER_CALL_TIMEOUT"
+    # A large image can legitimately take longer than the normal call budget on
+    # a small machine; give pulls a dedicated, larger default.
+    [ "$1" = "pull" ] && call_timeout="${NOTPLOY_PULL_TIMEOUT:-900}"
+    start="$(date +%s 2>/dev/null || echo 0)"
+    if [ -n "$SUDO_CMD" ]; then
+        if command -v timeout >/dev/null 2>&1; then
+            timeout "$call_timeout" sudo docker "$@"
+        else
+            sudo docker "$@"
+        fi
+    else
+        if command -v timeout >/dev/null 2>&1; then
+            timeout "$call_timeout" docker "$@"
+        else
+            docker "$@"
+        fi
+    fi
+    rc=$?
+    elapsed=$(( $(date +%s 2>/dev/null || echo 0) - start ))
+    if [ "$elapsed" -ge 30 ]; then
+        echo "  (docker $1 took ${elapsed}s)" >&2
+    fi
+    return "$rc"
+}
+
 # True when the `node` already on PATH can run the Notploy CLI (>= 20.19).
 node_supports_notploy_cli() {
     command -v node >/dev/null 2>&1 || return 1
@@ -640,14 +673,14 @@ json_escape() {
 # Notploy's own containers are explicitly excluded to avoid self-detection.
 dokploy_containers() {
     command -v docker >/dev/null 2>&1 || return 0
-    $SUDO_CMD docker ps -a --format '{{.ID}}|{{.Names}}|{{.Image}}|{{.Labels}}' 2>/dev/null \
+    docker_cmd ps -a --format '{{.ID}}|{{.Names}}|{{.Image}}|{{.Labels}}' 2>/dev/null \
         | grep -i 'dokploy' | grep -vi 'notploy'
 }
 
 # `name|image` for Dokploy Swarm services, if a Swarm is active.
 dokploy_services() {
     command -v docker >/dev/null 2>&1 || return 0
-    $SUDO_CMD docker service ls --format '{{.Name}}|{{.Image}}' 2>/dev/null \
+    docker_cmd service ls --format '{{.Name}}|{{.Image}}' 2>/dev/null \
         | grep -i 'dokploy' | grep -vi 'notploy'
 }
 
@@ -666,7 +699,7 @@ detect_dokploy_version() {
     if [ -z "$version" ]; then
         image="$(dokploy_containers | awk -F'|' '{print $3}' | head -n1)"
         if [ -n "$image" ] && command -v docker >/dev/null 2>&1; then
-            version="$($SUDO_CMD docker image inspect "$image" \
+            version="$(docker_cmd image inspect "$image" \
                 --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' \
                 2>/dev/null)"
         fi
@@ -680,7 +713,7 @@ detect_dokploy_version() {
 
 detect_dokploy_installation_type() {
     local swarm_state
-    swarm_state="$($SUDO_CMD docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null || true)"
+    swarm_state="$(docker_cmd info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null || true)"
 
     if [ "$swarm_state" = "active" ] && [ -n "$(dokploy_services)" ]; then
         echo "swarm"
@@ -724,11 +757,11 @@ detect_dokploy() {
         fi
     fi
 
-    networks="$($SUDO_CMD docker network ls --format '{{.Name}}' 2>/dev/null \
+    networks="$(docker_cmd network ls --format '{{.Name}}' 2>/dev/null \
         | grep -i 'dokploy' | grep -vi 'notploy' | head -n1)"
     [ -n "$networks" ] && dokploy_evidence_add "Docker network '$networks'"
 
-    volumes="$($SUDO_CMD docker volume ls --format '{{.Name}}' 2>/dev/null \
+    volumes="$(docker_cmd volume ls --format '{{.Name}}' 2>/dev/null \
         | grep -i 'dokploy' | grep -vi 'notploy' | head -n1)"
     [ -n "$volumes" ] && dokploy_evidence_add "Docker volume '$volumes'"
 
@@ -755,7 +788,7 @@ detect_dokploy() {
 # Names of Docker networks that can be attributed to Dokploy (never Notploy's).
 dokploy_networks() {
     command -v docker >/dev/null 2>&1 || return 0
-    $SUDO_CMD docker network ls --format '{{.Name}}' 2>/dev/null \
+    docker_cmd network ls --format '{{.Name}}' 2>/dev/null \
         | grep -i 'dokploy' | grep -vi 'notploy'
 }
 
@@ -787,7 +820,7 @@ is_notploy_infra_name() {
 dokploy_collect_domains() {
     command -v docker >/dev/null 2>&1 || return 0
     local name networks labels
-    $SUDO_CMD docker ps -a --format '{{.Names}}|{{.Networks}}|{{.Labels}}' 2>/dev/null \
+    docker_cmd ps -a --format '{{.Names}}|{{.Networks}}|{{.Labels}}' 2>/dev/null \
         | while IFS='|' read -r name networks labels; do
             is_notploy_infra_name "$name" && continue
             container_is_dokploy_attributed "$networks" "$labels" || continue
@@ -834,7 +867,7 @@ dokploy_inventory() {
             DOKPLOY_UNATTRIBUTED_COUNT=$((DOKPLOY_UNATTRIBUTED_COUNT + 1))
         fi
     done <<EOF
-$($SUDO_CMD docker ps --format '{{.Names}}|{{.Networks}}|{{.Labels}}|{{.Image}}' 2>/dev/null)
+$(docker_cmd ps --format '{{.Names}}|{{.Networks}}|{{.Labels}}|{{.Image}}' 2>/dev/null)
 EOF
 
     # Stopped attributed containers cannot be reconstructed faithfully.
@@ -847,7 +880,7 @@ EOF
         container_is_dokploy_attributed "$networks" "$labels" \
             && DOKPLOY_STOPPED_COUNT=$((DOKPLOY_STOPPED_COUNT + 1))
     done <<EOF
-$($SUDO_CMD docker ps -a --filter status=exited --filter status=created --format '{{.Names}}|{{.Networks}}|{{.Labels}}|{{.Image}}' 2>/dev/null)
+$(docker_cmd ps -a --filter status=exited --filter status=created --format '{{.Names}}|{{.Networks}}|{{.Labels}}|{{.Image}}' 2>/dev/null)
 EOF
 
     # Swarm services are only attributed when their name or image says Dokploy.
@@ -856,13 +889,13 @@ EOF
     # Compose projects are counted only when an attributed container carries them.
     DOKPLOY_PROJECT_COUNT="$(dokploy_attributed_projects | grep -c .)"
 
-    DOKPLOY_SERVER_COUNT="$($SUDO_CMD docker node ls --format '{{.ID}}' 2>/dev/null | grep -c .)"
+    DOKPLOY_SERVER_COUNT="$(docker_cmd node ls --format '{{.ID}}' 2>/dev/null | grep -c .)"
     DOKPLOY_DOMAIN_COUNT="$(dokploy_collect_domains | grep -c .)"
-    DOKPLOY_REGISTRY_COUNT="$($SUDO_CMD docker ps -a --format '{{.Names}}|{{.Image}}' 2>/dev/null \
+    DOKPLOY_REGISTRY_COUNT="$(docker_cmd ps -a --format '{{.Names}}|{{.Image}}' 2>/dev/null \
         | grep -iE 'registry|harbor|nexus|artifactory' \
         | grep -vi 'notploy' | grep -c .)"
     DOKPLOY_GIT_PROVIDER_COUNT=0
-    DOKPLOY_VOLUME_COUNT="$($SUDO_CMD docker volume ls --format '{{.Name}}' 2>/dev/null \
+    DOKPLOY_VOLUME_COUNT="$(docker_cmd volume ls --format '{{.Name}}' 2>/dev/null \
         | grep -i 'dokploy' | grep -vi 'notploy' | grep -c .)"
     DOKPLOY_NETWORK_COUNT="$(dokploy_networks | grep -c .)"
 }
@@ -871,7 +904,7 @@ EOF
 dokploy_attributed_projects() {
     command -v docker >/dev/null 2>&1 || return 0
     local name networks labels project
-    $SUDO_CMD docker ps -a --format '{{.Names}}|{{.Networks}}|{{.Labels}}' 2>/dev/null \
+    docker_cmd ps -a --format '{{.Names}}|{{.Networks}}|{{.Labels}}' 2>/dev/null \
         | while IFS='|' read -r name networks labels; do
             is_notploy_infra_name "$name" && continue
             container_is_dokploy_attributed "$networks" "$labels" || continue
@@ -1268,10 +1301,10 @@ detect_swarm_state() {
         return 0
     fi
     local state control
-    state="$($SUDO_CMD docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null)"
+    state="$(docker_cmd info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null)"
     case "$state" in
         active)
-            control="$($SUDO_CMD docker info --format '{{.Swarm.ControlAvailable}}' 2>/dev/null)"
+            control="$(docker_cmd info --format '{{.Swarm.ControlAvailable}}' 2>/dev/null)"
             case "$control" in
                 true) echo "active-manager" ;;
                 false) echo "active-worker" ;;
@@ -1289,11 +1322,11 @@ NOTPLOY_INSTALLED=0
 detect_notploy_installation() {
     NOTPLOY_INSTALLED=0
     command -v docker >/dev/null 2>&1 || return 0
-    if $SUDO_CMD docker service ls --format '{{.Name}}' 2>/dev/null | grep -qx 'notploy'; then
+    if docker_cmd service ls --format '{{.Name}}' 2>/dev/null | grep -qx 'notploy'; then
         NOTPLOY_INSTALLED=1
         return 0
     fi
-    if $SUDO_CMD docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qE '^notploy$'; then
+    if docker_cmd ps -a --format '{{.Names}}' 2>/dev/null | grep -qE '^notploy$'; then
         NOTPLOY_INSTALLED=1
         return 0
     fi
@@ -1307,23 +1340,23 @@ notploy_docker_leftovers() {
     local name containers
     command -v docker >/dev/null 2>&1 || return 0
     for name in notploy notploy-api notploy-postgres; do
-        $SUDO_CMD docker service inspect "$name" >/dev/null 2>&1 \
+        docker_cmd service inspect "$name" >/dev/null 2>&1 \
             && echo "Swarm service '$name'"
     done
-    containers="$($SUDO_CMD docker ps -a --format '{{.Names}}' 2>/dev/null \
+    containers="$(docker_cmd ps -a --format '{{.Names}}' 2>/dev/null \
         | grep -E '^notploy([.-]|$)' || true)"
     [ -n "$containers" ] && printf '%s\n' "$containers" | while IFS= read -r name; do
         echo "Container '$name'"
     done
     for name in notploy_postgres_password notploy_auth_secret; do
-        $SUDO_CMD docker secret inspect "$name" >/dev/null 2>&1 \
+        docker_cmd secret inspect "$name" >/dev/null 2>&1 \
             && echo "Docker secret '$name'"
     done
     for name in notploy notploy-postgres; do
-        $SUDO_CMD docker volume inspect "$name" >/dev/null 2>&1 \
+        docker_cmd volume inspect "$name" >/dev/null 2>&1 \
             && echo "Docker volume '$name'"
     done
-    $SUDO_CMD docker network inspect notploy-network >/dev/null 2>&1 \
+    docker_cmd network inspect notploy-network >/dev/null 2>&1 \
         && echo "Overlay network 'notploy-network'"
     return 0
 }
@@ -1380,39 +1413,39 @@ EOF
 
     echo "Removing Notploy Swarm services..."
     for name in notploy notploy-api notploy-postgres; do
-        if $SUDO_CMD docker service inspect "$name" >/dev/null 2>&1; then
-            $SUDO_CMD docker service rm "$name" >/dev/null 2>&1 \
+        if docker_cmd service inspect "$name" >/dev/null 2>&1; then
+            docker_cmd service rm "$name" >/dev/null 2>&1 \
                 || echo "Warning: could not remove service '$name'." >&2
         fi
     done
 
     echo "Removing Notploy containers..."
-    containers="$($SUDO_CMD docker ps -a --format '{{.Names}}' 2>/dev/null \
+    containers="$(docker_cmd ps -a --format '{{.Names}}' 2>/dev/null \
         | grep -E '^notploy([.-]|$)' || true)"
     if [ -n "$containers" ]; then
         printf '%s\n' "$containers" | while IFS= read -r name; do
             [ -n "$name" ] || continue
-            $SUDO_CMD docker rm -f "$name" >/dev/null 2>&1 \
+            docker_cmd rm -f "$name" >/dev/null 2>&1 \
                 || echo "Warning: could not remove container '$name'." >&2
         done
     fi
 
     echo "Removing Notploy secrets and volumes..."
     for name in notploy_postgres_password notploy_auth_secret; do
-        if $SUDO_CMD docker secret inspect "$name" >/dev/null 2>&1; then
-            $SUDO_CMD docker secret rm "$name" >/dev/null 2>&1 \
+        if docker_cmd secret inspect "$name" >/dev/null 2>&1; then
+            docker_cmd secret rm "$name" >/dev/null 2>&1 \
                 || echo "Warning: could not remove secret '$name'." >&2
         fi
     done
     for name in notploy notploy-postgres; do
-        if $SUDO_CMD docker volume inspect "$name" >/dev/null 2>&1; then
-            $SUDO_CMD docker volume rm "$name" >/dev/null 2>&1 \
+        if docker_cmd volume inspect "$name" >/dev/null 2>&1; then
+            docker_cmd volume rm "$name" >/dev/null 2>&1 \
                 || echo "Warning: could not remove volume '$name'." >&2
         fi
     done
 
-    if $SUDO_CMD docker network inspect notploy-network >/dev/null 2>&1; then
-        if $SUDO_CMD docker network rm notploy-network >/dev/null 2>&1; then
+    if docker_cmd network inspect notploy-network >/dev/null 2>&1; then
+        if docker_cmd network rm notploy-network >/dev/null 2>&1; then
             echo "Removed network 'notploy-network'."
         else
             echo "Warning: could not remove 'notploy-network' (still in use by another service); reusing it." >&2
@@ -1437,9 +1470,9 @@ EOF
     while [ "$waited" -lt 30 ]; do
         busy=0
         for name in notploy notploy-api notploy-postgres; do
-            $SUDO_CMD docker service inspect "$name" >/dev/null 2>&1 && busy=1
+            docker_cmd service inspect "$name" >/dev/null 2>&1 && busy=1
         done
-        containers="$($SUDO_CMD docker ps -a --format '{{.Names}}' 2>/dev/null \
+        containers="$(docker_cmd ps -a --format '{{.Names}}' 2>/dev/null \
             | grep -E '^notploy([.-]|$)' || true)"
         [ -n "$containers" ] && busy=1
         [ "$busy" = "0" ] && break
@@ -1480,7 +1513,7 @@ port_is_listening() {
 port_published_by_notploy() {
     local port="$1"
     command -v docker >/dev/null 2>&1 || return 1
-    $SUDO_CMD docker ps --format '{{.Names}} {{.Ports}}' 2>/dev/null \
+    docker_cmd ps --format '{{.Names}} {{.Ports}}' 2>/dev/null \
         | grep -E '^notploy' \
         | grep -qE "(:${port}->|:${port}/)"
 }
@@ -1493,7 +1526,7 @@ dokploy_container_port_publishers() {
     local port="$1"
     command -v docker >/dev/null 2>&1 || return 0
     local name image ports
-    $SUDO_CMD docker ps --format '{{.Names}}|{{.Image}}|{{.Ports}}' 2>/dev/null \
+    docker_cmd ps --format '{{.Names}}|{{.Image}}|{{.Ports}}' 2>/dev/null \
         | while IFS='|' read -r name image ports; do
             [ -n "$name" ] || continue
             is_notploy_infra_name "$name" && continue
@@ -1507,7 +1540,7 @@ dokploy_service_port_publishers() {
     local port="$1"
     command -v docker >/dev/null 2>&1 || return 0
     local name ports
-    $SUDO_CMD docker service ls --format '{{.Name}}|{{.Ports}}' 2>/dev/null \
+    docker_cmd service ls --format '{{.Name}}|{{.Ports}}' 2>/dev/null \
         | while IFS='|' read -r name ports; do
             [ -n "$name" ] || continue
             is_notploy_infra_name "$name" && continue
@@ -1535,14 +1568,14 @@ reclaim_dokploy_ports() {
         while IFS= read -r service; do
             [ -n "$service" ] || continue
             echo "Reclaiming port $port from Dokploy service '$service'."
-            $SUDO_CMD docker service rm "$service" >/dev/null 2>&1 || true
+            docker_cmd service rm "$service" >/dev/null 2>&1 || true
         done <<EOF
 $(dokploy_service_port_publishers "$port")
 EOF
         while IFS= read -r name; do
             [ -n "$name" ] || continue
             echo "Reclaiming port $port from Dokploy container '$name'."
-            $SUDO_CMD docker rm -f "$name" >/dev/null 2>&1 || true
+            docker_cmd rm -f "$name" >/dev/null 2>&1 || true
         done <<EOF
 $(dokploy_container_port_publishers "$port")
 EOF
@@ -1717,9 +1750,9 @@ instance_identity_is_coherent() {
 # Idempotent network creation: reuse a compatible overlay, refuse to delete or
 # replace any other network that happens to share the name.
 ensure_network() {
-    if $SUDO_CMD docker network inspect notploy-network >/dev/null 2>&1; then
+    if docker_cmd network inspect notploy-network >/dev/null 2>&1; then
         local driver
-        driver="$($SUDO_CMD docker network inspect notploy-network --format '{{.Driver}}' 2>/dev/null)"
+        driver="$(docker_cmd network inspect notploy-network --format '{{.Driver}}' 2>/dev/null)"
         if [ "$driver" = "overlay" ]; then
             echo "Reusing the existing 'notploy-network' overlay network."
             return 0
@@ -1728,7 +1761,7 @@ ensure_network() {
         echo "Refusing to delete it. Handle that network deliberately, then re-run." >&2
         exit 1
     fi
-    $SUDO_CMD docker network create --driver overlay --attachable notploy-network >/dev/null 2>&1 || {
+    docker_cmd network create --driver overlay --attachable notploy-network >/dev/null 2>&1 || {
         echo "Error: failed to create the 'notploy-network' overlay network." >&2
         exit 1
     }
@@ -1740,11 +1773,11 @@ ensure_network() {
 ensure_secret() {
     local name="$1"
     local value="$2"
-    if $SUDO_CMD docker secret inspect "$name" >/dev/null 2>&1; then
+    if docker_cmd secret inspect "$name" >/dev/null 2>&1; then
         echo "Secret '$name' already exists; reusing it."
         return 0
     fi
-    if printf '%s' "$value" | $SUDO_CMD docker secret create "$name" - >/dev/null 2>&1; then
+    if printf '%s' "$value" | docker_cmd secret create "$name" - >/dev/null 2>&1; then
         echo "Created Docker secret '$name'."
         return 0
     fi
@@ -1754,7 +1787,7 @@ ensure_secret() {
 }
 
 service_exists() {
-    $SUDO_CMD docker service inspect "$1" >/dev/null 2>&1
+    docker_cmd service inspect "$1" >/dev/null 2>&1
 }
 
 # Polls a service until it converges (all replicas running, no update in
@@ -1774,15 +1807,15 @@ wait_for_services_convergence() {
                 ready=0
                 continue
             fi
-            update_state="$($SUDO_CMD docker service inspect "$svc" \
+            update_state="$(docker_cmd service inspect "$svc" \
                 --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' 2>/dev/null)"
             case "$update_state" in
                 rollback_started|rollback_paused|rollback_completed) return 1 ;;
             esac
-            desired="$($SUDO_CMD docker service inspect "$svc" \
+            desired="$(docker_cmd service inspect "$svc" \
                 --format '{{.Spec.Mode.Replicated.Replicas}}' 2>/dev/null)"
             [ -n "$desired" ] || desired=1
-            running="$($SUDO_CMD docker service ps "$svc" \
+            running="$(docker_cmd service ps "$svc" \
                 --filter desired-state=running \
                 --format '{{.CurrentState}}' 2>/dev/null | grep -c '^Running')"
             if [ "$desired" = "0" ] || [ "$running" != "$desired" ] \
@@ -1813,13 +1846,13 @@ wait_for_service_convergence() {
 wait_for_postgres_ready() {
     local timeout="${1:-90}" waited=0 cid
     while [ "$waited" -lt "$timeout" ]; do
-        cid="$(sudo_run docker ps -q \
+        cid="$(docker_cmd ps -q \
             --filter 'label=com.docker.swarm.service.name=notploy-postgres' 2>/dev/null | head -n1)"
         if [ -z "$cid" ]; then
-            cid="$(sudo_run docker ps --format '{{.ID}}|{{.Names}}' 2>/dev/null \
+            cid="$(docker_cmd ps --format '{{.ID}}|{{.Names}}' 2>/dev/null \
                 | awk -F'|' '$2 ~ /^notploy-postgres/ {print $1; exit}')"
         fi
-        if [ -n "$cid" ] && sudo_run docker exec "$cid" pg_isready -U notploy -d notploy >/dev/null 2>&1; then
+        if [ -n "$cid" ] && docker_cmd exec "$cid" pg_isready -U notploy -d notploy >/dev/null 2>&1; then
             echo "Postgres is ready."
             return 0
         fi
@@ -1827,15 +1860,26 @@ wait_for_postgres_ready() {
         waited=$((waited + 2))
     done
     echo "Error: Postgres did not accept connections within ${timeout}s." >&2
-    sudo_run docker service logs notploy-postgres --tail 20 >&2 2>/dev/null || true
+    docker_cmd service logs notploy-postgres --tail 20 >&2 2>/dev/null || true
     return 1
 }
 
 # Waits for a background preparation job and reports its failure once.
 # finish_bg <pid> <log> <label> [required=1]
 finish_bg() {
-    local pid="$1" log="${2:-}" label="${3:-background job}" required="${4:-1}" rc=0
+    local pid="$1" log="${2:-}" label="${3:-background job}" required="${4:-1}" \
+        timeout="${5:-300}" rc=0 waited=0
     [ -n "$pid" ] || return 0
+    # Never wait forever on a background job: on a slow host npm/curl can stall
+    # and keep the installer apparently stuck long after the services are up.
+    while kill -0 "$pid" 2>/dev/null && [ "$waited" -lt "$timeout" ]; do
+        sleep 1
+        waited=$((waited + 1))
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+        echo "Warning: $label did not finish within ${timeout}s; stopping it." >&2
+        kill "$pid" 2>/dev/null || true
+    fi
     wait "$pid" || rc=$?
     if [ "$rc" -ne 0 ]; then
         if [ "$required" = "1" ]; then
@@ -1854,7 +1898,7 @@ assert_docker_ready() {
         echo "Error: Docker is not installed." >&2
         exit 1
     }
-    if ! $SUDO_CMD docker info >/dev/null 2>&1; then
+    if ! docker_cmd info >/dev/null 2>&1; then
         echo "Error: the Docker daemon is not reachable." >&2
         echo "Start Docker and ensure the current account can access it, then re-run." >&2
         exit 1
@@ -1867,14 +1911,14 @@ assert_docker_ready() {
 ensure_traefik_container() {
     local image="traefik:v3.6.25"
 
-    if $SUDO_CMD docker inspect notploy-traefik >/dev/null 2>&1; then
+    if docker_cmd inspect notploy-traefik >/dev/null 2>&1; then
         echo "Container 'notploy-traefik' already exists; leaving it untouched."
         return 0
     fi
 
-    if ! $SUDO_CMD docker image inspect "$image" >/dev/null 2>&1; then
+    if ! docker_cmd image inspect "$image" >/dev/null 2>&1; then
         echo "Pulling $image..."
-        if ! $SUDO_CMD docker pull "$image" >/dev/null 2>&1; then
+        if ! docker_cmd pull "$image" >/dev/null 2>&1; then
             echo "Error: could not pull $image from the registry." >&2
             echo "This looks like a registry/network problem, not a missing version." >&2
             echo "Check connectivity/registry access and re-run." >&2
@@ -1882,7 +1926,7 @@ ensure_traefik_container() {
         fi
     fi
 
-    if ! $SUDO_CMD docker run -d \
+    if ! docker_cmd run -d \
         --name notploy-traefik \
         --restart always \
         --network notploy-network \
@@ -1910,7 +1954,7 @@ create_notploy_postgres_service() {
         echo "Service 'notploy-postgres' already exists; leaving it untouched."
         return 0
     fi
-    $SUDO_CMD docker service create \
+    docker_cmd service create \
         --name notploy-postgres \
         --constraint 'node.role==manager' \
         --network notploy-network \
@@ -1944,7 +1988,8 @@ create_notploy_api_service() {
         echo "Service 'notploy-api' already exists; leaving it untouched."
         return 0
     fi
-    $SUDO_CMD docker service create \
+    echo "Creating service 'notploy-api'..."
+    docker_cmd service create \
         --name notploy-api \
         --replicas 1 \
         --network notploy-network \
@@ -1978,7 +2023,8 @@ create_notploy_client_service() {
         echo "Service 'notploy' already exists; leaving it untouched."
         return 0
     fi
-    $SUDO_CMD docker service create \
+    echo "Creating service 'notploy' (client)..."
+    docker_cmd service create \
         --name notploy \
         --replicas 1 \
         --network notploy-network \
@@ -2083,21 +2129,21 @@ PLAN
 
 get_ip() {
     local ip=""
-    ip=$(curl -4s --connect-timeout 5 https://ifconfig.io 2>/dev/null)
+    ip=$(curl -4s --connect-timeout 5 --max-time 10 https://ifconfig.io 2>/dev/null)
     if [ -z "$ip" ]; then
-        ip=$(curl -4s --connect-timeout 5 https://icanhazip.com 2>/dev/null)
+        ip=$(curl -4s --connect-timeout 5 --max-time 10 https://icanhazip.com 2>/dev/null)
     fi
     if [ -z "$ip" ]; then
-        ip=$(curl -4s --connect-timeout 5 https://ipecho.net/plain 2>/dev/null)
+        ip=$(curl -4s --connect-timeout 5 --max-time 10 https://ipecho.net/plain 2>/dev/null)
     fi
     if [ -z "$ip" ]; then
-        ip=$(curl -6s --connect-timeout 5 https://ifconfig.io 2>/dev/null)
+        ip=$(curl -6s --connect-timeout 5 --max-time 10 https://ifconfig.io 2>/dev/null)
     fi
     if [ -z "$ip" ]; then
-        ip=$(curl -6s --connect-timeout 5 https://icanhazip.com 2>/dev/null)
+        ip=$(curl -6s --connect-timeout 5 --max-time 10 https://icanhazip.com 2>/dev/null)
     fi
     if [ -z "$ip" ]; then
-        ip=$(curl -6s --connect-timeout 5 https://ipecho.net/plain 2>/dev/null)
+        ip=$(curl -6s --connect-timeout 5 --max-time 10 https://ipecho.net/plain 2>/dev/null)
     fi
     echo "$ip"
 }
@@ -2154,12 +2200,12 @@ initialize_swarm() {
     if [ -n "$swarm_init_args" ]; then
         echo "Using custom swarm init arguments: $swarm_init_args"
         # shellcheck disable=SC2086
-        $SUDO_CMD docker swarm init --advertise-addr "$advertise_addr" $swarm_init_args || {
+        docker_cmd swarm init --advertise-addr "$advertise_addr" $swarm_init_args || {
             echo "Error: failed to initialize Docker Swarm." >&2
             exit 1
         }
     else
-        $SUDO_CMD docker swarm init --advertise-addr "$advertise_addr" || {
+        docker_cmd swarm init --advertise-addr "$advertise_addr" || {
             echo "Error: failed to initialize Docker Swarm." >&2
             exit 1
         }
@@ -2182,11 +2228,11 @@ BACKUP_TS=""
 # ID (or name) of the container running the Dokploy Postgres database.
 dokploy_postgres_id() {
     local match
-    match="$($SUDO_CMD docker ps -a --format '{{.ID}}|{{.Names}}' 2>/dev/null \
+    match="$(docker_cmd ps -a --format '{{.ID}}|{{.Names}}' 2>/dev/null \
         | awk -F'|' '$2 ~ /dokploy-postgres/ {print $1; exit}')"
     if [ -z "$match" ]; then
         # Compose variants may name the container differently.
-        match="$($SUDO_CMD docker ps -a --format '{{.ID}}|{{.Names}}|{{.Networks}}|{{.Image}}' 2>/dev/null \
+        match="$(docker_cmd ps -a --format '{{.ID}}|{{.Names}}|{{.Networks}}|{{.Image}}' 2>/dev/null \
             | awk -F'|' '$4 ~ /postgres/ {print $1; exit}')"
     fi
     printf '%s' "$match"
@@ -2199,10 +2245,10 @@ dokploy_postgres_id() {
 dokploy_auth_secret_value() {
     command -v docker >/dev/null 2>&1 || return 0
     local cid value name
-    cid="$($SUDO_CMD docker ps -q \
+    cid="$(docker_cmd ps -q \
         --filter 'label=com.docker.swarm.service.name=dokploy' 2>/dev/null | head -n1)"
     if [ -z "$cid" ]; then
-        cid="$($SUDO_CMD docker ps --format '{{.ID}}|{{.Names}}' 2>/dev/null \
+        cid="$(docker_cmd ps --format '{{.ID}}|{{.Names}}' 2>/dev/null \
             | awk -F'|' '$2 == "dokploy" || $2 ~ /^dokploy\.[0-9]+\./ {print $1; exit}')"
     fi
     [ -n "$cid" ] || return 0
@@ -2210,7 +2256,7 @@ dokploy_auth_secret_value() {
     # Current Dokploy installs mount the secret as a file; accept the names used
     # across versions.
     for name in dokploy_auth_secret better_auth_secret auth_secret; do
-        value="$($SUDO_CMD docker exec "$cid" cat "/run/secrets/$name" 2>/dev/null)"
+        value="$(docker_cmd exec "$cid" cat "/run/secrets/$name" 2>/dev/null)"
         if [ -n "$value" ]; then
             printf '%s' "$value"
             return 0
@@ -2218,7 +2264,7 @@ dokploy_auth_secret_value() {
     done
 
     # Older installations set BETTER_AUTH_SECRET inline instead of a Docker secret.
-    value="$($SUDO_CMD docker inspect "$cid" \
+    value="$(docker_cmd inspect "$cid" \
         --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null \
         | sed -n 's/^BETTER_AUTH_SECRET=//p' | head -n1)"
     [ -n "$value" ] || return 0
@@ -2333,7 +2379,7 @@ backup_dokploy() {
     echo "Backing up the Dokploy database..."
     # `--no-owner` drops ownership; `--no-acl` drops GRANTs that reference the
     # Dokploy role, which would otherwise abort the import under ON_ERROR_STOP.
-    if ! $SUDO_CMD docker exec "$DOKPLOY_POSTGRES_CONTAINER" pg_dump -U "$DOKPLOY_DB_USER" \
+    if ! docker_cmd exec "$DOKPLOY_POSTGRES_CONTAINER" pg_dump -U "$DOKPLOY_DB_USER" \
         -d "$DOKPLOY_DB_NAME" --no-owner --no-acl > "$BACKUP_DIR/database.sql" 2>/dev/null; then
         echo "Error: failed to dump the Dokploy database." >&2
         exit 1
@@ -2407,8 +2453,8 @@ stop_dokploy_infrastructure() {
     echo "Stopping Dokploy's own management services and containers..."
     local name
     for name in dokploy dokploy-postgres dokploy-redis dokploy-traefik; do
-        if $SUDO_CMD docker service inspect "$name" >/dev/null 2>&1; then
-            $SUDO_CMD docker service rm "$name" >/dev/null 2>&1 || {
+        if docker_cmd service inspect "$name" >/dev/null 2>&1; then
+            docker_cmd service rm "$name" >/dev/null 2>&1 || {
                 echo "Error: failed to remove the Dokploy service '$name'." >&2
                 exit 1
             }
@@ -2416,8 +2462,8 @@ stop_dokploy_infrastructure() {
         fi
     done
     for name in dokploy dokploy-postgres dokploy-redis dokploy-traefik; do
-        if $SUDO_CMD docker inspect "$name" >/dev/null 2>&1; then
-            $SUDO_CMD docker rm -f "$name" >/dev/null 2>&1 || {
+        if docker_cmd inspect "$name" >/dev/null 2>&1; then
+            docker_cmd rm -f "$name" >/dev/null 2>&1 || {
                 echo "Error: failed to remove the Dokploy container '$name'." >&2
                 exit 1
             }
@@ -2449,8 +2495,8 @@ restore_dokploy_database_legacy() {
     local import_dump
     import_dump="$(prepare_dokploy_dump)"
     local psql_image="postgres:16"
-    if ! $SUDO_CMD docker image inspect "$psql_image" >/dev/null 2>&1; then
-        $SUDO_CMD docker pull "$psql_image" >/dev/null 2>&1 || {
+    if ! docker_cmd image inspect "$psql_image" >/dev/null 2>&1; then
+        docker_cmd pull "$psql_image" >/dev/null 2>&1 || {
             echo "Error: could not pull $psql_image to restore the database." >&2
             exit 1
         }
@@ -2460,7 +2506,7 @@ restore_dokploy_database_legacy() {
     # psql diagnostic can be surfaced.
     # shellcheck disable=SC2086
     local restore_log="$BACKUP_DIR/restore.log"
-    if ! $SUDO_CMD docker run --rm -i --network notploy-network \
+    if ! docker_cmd run --rm -i --network notploy-network \
         --env "PGPASSWORD=$POSTGRES_PASSWORD" \
         "$psql_image" \
         psql -v ON_ERROR_STOP=1 -h notploy-postgres -U notploy -d notploy \
@@ -2479,12 +2525,12 @@ connect_dokploy_network() {
     local svc
     for svc in notploy notploy-api notploy-postgres; do
         if service_exists "$svc"; then
-            $SUDO_CMD docker service update --network-add "$DOKPLOY_NETWORK_NAME" "$svc" >/dev/null 2>&1 \
+            docker_cmd service update --network-add "$DOKPLOY_NETWORK_NAME" "$svc" >/dev/null 2>&1 \
                 || echo "Warning: could not attach '$svc' to $DOKPLOY_NETWORK_NAME." >&2
         fi
     done
-    if $SUDO_CMD docker inspect notploy-traefik >/dev/null 2>&1; then
-        $SUDO_CMD docker network connect "$DOKPLOY_NETWORK_NAME" notploy-traefik >/dev/null 2>&1 \
+    if docker_cmd inspect notploy-traefik >/dev/null 2>&1; then
+        docker_cmd network connect "$DOKPLOY_NETWORK_NAME" notploy-traefik >/dev/null 2>&1 \
             || echo "Warning: could not attach 'notploy-traefik' to $DOKPLOY_NETWORK_NAME." >&2
     fi
 }
@@ -2608,7 +2654,7 @@ EOF
     echo "Waiting for the 'notploy-postgres' service to converge (up to 120s)..."
     if ! wait_for_service_convergence notploy-postgres 120; then
         echo "Error: the 'notploy-postgres' service did not converge." >&2
-        $SUDO_CMD docker service ps notploy-postgres --no-trunc >&2 2>/dev/null || true
+        docker_cmd service ps notploy-postgres --no-trunc >&2 2>/dev/null || true
         exit 1
     fi
     wait_for_postgres_ready 90 || exit 1
@@ -2628,16 +2674,17 @@ EOF
     product_env="$(notploy_product_env)"
     release_tag_env="-e RELEASE_TAG=$VERSION_TAG"
 
-    # One image, two roles. Create both tasks and wait once, with a shared
-    # deadline, instead of burning two sequential 180s windows.
-    create_notploy_api_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
+    # Create the client before the API: the API immediately starts doing its
+    # own Docker writes over the mounted socket, and on a slow host those can
+    # starve a concurrent Swarm `service create`.
     create_notploy_client_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
+    create_notploy_api_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
 
     echo "Waiting for the 'notploy-api' and 'notploy' services to converge (up to 180s)..."
     if ! wait_for_services_convergence 180 "notploy-api notploy"; then
         echo "Error: the API and/or client service did not converge within 180s." >&2
-        $SUDO_CMD docker service ps notploy-api --no-trunc >&2 2>/dev/null || true
-        $SUDO_CMD docker service ps notploy --no-trunc >&2 2>/dev/null || true
+        docker_cmd service ps notploy-api --no-trunc >&2 2>/dev/null || true
+        docker_cmd service ps notploy --no-trunc >&2 2>/dev/null || true
         echo "Diagnose with: docker service ps notploy-api / docker service ps notploy" >&2
         exit 1
     fi
@@ -2845,7 +2892,7 @@ install_notploy() {
     if [ -n "$PREP_DIR" ]; then
         echo "Preparing in parallel: image pull, CLI install, public address lookup..."
         (
-            sudo_run docker pull "$DOCKER_IMAGE" > "$PREP_DIR/pull.log" 2>&1
+            docker_cmd pull "$DOCKER_IMAGE" > "$PREP_DIR/pull.log" 2>&1
             printf '%s\n' "$?" > "$PREP_DIR/pull.status"
         ) &
         BG_PULL_PID=$!
@@ -2863,7 +2910,7 @@ install_notploy() {
         fi
     else
         echo "Pulling $DOCKER_IMAGE..."
-        sudo_run docker pull "$DOCKER_IMAGE" >/dev/null 2>&1 || {
+        docker_cmd pull "$DOCKER_IMAGE" >/dev/null 2>&1 || {
             echo "Error: could not pull $DOCKER_IMAGE." >&2
             exit 1
         }
@@ -2909,11 +2956,11 @@ install_notploy() {
     # Do not hand a half-initialized database to the API: wait for the real
     # pg_isready signal, then collect the background preparation jobs.
     wait_for_postgres_ready 90 || exit 1
-    if ! finish_bg "$BG_IDENTITY_PID" "$PREP_DIR/identity.log" "instance identity bootstrap" 1; then
+    if ! finish_bg "$BG_IDENTITY_PID" "$PREP_DIR/identity.log" "instance identity bootstrap" 1 600; then
         exit 1
     fi
     if [ -n "$BG_PULL_PID" ]; then
-        if ! finish_bg "$BG_PULL_PID" "$PREP_DIR/pull.log" "image pull" 1; then
+        if ! finish_bg "$BG_PULL_PID" "$PREP_DIR/pull.log" "image pull" 1 600; then
             exit 1
         fi
         echo "Image ready: $DOCKER_IMAGE"
@@ -2938,17 +2985,21 @@ install_notploy() {
             ;;
     esac
 
-    # One image, two roles. Create both tasks now (the image is already local,
-    # so the client starts while we wait for the API) and wait with a single
-    # shared deadline instead of two sequential 180s windows.
-    create_notploy_api_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
+    # One image, two roles. Create the client FIRST: as soon as the API task
+    # starts it uses the mounted Docker socket for its own initialization
+    # (gateway-errors, Traefik files, DNS, cron). On a small/slow host those
+    # serialized Swarm writes can starve a concurrent `service create`, which
+    # looked like the installer hanging right after "Created service
+    # 'notploy-api'". Creating the client before the API removes that lock
+    # contention; both are created before the single shared convergence wait.
     create_notploy_client_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
+    create_notploy_api_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
 
     echo "Waiting for the 'notploy-api' and 'notploy' services to converge (up to 180s)..."
     if ! wait_for_services_convergence 180 "notploy-api notploy"; then
         echo "Error: the API and/or client service did not converge within 180s." >&2
-        $SUDO_CMD docker service ps notploy-api --no-trunc >&2 2>/dev/null || true
-        $SUDO_CMD docker service ps notploy --no-trunc >&2 2>/dev/null || true
+        docker_cmd service ps notploy-api --no-trunc >&2 2>/dev/null || true
+        docker_cmd service ps notploy --no-trunc >&2 2>/dev/null || true
         echo "Diagnose with: docker service ps notploy-api / docker service ps notploy" >&2
         exit 1
     fi
@@ -2956,7 +3007,7 @@ install_notploy() {
 
     ensure_traefik_container
     if [ -n "$BG_CLI_PID" ]; then
-        finish_bg "$BG_CLI_PID" "$PREP_DIR/cli.log" "Notploy CLI install" 0 || true
+        finish_bg "$BG_CLI_PID" "$PREP_DIR/cli.log" "Notploy CLI install" 0 300 || true
     else
         install_notploy_cli || true
     fi
@@ -2971,8 +3022,9 @@ install_notploy() {
         public_ip="$ADVERTISE_ADDR"
     elif [ -n "$BG_IP_PID" ]; then
         # The public lookup was started in parallel at the beginning; reading
-        # it here avoids up to 30s of sequential curl timeouts at the end.
-        wait "$BG_IP_PID" 2>/dev/null || true
+        # it here avoids sequential curl timeouts at the end. The lookup itself
+        # is now bounded with curl --max-time as well.
+        finish_bg "$BG_IP_PID" "$PREP_DIR/ip.txt" "public address lookup" 0 90 || true
         public_ip="$(tr -d '\n\r' < "$PREP_DIR/ip.txt" 2>/dev/null)"
     else
         public_ip="$(get_ip)"
@@ -3019,7 +3071,7 @@ update_notploy() {
 
     # Precondition: the image must be fetchable before the running service is
     # touched, so a registry failure leaves the installation untouched.
-    if ! $SUDO_CMD docker pull "$DOCKER_IMAGE" >/dev/null 2>&1; then
+    if ! docker_cmd pull "$DOCKER_IMAGE" >/dev/null 2>&1; then
         echo "Error: could not pull ${DOCKER_IMAGE}." >&2
         echo "Nothing was changed; the running version is untouched." >&2
         echo "Check the version tag and registry connectivity, then retry." >&2
@@ -3031,7 +3083,7 @@ update_notploy() {
     if ! service_exists notploy-api; then
         echo "Creating the 'notploy-api' role (same image, NOTPLOY_ROLE=api)..."
         create_notploy_api_service "" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
-        $SUDO_CMD docker service update \
+        docker_cmd service update \
             --env-add NOTPLOY_ROLE=client \
             --env-add API_INTERNAL_URL=http://notploy-api:4000 \
             notploy >/dev/null 2>&1 || true
@@ -3040,7 +3092,7 @@ update_notploy() {
     for svc in notploy-api notploy; do
         # Keep the deployed channel in sync with the image: update detection and
         # the Cloud CLI both read RELEASE_TAG from the running service.
-        if ! $SUDO_CMD docker service update \
+        if ! docker_cmd service update \
             --image "$DOCKER_IMAGE" \
             --env-add "RELEASE_TAG=$VERSION_TAG" \
             "$svc" >/dev/null 2>&1; then
@@ -3056,8 +3108,8 @@ update_notploy() {
         install_notploy_cli || true
     else
         echo "Error: the update did not converge to a running state within the timeout." >&2
-        $SUDO_CMD docker service ps notploy-api --no-trunc >&2 2>/dev/null || true
-        $SUDO_CMD docker service ps notploy --no-trunc >&2 2>/dev/null || true
+        docker_cmd service ps notploy-api --no-trunc >&2 2>/dev/null || true
+        docker_cmd service ps notploy --no-trunc >&2 2>/dev/null || true
         echo "Recovery: 'docker service rollback notploy-api' then 'docker service rollback notploy'" >&2
         echo "Note: an image rollback does not undo database schema migrations;" >&2
         echo "check the release notes if the new version changed the schema." >&2
