@@ -24,6 +24,10 @@
 DOCKER_VERSION="28.5.2"
 TRAEFIK_IMAGE="${NOTPLOY_TRAEFIK_IMAGE:-traefik:v${TRAEFIK_VERSION:-3.6.25}}"
 NOTPLOY_IMAGE="${NOTPLOY_IMAGE:-${NOTPLOY_REGISTRY:-ghcr.io/skygenesisenterprise}/notploy}"
+# Support images used by the Swarm services. Declared here so every image can
+# be pulled BEFORE any service or container is created.
+POSTGRES_IMAGE="${NOTPLOY_POSTGRES_IMAGE:-postgres:16-alpine}"
+REDIS_IMAGE="${NOTPLOY_REDIS_IMAGE:-redis:7-alpine}"
 
 # Host ports, kept in sync with docker-compose.yml.
 NOTPLOY_APP_PORT="${NOTPLOY_PORT:-3000}"
@@ -2624,25 +2628,22 @@ verify_notploy_service_ports() {
     return 0
 }
 
-# Pulls the application image BEFORE any Swarm service is created. Without this
-# step, `docker service create` performs the download itself: on a fresh host
-# the ~5GB image is fetched inside that call, the CLI blocks with no progress,
-# and a registry failure is only reported after the service already exists.
-# Pulling first makes the slow step explicit, keeps service creation fast, and
-# fails before anything is created. The local copy is then reused by the tasks.
-pull_notploy_image() {
-    local image="$DOCKER_IMAGE"
+# Pulls one image and verifies it is present locally. `force=1` is used by the
+# updater: with a moving tag such as `latest`, a local copy may be stale and a
+# refresh is mandatory before any service is touched.
+pull_one_image() {
+    local image="$1" force="${2:-0}"
 
     if [ -z "$image" ]; then
-        echo "Error: no Notploy image was resolved." >&2
+        echo "Error: no image reference was provided." >&2
         return 1
     fi
-    if $SUDO_CMD docker image inspect "$image" >/dev/null 2>&1; then
+    if [ "$force" != "1" ] && $SUDO_CMD docker image inspect "$image" >/dev/null 2>&1; then
         echo "Image $image is already available locally."
         return 0
     fi
 
-    echo "Pulling $image — the first download is several GB and may take a few minutes."
+    echo "Pulling $image..."
     if [ -n "$SUDO_CMD" ]; then
         run sudo docker pull "$image"
     else
@@ -2650,9 +2651,39 @@ pull_notploy_image() {
     fi || return 1
 
     if ! $SUDO_CMD docker image inspect "$image" >/dev/null 2>&1; then
+        echo "Error: $image was not found locally after the pull." >&2
         return 1
     fi
-    echo "Image $image is available locally; Swarm will reuse this copy."
+    return 0
+}
+
+# The application image is by far the largest (~5GB). Pull it explicitly before
+# any Swarm service exists so the slow download is visible and a registry
+# failure aborts before anything is deployed.
+pull_notploy_image() {
+    local force="${1:-0}"
+
+    if [ -z "$DOCKER_IMAGE" ]; then
+        echo "Error: no Notploy image was resolved." >&2
+        return 1
+    fi
+    if [ "$force" != "1" ] &&
+        ! $SUDO_CMD docker image inspect "$DOCKER_IMAGE" >/dev/null 2>&1; then
+        echo "This first download is several GB and may take a few minutes."
+    fi
+    pull_one_image "$DOCKER_IMAGE" "$force"
+}
+
+# Support images are pulled up-front too, so `docker service create` and
+# `docker run` never trigger an implicit download after deployment has started.
+pull_support_images() {
+    local with_traefik="${1:-0}"
+
+    pull_one_image "$POSTGRES_IMAGE" 0 || return 1
+    pull_one_image "$REDIS_IMAGE" 0 || return 1
+    if [ "$with_traefik" = "1" ]; then
+        pull_one_image "$TRAEFIK_IMAGE" 0 || return 1
+    fi
     return 0
 }
 
@@ -2661,11 +2692,17 @@ pull_notploy_image() {
 start_platform_services() {
     local endpoint_mode="$1" product_env="$2" release_tag_env="$3"
 
-    # The image is fetched here, under its own visible step label, so the
-    # manager never has to download it while the service-create CLI waits.
+    # Contract: pull everything first, deploy only afterwards. Traefik is
+    # included here because it is started right after the Swarm services.
     step_relabel "Pulling the Notploy image (first run can take several minutes)"
     if ! pull_notploy_image; then
         echo "Error: could not pull $DOCKER_IMAGE from the registry." >&2
+        echo "No service was created; check registry connectivity and re-run." >&2
+        return 1
+    fi
+    step_relabel "Pulling PostgreSQL, Redis and Traefik images"
+    if ! pull_support_images 1; then
+        echo "Error: could not pull a required support image." >&2
         echo "No service was created; check registry connectivity and re-run." >&2
         return 1
     fi
@@ -3573,10 +3610,18 @@ update_notploy() {
     ok "$VERSION_TAG"
 
     step "Pulling $DOCKER_IMAGE"
-    if ! pull_notploy_image; then
+    # Force the refresh: `latest` may already exist locally but be outdated.
+    if ! pull_notploy_image 1; then
         fail "could not pull ${DOCKER_IMAGE}" \
             "Nothing was changed; the running version is untouched." \
             "Check the version tag and registry connectivity, then retry."
+    fi
+    # Missing services may be recreated below; their images must be present
+    # before that happens, never fetched implicitly by `docker service create`.
+    if ! pull_support_images 0; then
+        fail "could not pull a required support image" \
+            "Nothing was changed; the running version is untouched." \
+            "Check registry connectivity, then retry."
     fi
     ok "image available locally"
 
