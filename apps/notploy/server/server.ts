@@ -123,6 +123,40 @@ const stripClientApiRewrite = () => {
 };
 stripClientApiRewrite();
 
+/**
+ * The client rewrite is baked at build time with the Compose service name
+ * (`http://api:4000`). A Swarm deployment exposes the API as `notploy-api`,
+ * and publishes it on the host, so the installer passes the reachable host
+ * address through API_INTERNAL_URL. Reapply that destination at boot: no
+ * image rebuild is needed for a host-specific address.
+ */
+const applyClientApiRewriteTarget = () => {
+	if (dev || process.env.NOTPLOY_ROLE === "api") return;
+	const apiInternalUrl = process.env.API_INTERNAL_URL;
+	if (!apiInternalUrl) return;
+	const manifestPath = `${process.cwd()}/.next/routes-manifest.json`;
+	try {
+		const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+		const beforeFiles = manifest.rewrites?.beforeFiles;
+		if (!Array.isArray(beforeFiles)) return;
+		const destination = `${apiInternalUrl}/api/:path*`;
+		let changed = false;
+		for (const rewrite of beforeFiles) {
+			if (
+				rewrite.source?.includes("/api/:path*") &&
+				rewrite.destination !== destination
+			) {
+				rewrite.destination = destination;
+				changed = true;
+			}
+		}
+		if (changed) writeFileSync(manifestPath, JSON.stringify(manifest));
+	} catch (error) {
+		console.warn("[next] could not apply the API rewrite target", error);
+	}
+};
+applyClientApiRewriteTarget();
+
 const app = next({ dev, turbopack: process.env.TURBOPACK === "1" });
 const handle = app.getRequestHandler();
 void app.prepare().then(async () => {

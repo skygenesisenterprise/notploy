@@ -2528,9 +2528,10 @@ create_notploy_api_service() {
 }
 
 # Client role: no Docker socket, no migrations. It proxies /api/* to the API role
-# over notploy-network and publishes the dashboard port from docker-compose.yml.
+# through the reachable host address and publishes the dashboard port from
+# docker-compose.yml.
 create_notploy_client_service() {
-    local endpoint_mode="$1" product_env="$2" release_tag_env="$3" image="$4"
+    local endpoint_mode="$1" product_env="$2" release_tag_env="$3" image="$4" api_internal_url="$5"
     if service_exists notploy; then
         echo "Service 'notploy' already exists; leaving it untouched."
         return 0
@@ -2554,7 +2555,7 @@ create_notploy_client_service() {
         -e NOTPLOY_MODE=production \
         -e PORT=3000 \
         -e HOST=0.0.0.0 \
-        -e API_INTERNAL_URL=http://notploy-api:4000 \
+        -e "API_INTERNAL_URL=$api_internal_url" \
         -e POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password \
         -e BETTER_AUTH_SECRET_FILE=/run/secrets/notploy_auth_secret \
         -e "REDIS_URL=$REDIS_URL_VALUE" \
@@ -2720,7 +2721,9 @@ start_platform_services() {
         $SUDO_CMD docker service logs notploy-api --tail 100 >&2 2>/dev/null || true
         return 1
     fi
-    create_notploy_client_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
+    api_internal_url="$(api_internal_url_value)"
+    echo "Client API target: $api_internal_url"
+    create_notploy_client_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE" "$api_internal_url"
 
     echo "Waiting for the 'notploy-api' and 'notploy' services to converge (up to 180s)..."
     if ! wait_for_services_convergence 180 "notploy-api notploy"; then
@@ -2880,6 +2883,15 @@ format_ip_for_url() {
     else
         echo "${ip}"
     fi
+}
+
+# The client's /api/* rewrite is baked into the image with the Compose service
+# name `api`, which does not exist in a Swarm deploy. Point it at the API port
+# published on the host instead (the same address used for the dashboard).
+api_internal_url_value() {
+    local host="${ADVERTISE_ADDR:-$(get_private_ip)}"
+    [ -n "$host" ] || host="$(get_ip)"
+    printf 'http://%s:%s' "$(format_ip_for_url "$host")" "$NOTPLOY_API_PORT_VALUE"
 }
 
 # Initializes a single-node Docker Swarm on this host. Shared by the fresh
@@ -3633,6 +3645,8 @@ update_notploy() {
         --format '{{json .Spec.EndpointSpec.Mode}}' 2>/dev/null | grep -q DNSRR; then
         endpoint_mode="--endpoint-mode dnsrr"
     fi
+    api_internal_url="$(api_internal_url_value)"
+    echo "Client API target: $api_internal_url"
 
     if ! $SUDO_CMD docker secret inspect notploy_redis_password >/dev/null 2>&1; then
         REDIS_PASSWORD="$(generate_random_password)"
@@ -3673,7 +3687,7 @@ update_notploy() {
         create_notploy_api_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE"
         $SUDO_CMD docker service update \
             --env-add NOTPLOY_ROLE=client \
-            --env-add API_INTERNAL_URL=http://notploy-api:4000 \
+            --env-add "API_INTERNAL_URL=$api_internal_url" \
             notploy >/dev/null 2>&1 || true
     else
         wait_for_postgres_ready 90 || exit 1
@@ -3685,6 +3699,9 @@ update_notploy() {
         --env-add NOTPLOY_MODE=production notploy-api >/dev/null 2>&1 || true
     $SUDO_CMD docker service update --env-add PORT=3000 --env-add HOST=0.0.0.0 \
         --env-add NOTPLOY_MODE=production notploy >/dev/null 2>&1 || true
+    # Reassert the host-reachable API target on existing client services too.
+    $SUDO_CMD docker service update \
+        --env-add "API_INTERNAL_URL=$api_internal_url" notploy >/dev/null 2>&1 || true
     ok "roles and secrets ready"
 
     step "Updating the services"
