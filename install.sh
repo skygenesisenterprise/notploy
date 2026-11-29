@@ -2624,10 +2624,52 @@ verify_notploy_service_ports() {
     return 0
 }
 
+# Pulls the application image BEFORE any Swarm service is created. Without this
+# step, `docker service create` performs the download itself: on a fresh host
+# the ~5GB image is fetched inside that call, the CLI blocks with no progress,
+# and a registry failure is only reported after the service already exists.
+# Pulling first makes the slow step explicit, keeps service creation fast, and
+# fails before anything is created. The local copy is then reused by the tasks.
+pull_notploy_image() {
+    local image="$DOCKER_IMAGE"
+
+    if [ -z "$image" ]; then
+        echo "Error: no Notploy image was resolved." >&2
+        return 1
+    fi
+    if $SUDO_CMD docker image inspect "$image" >/dev/null 2>&1; then
+        echo "Image $image is already available locally."
+        return 0
+    fi
+
+    echo "Pulling $image — the first download is several GB and may take a few minutes."
+    if [ -n "$SUDO_CMD" ]; then
+        run sudo docker pull "$image"
+    else
+        run docker pull "$image"
+    fi || return 1
+
+    if ! $SUDO_CMD docker image inspect "$image" >/dev/null 2>&1; then
+        return 1
+    fi
+    echo "Image $image is available locally; Swarm will reuse this copy."
+    return 0
+}
+
 # API first: the client performs SSR queries during its first request, so it
 # must not be created until migrations have completed.
 start_platform_services() {
     local endpoint_mode="$1" product_env="$2" release_tag_env="$3"
+
+    # The image is fetched here, under its own visible step label, so the
+    # manager never has to download it while the service-create CLI waits.
+    step_relabel "Pulling the Notploy image (first run can take several minutes)"
+    if ! pull_notploy_image; then
+        echo "Error: could not pull $DOCKER_IMAGE from the registry." >&2
+        echo "No service was created; check registry connectivity and re-run." >&2
+        return 1
+    fi
+    step_relabel "Starting PostgreSQL, Redis, API and client"
 
     create_notploy_postgres_service "$endpoint_mode"
     create_notploy_redis_service "$endpoint_mode"
@@ -3531,7 +3573,7 @@ update_notploy() {
     ok "$VERSION_TAG"
 
     step "Pulling $DOCKER_IMAGE"
-    if ! run docker pull "$DOCKER_IMAGE"; then
+    if ! pull_notploy_image; then
         fail "could not pull ${DOCKER_IMAGE}" \
             "Nothing was changed; the running version is untouched." \
             "Check the version tag and registry connectivity, then retry."
