@@ -33,6 +33,7 @@ import {
 	type GitProviderType,
 	gitHealthLabels,
 	gitProviderEndpoint,
+	gitProviderExternalUrl,
 	gitProviderIcon,
 	gitProviderIsSelfHosted,
 	gitProviderLabel,
@@ -164,6 +165,7 @@ interface RowProps {
 	isRemoving: boolean;
 	onToggleShare: (shared: boolean) => void;
 	onRemove: () => void;
+	currentUserId?: string;
 }
 
 const GitProviderRow = ({
@@ -175,6 +177,7 @@ const GitProviderRow = ({
 	isRemoving,
 	onToggleShare,
 	onRemove,
+	currentUserId,
 }: RowProps) => {
 	const {
 		data: health,
@@ -198,7 +201,16 @@ const GitProviderRow = ({
 	)
 		? provider.providerType
 		: null;
-	const viewUrl = endpoint;
+	// A GitHub connection in `needsAuthorization` still has the App HTML URL
+	// but no installation id. Send the user straight to the App's install page
+	// with a `gh_setup` state so the callback stores the installation.
+	const needsAuthorization = health?.status === "needsAuthorization";
+	const viewUrl = gitProviderExternalUrl(provider, {
+		installState:
+			needsAuthorization && currentUserId
+				? `gh_setup:${provider.gitProviderId}:${currentUserId}`
+				: undefined,
+	});
 
 	return (
 		<li className="group relative flex items-center gap-3 rounded-lg border bg-background px-4 py-3 transition-colors duration-150 ease-out hover:border-foreground/20 hover:bg-muted/50 focus-within:border-ring">
@@ -281,11 +293,17 @@ const GitProviderRow = ({
 									onClick={(event) => event.stopPropagation()}
 								>
 									<ExternalLinkIcon className="size-4" />
-									<span className="sr-only">Open provider</span>
+									<span className="sr-only">
+										{needsAuthorization
+											? "Authorize provider"
+											: "Open provider"}
+									</span>
 								</a>
 							</Button>
 						</TooltipTrigger>
-						<TooltipContent>Open provider</TooltipContent>
+						<TooltipContent>
+							{needsAuthorization ? "Authorize provider" : "Open provider"}
+						</TooltipContent>
 					</Tooltip>
 				)}
 
@@ -396,6 +414,7 @@ export const ShowGitProviders = () => {
 											isOrgAdmin={isOrgAdmin}
 											isToggling={isToggling}
 											isRemoving={removingId === provider.gitProviderId}
+											currentUserId={currentMember?.userId}
 											onToggleShare={(checked) => {
 												void toggleShare({
 													gitProviderId: provider.gitProviderId,

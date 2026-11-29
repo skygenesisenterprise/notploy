@@ -157,6 +157,9 @@ case "$cmd" in
                 case "$*" in
                     *UpdateStatus.State*) state update_state ;;
                     *Spec.Mode.Replicated.Replicas*) state desired_replicas ;;
+                    *ContainerSpec.Mounts*)
+                        printf '%s\n' '[{"Type":"bind","Source":"/etc/notploy/api-routes-manifest.json","Target":"/app/.next/routes-manifest.json"}]'
+                        ;;
                     *) printf '{}' ;;
                 esac
                 ;;
@@ -238,7 +241,15 @@ case "$cmd" in
         ;;
     run)
         is_fail fail_run && { echo "mock: run failed" >&2; exit 1; }
-        echo "$(get_flag --name "$@")" >> "$STATE/run_containers"
+        case "$*" in
+            *'--entrypoint cat'*'/app/.next/routes-manifest.json'*)
+                # Content of the baked Next.js manifest in the published image.
+                printf '%s\n' '{"rewrites":{"beforeFiles":[],"afterFiles":[{"source":"/api/:path*","destination":"http://api:4000/api/:path*"}],"fallback":[]}}'
+                ;;
+            *)
+                echo "$(get_flag --name "$@")" >> "$STATE/run_containers"
+                ;;
+        esac
         ;;
     rm)
         # Removing a container releases the ports it had published.

@@ -2544,6 +2544,7 @@ create_notploy_client_service() {
         --secret source=notploy_postgres_password,target=/run/secrets/postgres_password \
         --secret source=notploy_auth_secret,target=/run/secrets/notploy_auth_secret \
         --secret source=notploy_redis_password,target=/run/secrets/redis_password \
+        --mount type=bind,source="$NOTPLOY_CONFIG_DIR/api-routes-manifest.json",target=/app/.next/routes-manifest.json \
         --publish "published=$NOTPLOY_APP_PORT,target=3000,mode=host" \
         --update-parallelism 1 \
         --update-order stop-first \
@@ -2723,6 +2724,10 @@ start_platform_services() {
     fi
     api_internal_url="$(api_internal_url_value)"
     echo "Client API target: $api_internal_url"
+    if ! write_api_routes_manifest "$api_internal_url"; then
+        echo "Error: could not prepare the client API rewrite manifest." >&2
+        return 1
+    fi
     create_notploy_client_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE" "$api_internal_url"
 
     echo "Waiting for the 'notploy-api' and 'notploy' services to converge (up to 180s)..."
@@ -2892,6 +2897,42 @@ api_internal_url_value() {
     local host="${ADVERTISE_ADDR:-$(get_private_ip)}"
     [ -n "$host" ] || host="$(get_ip)"
     printf 'http://%s:%s' "$(format_ip_for_url "$host")" "$NOTPLOY_API_PORT_VALUE"
+}
+
+# The published image bakes the client `/api/*` rewrite at build time with the
+# Compose service name `api`. Older images ignore API_INTERNAL_URL at runtime.
+# Extract that manifest from the image, replace the target with the host-
+# reachable API URL, and bind-mount it into the client service. Once a rebuilt
+# image applies API_INTERNAL_URL itself, the mounted file stays identical.
+write_api_routes_manifest() {
+    local api_url="$1"
+    local dest="$NOTPLOY_CONFIG_DIR/api-routes-manifest.json"
+    local tmp="${dest}.tmp"
+
+    if ! $SUDO_CMD docker run --rm --entrypoint cat "$DOCKER_IMAGE" \
+        /app/.next/routes-manifest.json > "$dest" 2>/dev/null; then
+        echo "Error: could not read the client routes manifest from $DOCKER_IMAGE." >&2
+        return 1
+    fi
+    sed "s#http://api:4000#${api_url}#g; s#http://notploy-api:4000#${api_url}#g" \
+        "$dest" > "$tmp" || return 1
+    mv "$tmp" "$dest" || return 1
+    chmod 0644 "$dest" 2>/dev/null || true
+    return 0
+}
+
+ensure_api_routes_mount() {
+    local source="$NOTPLOY_CONFIG_DIR/api-routes-manifest.json"
+    if $SUDO_CMD docker service inspect notploy \
+        --format '{{json .Spec.TaskTemplate.ContainerSpec.Mounts}}' 2>/dev/null \
+        | grep -q '/app/.next/routes-manifest.json'; then
+        return 0
+    fi
+    echo "Mounting the corrected client API target into the 'notploy' service..."
+    $SUDO_CMD docker service update \
+        --mount-add "type=bind,source=${source},target=/app/.next/routes-manifest.json" \
+        notploy >/dev/null 2>&1 || return 1
+    return 0
 }
 
 # Initializes a single-node Docker Swarm on this host. Shared by the fresh
@@ -3610,6 +3651,7 @@ update_notploy() {
     step "Resolving Notploy version"
     require_elevation
     assert_docker_ready
+    ensure_config_dir
     detect_notploy_installation
     if [ "$NOTPLOY_INSTALLED" != "1" ] || ! service_exists notploy; then
         fail "no supported Notploy Swarm installation was found on this host" \
@@ -3647,6 +3689,15 @@ update_notploy() {
     fi
     api_internal_url="$(api_internal_url_value)"
     echo "Client API target: $api_internal_url"
+    if ! write_api_routes_manifest "$api_internal_url"; then
+        fail "could not prepare the client API rewrite manifest" \
+            "Nothing was changed; the running version is untouched." \
+            "Check that $DOCKER_IMAGE is available locally, then retry."
+    fi
+    if ! ensure_api_routes_mount; then
+        fail "could not attach the corrected client API manifest" \
+            "Check 'docker service inspect notploy' and retry."
+    fi
 
     if ! $SUDO_CMD docker secret inspect notploy_redis_password >/dev/null 2>&1; then
         REDIS_PASSWORD="$(generate_random_password)"

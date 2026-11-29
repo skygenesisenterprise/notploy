@@ -34,7 +34,9 @@ import { ldapSso } from "./plugins/ldap-sso";
 import { socialSso } from "./plugins/social-sso";
 import { webauthnTwoFactor } from "./plugins/webauthn-two-factor";
 
-const resolveTrustedOrigins = async (opts?: { request?: Request }) => {
+const resolveTrustedOrigins = async (
+	input?: Request | { request?: Request },
+) => {
 	try {
 		if (IS_CLOUD) {
 			return await getTrustedOrigins();
@@ -45,7 +47,13 @@ const resolveTrustedOrigins = async (opts?: { request?: Request }) => {
 		]);
 
 		const dynamicOrigins: string[] = [];
-		const request = opts?.request;
+		// Better Auth passes the Request itself to `trustedOrigins`, while
+		// internal callers may pass `{ request }`. Accept both shapes so a
+		// self-hosted instance trusts the origin it is actually served from.
+		const request =
+			typeof (input as Request | undefined)?.headers?.get === "function"
+				? (input as Request)
+				: (input as { request?: Request } | undefined)?.request;
 		if (request) {
 			const origin = request.headers.get("origin");
 			const host = request.headers.get("host");
@@ -177,17 +185,24 @@ const createBetterAuth = () =>
 		logger: {
 			disabled: process.env.NODE_ENV === "production",
 		},
-		trustedOrigins: async (opts: any) => {
-			return resolveTrustedOrigins(opts);
+		trustedOrigins: async (request?: Request) => {
+			return resolveTrustedOrigins(request);
 		},
 		hooks: {
 			before: createAuthMiddleware(async (ctx) => {
 				const request =
-					(ctx as any).request || (ctx.context as any)?.request || null;
-				ctx.context.trustedOrigins = [
-					...(ctx.context.baseURL ? [new URL(ctx.context.baseURL).origin] : []),
-					...(await resolveTrustedOrigins(request ? { request } : undefined)),
-				].filter(Boolean as any);
+					ctx.request || (ctx.context as { request?: Request }).request || null;
+				// Only re-resolve when we actually have a request. Otherwise keep
+				// the list computed by the `trustedOrigins` callback above instead
+				// of resetting it to the static (serverIp/host) origins.
+				if (request) {
+					ctx.context.trustedOrigins = [
+						...(ctx.context.baseURL
+							? [new URL(ctx.context.baseURL).origin]
+							: []),
+						...(await resolveTrustedOrigins(request)),
+					].filter((origin): origin is string => Boolean(origin));
+				}
 
 				const isBlockedAuthPath =
 					ctx.path.startsWith("/sign-in/email") ||

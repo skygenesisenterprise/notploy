@@ -3,16 +3,14 @@ import { createServerSideHelpers } from "@trpc/react-query/server";
 import type { GetServerSidePropsContext } from "next";
 import type { ReactElement } from "react";
 import superjson from "superjson";
-import { HandleServers } from "@/components/dashboard/settings/servers/handle-servers";
-import { ServersConsole } from "@/components/dashboard/settings/servers/servers-console";
+import { WebServer } from "@/components/dashboard/settings/web-server";
 import { DashboardLayout } from "@/components/layouts/dashboard-layout";
-import { ServerFilter } from "@/components/shared/server-filter";
 import { appRouter } from "@/server/api/root";
 
 const Server = () => (
-	<ServerFilter emptyAction={<HandleServers />}>
-		{(serverId) => <ServersConsole serverId={serverId} />}
-	</ServerFilter>
+	<div className="pb-10">
+		<WebServer />
+	</div>
 );
 
 export default Server;
@@ -46,7 +44,7 @@ export async function getServerSideProps(ctx: GetServerSidePropsContext) {
 
 	try {
 		const permissions = await helpers.user.getPermissions.fetch();
-		if (!permissions?.server.read) {
+		if (!permissions?.organization.update) {
 			return {
 				redirect: {
 					permanent: false,

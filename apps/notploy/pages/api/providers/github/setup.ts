@@ -25,10 +25,6 @@ export default async function handler(
 ) {
 	const { code, state, installation_id, githubUrl }: Query = req.query as Query;
 
-	if (!code) {
-		return res.status(400).json({ error: "Missing code parameter" });
-	}
-
 	const { user, session } = await validateRequest(req);
 	if (!user || !session?.activeOrganizationId) {
 		return res.status(401).json({ error: "Unauthorized" });
@@ -38,12 +34,15 @@ export default async function handler(
 		session: { activeOrganizationId: session.activeOrganizationId },
 	};
 
-	const [action] = state?.split(":") ?? [];
+	const [action, stateGithubId, stateUserId] = state?.split(":") ?? [];
 	if (!(await hasPermission(ctx, { gitProviders: ["create"] }))) {
 		return res.status(403).json({ error: "Forbidden" });
 	}
 
 	if (action === "gh_init") {
+		if (!code) {
+			return res.status(400).json({ error: "Missing code parameter" });
+		}
 		// Reject before any outbound request: this runs on a GET the user can be
 		// linked into, so the host is not trusted.
 		const parsed = parseGithubBaseUrl(githubUrl);
@@ -60,7 +59,7 @@ export default async function handler(
 			},
 		);
 
-		await createGithub(
+		const created = await createGithub(
 			{
 				name: data.name,
 				githubAppName: data.html_url,
@@ -74,14 +73,42 @@ export default async function handler(
 			session.activeOrganizationId,
 			user.id,
 		);
-	} else if (action === "gh_setup") {
-		const githubId = state?.split(":")[1];
-		if (!githubId) {
+
+		// The App now exists but is not installed yet. Send the creator straight
+		// to its install page with a `gh_setup` state so the callback below can
+		// persist the installation id (without it health stays
+		// "Needs authorization").
+		if (created?.githubAppName && created.githubId) {
+			try {
+				const installUrl = new URL(created.githubAppName);
+				installUrl.pathname = `${installUrl.pathname.replace(/\/$/, "")}/installations/new`;
+				installUrl.searchParams.set(
+					"state",
+					`gh_setup:${created.githubId}:${user.id}`,
+				);
+				return res.redirect(307, installUrl.toString());
+			} catch {
+				// Fall through to the provider list if the App URL is unusable.
+			}
+		}
+		return res.redirect(307, "/dashboard/settings/git-providers");
+	}
+
+	if (action === "gh_setup") {
+		if (!stateGithubId) {
 			return res.status(400).json({ error: "Missing github provider id" });
+		}
+		if (stateUserId && stateUserId !== user.id) {
+			return res.status(403).json({ error: "Forbidden" });
+		}
+		if (!installation_id || typeof installation_id !== "string") {
+			return res
+				.status(400)
+				.json({ error: "Missing installation_id parameter" });
 		}
 
 		const provider = await db.query.github.findFirst({
-			where: eq(github.githubId, githubId),
+			where: eq(github.githubId, stateGithubId),
 			with: { gitProvider: true },
 		});
 		if (
@@ -95,10 +122,13 @@ export default async function handler(
 			.update(github)
 			.set({
 				githubInstallationId: installation_id,
+				githubInstallationSuspendedAt: null,
 			})
-			.where(eq(github.githubId, githubId))
+			.where(eq(github.githubId, stateGithubId))
 			.returning();
+
+		return res.redirect(307, "/dashboard/settings/git-providers");
 	}
 
-	res.redirect(307, "/dashboard/settings/git-providers");
+	return res.status(400).json({ error: "Missing or invalid state parameter" });
 }

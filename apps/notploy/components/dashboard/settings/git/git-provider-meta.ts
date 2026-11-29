@@ -90,13 +90,15 @@ export const gitProviderCategoryDescriptions: Record<
 };
 
 /** SaaS endpoint each type defaults to; `null` when the forge has no SaaS mode. */
-export const gitProviderDefaultEndpoint: Record<GitProviderType, string | null> =
-	{
-		github: "https://github.com",
-		gitlab: "https://gitlab.com",
-		bitbucket: null,
-		gitea: "https://gitea.com",
-	};
+export const gitProviderDefaultEndpoint: Record<
+	GitProviderType,
+	string | null
+> = {
+	github: "https://github.com",
+	gitlab: "https://gitlab.com",
+	bitbucket: null,
+	gitea: "https://gitea.com",
+};
 
 /** Endpoint a connection points at, when the type stores one. */
 export const gitProviderEndpoint = (provider: {
@@ -114,6 +116,49 @@ export const gitProviderEndpoint = (provider: {
 			return provider.gitea?.giteaUrl ?? null;
 		default:
 			return null;
+	}
+};
+
+/**
+ * Provider-managed page for a connection, when one exists.
+ *
+ * A GitHub connection stores the App's HTML URL (`github.com/apps/<slug>`) in
+ * `githubAppName` during the manifest conversion. That is the URL users expect
+ * from “Open provider” — the forge homepage stored in `githubUrl` is only the
+ * API base and says nothing about the installed App.
+ */
+export const gitProviderAppUrl = (provider: {
+	providerType: string;
+	github?: { githubAppName?: string | null; githubUrl?: string | null } | null;
+}): string | null => {
+	if (provider.providerType !== "github") return null;
+	const name = provider.github?.githubAppName?.trim();
+	if (!name) return null;
+	try {
+		const url = new URL(name);
+		if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+		return url.toString();
+	} catch {
+		return null;
+	}
+};
+
+/** URL the External button opens for a connection. */
+export const gitProviderExternalUrl = (
+	provider: Parameters<typeof gitProviderAppUrl>[0] &
+		Parameters<typeof gitProviderEndpoint>[0],
+	options?: { installState?: string },
+): string | null => {
+	const appUrl = gitProviderAppUrl(provider);
+	if (!appUrl) return gitProviderEndpoint(provider);
+	if (!options?.installState) return appUrl;
+	try {
+		const url = new URL(appUrl);
+		url.pathname = `${url.pathname.replace(/\/$/, "")}/installations/new`;
+		url.searchParams.set("state", options.installState);
+		return url.toString();
+	} catch {
+		return appUrl;
 	}
 };
 
