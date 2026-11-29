@@ -28,7 +28,12 @@ NOTPLOY_IMAGE="${NOTPLOY_IMAGE:-${NOTPLOY_REGISTRY:-ghcr.io/skygenesisenterprise
 # Host ports, kept in sync with docker-compose.yml.
 NOTPLOY_APP_PORT="${NOTPLOY_PORT:-3000}"
 NOTPLOY_API_PORT_VALUE="${NOTPLOY_API_PORT:-4000}"
+# The API publishes its internal DNS listener on this host port (container
+# port 53). Debian/Ubuntu hosts commonly run systemd-resolved's stub listener
+# on 127.0.0.53:53; resolve_dns_host_port() detects that conflict and switches
+# to NOTPLOY_DNS_FALLBACK_PORT before the preflight check.
 NOTPLOY_DNS_HOST_PORT="${NOTPLOY_DNS_HOST_PORT:-53}"
+NOTPLOY_DNS_FALLBACK_PORT="${NOTPLOY_DNS_FALLBACK_PORT:-5353}"
 TRAEFIK_HTTP_PORT="${TRAEFIK_HTTP_PORT:-80}"
 TRAEFIK_HTTPS_PORT="${TRAEFIK_HTTPS_PORT:-443}"
 TRAEFIK_DASHBOARD_PORT="${TRAEFIK_DASHBOARD_PORT:-8080}"
@@ -148,7 +153,10 @@ Environment:
   NOTPLOY_VERSION            Image tag to install/update (default: latest).
   NOTPLOY_PORT               Client host port (default 3000).
   NOTPLOY_API_PORT           API host port (default 4000).
-  NOTPLOY_DNS_HOST_PORT      DNS host port (default 53).
+  NOTPLOY_DNS_HOST_PORT      DNS host port (default 53). When systemd-resolved's
+                             stub listener holds it, the installer switches to
+                             NOTPLOY_DNS_FALLBACK_PORT automatically.
+  NOTPLOY_DNS_FALLBACK_PORT  Alternative DNS host port (default 5353).
   TRAEFIK_HTTP_PORT          Traefik HTTP host port (default 80).
   TRAEFIK_HTTPS_PORT         Traefik HTTPS host port (default 443).
   TRAEFIK_DASHBOARD_PORT     Traefik dashboard host port (default 8080).
@@ -1879,7 +1887,7 @@ wait_for_required_ports_free() {
     port_check_available || return 0
     while [ "$waited" -lt "$timeout" ]; do
         busy=0
-        for port in "$TRAEFIK_HTTP_PORT" "$TRAEFIK_HTTPS_PORT" "$NOTPLOY_APP_PORT" "$NOTPLOY_API_PORT_VALUE" "$TRAEFIK_DASHBOARD_PORT"; do
+        for port in "$TRAEFIK_HTTP_PORT" "$TRAEFIK_HTTPS_PORT" "$NOTPLOY_APP_PORT" "$NOTPLOY_API_PORT_VALUE" "$NOTPLOY_DNS_HOST_PORT" "$TRAEFIK_DASHBOARD_PORT"; do
             if port_is_listening "$port" && ! port_published_by_notploy "$port"; then
                 busy=1
             fi
@@ -1889,6 +1897,98 @@ wait_for_required_ports_free() {
         waited=$((waited + 2))
     done
     return 1
+}
+
+# True when a UDP port is in use. The DNS listener is published over both TCP
+# and UDP in host mode, so checking only TCP can miss an mDNS/avahi conflict.
+port_is_listening_udp() {
+    local port="$1"
+    ss -lun 2>/dev/null | awk -v wanted="$port" '
+        {
+            addr = $4
+            n = split(addr, parts, ":")
+            if (parts[n] == wanted) { found = 1 }
+        }
+        END { exit found ? 0 : 1 }
+    '
+}
+
+# True when `port` is occupied by systemd-resolved's DNS stub listener. This is
+# read-only: the service is never stopped here. Debian/Ubuntu bind the stub to
+# 127.0.0.53 (and 127.0.0.54) on port 53, which prevents Docker from binding
+# 0.0.0.0:53 in host mode. Falling back to a different host port keeps the
+# container port 53 and the host's own DNS resolution intact.
+systemd_resolved_stub_on_port() {
+    local port="$1" state
+    command -v systemctl >/dev/null 2>&1 || return 1
+    state="$($SUDO_CMD systemctl is-active systemd-resolved 2>/dev/null)"
+    [ "$state" = "active" ] || return 1
+    # Prefer explicit process ownership from ss when the runtime provides it.
+    if command -v ss >/dev/null 2>&1 && ss -ltnp 2>/dev/null \
+        | grep 'systemd-resolve' | grep -qE ':'"$port"'( |$)'; then
+        return 0
+    fi
+    # Otherwise recognise the canonical Debian/Ubuntu stub configuration.
+    if [ "$port" = "53" ] && grep -q '127\.0\.0\.53' /etc/resolv.conf 2>/dev/null; then
+        return 0
+    fi
+    return 1
+}
+
+# Resolves a host-port conflict with systemd-resolved before any service is
+# created. Without this, `docker service create --publish 53:53/mode=host`
+# succeeds but the task loops forever with "address already in use", and the
+# installer then waits through the full API timeout (300s by default) before
+# reporting anything useful. Mutates only the shell variable, never the host.
+resolve_dns_host_port() {
+    port_check_available || return 0
+    port_is_listening "$NOTPLOY_DNS_HOST_PORT" || return 0
+    systemd_resolved_stub_on_port "$NOTPLOY_DNS_HOST_PORT" || return 0
+
+    local fallback="" candidate
+    # Prefer the configured fallback, then a few known-free alternatives. Check
+    # both TCP and UDP so an mDNS resolver on 5353/udp is not selected.
+    for candidate in "$NOTPLOY_DNS_FALLBACK_PORT" 5353 5354 5300 5355; do
+        [ -n "$candidate" ] || continue
+        [ "$candidate" = "$NOTPLOY_DNS_HOST_PORT" ] && continue
+        if ! port_is_listening "$candidate" && ! port_is_listening_udp "$candidate"; then
+            fallback="$candidate"
+            break
+        fi
+    done
+    if [ -z "$fallback" ]; then
+        fail "systemd-resolved occupies DNS port $NOTPLOY_DNS_HOST_PORT and no fallback port is free" \
+            "Set NOTPLOY_DNS_HOST_PORT to a free port and re-run." \
+            "The stub listener can also be disabled with 'resolvectl dns-stub disable'."
+    fi
+
+    notice "Port $NOTPLOY_DNS_HOST_PORT is held by systemd-resolved's DNS stub." \
+        "Publishing the Notploy DNS listener on host port $fallback instead." \
+        "The container still listens on 53; set NOTPLOY_DNS_HOST_PORT explicitly to override."
+    NOTPLOY_DNS_HOST_PORT="$fallback"
+}
+
+# Returns the first failing task of a service, or nothing. Used by the
+# convergence waiters so a task stuck in a restart loop aborts immediately
+# instead of consuming the full timeout with no actionable message.
+service_task_failure() {
+    local svc="$1"
+    $SUDO_CMD docker service ps "$svc" --no-trunc \
+        --format '{{.CurrentState}}|{{.Error}}' 2>/dev/null \
+        | grep -iE 'failed|rejected|no suitable node' || true
+}
+
+# Shared diagnostic for a failed task, with a targeted hint for port conflicts.
+report_service_task_failure() {
+    local svc="$1" failure="$2"
+    echo "Error: the '$svc' task failed to start:" >&2
+    printf '%s\n' "$failure" >&2
+    case "$failure" in
+        *"address already in use"*)
+            echo "A required host port is occupied; check $NOTPLOY_DNS_HOST_PORT" >&2
+            echo "(on Debian/Ubuntu, systemd-resolved often holds port 53)." >&2
+            ;;
+    esac
 }
 
 # Fails closed if a port required by Notploy is taken by a *third party*. A port
@@ -1901,12 +2001,12 @@ assert_required_ports() {
     if ! port_check_available; then
         echo "Warning: 'ss' is not available; skipping the listening-port check." >&2
         echo "Ensure ports $TRAEFIK_HTTP_PORT, $TRAEFIK_HTTPS_PORT, $NOTPLOY_APP_PORT," >&2
-        echo "$NOTPLOY_API_PORT_VALUE and $TRAEFIK_DASHBOARD_PORT are free before continuing." >&2
+        echo "$NOTPLOY_API_PORT_VALUE, $NOTPLOY_DNS_HOST_PORT and $TRAEFIK_DASHBOARD_PORT are free before continuing." >&2
         return 0
     fi
 
     local port
-    for port in "$TRAEFIK_HTTP_PORT" "$TRAEFIK_HTTPS_PORT" "$NOTPLOY_APP_PORT" "$NOTPLOY_API_PORT_VALUE" "$TRAEFIK_DASHBOARD_PORT"; do
+    for port in "$TRAEFIK_HTTP_PORT" "$TRAEFIK_HTTPS_PORT" "$NOTPLOY_APP_PORT" "$NOTPLOY_API_PORT_VALUE" "$NOTPLOY_DNS_HOST_PORT" "$TRAEFIK_DASHBOARD_PORT"; do
         if port_is_listening "$port"; then
             if port_published_by_notploy "$port"; then
                 echo "Port $port is served by the existing Notploy installation (reusing it)."
@@ -1918,7 +2018,12 @@ assert_required_ports() {
             fi
             echo "Error: port $port is already in use by another service." >&2
             echo "Notploy requires ports $TRAEFIK_HTTP_PORT, $TRAEFIK_HTTPS_PORT," >&2
-            echo "$NOTPLOY_APP_PORT, $NOTPLOY_API_PORT_VALUE and $TRAEFIK_DASHBOARD_PORT to be available." >&2
+            echo "$NOTPLOY_APP_PORT, $NOTPLOY_API_PORT_VALUE, $NOTPLOY_DNS_HOST_PORT" >&2
+            echo "and $TRAEFIK_DASHBOARD_PORT to be available." >&2
+            if [ "$port" = "$NOTPLOY_DNS_HOST_PORT" ]; then
+                echo "If this is systemd-resolved's stub listener, set NOTPLOY_DNS_HOST_PORT" >&2
+                echo "to a free port (or disable the stub with 'resolvectl dns-stub disable')." >&2
+            fi
             echo "Stop the service using port $port and re-run the installer." >&2
             exit 1
         fi
@@ -2084,7 +2189,7 @@ service_exists() {
 # Running and no update/rollback is in progress. Progress is printed every 15s
 # so a slow pull on a small host does not look like a hang.
 wait_for_services_convergence() {
-    local timeout="${1:-180}" services="${2:-}" waited=0 svc update_state running desired ready
+    local timeout="${1:-180}" services="${2:-}" waited=0 svc update_state running desired ready failure
     [ -n "$services" ] || return 0
     while [ "$waited" -lt "$timeout" ]; do
         ready=1
@@ -2092,6 +2197,13 @@ wait_for_services_convergence() {
             if ! service_exists "$svc"; then
                 ready=0
                 continue
+            fi
+            # A failed task will never converge; report it now instead of
+            # waiting out the whole timeout with no actionable message.
+            failure="$(service_task_failure "$svc")"
+            if [ -n "$failure" ]; then
+                report_service_task_failure "$svc" "$failure"
+                return 1
             fi
             update_state="$($SUDO_CMD docker service inspect "$svc" \
                 --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' 2>/dev/null)"
@@ -2192,7 +2304,7 @@ wait_for_redis_ready() {
 }
 
 wait_for_api_ready() {
-    local timeout="${1:-300}" waited=0 task running ready path logs
+    local timeout="${1:-300}" waited=0 task running ready path logs failure
     echo "Waiting for 'notploy-api' to finish migrations and start (up to ${timeout}s)..."
     while [ "$waited" -lt "$timeout" ]; do
         task="$($SUDO_CMD docker ps -q \
@@ -2202,6 +2314,15 @@ wait_for_api_ready() {
         fi
         running="$($SUDO_CMD docker service ps notploy-api --filter desired-state=running \
             --format '{{.CurrentState}}' 2>/dev/null | grep -c '^Running')"
+
+        # Fail fast on a task stuck in a restart loop (e.g. a busy host port).
+        # Otherwise this waiter would burn NOTPLOY_API_READY_TIMEOUT (300s by
+        # default) before reporting the real cause.
+        failure="$(service_task_failure notploy-api)"
+        if [ -n "$failure" ]; then
+            report_service_task_failure notploy-api "$failure"
+            return 1
+        fi
 
         ready=0
         if [ -n "$task" ]; then
@@ -3133,6 +3254,7 @@ EOF
     step "Freeing the required ports"
     stop_dokploy_infrastructure
     reclaim_dokploy_ports
+    resolve_dns_host_port
     if ! wait_for_required_ports_free 30; then
         echo "Warning: some required ports are still busy after stopping Dokploy;" >&2
         echo "continuing because they belong to the Dokploy installation being replaced." >&2
@@ -3250,6 +3372,7 @@ install_notploy() {
     step "Checking system requirements"
     check_system_preflight
     require_elevation
+    resolve_dns_host_port
     assert_required_ports
     ok "$(os_description)"
 
