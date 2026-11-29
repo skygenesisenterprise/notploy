@@ -9,7 +9,6 @@ import {
 	findEnvironmentById,
 	findPostgresById,
 	findProjectById,
-	getAccessibleServerIds,
 	getContainerLogs,
 	getMountPath,
 	getServiceContainer,
@@ -23,6 +22,7 @@ import {
 	stopService,
 	stopServiceRemote,
 	updatePostgresById,
+	validateDeploymentTarget,
 } from "@notploy/server";
 import { db } from "@notploy/server/db";
 import {
@@ -85,13 +85,10 @@ export const postgresRouter = createTRPCRouter({
 				}
 
 				if (input.serverId) {
-					const accessibleIds = await getAccessibleServerIds(ctx.session);
-					if (!accessibleIds.has(input.serverId)) {
-						throw new TRPCError({
-							code: "UNAUTHORIZED",
-							message: "You are not authorized to access this server",
-						});
-					}
+					await validateDeploymentTarget({
+						serverId: input.serverId,
+						session: ctx.session,
+					});
 				}
 
 				const newPostgres = await createPostgres({

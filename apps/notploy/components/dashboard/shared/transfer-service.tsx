@@ -64,11 +64,19 @@ export const TransferService = ({ id, type, serverId }: Props) => {
 		removeSourceData: boolean;
 	} | null>(null);
 
+	// Only connected, active deployment servers can host a workload after the
+	// transfer. Build-only or disconnected servers would fail halfway through.
 	const targets = [
 		...(!isCloud && serverId
 			? [{ serverId: LOCAL_SERVER, name: "Notploy Server" }]
 			: []),
-		...(servers ?? []).filter((server) => server.serverId !== serverId),
+		...(servers ?? []).filter(
+			(server) =>
+				server.serverId !== serverId &&
+				server.serverType === "deploy" &&
+				server.serverStatus === "active" &&
+				Boolean(server.sshKeyId),
+		),
 	];
 
 	const form = useForm<TransferForm>({
@@ -104,10 +112,35 @@ export const TransferService = ({ id, type, serverId }: Props) => {
 		},
 	);
 
-	const onSubmit = (values: TransferForm) => {
+	const onSubmit = async (values: TransferForm) => {
+		const targetServerId =
+			values.targetServerId === LOCAL_SERVER ? null : values.targetServerId;
+		try {
+			if (targetServerId) {
+				const validation = await utils.server.validate.fetch({
+					serverId: targetServerId,
+				});
+				if (!validation.docker?.enabled) {
+					throw new Error(
+						"Docker is not installed on this server. Run 'Setup Server' first.",
+					);
+				}
+				if (!validation.isMainDirectoryInstalled) {
+					throw new Error(
+						"The Notploy directory is missing on this server. Run 'Setup Server' first.",
+					);
+				}
+			}
+		} catch (error) {
+			toast.error(
+				error instanceof Error
+					? error.message
+					: "Unable to validate the target server",
+			);
+			return;
+		}
 		setRequest({
-			targetServerId:
-				values.targetServerId === LOCAL_SERVER ? null : values.targetServerId,
+			targetServerId,
 			removeSourceData: values.removeSourceData,
 		});
 		setLogs([]);
@@ -134,12 +167,14 @@ export const TransferService = ({ id, type, serverId }: Props) => {
 						<DialogTitle>Transfer to another server</DialogTitle>
 						<DialogDescription>
 							Moves this service with its volumes, bind mounts, file mounts and
-							configuration to the selected server, then deploys it there.
+							configuration to the selected server, then deploys it there. Only
+							connected and validated deployment servers can be targeted.
 						</DialogDescription>
 					</DialogHeader>
 					{targets.length === 0 ? (
 						<AlertBlock type="info">
-							There are no other servers available to transfer this service to.
+							No other connected deployment server is available. Connect and set
+							up one in Settings → Servers, then transfer this service there.
 						</AlertBlock>
 					) : (
 						<Form {...form}>

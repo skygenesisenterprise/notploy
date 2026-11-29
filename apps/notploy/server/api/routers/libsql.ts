@@ -6,7 +6,6 @@ import {
 	findEnvironmentById,
 	findLibsqlById,
 	findProjectById,
-	getAccessibleServerIds,
 	getContainerLogs,
 	getWebServerSettings,
 	IS_CLOUD,
@@ -18,6 +17,7 @@ import {
 	stopService,
 	stopServiceRemote,
 	updateLibsqlById,
+	validateDeploymentTarget,
 } from "@notploy/server";
 import {
 	addNewService,
@@ -73,13 +73,10 @@ export const libsqlRouter = createTRPCRouter({
 				}
 
 				if (input.serverId) {
-					const accessibleIds = await getAccessibleServerIds(ctx.session);
-					if (!accessibleIds.has(input.serverId)) {
-						throw new TRPCError({
-							code: "UNAUTHORIZED",
-							message: "You are not authorized to access this server",
-						});
-					}
+					await validateDeploymentTarget({
+						serverId: input.serverId,
+						session: ctx.session,
+					});
 				}
 
 				const newLibsql = await createLibsql({

@@ -1,7 +1,7 @@
 import {
-	getAccessibleServerIds,
 	IS_CLOUD,
 	transferService,
+	validateDeploymentTarget,
 } from "@notploy/server";
 import { checkServicePermissionAndAccess } from "@notploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
@@ -26,13 +26,12 @@ export const transferRouter = createTRPCRouter({
 				deployment: ["create"],
 			});
 			if (input.targetServerId) {
-				const accessibleIds = await getAccessibleServerIds(ctx.session);
-				if (!accessibleIds.has(input.targetServerId)) {
-					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You don't have access to the target server",
-					});
-				}
+				// A transfer target must be a validated, connected deployment
+				// server — the same contract used when creating/updating a service.
+				await validateDeploymentTarget({
+					serverId: input.targetServerId,
+					session: ctx.session,
+				});
 			} else if (IS_CLOUD) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",

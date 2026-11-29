@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { useDeploymentSources } from "@/components/dashboard/project/use-deployment-sources";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { CodeEditor } from "@/components/shared/code-editor";
 import { Button } from "@/components/ui/button";
@@ -90,9 +91,8 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 	const [templateInfo, setTemplateInfo] = useState<TemplateInfo | null>(null);
 
 	const slug = slugify(projectName);
-	const { data: isCloud } = api.settings.isCloud.useQuery();
-	const { data: servers } = api.server.withSSHKey.useQuery();
-	const shouldShowServerDropdown = !!(servers && servers.length > 0);
+	const { servers, showLocalOption, validate } = useDeploymentSources();
+	const shouldShowServerDropdown = servers.length > 0;
 
 	const { mutateAsync: previewTemplate, isPending: isProcessing } =
 		api.compose.previewTemplate.useMutation();
@@ -121,10 +121,12 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 
 	const handleLoad = async (data: AddImport) => {
 		try {
+			const serverId = data.serverId === "notploy" ? undefined : data.serverId;
+			await validate(serverId);
 			const result = await previewTemplate({
 				appName: data.appName,
 				base64: data.base64.trim(),
-				serverId: data.serverId === "notploy" ? undefined : data.serverId,
+				serverId,
 			});
 			setTemplateInfo(result);
 			setPreviewOpen(true);
@@ -138,12 +140,14 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 	const handleImport = async () => {
 		const data = form.getValues();
 		try {
+			const serverId = data.serverId === "notploy" ? undefined : data.serverId;
+			await validate(serverId);
 			const compose = await createCompose({
 				name: data.name,
 				appName: data.appName,
 				environmentId,
 				composeType: "docker-compose",
-				serverId: data.serverId === "notploy" ? undefined : data.serverId,
+				serverId,
 			});
 			await importCompose({
 				composeId: compose.composeId,
@@ -226,7 +230,8 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 												<Tooltip>
 													<TooltipTrigger asChild>
 														<FormLabel className="break-all w-fit flex flex-row gap-1 items-center">
-															Select a Server {!isCloud ? "(Optional)" : ""}
+															Select a Server{" "}
+															{showLocalOption ? "(Optional)" : ""}
 															<HelpCircle className="size-4 text-muted-foreground" />
 														</FormLabel>
 													</TooltipTrigger>
@@ -246,19 +251,20 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 											<Select
 												onValueChange={field.onChange}
 												defaultValue={
-													field.value || (!isCloud ? "notploy" : undefined)
+													field.value ||
+													(showLocalOption ? "notploy" : undefined)
 												}
 											>
 												<SelectTrigger>
 													<SelectValue
 														placeholder={
-															!isCloud ? "Notploy" : "Select a Server"
+															showLocalOption ? "Notploy" : "Select a Server"
 														}
 													/>
 												</SelectTrigger>
 												<SelectContent>
 													<SelectGroup>
-														{!isCloud && (
+														{showLocalOption && (
 															<SelectItem value="notploy">
 																<span className="flex items-center gap-2 justify-between w-full">
 																	<span>Notploy</span>
@@ -283,7 +289,9 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 														))}
 														<SelectLabel>
 															Servers (
-															{(servers?.length ?? 0) + (!isCloud ? 1 : 0)})
+															{(servers?.length ?? 0) +
+																(showLocalOption ? 1 : 0)}
+															)
 														</SelectLabel>
 													</SelectGroup>
 												</SelectContent>
@@ -437,17 +445,20 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 											<HardDrive className="h-5 w-5 text-primary" />
 											<h3 className="text-lg font-semibold">Mounts</h3>
 										</div>
-										<div className="grid grid-cols-1 gap-2">														{templateInfo.template.mounts.map((mount, index) => (
-															<button
-																type="button"
-																key={index}
-																className="rounded-lg border bg-card p-2 font-mono text-sm hover:bg-accent cursor-pointer transition-colors w-full text-left"															onClick={() => {
-																	setSelectedMount(mount);
-																	setMountOpen(true);
-																}}
-																>
-																{mount.filePath}
-															</button>
+										<div className="grid grid-cols-1 gap-2">
+											{" "}
+											{templateInfo.template.mounts.map((mount, index) => (
+												<button
+													type="button"
+													key={index}
+													className="rounded-lg border bg-card p-2 font-mono text-sm hover:bg-accent cursor-pointer transition-colors w-full text-left"
+													onClick={() => {
+														setSelectedMount(mount);
+														setMountOpen(true);
+													}}
+												>
+													{mount.filePath}
+												</button>
 											))}
 										</div>
 									</div>

@@ -88,7 +88,7 @@ export const loadDockerComposeRemote = async (
 		}
 		const { stdout, stderr } = await execAsyncRemote(
 			compose.serverId,
-			`cat ${path}`,
+			`cat ${quote([path])}`,
 		);
 
 		if (stderr) {
@@ -123,7 +123,7 @@ export const writeDomainsToCompose = async (
 
 		if (!composeConverted) {
 			return `
-echo "❌ Error: Compose file not found";
+echo "❌ Error: Compose file not found on the deployment server. Deploy the source first, or run 'Setup Server' on this target.";
 exit 1;
 			`;
 		}

@@ -9,7 +9,6 @@ import {
 	findEnvironmentById,
 	findMySqlById,
 	findProjectById,
-	getAccessibleServerIds,
 	getContainerLogs,
 	getServiceContainer,
 	getWebServerSettings,
@@ -22,6 +21,7 @@ import {
 	stopService,
 	stopServiceRemote,
 	updateMySqlById,
+	validateDeploymentTarget,
 } from "@notploy/server";
 import { db } from "@notploy/server/db";
 import {
@@ -84,13 +84,10 @@ export const mysqlRouter = createTRPCRouter({
 				}
 
 				if (input.serverId) {
-					const accessibleIds = await getAccessibleServerIds(ctx.session);
-					if (!accessibleIds.has(input.serverId)) {
-						throw new TRPCError({
-							code: "UNAUTHORIZED",
-							message: "You are not authorized to access this server",
-						});
-					}
+					await validateDeploymentTarget({
+						serverId: input.serverId,
+						session: ctx.session,
+					});
 				}
 
 				const newMysql = await createMysql({

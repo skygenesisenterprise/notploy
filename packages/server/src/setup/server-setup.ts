@@ -99,6 +99,9 @@ export const serverSetup = async (
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 
 		onData?.("\nSetup Server: ✅\n");
+		// Canonical completion marker consumed by the setup drawer to stop the
+		// loading state (see setup-server.tsx).
+		onData?.("Deployment completed successfully!");
 	} catch (err) {
 		console.log(err);
 

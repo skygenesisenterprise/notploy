@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { useDeploymentSources } from "@/components/dashboard/project/use-deployment-sources";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Button } from "@/components/ui/button";
 import {
@@ -73,19 +74,11 @@ export const AddCompose = ({ environmentId, projectName }: Props) => {
 	const utils = api.useUtils();
 	const [visible, setVisible] = useState(false);
 	const slug = slugify(projectName);
-	const { data: isCloud } = api.settings.isCloud.useQuery();
-	const { data: webServerSettings } =
-		api.settings.getWebServerSettings.useQuery();
-	const showLocalOption = !isCloud && !webServerSettings?.remoteServersOnly;
-	const { data: servers } = api.server.withSSHKey.useQuery();
+	const { servers, showLocalOption, validate } = useDeploymentSources();
 	const { mutateAsync, isPending, error, isError } =
 		api.compose.create.useMutation();
 
-	const hasServers = servers && servers.length > 0;
-	// Show dropdown logic based on cloud environment
-	// Cloud: show only if there are remote servers (no Notploy option)
-	// Self-hosted: show only if there are remote servers (Notploy is default, hide if no remote servers)
-	const shouldShowServerDropdown = hasServers;
+	const shouldShowServerDropdown = servers.length > 0;
 
 	const form = useForm<AddCompose>({
 		defaultValues: {
@@ -102,13 +95,25 @@ export const AddCompose = ({ environmentId, projectName }: Props) => {
 	}, [form, form.reset, form.formState.isSubmitSuccessful]);
 
 	const onSubmit = async (data: AddCompose) => {
+		const serverId = data.serverId === "notploy" ? undefined : data.serverId;
+		try {
+			await validate(serverId);
+		} catch (error) {
+			toast.error(
+				error instanceof Error
+					? error.message
+					: "Unable to validate the selected server",
+			);
+			return;
+		}
+
 		await mutateAsync({
 			name: data.name,
 			description: data.description,
 			environmentId,
 			composeType: data.composeType,
 			appName: data.appName,
-			serverId: data.serverId === "notploy" ? undefined : data.serverId,
+			serverId,
 		})
 			.then(async () => {
 				toast.success("Compose Created");

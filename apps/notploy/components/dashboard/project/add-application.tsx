@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { useDeploymentSources } from "@/components/dashboard/project/use-deployment-sources";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Button } from "@/components/ui/button";
 import {
@@ -70,19 +71,11 @@ interface Props {
 
 export const AddApplication = ({ environmentId, projectName }: Props) => {
 	const utils = api.useUtils();
-	const { data: isCloud } = api.settings.isCloud.useQuery();
-	const { data: webServerSettings } =
-		api.settings.getWebServerSettings.useQuery();
-	const showLocalOption = !isCloud && !webServerSettings?.remoteServersOnly;
+	const { servers, showLocalOption, validate } = useDeploymentSources();
 	const [visible, setVisible] = useState(false);
 	const slug = slugify(projectName);
-	const { data: servers } = api.server.withSSHKey.useQuery();
 
-	const hasServers = servers && servers.length > 0;
-	// Show dropdown logic based on cloud environment
-	// Cloud: show only if there are remote servers (no Notploy option)
-	// Self-hosted: show only if there are remote servers (Notploy is default, hide if no remote servers)
-	const shouldShowServerDropdown = hasServers;
+	const shouldShowServerDropdown = servers.length > 0;
 
 	const { mutateAsync, isPending, error, isError } =
 		api.application.create.useMutation();
@@ -97,11 +90,23 @@ export const AddApplication = ({ environmentId, projectName }: Props) => {
 	});
 
 	const onSubmit = async (data: AddTemplate) => {
+		const serverId = data.serverId === "notploy" ? undefined : data.serverId;
+		try {
+			await validate(serverId);
+		} catch (error) {
+			toast.error(
+				error instanceof Error
+					? error.message
+					: "Unable to validate the selected server",
+			);
+			return;
+		}
+
 		await mutateAsync({
 			name: data.name,
 			appName: data.appName,
 			description: data.description,
-			serverId: data.serverId === "notploy" ? undefined : data.serverId,
+			serverId,
 			environmentId,
 		})
 			.then(async () => {

@@ -175,11 +175,16 @@ export const paths = (isServer = false) => {
 	// `NOTPLOY_CONFIG_PATH` lets a containerized install share its config (Traefik
 	// dynamic files, certificates, applications…) through a volume with the
 	// Compose-managed Traefik service instead of the in-container `.docker` dir.
-	const BASE_PATH =
-		process.env.NOTPLOY_CONFIG_PATH ||
-		(isServer || process.env.NODE_ENV === "production"
-			? "/etc/notploy"
-			: path.join(process.cwd(), ".docker"));
+	// Remote servers are provisioned by `installRequirements`, which always uses
+	// `/etc/notploy`. Never let the master's local override leak into commands
+	// generated for a remote target, otherwise the compose file is written to a
+	// path that does not exist there and the deployment stops midway.
+	const BASE_PATH = isServer
+		? "/etc/notploy"
+		: process.env.NOTPLOY_CONFIG_PATH ||
+			(process.env.NODE_ENV === "production"
+				? "/etc/notploy"
+				: path.join(process.cwd(), ".docker"));
 	const MAIN_TRAEFIK_PATH = `${BASE_PATH}/traefik`;
 	const DYNAMIC_TRAEFIK_PATH = `${MAIN_TRAEFIK_PATH}/dynamic`;
 

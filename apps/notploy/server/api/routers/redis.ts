@@ -8,7 +8,6 @@ import {
 	findEnvironmentById,
 	findProjectById,
 	findRedisById,
-	getAccessibleServerIds,
 	getContainerLogs,
 	getServiceContainer,
 	getWebServerSettings,
@@ -21,6 +20,7 @@ import {
 	stopService,
 	stopServiceRemote,
 	updateRedisById,
+	validateDeploymentTarget,
 } from "@notploy/server";
 import { db } from "@notploy/server/db";
 import {
@@ -81,13 +81,10 @@ export const redisRouter = createTRPCRouter({
 				}
 
 				if (input.serverId) {
-					const accessibleIds = await getAccessibleServerIds(ctx.session);
-					if (!accessibleIds.has(input.serverId)) {
-						throw new TRPCError({
-							code: "UNAUTHORIZED",
-							message: "You are not authorized to access this server",
-						});
-					}
+					await validateDeploymentTarget({
+						serverId: input.serverId,
+						session: ctx.session,
+					});
 				}
 
 				const newRedis = await createRedis({

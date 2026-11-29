@@ -159,19 +159,23 @@ export const execAsyncRemote = async (
 ): Promise<{ stdout: string; stderr: string }> => {
 	if (!serverId) return { stdout: "", stderr: "" };
 	const server = await findServerById(serverId);
-	if (!server.sshKeyId) throw new Error("No SSH key available for this server");
+	if (!server.sshKeyId || !server.sshKey?.privateKey) {
+		throw new Error(
+			"This server has no usable SSH private key. Reconnect it from Settings → Servers before deploying.",
+		);
+	}
 
 	let stdout = "";
 	let stderr = "";
 	return new Promise((resolve, reject) => {
 		const conn = new Client();
 
-		sleep(1000);
 		conn
 			.once("ready", () => {
 				conn.exec(command, (err, stream) => {
 					if (err) {
 						onData?.(err.message);
+						conn.end();
 						reject(
 							new ExecError(`Remote command execution failed: ${err.message}`, {
 								command,
@@ -182,9 +186,11 @@ export const execAsyncRemote = async (
 						return;
 					}
 					stream
-						.on("close", (code: number, _signal: string) => {
+						.on("close", (code: number | null, _signal: string | null) => {
 							conn.end();
-							if (code === 0) {
+							// Some SSH servers report `null` instead of `0` when a command
+							// exits normally. Treat both as success.
+							if (code === 0 || code === null) {
 								resolve({ stdout, stderr });
 							} else {
 								reject(
@@ -268,7 +274,11 @@ export const writeFileRemote = async (
 	content: string,
 ): Promise<void> => {
 	const server = await findServerById(serverId);
-	if (!server.sshKeyId) throw new Error("No SSH key available for this server");
+	if (!server.sshKeyId || !server.sshKey?.privateKey) {
+		throw new Error(
+			"This server has no usable SSH private key. Reconnect it from Settings → Servers before deploying.",
+		);
+	}
 
 	return new Promise((resolve, reject) => {
 		const conn = new Client();

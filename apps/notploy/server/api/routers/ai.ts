@@ -23,6 +23,7 @@ import {
 	toAiSettingView,
 } from "@notploy/server/services/ai";
 import { createComposeByTemplate } from "@notploy/server/services/compose";
+import { validateDeploymentTarget } from "@notploy/server/services/deployment-target";
 import {
 	addNewService,
 	checkServiceAccess,
@@ -289,6 +290,13 @@ ${input.logs}`,
 				throw new TRPCError({
 					code: "UNAUTHORIZED",
 					message: "You need to use a server to create a compose",
+				});
+			}
+
+			if (input.serverId) {
+				await validateDeploymentTarget({
+					serverId: input.serverId,
+					session: ctx.session,
 				});
 			}
 

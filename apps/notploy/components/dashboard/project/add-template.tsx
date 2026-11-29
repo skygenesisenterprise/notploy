@@ -14,6 +14,7 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useDeploymentSources } from "@/components/dashboard/project/use-deployment-sources";
 import { GithubIcon } from "@/components/icons/data-tools-icons";
 import { AlertBlock } from "@/components/shared/alert-block";
 import {
@@ -126,20 +127,8 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 			enabled: open,
 		},
 	);
-	const { data: isCloud } = api.settings.isCloud.useQuery();
-	const { data: webServerSettings } =
-		api.settings.getWebServerSettings.useQuery();
-	const { data: servers } = api.server.withSSHKey.useQuery();
-	const hasServersEarly = (servers?.length ?? 0) > 0;
-	// Default to the local server when no remote server exists yet, even if
-	// "Remote servers only" is enabled: otherwise there is nothing to pick
-	// and every template deploy is blocked.
-	// Development bypass: always offer the local server in dev so tests are
-	// never blocked by a missing remote server (inlined by Next.js).
-	const isDev = process.env.NODE_ENV === "development";
-	const showLocalOption =
-		isDev ||
-		(!isCloud && (!webServerSettings?.remoteServersOnly || !hasServersEarly));
+	const { servers, showLocalOption, validate } = useDeploymentSources();
+	const hasServersEarly = servers.length > 0;
 	const requiresServer = !showLocalOption;
 	const { data: tags, isPending: isLoadingTags } = api.compose.getTags.useQuery(
 		{ baseUrl: customBaseUrl },
@@ -232,6 +221,16 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 		// in the setups where local deploy is not allowed (cloud).
 		if (hasServers && !isServerSelectionValid) {
 			toast.error("Select a server to deploy this template");
+			return;
+		}
+		try {
+			await validate(effectiveServerId);
+		} catch (error) {
+			toast.error(
+				error instanceof Error
+					? error.message
+					: "Unable to validate the selected server",
+			);
 			return;
 		}
 		setDeployingTemplateId(template.id);
@@ -690,6 +689,17 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 																		e.preventDefault();
 																		toast.error(
 																			"Select a server to deploy this template",
+																		);
+																		return;
+																	}
+																	try {
+																		await validate(effectiveServerId);
+																	} catch (error) {
+																		e.preventDefault();
+																		toast.error(
+																			error instanceof Error
+																				? error.message
+																				: "Unable to validate the selected server",
 																		);
 																		return;
 																	}
