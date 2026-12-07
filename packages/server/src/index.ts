@@ -9,6 +9,7 @@ export * from "./gateway-errors";
 export * from "./lib/auth";
 export * from "./lib/cicd-scope";
 export * from "./lib/logger";
+export * from "./lib/trusted-origins";
 export * from "./monitoring/status";
 export * from "./monitoring/utils";
 export * from "./services/admin";

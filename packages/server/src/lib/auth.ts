@@ -33,90 +33,83 @@ import { betterAuthSecret } from "./auth-secret";
 import { ldapSso } from "./plugins/ldap-sso";
 import { socialSso } from "./plugins/social-sso";
 import { webauthnTwoFactor } from "./plugins/webauthn-two-factor";
+import {
+	buildTrustedOrigins,
+	coerceTrustedOriginRequest,
+} from "./trusted-origins";
 
+/** Extra origins only meaningful on a development machine. */
+const getDevelopmentOrigins = () =>
+	process.env.NODE_ENV === "development"
+		? [
+				"http://localhost:3000",
+				"http://127.0.0.1:3000",
+				"http://0.0.0.0:3000",
+				"https://absolutely-handy-falcon.ngrok-free.app",
+			]
+		: [];
+
+/**
+ * Builds the origin allow-list Better Auth checks on every request.
+ *
+ * The list combines what the owner configured, what the instance knows about
+ * itself (server IP/host) and the request the browser just made, so reaching
+ * the dashboard through localhost, a LAN IP, a proxy or a public domain all
+ * work. `BETTER_AUTH_TRUSTED_ORIGINS` is the explicit escape hatch for origins
+ * that cannot be inferred from the request.
+ */
 const resolveTrustedOrigins = async (
 	input?: Request | { request?: Request },
 ) => {
-	try {
-		if (IS_CLOUD) {
-			return await getTrustedOrigins();
-		}
-		const [trustedOrigins, settings] = await Promise.all([
-			getTrustedOrigins(),
-			getWebServerSettings(),
-		]);
+	const request = coerceTrustedOriginRequest(input);
+	const extraOrigins = getDevelopmentOrigins();
 
-		const dynamicOrigins: string[] = [];
-		// Better Auth passes the Request itself to `trustedOrigins`, while
-		// internal callers may pass `{ request }`. Accept both shapes so a
-		// self-hosted instance trusts the origin it is actually served from.
-		const request =
-			typeof (input as Request | undefined)?.headers?.get === "function"
-				? (input as Request)
-				: (input as { request?: Request } | undefined)?.request;
-		if (request) {
-			const origin = request.headers.get("origin");
-			const host = request.headers.get("host");
-			const forwardedHost = request.headers.get("x-forwarded-host");
-			const forwardedProto = request.headers.get("x-forwarded-proto");
-			if (origin) {
-				dynamicOrigins.push(origin);
-				try {
-					const url = new URL(origin);
-					dynamicOrigins.push(`${url.protocol}//${url.hostname}`);
-					dynamicOrigins.push(`${url.protocol}//${url.hostname}:3000`);
-				} catch {}
-			}
-			if (host) {
-				dynamicOrigins.push(`http://${host}`);
-				dynamicOrigins.push(`https://${host}`);
-				dynamicOrigins.push(`http://${host.split(":")[0]}`);
-				dynamicOrigins.push(`https://${host.split(":")[0]}`);
-				dynamicOrigins.push(`http://${host.split(":")[0]}:3000`);
-			}
-			if (forwardedHost) {
-				const proto = forwardedProto || "http";
-				dynamicOrigins.push(`${proto}://${forwardedHost}`);
-				dynamicOrigins.push(`http://${forwardedHost.split(":")[0]}`);
-				dynamicOrigins.push(`http://${forwardedHost.split(":")[0]}:3000`);
-			}
+	if (IS_CLOUD) {
+		try {
+			return buildTrustedOrigins({
+				request,
+				storedOrigins: await getTrustedOrigins(),
+				extraOrigins,
+				includeLocalDefaults: false,
+			});
+		} catch (error) {
+			console.error("Failed to resolve trusted origins:", error);
+			return buildTrustedOrigins({
+				request,
+				extraOrigins,
+				includeLocalDefaults: false,
+			});
 		}
-
-		const devOrigins =
-			process.env.NODE_ENV === "development"
-				? [
-						"http://localhost:3000",
-						"http://127.0.0.1:3000",
-						"http://0.0.0.0:3000",
-						"https://absolutely-handy-falcon.ngrok-free.app",
-					]
-				: [];
-		return Array.from(
-			new Set([
-				...dynamicOrigins,
-				...(settings?.serverIp
-					? [
-							`http://${settings.serverIp}:3000`,
-							`http://${settings.serverIp}`,
-							`https://${settings.serverIp}`,
-						]
-					: []),
-				...(settings?.host
-					? [
-							`https://${settings.host}`,
-							`http://${settings.host}`,
-							`http://${settings.host}:3000`,
-							`https://${settings.host}:3000`,
-						]
-					: []),
-				...devOrigins,
-				...trustedOrigins,
-			]),
-		);
-	} catch (error) {
-		console.error("Failed to resolve trusted origins:", error);
-		return [];
 	}
+
+	// Read both sources independently: a database that is not ready yet (first
+	// boot, pending migration) must not wipe the origins we can infer from the
+	// request or the environment.
+	const [stored, settings] = await Promise.allSettled([
+		getTrustedOrigins(),
+		getWebServerSettings(),
+	]);
+	if (stored.status === "rejected") {
+		console.error("Failed to read stored trusted origins:", stored.reason);
+	}
+	if (settings.status === "rejected") {
+		console.error("Failed to read web server settings:", settings.reason);
+	}
+
+	const webServerSettings =
+		settings.status === "fulfilled" ? settings.value : undefined;
+
+	return buildTrustedOrigins({
+		request,
+		storedOrigins: stored.status === "fulfilled" ? stored.value : [],
+		serverIp: webServerSettings?.serverIp,
+		host: webServerSettings?.host,
+		https: webServerSettings?.https,
+		extraOrigins,
+		// Self-hosted dashboards are routinely opened from the machine itself or
+		// another device on the same LAN.
+		includeLocalDefaults: true,
+	});
 };
 
 const createBetterAuth = () =>
