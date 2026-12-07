@@ -26,11 +26,25 @@ export const organizationRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
-			if (ctx.user.role !== "owner" && ctx.user.role !== "admin" && !IS_CLOUD) {
-				throw new TRPCError({
-					code: "FORBIDDEN",
-					message: "Only the organization owner can create an organization",
-				});
+			if (!IS_CLOUD) {
+				const isInstancePrivileged =
+					ctx.user.role === "owner" || ctx.user.role === "admin";
+				const canCreateOrganization =
+					isInstancePrivileged ||
+					(await db.query.member.findFirst({
+						where: and(
+							eq(member.userId, ctx.user.id),
+							eq(member.role, "owner"),
+						),
+						columns: { id: true },
+					}));
+
+				if (!canCreateOrganization) {
+					throw new TRPCError({
+						code: "FORBIDDEN",
+						message: "Only an organization owner can create an organization",
+					});
+				}
 			}
 
 			if (IS_CLOUD) {
