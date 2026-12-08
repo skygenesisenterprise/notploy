@@ -1,4 +1,4 @@
-import { SkeletonLine } from "@zenthcloud/kumo";
+import { SkeletonLine } from "@notploy/kumo";
 import type { ReactNode } from "react";
 
 export function SkeletonLineDemo() {

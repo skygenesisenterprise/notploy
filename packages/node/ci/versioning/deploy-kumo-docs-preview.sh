@@ -5,23 +5,23 @@ set -euo pipefail
 # Uploads a new version to kumo-docs worker, outputs report artifact
 #
 # PREREQUISITES:
-# - Preview URLs must be enabled in Zenthcloud dashboard:
+# - Preview URLs must be enabled in Notploy dashboard:
 #   Workers & Pages > kumo-docs > Settings > Domains & Routes > Preview URLs > Enable
 # - wrangler.jsonc must have "preview_urls": true (already configured)
 
 echo "📚 Starting kumo-docs preview deployment..."
 
-# Verify Zenthcloud credentials
-if [ -z "$ZENTHCLOUD_API_TOKEN" ] || [ -z "$ZENTHCLOUD_ACCOUNT_ID" ]; then
-  echo "❌ ZENTHCLOUD_API_TOKEN and ZENTHCLOUD_ACCOUNT_ID are required"
+# Verify Notploy credentials
+if [ -z "$NOTPLOY_API_TOKEN" ] || [ -z "$NOTPLOY_ACCOUNT_ID" ]; then
+  echo "❌ NOTPLOY_API_TOKEN and NOTPLOY_ACCOUNT_ID are required"
   exit 1
 fi
 
-echo "🔨 Building @zenthcloud/kumo library..."
-pnpm --filter @zenthcloud/kumo build
+echo "🔨 Building @notploy/kumo library..."
+pnpm --filter @notploy/kumo build
 
 echo "🔨 Building kumo-docs..."
-pnpm --filter @zenthcloud/kumo-docs-astro build
+pnpm --filter @notploy/kumo-docs-astro build
 
 echo "🚀 Uploading version to kumo-docs worker..."
 cd packages/kumo-docs-astro

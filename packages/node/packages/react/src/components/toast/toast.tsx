@@ -157,7 +157,7 @@ export function toastVariants({
  * @example Dispatching toasts from non-React-component code
  * ```tsx
  * // 1. Create a manager at module scope
- * import { createKumoToastManager } from "@zenthcloud/kumo";
+ * import { createKumoToastManager } from "@notploy/kumo";
  * export const appToastManager = createKumoToastManager();
  *
  * // 2. Pass it to <Toasty>

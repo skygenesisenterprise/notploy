@@ -24,7 +24,7 @@ ci/
 │   └── create-release-pr.ts         # Creates release PR via GitHub API
 ├── utils/
 │   ├── git-operations.ts      # Git ref detection (CI + local), diff, changed files
-│   ├── github-api.ts          # Octokit wrapper (hardcoded: zenthcloud/kumo)
+│   ├── github-api.ts          # Octokit wrapper (hardcoded: notploy/kumo)
 │   └── pr-reporter.ts         # Markdown assembly + comment posting
 ├── visual-regression/
 │   └── run-visual-regression.ts  # Creates vr-screenshots-{pr}-{runId} branches
@@ -100,8 +100,8 @@ deploy-docs-preview.sh → write-kumo-docs-report.ts → ci/reports/kumo-docs-pr
 
 - **Verify-after-publish**: Both beta (45s) and production (30s) scripts sleep then check npm registry. No retry logic.
 - **`DRY_RUN=true`**: Production release script gates all destructive operations; logs what would happen
-- **Hardcoded repo**: `github-api.ts` uses `owner: "zenthcloud", repo: "kumo"`
-- **Required secrets**: `NPM_TOKEN`, `ZENTHCLOUD_API_TOKEN`, `ZENTHCLOUD_ACCOUNT_ID`, `GITHUB_TOKEN`, `FIGMA_TOKEN` (optional)
+- **Hardcoded repo**: `github-api.ts` uses `owner: "notploy", repo: "kumo"`
+- **Required secrets**: `NPM_TOKEN`, `NOTPLOY_API_TOKEN`, `NOTPLOY_ACCOUNT_ID`, `GITHUB_TOKEN`, `FIGMA_TOKEN` (optional)
 - **Visual regression**: Creates ephemeral `vr-screenshots-{pr}-{runId}` branches for diff images
 - **Fork PR security**: `docs-preview-post-build.yml` handles fork PRs via `workflow_run` (no secrets in fork context)
 - **Composite action**: `.github/actions/install-dependencies/action.yml` installs pnpm 12.3.4, Node 24, with optional filter

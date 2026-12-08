@@ -9,7 +9,7 @@
  * @example
  * ```tsx
  * // Next.js RSC
- * import { highlightCode, CodeBlock } from "@zenthcloud/kumo/code/server";
+ * import { highlightCode, CodeBlock } from "@notploy/kumo/code/server";
  *
  * export default async function Page() {
  *   const html = await highlightCode(`const x = 1;`, "tsx");
@@ -219,7 +219,7 @@ export interface CodeBlockProps {
  *
  * @example
  * ```tsx
- * import { highlightCode, CodeBlock } from "@zenthcloud/kumo/code/server";
+ * import { highlightCode, CodeBlock } from "@notploy/kumo/code/server";
  *
  * export default async function Page() {
  *   const html = await highlightCode(`const x = 1;`, "tsx");

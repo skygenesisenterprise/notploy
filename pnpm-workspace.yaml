@@ -6,6 +6,30 @@ packages:
   - templates/app
   - templates/build-scripts
 
+catalog:
+  '@oxlint/plugins': 1.79.0
+  '@phosphor-icons/react': ^2.1.10
+  '@tailwindcss/cli': ^4.3.3
+  '@tailwindcss/vite': ^4.3.3
+  '@types/node': ^24.4.0
+  '@types/react': 18.3.5
+  '@types/react-dom': 18.3.0
+  '@vitest/browser-playwright': 4.1.11
+  '@vitest/ui': 4.1.11
+  clsx: ^2.1.1
+  happy-dom: ^21.0.4
+  playwright: ^1.65.2
+  react: 19.2.7
+  react-dom: 19.2.7
+  tailwind-merge: ^3.3.1
+  tailwindcss: ^4.3.3
+  tsx: ^4.22.4
+  typescript: ^5.9.2
+  vite: ^8.3.1
+  vite-plus: 0.3.1
+  vitest: 4.1.11
+  wrangler: ^4.171.1
+
 allowBuilds:
   '@scarf/scarf': true
   '@tree-sitter-grammars/tree-sitter-yaml': true

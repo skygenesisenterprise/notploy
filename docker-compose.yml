@@ -1,4 +1,4 @@
-# Notploy — canonical Compose topology (ZenthCloud-style role architecture).
+# Notploy — canonical Compose topology (Notploy-style role architecture).
 #
 # Exactly five services, one definition per runtime role, with prod/dev selected
 # by profiles and build arguments rather than duplicated services:

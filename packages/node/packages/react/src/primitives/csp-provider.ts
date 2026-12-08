@@ -6,7 +6,7 @@
  *
  * @example
  * ```tsx
- * import { CspProvider } from '@zenthcloud/kumo/primitives/csp-provider';
+ * import { CspProvider } from '@notploy/kumo/primitives/csp-provider';
  * ```
  */
 

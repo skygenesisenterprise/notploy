@@ -6,7 +6,7 @@
  *
  * @example
  * ```tsx
- * import { Input } from '@zenthcloud/kumo/primitives/input';
+ * import { Input } from '@notploy/kumo/primitives/input';
  * ```
  */
 

@@ -5,7 +5,7 @@ import {
   DropdownMenu,
   LayerCard,
   Table,
-} from "@zenthcloud/kumo";
+} from "@notploy/kumo";
 import {
   DotsThree,
   EnvelopeSimple,
@@ -25,13 +25,13 @@ const emailData = [
   {
     id: "2",
     subject: "New Job Offer",
-    from: "Zenthcloud",
+    from: "Notploy",
     date: "10 minutes ago",
   },
   {
     id: "3",
     subject: "Daily Email Digest",
-    from: "Zenthcloud",
+    from: "Notploy",
     date: "1 hour ago",
     tags: ["promotion"],
   },

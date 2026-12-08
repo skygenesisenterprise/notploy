@@ -4,7 +4,7 @@ import {
   DropdownMenu,
   Breadcrumbs,
   type SidebarState,
-} from "@zenthcloud/kumo";
+} from "@notploy/kumo";
 import {
   HouseIcon,
   GlobeIcon,

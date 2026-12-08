@@ -1,5 +1,5 @@
-import { ShikiProvider } from "@zenthcloud/kumo/code";
-import { Text } from "@zenthcloud/kumo";
+import { ShikiProvider } from "@notploy/kumo/code";
+import { Text } from "@notploy/kumo";
 import { isValidElement } from "react";
 import { CodeExample, designTips } from "./design-tips";
 import { DesignTip } from "./DesignTip";

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Select } from "@zenthcloud/kumo";
+import { Select } from "@notploy/kumo";
 
 // ============================================================================
 // STRESS TEST: TypeScript Generic Inference

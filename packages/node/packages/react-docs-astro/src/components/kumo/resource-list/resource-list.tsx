@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cn } from "@zenthcloud/kumo";
+import { cn } from "@notploy/kumo";
 
 export interface ResourceListPageProps {
   title?: string;

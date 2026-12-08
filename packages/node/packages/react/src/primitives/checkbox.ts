@@ -6,7 +6,7 @@
  *
  * @example
  * ```tsx
- * import { Checkbox } from '@zenthcloud/kumo/primitives/checkbox';
+ * import { Checkbox } from '@notploy/kumo/primitives/checkbox';
  * ```
  */
 

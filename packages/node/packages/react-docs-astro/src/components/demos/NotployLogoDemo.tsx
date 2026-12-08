@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ZenthcloudLogo,
-  PoweredByZenthcloud,
+  NotployLogo,
+  PoweredByNotploy,
   DropdownMenu,
-  generateZenthcloudLogoSvg,
-} from "@zenthcloud/kumo";
+  generateNotployLogoSvg,
+} from "@notploy/kumo";
 import {
   CloudIcon,
   CodeIcon,
@@ -14,53 +14,53 @@ import {
 
 const COPIED_FEEDBACK_MS = 2000;
 
-export function ZenthcloudLogoBasicDemo() {
-  return <ZenthcloudLogo className="w-72" />;
+export function NotployLogoBasicDemo() {
+  return <NotployLogo className="w-72" />;
 }
 
-export function ZenthcloudLogoGlyphDemo() {
-  return <ZenthcloudLogo variant="glyph" className="w-24" />;
+export function NotployLogoGlyphDemo() {
+  return <NotployLogo variant="glyph" className="w-24" />;
 }
 
-export function ZenthcloudLogoColorVariantsDemo() {
+export function NotployLogoColorVariantsDemo() {
   return (
     <div className="flex flex-wrap items-center gap-8">
-      <ZenthcloudLogo className="w-28" color="color" />
+      <NotployLogo className="w-28" color="color" />
       <div className="rounded-lg bg-white p-4">
-        <ZenthcloudLogo className="w-28" color="black" />
+        <NotployLogo className="w-28" color="black" />
       </div>
       <div className="rounded-lg bg-black p-4">
-        <ZenthcloudLogo className="w-28" color="white" />
+        <NotployLogo className="w-28" color="white" />
       </div>
     </div>
   );
 }
 
-export function ZenthcloudLogoGlyphVariantsDemo() {
+export function NotployLogoGlyphVariantsDemo() {
   return (
     <div className="flex flex-wrap items-center gap-8">
-      <ZenthcloudLogo variant="glyph" className="w-12" color="color" />
+      <NotployLogo variant="glyph" className="w-12" color="color" />
       <div className="rounded-lg bg-white p-4">
-        <ZenthcloudLogo variant="glyph" className="w-12" color="black" />
+        <NotployLogo variant="glyph" className="w-12" color="black" />
       </div>
       <div className="rounded-lg bg-black p-4">
-        <ZenthcloudLogo variant="glyph" className="w-12" color="white" />
+        <NotployLogo variant="glyph" className="w-12" color="white" />
       </div>
     </div>
   );
 }
 
-export function ZenthcloudLogoSizesDemo() {
+export function NotployLogoSizesDemo() {
   return (
     <div className="flex flex-wrap items-end gap-6">
-      <ZenthcloudLogo className="w-20" />
-      <ZenthcloudLogo className="w-28" />
-      <ZenthcloudLogo className="w-44" />
+      <NotployLogo className="w-20" />
+      <NotployLogo className="w-28" />
+      <NotployLogo className="w-44" />
     </div>
   );
 }
 
-export function ZenthcloudLogoCopyDemo() {
+export function NotployLogoCopyDemo() {
   const [copied, setCopied] = useState<string | null>(null);
   const resetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyAttemptRef = useRef(0);
@@ -108,7 +108,7 @@ export function ZenthcloudLogoCopyDemo() {
             type="button"
             className="flex items-center gap-2 rounded-lg bg-black px-4 py-3 text-white transition-opacity hover:opacity-80"
           >
-            <ZenthcloudLogo variant="glyph" color="white" className="w-8" />
+            <NotployLogo variant="glyph" color="white" className="w-8" />
             <span className="font-medium">Logo</span>
           </button>
         </DropdownMenu.Trigger>
@@ -117,7 +117,7 @@ export function ZenthcloudLogoCopyDemo() {
             icon={CloudIcon}
             onClick={() =>
               copyToClipboard(
-                generateZenthcloudLogoSvg({ variant: "glyph" }),
+                generateNotployLogoSvg({ variant: "glyph" }),
                 "glyph",
               )
             }
@@ -128,7 +128,7 @@ export function ZenthcloudLogoCopyDemo() {
             icon={CodeIcon}
             onClick={() =>
               copyToClipboard(
-                generateZenthcloudLogoSvg({ variant: "full" }),
+                generateNotployLogoSvg({ variant: "full" }),
                 "full",
               )
             }
@@ -139,7 +139,7 @@ export function ZenthcloudLogoCopyDemo() {
             icon={DownloadSimpleIcon}
             onClick={() =>
               window.open(
-                "https://github.com/skygenesisenterprise/zenthcloud",
+                "https://github.com/skygenesisenterprise/notploy",
                 "_blank",
                 "noopener",
               )
@@ -152,7 +152,7 @@ export function ZenthcloudLogoCopyDemo() {
             icon={ArrowSquareOutIcon}
             onClick={() =>
               window.open(
-                "https://github.com/skygenesisenterprise/zenthcloud",
+                "https://github.com/skygenesisenterprise/notploy",
                 "_blank",
                 "noopener",
               )
@@ -171,32 +171,32 @@ export function ZenthcloudLogoCopyDemo() {
 }
 
 // =============================================================================
-// PoweredByZenthcloud Demos
+// PoweredByNotploy Demos
 // =============================================================================
 
-export function PoweredByZenthcloudBasicDemo() {
-  return <PoweredByZenthcloud />;
+export function PoweredByNotployBasicDemo() {
+  return <PoweredByNotploy />;
 }
 
-export function PoweredByZenthcloudVariantsDemo() {
+export function PoweredByNotployVariantsDemo() {
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <PoweredByZenthcloud />
-      <PoweredByZenthcloud color="black" />
+      <PoweredByNotploy />
+      <PoweredByNotploy color="black" />
       <div className="rounded-lg bg-black p-3">
-        <PoweredByZenthcloud color="white" />
+        <PoweredByNotploy color="white" />
       </div>
     </div>
   );
 }
 
-export function PoweredByZenthcloudFooterDemo() {
+export function PoweredByNotployFooterDemo() {
   return (
     <footer className="flex w-full items-center justify-between rounded-lg border border-kumo-hairline bg-kumo-elevated px-6 py-4">
       <span className="text-sm text-kumo-subtle">
         &copy; 2026 Your Company. All rights reserved.
       </span>
-      <PoweredByZenthcloud />
+      <PoweredByNotploy />
     </footer>
   );
 }
