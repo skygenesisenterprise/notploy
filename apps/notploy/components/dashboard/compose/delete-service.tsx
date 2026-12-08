@@ -92,7 +92,8 @@ export const DeleteService = ({ id, type }: Props) => {
 		mongo: mongoQuery,
 		compose: composeQuery,
 	};
-	const { data } = serviceQueries[type] ?? mongoQuery;
+	const { data } =
+		serviceQueries[type as keyof typeof serviceQueries] ?? mongoQuery;
 
 	const postgresMutation = api.postgres.remove.useMutation();
 	const redisMutation = api.redis.remove.useMutation();
@@ -112,7 +113,8 @@ export const DeleteService = ({ id, type }: Props) => {
 		mongo: mongoMutation,
 		compose: composeMutation,
 	};
-	const { mutateAsync, isPending } = serviceMutations[type] ?? mongoMutation;
+	const { mutateAsync, isPending } =
+		serviceMutations[type as keyof typeof serviceMutations] ?? mongoMutation;
 	const { push } = useRouter();
 	const form = useForm<DeleteCompose>({
 		defaultValues: {

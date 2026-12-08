@@ -6,6 +6,7 @@ import {
 	type apiCreateDeployment,
 	type apiCreateDeploymentBackup,
 	type apiCreateDeploymentCompose,
+	type apiCreateDeploymentGameServer,
 	type apiCreateDeploymentPreview,
 	type apiCreateDeploymentSchedule,
 	type apiCreateDeploymentServer,
@@ -14,6 +15,7 @@ import {
 	compose,
 	deployments,
 	environments,
+	gameServers,
 	projects,
 } from "@notploy/server/db/schema";
 import { removeDirectoryIfExistsContent } from "@notploy/server/utils/filesystem/directory";
@@ -414,6 +416,93 @@ echo "Initializing deployment\n" >> ${logFilePath};
 	}
 };
 
+/**
+ * Creates the deployment row and log file for a game server deploy. Kept here
+ * next to the other deployment creators so log retention (`removeLastTenDeployments`)
+ * and the log path layout stay consistent.
+ */
+export const createDeploymentGameServer = async (
+	deployment: Omit<
+		z.infer<typeof apiCreateDeploymentGameServer>,
+		"deploymentId" | "createdAt" | "status" | "logPath"
+	>,
+) => {
+	const gameServer = await db.query.gameServers.findFirst({
+		where: eq(gameServers.gameServerId, deployment.gameServerId),
+		columns: { gameServerId: true, appName: true, serverId: true },
+	});
+	if (!gameServer) {
+		throw new TRPCError({
+			code: "NOT_FOUND",
+			message: "Game server not found",
+		});
+	}
+
+	await removeLastTenDeployments(
+		deployment.gameServerId,
+		"gameServer",
+		gameServer.serverId,
+	);
+	try {
+		const { LOGS_PATH } = paths(!!gameServer.serverId);
+		const formattedDateTime = format(new Date(), "yyyy-MM-dd:HH:mm:ss");
+		const fileName = `${gameServer.appName}-${formattedDateTime}.log`;
+		const logFilePath = path.join(LOGS_PATH, gameServer.appName, fileName);
+
+		if (gameServer.serverId) {
+			const command = `
+mkdir -p ${LOGS_PATH}/${gameServer.appName};
+echo "Initializing game server deployment\n" >> ${logFilePath};
+`;
+			await execAsyncRemote(gameServer.serverId, command);
+		} else {
+			await fsPromises.mkdir(path.join(LOGS_PATH, gameServer.appName), {
+				recursive: true,
+			});
+			await fsPromises.writeFile(logFilePath, "Initializing game server deployment\n");
+		}
+
+		const deploymentCreate = await db
+			.insert(deployments)
+			.values({
+				gameServerId: deployment.gameServerId,
+				title: deployment.title || "Deployment",
+				description: deployment.description || "",
+				status: "running",
+				logPath: logFilePath,
+				startedAt: new Date().toISOString(),
+				...(gameServer.serverId && { serverId: gameServer.serverId }),
+			})
+			.returning();
+		if (deploymentCreate.length === 0 || !deploymentCreate[0]) {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "Error creating the deployment",
+			});
+		}
+		return deploymentCreate[0];
+	} catch (error) {
+		await db
+			.insert(deployments)
+			.values({
+				gameServerId: deployment.gameServerId,
+				title: deployment.title || "Deployment",
+				status: "error",
+				logPath: "",
+				description: deployment.description || "",
+				errorMessage: `An error have occurred: ${error instanceof Error ? error.message : error}`,
+				startedAt: new Date().toISOString(),
+				finishedAt: new Date().toISOString(),
+			})
+			.returning();
+		console.log(error);
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: "Error creating the deployment",
+		});
+	}
+};
+
 export const createDeploymentBackup = async (
 	deployment: Omit<
 		z.infer<typeof apiCreateDeploymentBackup>,
@@ -719,7 +808,8 @@ const getDeploymentsByType = async (
 		| "schedule"
 		| "previewDeployment"
 		| "backup"
-		| "volumeBackup",
+		| "volumeBackup"
+		| "gameServer",
 ) => {
 	const deploymentList = await db.query.deployments.findMany({
 		where: eq(deployments[`${type}Id`], id),
@@ -752,7 +842,8 @@ const removeLastTenDeployments = async (
 		| "schedule"
 		| "previewDeployment"
 		| "backup"
-		| "volumeBackup",
+		| "volumeBackup"
+		| "gameServer",
 	serverId?: string | null,
 ) => {
 	const deploymentList = await getDeploymentsByType(id, type);
@@ -847,6 +938,33 @@ export const removeDeploymentsByComposeId = async (compose: Compose) => {
 		.delete(deployments)
 		.where(eq(deployments.composeId, compose.composeId))
 		.returning();
+};
+
+export const removeDeploymentsByGameServerId = async (gameServer: {
+	gameServerId: string;
+	appName: string;
+	serverId: string | null;
+}) => {
+	const { LOGS_PATH } = paths(!!gameServer.serverId);
+	const logsPath = path.join(LOGS_PATH, gameServer.appName);
+	if (gameServer.serverId) {
+		await execAsyncRemote(gameServer.serverId, `rm -rf ${logsPath}`);
+	} else {
+		await removeDirectoryIfExistsContent(logsPath);
+	}
+
+	await db
+		.delete(deployments)
+		.where(eq(deployments.gameServerId, gameServer.gameServerId))
+		.returning();
+};
+
+export const findAllDeploymentsByGameServerId = async (gameServerId: string) => {
+	const deploymentsList = await db.query.deployments.findMany({
+		where: eq(deployments.gameServerId, gameServerId),
+		orderBy: desc(deployments.createdAt),
+	});
+	return deploymentsList;
 };
 
 export const findAllDeploymentsByApplicationId = async (

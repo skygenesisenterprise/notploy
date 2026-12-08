@@ -27,6 +27,7 @@ export type QuotaMeter = (typeof QUOTA_METERS)[number];
 
 export const RESOURCE_SERVICE_TYPES = [
 	"application",
+	"game-server",
 	"libsql",
 	"mariadb",
 	"mongo",
@@ -61,6 +62,11 @@ export const RESOURCE_SERVICE_TABLES: Array<{
 	idColumn: string;
 }> = [
 	{ type: "application", table: "application", idColumn: "applicationId" },
+	{
+		type: "game-server",
+		table: "game_server",
+		idColumn: "gameServerId",
+	},
 	{ type: "libsql", table: "libsql", idColumn: "libsqlId" },
 	{ type: "mariadb", table: "mariadb", idColumn: "mariadbId" },
 	{ type: "mongo", table: "mongo", idColumn: "mongoId" },

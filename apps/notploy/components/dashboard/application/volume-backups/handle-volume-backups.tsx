@@ -72,6 +72,7 @@ const formSchema = z
 			"mysql",
 			"redis",
 			"libsql",
+			"game-server",
 		]),
 		serviceName: z.string(),
 		destinationId: z.string().min(1, "Destination required"),

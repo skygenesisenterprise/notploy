@@ -14,6 +14,23 @@ import {
 	apiUpdatePort,
 } from "@/server/db/schema";
 
+/**
+ * Ports are shared between applications and game servers. The application
+ * router only ever manipulates application ports, so a port owned by another
+ * service type is treated as an invalid request here.
+ */
+const requireApplicationId = (port: {
+	application: { applicationId: string } | null;
+}) => {
+	if (!port.application) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: "Port is not attached to an application",
+		});
+	}
+	return port.application.applicationId;
+};
+
 export const portRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreatePort)
@@ -48,7 +65,7 @@ export const portRouter = createTRPCRouter({
 				const port = await finPortById(input.portId);
 				await checkServicePermissionAndAccess(
 					ctx,
-					port.application.applicationId,
+					requireApplicationId(port),
 					{ service: ["read"] },
 				);
 				return port;
@@ -66,7 +83,7 @@ export const portRouter = createTRPCRouter({
 			const port = await finPortById(input.portId);
 			await checkServicePermissionAndAccess(
 				ctx,
-				port.application.applicationId,
+				requireApplicationId(port),
 				{ service: ["delete"] },
 			);
 			try {
@@ -93,13 +110,13 @@ export const portRouter = createTRPCRouter({
 			const port = await finPortById(input.portId);
 			await checkServicePermissionAndAccess(
 				ctx,
-				port.application.applicationId,
+				requireApplicationId(port),
 				{ service: ["create"] },
 			);
 			try {
 				const result = await updatePortChecked(
 					input.portId,
-					port.application.applicationId,
+					requireApplicationId(port),
 					{
 						publishedPort: input.publishedPort,
 						targetPort: input.targetPort,

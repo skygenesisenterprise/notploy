@@ -24,7 +24,8 @@ export type TemplateProps = {
 		| "mariadb"
 		| "redis"
 		| "compose"
-		| "libsql";
+		| "libsql"
+		| "game-server";
 	type: "error" | "success";
 	errorMessage?: string;
 	backupSize?: string;

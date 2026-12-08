@@ -41,7 +41,8 @@ export const sendVolumeBackupNotifications = async ({
 		| "mariadb"
 		| "redis"
 		| "compose"
-		| "libsql";
+		| "libsql"
+		| "game-server";
 	type: "error" | "success";
 	organizationId: string;
 	errorMessage?: string;

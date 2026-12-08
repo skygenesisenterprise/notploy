@@ -5,6 +5,7 @@ import {
 	ChevronRight,
 	CircuitBoard,
 	FolderInput,
+	Gamepad2,
 	GlobeIcon,
 	X,
 } from "lucide-react";
@@ -60,6 +61,7 @@ type EnvironmentServiceCollections = {
 	redis: (NamedService & { redisId: string })[];
 	mongo: (NamedService & { mongoId: string })[];
 	libsql: (NamedService & { libsqlId: string })[];
+	gameServers: (NamedService & { gameServerId: string })[];
 };
 
 type ServiceCollections = Pick<
@@ -72,6 +74,7 @@ type ServiceCollections = Pick<
 	| "redis"
 	| "mongo"
 	| "libsql"
+	| "gameServers"
 >;
 
 const SERVICE_COLLECTION_KEYS = [
@@ -83,6 +86,7 @@ const SERVICE_COLLECTION_KEYS = [
 	"redis",
 	"mongo",
 	"libsql",
+	"gameServers",
 ] as const satisfies ReadonlyArray<keyof ServiceCollections>;
 
 const SERVICE_QUERY_KEYS = [
@@ -94,6 +98,7 @@ const SERVICE_QUERY_KEYS = [
 	"redisId",
 	"mongoId",
 	"libsqlId",
+	"gameServerId",
 ] as const;
 
 const SERVICE_ICONS: Record<
@@ -108,6 +113,7 @@ const SERVICE_ICONS: Record<
 	redis: RedisIcon,
 	mongo: MongodbIcon,
 	libsql: LibsqlIcon,
+	"game-server": Gamepad2,
 };
 
 const getStringQueryParam = (value: string | string[] | undefined) =>
@@ -177,6 +183,11 @@ const extractServicesFromEnvironment = (
 		...mapServices(servicesByType.redis, (item) => item.redisId, "redis"),
 		...mapServices(servicesByType.mongo, (item) => item.mongoId, "mongo"),
 		...mapServices(servicesByType.libsql, (item) => item.libsqlId, "libsql"),
+		...mapServices(
+			servicesByType.gameServers,
+			(item) => item.gameServerId,
+			"game-server",
+		),
 	];
 };
 
