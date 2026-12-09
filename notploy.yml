@@ -14,11 +14,11 @@ version: 2
 
 environments:
   prod:
-    providerEnvironment: prod
+    providerEnvironment: productions
   canary:
-    providerEnvironment: canary
+    providerEnvironment: beta
   dev:
-    providerEnvironment: dev
+    providerEnvironment: development
 
 services:
   website:
