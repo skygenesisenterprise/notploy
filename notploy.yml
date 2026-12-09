@@ -1,0 +1,40 @@
+# Notploy Actions v2 — repository bootstrap.
+# Related: skygenesisenterprise/notploy#162 and
+# skygenesisenterprise/notploy-actions#6.
+#
+# This manifest declares the intended delivery channels and source components.
+# It does not create remote environments, provision services or run deployments.
+# Bind each channel to an existing, authorized Notploy target before use.
+# Keep credentials in the CI provider's secrets, never in this file.
+#
+# Compatibility: Actions v2 supports this schema; the current Notploy CLI
+# only supports manifest version 1. Align CLI support before merging/using
+# this file as the canonical repository configuration.
+version: 2
+
+environments:
+  prod:
+    providerEnvironment: prod
+  canary:
+    providerEnvironment: canary
+  dev:
+    providerEnvironment: dev
+
+services:
+  website:
+    type: application
+    path: ./web/apps/website
+    # Intentionally unbound until the actual native targets are configured.
+    targets: {}
+  docs:
+    type: application
+    path: ./web/apps/docs
+    targets: {}
+  platform:
+    type: application
+    path: ./apps/notploy
+    targets: {}
+
+deployment:
+  wait: true
+  timeout: 30m
