@@ -1,0 +1,65 @@
+# Console bot — standalone stack.
+# Run from the repository root:
+#   docker compose --env-file bot/.env -f bot/docker-compose.yml up -d --build
+# Or from bot/: docker compose --env-file .env up -d --build
+name: discord-enterprise
+
+services:
+  discord-enterprise:
+    build:
+      context: ..
+      dockerfile: bot/Dockerfile
+      args:
+        DISCORD_ENTERPRISE_VERSION: ${DISCORD_ENTERPRISE_VERSION:-2.0.0}
+    image: ${DISCORD_ENTERPRISE_BOT_IMAGE:-ghcr.io/skygenesisenterprise/discord-enterprise}:${DISCORD_ENTERPRISE_BOT_VERSION:-latest}
+    container_name: discord-enterprise-bot
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      APP_VERSION: ${DISCORD_ENTERPRISE_VERSION:-2.0.0}
+      DISCORD_TOKEN: ${DISCORD_TOKEN:?Set DISCORD_TOKEN in the selected env file}
+      DISCORD_APPLICATION_ID: ${DISCORD_APPLICATION_ID:?Set DISCORD_APPLICATION_ID in the selected env file}
+      DISCORD_ENTERPRISE_COMMAND_SCOPE: ${DISCORD_ENTERPRISE_COMMAND_SCOPE:-global}
+      DISCORD_ENTERPRISE_COMMAND_GUILD_ID: ${DISCORD_ENTERPRISE_COMMAND_GUILD_ID:-}
+      DISCORD_ENTERPRISE_LOG_LEVEL: ${DISCORD_ENTERPRISE_LOG_LEVEL:-info}
+      DISCORD_ENTERPRISE_DATA_DIR: /app/bot/data
+      DISCORD_ENTERPRISE_DATABASE_PATH: /app/bot/data/discord-enterprise.sqlite3
+      DISCORD_ENTERPRISE_HEALTH_PORT: ${DISCORD_ENTERPRISE_HEALTH_PORT:-3030}
+      DISCORD_ENTERPRISE_DEPLOY_COMMANDS: ${DISCORD_ENTERPRISE_DEPLOY_COMMANDS:-false}
+      DISCORD_ENTERPRISE_EVENT_URL: ${DISCORD_ENTERPRISE_EVENT_URL:-}
+      DISCORD_ENTERPRISE_EVENT_SECRET: ${DISCORD_ENTERPRISE_EVENT_SECRET:-}
+      DISCORD_ENTERPRISE_DOCS_URL: ${DISCORD_ENTERPRISE_DOCS_URL:-https://github.com/skygenesisenterprise/console/tree/master/bot}
+      DISCORD_ENTERPRISE_SUPPORT_URL: ${DISCORD_ENTERPRISE_SUPPORT_URL:-https://github.com/skygenesisenterprise/console/issues}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    ports:
+      - "${DISCORD_ENTERPRISE_HEALTH_PORT:-3030}:${DISCORD_ENTERPRISE_HEALTH_PORT:-3030}"
+    develop:
+      watch:
+        - action: sync
+          path: .
+          target: /app/bot
+          ignore:
+            - .env
+            - data/
+            - node_modules/
+        - action: rebuild
+          path: ../packages/discord-framework
+    volumes:
+      - discord-enterprise-data:/app/bot/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:'+(process.env.DISCORD_ENTERPRISE_HEALTH_PORT||3030)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  discord-enterprise-data:

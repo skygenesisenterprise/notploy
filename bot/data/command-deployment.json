@@ -1,0 +1,26 @@
+{
+  "applicationId": "1433449538106036285",
+  "scope": "global",
+  "guildId": null,
+  "hash": "ebf2ab9e3382a5b32029140bce1a0c57",
+  "count": 16,
+  "names": [
+    "about",
+    "avatar",
+    "channelinfo",
+    "config",
+    "docs",
+    "help",
+    "invite",
+    "language",
+    "membercount",
+    "ping",
+    "roleinfo",
+    "serverinfo",
+    "setup-access",
+    "status",
+    "support",
+    "userinfo"
+  ],
+  "deployedAt": "2026-12-11T16:48:27.806Z"
+}
