@@ -8,6 +8,7 @@ import {
 import { createTRPCNext } from "@trpc/next";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import superjson from "superjson";
+import { getApiWebSocketUrl } from "@/lib/ws-url";
 import type { AppRouter } from "@/server/api/root";
 
 const getBaseUrl = () => {
@@ -18,10 +19,7 @@ const getBaseUrl = () => {
 const getWsUrl = () => {
 	if (typeof window === "undefined") return null;
 
-	const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-	const host = window.location.host;
-
-	return `${protocol}${host}/drawer-logs`;
+	return getApiWebSocketUrl("/drawer-logs");
 };
 
 let wsClientSingleton: ReturnType<typeof createWSClient> | null = null;

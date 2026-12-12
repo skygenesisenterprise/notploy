@@ -25,10 +25,20 @@ const execAsyncBase = util.promisify(exec);
 
 export const execAsync = async (
 	command: string,
-	options?: { cwd?: string; env?: NodeJS.ProcessEnv; shell?: string },
+	options?: {
+		cwd?: string;
+		env?: NodeJS.ProcessEnv;
+		shell?: string;
+		/** Kills the child after this delay. Undefined means no limit. */
+		timeoutMs?: number;
+	},
 ): Promise<{ stdout: string; stderr: string }> => {
 	try {
-		const result = await execAsyncBase(command, options);
+		const { timeoutMs, ...execOptions } = options ?? {};
+		const result = await execAsyncBase(command, {
+			...execOptions,
+			timeout: timeoutMs,
+		});
 		return {
 			stdout: result.stdout.toString(),
 			stderr: result.stderr.toString(),

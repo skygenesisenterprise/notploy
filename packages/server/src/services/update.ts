@@ -40,7 +40,10 @@ const IMAGE_TAG_REGEX = /^v\d+\.\d+\.\d+$/;
 
 /** GitHub allows 60 anonymous requests per hour and IP, the dashboard polls this every few minutes. */
 const RELEASES_CACHE_TTL_MS = 15 * 60 * 1000;
-const RELEASES_REQUEST_TIMEOUT_MS = 10_000;
+// The dashboard reads the update status on every page, inside the same tRPC
+// batch as the page data. Keep the best-effort GitHub check short so an
+// unreachable API delays no page by more than a few seconds.
+const RELEASES_REQUEST_TIMEOUT_MS = 3_000;
 const RELEASES_URL = `https://api.github.com/repos/${NOTPLOY_GITHUB_REPOSITORY}/releases?per_page=100`;
 
 /**

@@ -303,7 +303,7 @@ const NAVIGATION_DESTINATIONS = {
 		isEnabled: ({ permissions }) => !!permissions?.organization.update,
 	},
 	webServer: {
-		label: "Web HardDrives",
+		label: "Web Server",
 		href: "/dashboard/settings/server",
 		icon: Layout,
 		isEnabled: ({ permissions }) => !!permissions?.organization.update,

@@ -52,6 +52,7 @@ export const setupDockerContainerLogsWebSocketServer = (
 		const serverId = url.searchParams.get("serverId");
 		const runType = url.searchParams.get("runType");
 		const serviceId = url.searchParams.get("serviceId");
+		const serviceName = url.searchParams.get("serviceName");
 		const { user, session } = await validateRequest(req);
 
 		if (!containerId) {
@@ -79,6 +80,15 @@ export const setupDockerContainerLogsWebSocketServer = (
 			ws.close(4000, "Invalid search parameter");
 			return;
 		}
+
+		// A swarm task ID is not a service name: `docker service logs` only
+		// accepts the service name or ID, so the dashboard sends it separately.
+		if (serviceName !== null && !isValidContainerId(serviceName)) {
+			ws.close(4000, "Invalid service name format");
+			return;
+		}
+
+		const swarmTarget = serviceName || containerId;
 
 		if (!user || !session) {
 			ws.close();
@@ -149,7 +159,7 @@ export const setupDockerContainerLogsWebSocketServer = (
 							runType === "swarm" ? "--raw" : ""
 						} --tail ${tail} ${
 							since === "all" ? "" : `--since ${since}`
-						} --follow ${containerId}`;
+						} --follow ${runType === "swarm" ? swarmTarget : containerId}`;
 						const escapedSearch = search ? search.replace(/'/g, "'\\''") : "";
 						const command = search
 							? `${baseCommand} 2>&1 | grep --line-buffered -iF "${escapedSearch}"`
@@ -200,7 +210,7 @@ export const setupDockerContainerLogsWebSocketServer = (
 					runType === "swarm" ? "--raw" : ""
 				} --tail ${tail} ${
 					since === "all" ? "" : `--since ${since}`
-				} --follow ${containerId}`;
+				} --follow ${runType === "swarm" ? swarmTarget : containerId}`;
 				const command = search
 					? `${baseCommand} 2>&1 | grep -iF '${search}'`
 					: baseCommand;

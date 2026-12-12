@@ -285,6 +285,11 @@ export function MonitoringOverview() {
 	);
 	const isStaleWorkspace =
 		!!requestedServerId && !!serversQuery.data && !selectedServer;
+	// A `?workspace=server:<id>` link falls back to "global" until the server
+	// list arrives. Do not mount the host panel in that window: it would open a
+	// socket, close it on the next render, and flash the wrong data. A plain
+	// page open has no requested server and starts the panel at once.
+	const isResolvingWorkspace = !!requestedServerId && serversQuery.isPending;
 	const workspace =
 		requestedServerId && selectedServer
 			? ({ type: "server", serverId: selectedServer.serverId } as const)
@@ -412,7 +417,7 @@ export function MonitoringOverview() {
 					</Alert>
 				)}
 
-				{workspace.type === "global" && (
+				{workspace.type === "global" && !isResolvingWorkspace && (
 					<section aria-label="Default Notploy instance monitoring">
 						<ContainerFreeMonitoring appName="notploy" />
 					</section>

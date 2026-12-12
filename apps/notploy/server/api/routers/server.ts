@@ -79,6 +79,11 @@ export interface ServerMetrics {
 	timestamp: string;
 }
 
+// The monitoring page reads this on every load, inside a tRPC batch that also
+// carries the Docker stats. A monitoring host that accepts the connection but
+// never answers must fail fast instead of holding the whole page.
+const METRICS_REQUEST_TIMEOUT_MS = 5_000;
+
 async function fetchServerMetrics(input: {
 	url: string;
 	token: string;
@@ -86,11 +91,25 @@ async function fetchServerMetrics(input: {
 }): Promise<ServerMetrics[]> {
 	const url = new URL(input.url);
 	url.searchParams.append("limit", input.dataPoints);
-	const response = await fetch(url.toString(), {
-		headers: {
-			Authorization: `Bearer ${input.token}`,
-		},
-	});
+	let response: Response;
+	try {
+		response = await fetch(url.toString(), {
+			headers: {
+				Authorization: `Bearer ${input.token}`,
+			},
+			signal: AbortSignal.timeout(METRICS_REQUEST_TIMEOUT_MS),
+		});
+	} catch (error) {
+		if (
+			error instanceof Error &&
+			(error.name === "TimeoutError" || error.name === "AbortError")
+		) {
+			throw new Error(
+				`The monitoring endpoint ${url.host} did not answer within ${METRICS_REQUEST_TIMEOUT_MS / 1000} seconds.`,
+			);
+		}
+		throw error;
+	}
 	if (!response.ok) {
 		throw new Error(
 			`Error ${response.status}: ${response.statusText}. Ensure the container is running and this service is included in the monitoring configuration.`,

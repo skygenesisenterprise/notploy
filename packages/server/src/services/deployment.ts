@@ -153,7 +153,12 @@ export const readDeploymentLogs = async (
 	}
 
 	const command = `tail -n ${tail} "${deployment.logPath}" 2>/dev/null || echo ""`;
+	// The log file is created on the build server when one is set (see
+	// `createDeployment`: `buildServerId || serverId`), so it must be read from
+	// that same machine first. Reading the runtime server instead returns an
+	// empty log for every deployment built on a remote build server.
 	const serverId =
+		deployment.buildServerId ||
 		deployment.serverId ||
 		deployment.schedule?.serverId ||
 		deployment.application?.serverId ||

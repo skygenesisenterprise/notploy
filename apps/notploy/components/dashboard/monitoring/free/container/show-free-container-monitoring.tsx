@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { MetricUsage } from "@/components/dashboard/monitoring/metric-usage";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getApiWebSocketUrl } from "@/lib/ws-url";
 import { api } from "@/utils/api";
 import { DockerBlockChart } from "./docker-block-chart";
 import { DockerCpuChart } from "./docker-cpu-chart";
@@ -144,6 +145,11 @@ export const ContainerFreeMonitoring = ({
 		{ appName },
 		{
 			refetchOnWindowFocus: false,
+			// The WebSocket is the fast path: one frame about every 1.3 s. This
+			// slow refresh is the safety net. It keeps the page live when the
+			// API port is unreachable from the browser (blocked firewall), and it
+			// rebuilds the chart from the stats file after a socket drop.
+			refetchInterval: 5_000,
 		},
 	);
 	const [accumulativeData, setAccumulativeData] = useState<DockerStatsJSON>({
@@ -211,9 +217,12 @@ export const ContainerFreeMonitoring = ({
 	useEffect(() => {
 		if (!appName) return;
 
-		const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-		const wsUrl = `${protocol}//${window.location.host}/listen-docker-stats-monitoring?appName=${appName}&appType=${appType}`;
-		const ws = new WebSocket(wsUrl);
+		const ws = new WebSocket(
+			getApiWebSocketUrl("/listen-docker-stats-monitoring", {
+				appName,
+				appType,
+			}),
+		);
 
 		ws.onmessage = (e) => {
 			const value = JSON.parse(e.data);
@@ -239,14 +248,30 @@ export const ContainerFreeMonitoring = ({
 			}));
 		};
 
+		// A refused socket used to fail silently: the cards kept their stale
+		// values and nothing said why. Always surface the reason.
+		ws.onerror = () => {
+			console.error("Live monitoring socket failed", ws.url);
+			toast.error(`Live monitoring unreachable (${ws.url})`);
+		};
+
 		ws.onclose = (e) => {
 			if (e.reason) {
 				toast.error(e.reason);
 			}
 		};
 
-		return () => ws.close();
-	}, [appName]);
+		// Closing a socket that is still CONNECTING makes the browser log
+		// "WebSocket is closed before the connection is established". Wait for
+		// the connection, then close it, so the cleanup stays silent.
+		return () => {
+			if (ws.readyState === WebSocket.CONNECTING) {
+				ws.onopen = () => ws.close();
+				return;
+			}
+			ws.close();
+		};
+	}, [appName, appType]);
 
 	return (
 		<div className="rounded-xl bg-background flex flex-col gap-4">

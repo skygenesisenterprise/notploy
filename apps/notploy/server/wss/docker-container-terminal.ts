@@ -91,6 +91,10 @@ export const setupDockerContainerTerminalWebSocketServer = (
 					throw new Error("No SSH key available for this server");
 
 				const conn = new Client();
+				// The browser can close the dialog before SSH is ready; end the
+				// connection in that case too, otherwise it stays open.
+				ws.on("close", () => conn.end());
+				ws.on("error", () => conn.end());
 				let _stdout = "";
 				let _stderr = "";
 				conn

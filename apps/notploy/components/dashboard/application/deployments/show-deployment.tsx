@@ -12,6 +12,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import { getApiWebSocketUrl } from "@/lib/ws-url";
 import { TerminalLine } from "../../docker/logs/terminal-line";
 import { type LogLine, parseLogs } from "../../docker/logs/utils";
 
@@ -55,10 +56,9 @@ export const ShowDeployment = ({
 		if (!open || !logPath) return;
 
 		setData("");
-		const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-
-		const wsUrl = `${protocol}//${window.location.host}/listen-deployment?logPath=${logPath}${serverId ? `&serverId=${serverId}` : ""}`;
-		const ws = new WebSocket(wsUrl);
+		const ws = new WebSocket(
+			getApiWebSocketUrl("/listen-deployment", { logPath, serverId }),
+		);
 		wsRef.current = ws; // Store WebSocket instance in ref
 
 		ws.onmessage = (e) => {
@@ -79,7 +79,7 @@ export const ShowDeployment = ({
 				wsRef.current = null;
 			}
 		};
-	}, [logPath, open]);
+	}, [logPath, open, serverId]);
 
 	useEffect(() => {
 		const logs = parseLogs(data);

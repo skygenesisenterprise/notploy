@@ -51,6 +51,16 @@ const nextConfig = {
 	typescript: {
 		ignoreBuildErrors: true,
 	},
+	/**
+	 * The client proxies every `/api/*` call to the API role, and Next resets a
+	 * proxied request after 30 s by default (`proxyTimeout || 30_000`). One slow
+	 * procedure then fails the whole tRPC batch with "socket hang up", and the
+	 * dashboard shows no data at all. The procedures keep their own short
+	 * budgets; this is the safety net above them.
+	 */
+	experimental: {
+		proxyTimeout: 60_000,
+	},
 	transpilePackages: ["@notploy/server", "@notploy/status"],
 	/**
 	 * The client container only serves the frontend: every `/api/*` call is proxied

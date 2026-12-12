@@ -142,7 +142,7 @@ export const UpdateServer = ({
 			<DialogContent className="max-w-lg" showCloseButton={false}>
 				<div className="flex items-center gap-2 mb-8">
 					<DialogTitle className="text-2xl font-semibold mr-auto">
-						Web HardDrives Update
+						Web Server Update
 					</DialogTitle>
 					{notployVersion && (
 						<div className="flex items-center gap-1.5 rounded-full px-3 py-1 bg-muted">

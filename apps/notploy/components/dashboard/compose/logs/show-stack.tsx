@@ -85,6 +85,16 @@ export const ShowDockerLogsStack = ({
 	const containersLength =
 		option === "native" ? containers?.length : services?.length;
 
+	// `docker stack ps` returns task names like `<stack>_<service>.1`. The logs
+	// socket needs the swarm service name, not the task ID.
+	const selectedTaskName =
+		option === "swarm"
+			? services?.find((task) => task.containerId === containerId)?.name
+			: undefined;
+	const swarmServiceName = selectedTaskName
+		? selectedTaskName.split(".").slice(0, -1).join(".")
+		: undefined;
+
 	return (
 		<Card className="bg-background">
 			<CardHeader>
@@ -169,6 +179,7 @@ export const ShowDockerLogsStack = ({
 					containerId={containerId || "select-a-container"}
 					runType={option}
 					serviceId={serviceId}
+					serviceName={swarmServiceName}
 				/>
 			</CardContent>
 		</Card>

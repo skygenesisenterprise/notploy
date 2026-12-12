@@ -59,6 +59,7 @@ import {
 	SidebarTrigger,
 	useSidebar,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/lib/auth-client";
 import { resolveAppEnvironment } from "@/lib/product";
 import { cn } from "@/lib/utils";
@@ -765,6 +766,83 @@ function MobileCloser() {
 	return null;
 }
 
+// The shell only renders after a client effect reads the sidebar cookie, so the
+// first paint used to be an empty screen. This skeleton keeps the same structure
+// as the real shell, so the layout does not move when the content arrives.
+const SIDEBAR_SKELETON_GROUPS: readonly (readonly string[])[] = [
+	["w-32", "w-24", "w-28", "w-20", "w-36"],
+	["w-24", "w-28", "w-20", "w-32"],
+	["w-28", "w-24", "w-32"],
+];
+
+function PageSkeleton() {
+	return (
+		<SidebarProvider
+			aria-busy="true"
+			style={
+				{
+					"--sidebar-width": "19.5rem",
+					"--sidebar-width-mobile": "19.5rem",
+				} as React.CSSProperties
+			}
+		>
+			<Sidebar collapsible="icon" variant="floating">
+				<SidebarHeader>
+					<div className="flex h-8 items-center gap-2 px-2">
+						<Skeleton className="size-7 shrink-0 rounded-lg" />
+						<Skeleton className="h-4 w-24" />
+					</div>
+				</SidebarHeader>
+				<SidebarContent>
+					{SIDEBAR_SKELETON_GROUPS.map((group, groupIndex) => (
+						<SidebarGroup key={groupIndex} className="gap-1">
+							<Skeleton className="mb-1 h-3 w-20" />
+							<SidebarMenu className="gap-0.5">
+								{group.map((width) => (
+									<SidebarMenuItem key={width}>
+										<div className="flex h-8 items-center gap-2 rounded-md px-2">
+											<Skeleton className="size-4 shrink-0 rounded" />
+											<Skeleton className={cn("h-3.5", width)} />
+										</div>
+									</SidebarMenuItem>
+								))}
+							</SidebarMenu>
+						</SidebarGroup>
+					))}
+				</SidebarContent>
+				<SidebarFooter>
+					<div className="flex items-center gap-2 px-2 py-1">
+						<Skeleton className="size-8 shrink-0 rounded-full" />
+						<div className="flex flex-col gap-1.5">
+							<Skeleton className="h-3 w-20" />
+							<Skeleton className="h-2.5 w-28" />
+						</div>
+					</div>
+				</SidebarFooter>
+			</Sidebar>
+			<SidebarInset>
+				<div className="shrink-0 bg-background">
+					<div className="flex h-16 items-center gap-2 px-4">
+						<Skeleton className="size-7 shrink-0 rounded-md" />
+						<Skeleton className="h-4 w-40" />
+					</div>
+				</div>
+				<div className="min-h-0 flex-1 overflow-hidden">
+					<div className="flex w-full flex-col gap-4 p-4 pt-0">
+						<Skeleton className="h-8 w-56 max-w-full" />
+						<Skeleton className="h-4 w-80 max-w-full" />
+						<div className="mt-2 grid gap-4 lg:grid-cols-2">
+							{["a", "b", "c", "d"].map((key) => (
+								<Skeleton key={key} className="h-44 w-full rounded-xl" />
+							))}
+						</div>
+					</div>
+				</div>
+			</SidebarInset>
+		</SidebarProvider>
+	);
+}
+
 export default function Page({ children, pageTitle }: Props) {
 	const [defaultOpen, setDefaultOpen] = useState<boolean | undefined>(
 		undefined,
@@ -783,17 +861,27 @@ export default function Page({ children, pageTitle }: Props) {
 
 	const pathname = usePathname();
 	const router = useRouter();
-	const { data: auth } = api.user.get.useQuery();
-	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: auth, isLoading: authLoading } = api.user.get.useQuery();
+	const { data: permissions, isLoading: permissionsLoading } =
+		api.user.getPermissions.useQuery();
 	const { data: notployVersion } = api.settings.getNotployVersion.useQuery();
 	const { data: whitelabeling } = api.whitelabeling.get.useQuery(undefined, {
 		staleTime: 5 * 60 * 1000,
 		refetchOnWindowFocus: false,
 	});
 
-	const { data: isCloud } = api.settings.isCloud.useQuery();
-	const { data: product } = api.settings.getProduct.useQuery();
+	const { data: isCloud, isLoading: isCloudLoading } =
+		api.settings.isCloud.useQuery();
+	const { data: product, isLoading: productLoading } =
+		api.settings.getProduct.useQuery();
 	const license = useWorkspaceLicense();
+
+	// The sidebar tree is built from the session, the permissions and the
+	// product. Render it only when all three answered: otherwise the menu shows
+	// an empty (or wrong) tree first and then grows under the reader's cursor.
+	// Errors count as answered — a refused query must not lock the shell.
+	const isNavigationReady =
+		!authLoading && !permissionsLoading && !isCloudLoading && !productLoading;
 
 	// Cloud and Console both report `isCloud`, so only the product tells the two
 	// operator surfaces apart. Shared with the homepage so both surfaces always
@@ -836,8 +924,8 @@ export default function Page({ children, pageTitle }: Props) {
 			? pageTitle
 			: undefined;
 
-	if (!isLoaded) {
-		return <div className="w-full h-screen bg-background" />; // Placeholder mientras se carga
+	if (!isLoaded || !isNavigationReady) {
+		return <PageSkeleton />;
 	}
 
 	return (

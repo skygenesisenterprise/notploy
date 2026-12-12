@@ -177,6 +177,7 @@ export const ShowDockerLogs = ({ appName, serverId, serviceId }: Props) => {
 					containerId={containerId || "select-a-container"}
 					runType={option}
 					serviceId={serviceId}
+					serviceName={option === "swarm" ? appName : undefined}
 				/>
 			</CardContent>
 		</Card>

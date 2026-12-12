@@ -11,6 +11,7 @@ import React, { useEffect, useRef } from "react";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { getApiWebSocketUrl } from "@/lib/ws-url";
 import { api } from "@/utils/api";
 import { AnalyzeLogs } from "./analyze-logs";
 import { LineCountFilter } from "./line-count-filter";
@@ -24,6 +25,12 @@ interface Props {
 	serverId?: string | null;
 	runType: "swarm" | "native";
 	serviceId?: string;
+	/**
+	 * Swarm only. `docker service logs` accepts a service name or ID, never the
+	 * task ID returned by `docker service ps`. Without it, swarm logs fail with
+	 * "no such service".
+	 */
+	serviceName?: string;
 }
 
 // Sentinel the container-picker views fall back to before a real container
@@ -59,6 +66,7 @@ export const DockerLogsId: React.FC<Props> = ({
 	serverId,
 	runType,
 	serviceId,
+	serviceName,
 }) => {
 	const hasContainer =
 		!!containerId && containerId !== PLACEHOLDER_CONTAINER_ID;
@@ -154,27 +162,21 @@ export const DockerLogsId: React.FC<Props> = ({
 		setIsPaused(false);
 		isPausedRef.current = false;
 
-		const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-		const params = new globalThis.URLSearchParams({
-			containerId,
-			tail: lines.toString(),
-			since,
-			search,
-			runType,
-		});
-
-		if (serverId) {
-			params.append("serverId", serverId);
-		}
-
-		if (serviceId) {
-			params.append("serviceId", serviceId);
-		}
-
-		const wsUrl = `${protocol}//${
-			window.location.host
-		}/docker-container-logs?${params.toString()}`;
-		const ws = new WebSocket(wsUrl);
+		// The socket is served by the API role, not by the dashboard origin.
+		// `getApiWebSocketUrl` keeps the page host (the session cookie is
+		// host-scoped) and uses the published API port.
+		const ws = new WebSocket(
+			getApiWebSocketUrl("/docker-container-logs", {
+				containerId,
+				tail: lines,
+				since,
+				search,
+				runType,
+				serverId,
+				serviceId,
+				serviceName: runType === "swarm" ? serviceName : undefined,
+			}),
+		);
 
 		const resetNoDataTimeout = () => {
 			if (noDataTimeout) clearTimeout(noDataTimeout);
@@ -236,7 +238,16 @@ export const DockerLogsId: React.FC<Props> = ({
 				ws.close();
 			}
 		};
-	}, [containerId, serverId, serviceId, lines, search, since]);
+	}, [
+		containerId,
+		serverId,
+		serviceId,
+		serviceName,
+		runType,
+		lines,
+		search,
+		since,
+	]);
 
 	const handleDownload = () => {
 		const logContent = filteredLogs
