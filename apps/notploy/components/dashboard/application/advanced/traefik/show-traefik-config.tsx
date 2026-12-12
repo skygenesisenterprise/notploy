@@ -1,4 +1,4 @@
-import { File, Loader2 } from "lucide-react";
+import { CircleNotch, File } from "@phosphor-icons/react";
 import { CodeEditor } from "@/components/shared/code-editor";
 import {
 	Card,
@@ -42,7 +42,7 @@ export const ShowTraefikConfig = ({ applicationId }: Props) => {
 				{isPending ? (
 					<span className="text-base text-muted-foreground flex flex-row gap-3 items-center justify-center min-h-[10vh]">
 						Loading...
-						<Loader2 className="animate-spin" />
+						<CircleNotch className="animate-spin" />
 					</span>
 				) : !data ? (
 					<div className="flex w-full flex-col items-center justify-center gap-3 pt-10">

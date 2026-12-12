@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { CircuitBoard, HelpCircle } from "lucide-react";
+import { Circuitry, Question } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -137,7 +137,7 @@ export const AddCompose = ({ environmentId, projectName }: Props) => {
 					className="w-full cursor-pointer space-x-3"
 					onSelect={(e) => e.preventDefault()}
 				>
-					<CircuitBoard className="size-4 text-muted-foreground" />
+					<Circuitry className="size-4 text-muted-foreground" />
 					<span>Compose</span>
 				</DropdownMenuItem>
 			</DialogTrigger>
@@ -192,7 +192,7 @@ export const AddCompose = ({ environmentId, projectName }: Props) => {
 													<FormLabel className="break-all w-fit flex flex-row gap-1 items-center">
 														Select a Server{" "}
 														{showLocalOption ? "(Optional)" : ""}
-														<HelpCircle className="size-4 text-muted-foreground" />
+														<Question className="size-4 text-muted-foreground" />
 													</FormLabel>
 												</TooltipTrigger>
 												<TooltipContent

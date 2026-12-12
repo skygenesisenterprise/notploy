@@ -1,14 +1,14 @@
 import type { ServiceType } from "@notploy/server/db/schema";
 import {
+	CaretDown,
+	CaretRight,
 	Check,
-	ChevronDown,
-	ChevronRight,
-	CircuitBoard,
-	FolderInput,
-	Gamepad2,
-	GlobeIcon,
+	Circuitry,
+	FolderSimplePlus,
+	GameController,
+	Globe,
 	X,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import { type ComponentType, useEffect, useMemo, useState } from "react";
 import {
@@ -105,15 +105,15 @@ const SERVICE_ICONS: Record<
 	ServiceType,
 	ComponentType<{ className?: string }>
 > = {
-	application: GlobeIcon,
-	compose: CircuitBoard,
+	application: Globe,
+	compose: Circuitry,
 	postgres: PostgresqlIcon,
 	mysql: MysqlIcon,
 	mariadb: MariadbIcon,
 	redis: RedisIcon,
 	mongo: MongodbIcon,
 	libsql: LibsqlIcon,
-	"game-server": Gamepad2,
+	"game-server": GameController,
 };
 
 const getStringQueryParam = (value: string | string[] | undefined) =>
@@ -358,11 +358,11 @@ export const AdvanceBreadcrumb = ({
 							aria-expanded={projectOpen}
 							className="h-auto px-2 py-1.5 hover:bg-accent gap-2"
 						>
-							<FolderInput className="size-4 text-muted-foreground" />
+							<FolderSimplePlus className="size-4 text-muted-foreground" />
 							<span className="font-medium max-w-[50px] md:max-w-[150px] truncate">
 								{currentProject?.name || "Select Project"}
 							</span>
-							<ChevronDown className="size-4 text-muted-foreground" />
+							<CaretDown className="size-4 text-muted-foreground" />
 						</Button>
 					</PopoverTrigger>
 					<PopoverContent
@@ -431,7 +431,7 @@ export const AdvanceBreadcrumb = ({
 																<Check className="size-4 text-primary" />
 															)}
 															{project.environments.length > 1 && (
-																<ChevronRight
+																<CaretRight
 																	className={`size-4 text-muted-foreground transition-transform ${isExpanded ? "rotate-90" : ""}`}
 																/>
 															)}
@@ -488,65 +488,66 @@ export const AdvanceBreadcrumb = ({
 				{!hideEnvironment &&
 					projectEnvironments &&
 					projectEnvironments.length > 1 && (
-					<Popover open={environmentOpen} onOpenChange={setEnvironmentOpen}>
-						<PopoverTrigger asChild>
-							<Button
-								variant="ghost"
-								aria-expanded={environmentOpen}
-								className="h-auto px-2 py-1.5 hover:bg-accent gap-2"
+						<Popover open={environmentOpen} onOpenChange={setEnvironmentOpen}>
+							<PopoverTrigger asChild>
+								<Button
+									variant="ghost"
+									aria-expanded={environmentOpen}
+									className="h-auto px-2 py-1.5 hover:bg-accent gap-2"
+								>
+									<span className="font-medium max-w-[50px] md:max-w-[150px] truncate">
+										{currentEnvironment?.name || "production"}
+									</span>
+									<CaretDown className="size-4 text-muted-foreground" />
+								</Button>
+							</PopoverTrigger>
+							<PopoverContent
+								className="w-[350px] p-0"
+								align="start"
+								sideOffset={8}
 							>
-								<span className="font-medium max-w-[50px] md:max-w-[150px] truncate">
-									{currentEnvironment?.name || "production"}
-								</span>
-								<ChevronDown className="size-4 text-muted-foreground" />
-							</Button>
-						</PopoverTrigger>
-						<PopoverContent
-							className="w-[350px] p-0"
-							align="start"
-							sideOffset={8}
-						>
-							<Command shouldFilter={false}>
-								<div className="relative">
-									<CommandInput
-										placeholder="Find Environment..."
-										value={environmentSearch}
-										onValueChange={setEnvironmentSearch}
-										className="w-full focus-visible:ring-0"
-									/>
-									<kbd className="pointer-events-none h-5 absolute right-2 top-1/2 -translate-y-1/2 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium opacity-100 flex">
-										Esc
-									</kbd>
-								</div>
-								<CommandList>
-									<CommandEmpty>No environments found.</CommandEmpty>
-									<CommandGroup>
-										<ScrollArea className="h-[300px]">
-											{filteredEnvironments.map((env) => {
-												const isSelected = env.environmentId === environmentId;
-												return (
-													<CommandItem
-														key={env.environmentId}
-														value={env.environmentId}
-														onSelect={() =>
-															handleEnvironmentSelect(env.environmentId)
-														}
-														className="flex items-center justify-between py-2 cursor-pointer"
-													>
-														<span className="font-medium">{env.name}</span>
-														{isSelected && (
-															<Check className="size-4 text-primary" />
-														)}
-													</CommandItem>
-												);
-											})}
-										</ScrollArea>
-									</CommandGroup>
-								</CommandList>
-							</Command>
-						</PopoverContent>
-					</Popover>
-				)}
+								<Command shouldFilter={false}>
+									<div className="relative">
+										<CommandInput
+											placeholder="Find Environment..."
+											value={environmentSearch}
+											onValueChange={setEnvironmentSearch}
+											className="w-full focus-visible:ring-0"
+										/>
+										<kbd className="pointer-events-none h-5 absolute right-2 top-1/2 -translate-y-1/2 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium opacity-100 flex">
+											Esc
+										</kbd>
+									</div>
+									<CommandList>
+										<CommandEmpty>No environments found.</CommandEmpty>
+										<CommandGroup>
+											<ScrollArea className="h-[300px]">
+												{filteredEnvironments.map((env) => {
+													const isSelected =
+														env.environmentId === environmentId;
+													return (
+														<CommandItem
+															key={env.environmentId}
+															value={env.environmentId}
+															onSelect={() =>
+																handleEnvironmentSelect(env.environmentId)
+															}
+															className="flex items-center justify-between py-2 cursor-pointer"
+														>
+															<span className="font-medium">{env.name}</span>
+															{isSelected && (
+																<Check className="size-4 text-primary" />
+															)}
+														</CommandItem>
+													);
+												})}
+											</ScrollArea>
+										</CommandGroup>
+									</CommandList>
+								</Command>
+							</PopoverContent>
+						</Popover>
+					)}
 
 				{!hideEnvironment &&
 					projectEnvironments &&
@@ -570,7 +571,7 @@ export const AdvanceBreadcrumb = ({
 									<span className="font-medium max-w-[50px] md:max-w-[150px] truncate">
 										{currentService.name}
 									</span>
-									<ChevronDown className="size-4 text-muted-foreground" />
+									<CaretDown className="size-4 text-muted-foreground" />
 								</Button>
 							</PopoverTrigger>
 							<PopoverContent

@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { InfoIcon, Plus, Trash2 } from "lucide-react";
+import { Info, Plus, Trash } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -254,7 +254,7 @@ export const ShowResources = ({ id, type }: Props) => {
 												<TooltipProvider>
 													<Tooltip delayDuration={0}>
 														<TooltipTrigger type="button">
-															<InfoIcon className="h-4 w-4 text-muted-foreground" />
+															<Info className="h-4 w-4 text-muted-foreground" />
 														</TooltipTrigger>
 														<TooltipContent>
 															<p>
@@ -294,7 +294,7 @@ export const ShowResources = ({ id, type }: Props) => {
 											<TooltipProvider>
 												<Tooltip delayDuration={0}>
 													<TooltipTrigger type="button">
-														<InfoIcon className="h-4 w-4 text-muted-foreground" />
+														<Info className="h-4 w-4 text-muted-foreground" />
 													</TooltipTrigger>
 													<TooltipContent>
 														<p>
@@ -335,7 +335,7 @@ export const ShowResources = ({ id, type }: Props) => {
 												<TooltipProvider>
 													<Tooltip delayDuration={0}>
 														<TooltipTrigger type="button">
-															<InfoIcon className="h-4 w-4 text-muted-foreground" />
+															<Info className="h-4 w-4 text-muted-foreground" />
 														</TooltipTrigger>
 														<TooltipContent>
 															<p>
@@ -376,7 +376,7 @@ export const ShowResources = ({ id, type }: Props) => {
 												<TooltipProvider>
 													<Tooltip delayDuration={0}>
 														<TooltipTrigger type="button">
-															<InfoIcon className="h-4 w-4 text-muted-foreground" />
+															<Info className="h-4 w-4 text-muted-foreground" />
 														</TooltipTrigger>
 														<TooltipContent>
 															<p>
@@ -412,7 +412,7 @@ export const ShowResources = ({ id, type }: Props) => {
 									<TooltipProvider>
 										<Tooltip delayDuration={0}>
 											<TooltipTrigger type="button">
-												<InfoIcon className="h-4 w-4 text-muted-foreground" />
+												<Info className="h-4 w-4 text-muted-foreground" />
 											</TooltipTrigger>
 											<TooltipContent className="max-w-xs">
 												<p>
@@ -537,7 +537,7 @@ export const ShowResources = ({ id, type }: Props) => {
 												className="mt-6 text-destructive hover:text-destructive"
 												onClick={() => remove(index)}
 											>
-												<Trash2 className="h-4 w-4" />
+												<Trash className="h-4 w-4" />
 											</Button>
 										</div>
 									))}

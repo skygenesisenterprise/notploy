@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Cog } from "lucide-react";
+import { Gear } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -305,7 +305,7 @@ export const ShowBuildChooseForm = ({ applicationId }: Props) => {
 						</p>
 					</div>
 					<div className="hidden space-y-1 text-sm font-normal md:block">
-						<Cog className="size-6 text-muted-foreground" />
+						<Gear className="size-6 text-muted-foreground" />
 					</div>
 				</CardTitle>
 			</CardHeader>

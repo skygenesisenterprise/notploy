@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ExternalLink } from "lucide-react";
+import { ArrowSquareOut } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -149,7 +149,7 @@ export const AddGitlabProvider = () => {
 											href={`${gitlabUrl}/-/profile/applications`}
 											target="_blank"
 										>
-											<ExternalLink className="w-fit text-primary size-4" />
+											<ArrowSquareOut className="w-fit text-primary size-4" />
 										</Link>
 									</li>
 									<li>Navigate to Applications</li>

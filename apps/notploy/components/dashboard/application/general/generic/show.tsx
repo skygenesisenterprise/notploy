@@ -1,4 +1,4 @@
-import { GitBranch, Loader2, UploadCloud } from "lucide-react";
+import { CircleNotch, CloudArrowUp, GitBranch } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -89,7 +89,7 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 				<CardContent>
 					<div className="flex min-h-[25vh] items-center justify-center">
 						<div className="flex items-center gap-2 text-muted-foreground">
-							<Loader2 className="size-4 animate-spin" />
+							<CircleNotch className="size-4 animate-spin" />
 							<span>Loading providers...</span>
 						</div>
 					</div>
@@ -204,7 +204,7 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 								value="drop"
 								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
 							>
-								<UploadCloud className="size-5 text-current" />
+								<CloudArrowUp className="size-5 text-current" />
 								Drop
 							</TabsTrigger>
 						</TabsList>

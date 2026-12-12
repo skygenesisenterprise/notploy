@@ -121,7 +121,9 @@ export const certificateRouter = createTRPCRouter({
 	 * secret material is loaded into the API process for a list request.
 	 */
 	all: withPermission("certificate", "read").query(async ({ ctx }) => {
-		return await findCertificatesByOrganization(ctx.session.activeOrganizationId);
+		return await findCertificatesByOrganization(
+			ctx.session.activeOrganizationId,
+		);
 	}),
 
 	update: withPermission("certificate", "update")
@@ -172,9 +174,13 @@ export const certificateRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input }) => {
-			const result = validateCertificate(input.certificateData, input.privateKey, {
-				requiredHostnames: input.requiredHostnames,
-			});
+			const result = validateCertificate(
+				input.certificateData,
+				input.privateKey,
+				{
+					requiredHostnames: input.requiredHostnames,
+				},
+			);
 			return result;
 		}),
 

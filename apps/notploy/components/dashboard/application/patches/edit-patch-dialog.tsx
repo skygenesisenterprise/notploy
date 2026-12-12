@@ -1,4 +1,4 @@
-import { Loader2, Pencil } from "lucide-react";
+import { CircleNotch, PencilSimple } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CodeEditor } from "@/components/shared/code-editor";
@@ -60,7 +60,7 @@ export const EditPatchDialog = ({
 		<Dialog>
 			<DialogTrigger asChild>
 				<Button variant="ghost" size="icon" title="Edit patch">
-					<Pencil className="h-4 w-4" />
+					<PencilSimple className="h-4 w-4" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-4xl max-h-[85vh] flex flex-col p-0">
@@ -72,7 +72,7 @@ export const EditPatchDialog = ({
 				</DialogHeader>
 				{isPatchLoading ? (
 					<div className="flex flex-1 items-center justify-center px-6 py-12">
-						<Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+						<CircleNotch className="h-6 w-6 animate-spin text-muted-foreground" />
 					</div>
 				) : (
 					<div className="flex-1 min-h-0 px-6 overflow-hidden flex flex-col">
@@ -91,7 +91,7 @@ export const EditPatchDialog = ({
 					</DialogClose>
 					<Button onClick={handleSave} isLoading={updatePatch.isPending}>
 						{updatePatch.isPending && (
-							<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+							<CircleNotch className="mr-2 h-4 w-4 animate-spin" />
 						)}
 						Save
 					</Button>

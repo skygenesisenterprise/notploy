@@ -1,5 +1,5 @@
+import { Check } from "@phosphor-icons/react";
 import { defineStepper } from "@stepperize/react";
-import { CheckIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
@@ -144,7 +144,7 @@ export const OnboardingWizard = ({ onClose }: Props) => {
 													}`}
 												>
 													{isDone ? (
-														<CheckIcon className="size-3" />
+														<Check className="size-3" />
 													) : (
 														String(index + 1).padStart(2, "0")
 													)}

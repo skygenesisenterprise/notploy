@@ -1,10 +1,10 @@
 import {
-	ClipboardList,
-	DatabaseBackup,
-	Loader2,
+	CircleNotch,
+	ClipboardText,
+	Database,
 	Play,
-	Trash2,
-} from "lucide-react";
+	Trash,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "@/components/shared/dialog-action";
@@ -108,7 +108,7 @@ export const ShowVolumeBackups = ({
 			<CardContent className="px-0">
 				{isLoadingVolumeBackups ? (
 					<div className="flex gap-4 w-full items-center justify-center text-center mx-auto min-h-[45vh]">
-						<Loader2 className="size-4 text-muted-foreground/70 transition-colors animate-spin self-center" />
+						<CircleNotch className="size-4 text-muted-foreground/70 transition-colors animate-spin self-center" />
 						<span className="text-sm text-muted-foreground/70">
 							Loading volume backups...
 						</span>
@@ -131,7 +131,7 @@ export const ShowVolumeBackups = ({
 								>
 									<div className="flex items-start gap-3 w-full sm:w-auto">
 										<div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/5">
-											<DatabaseBackup className="size-4 text-primary/70" />
+											<Database className="size-4 text-primary/70" />
 										</div>
 										<div className="space-y-1.5 w-full sm:w-auto">
 											<div className="flex items-center gap-2">
@@ -164,7 +164,7 @@ export const ShowVolumeBackups = ({
 											serverId={serverId || undefined}
 										>
 											<Button variant="ghost" size="icon">
-												<ClipboardList className="size-4 transition-colors" />
+												<ClipboardText className="size-4 transition-colors" />
 											</Button>
 										</ShowDeploymentsModal>
 										<TooltipProvider delayDuration={0}>
@@ -182,7 +182,7 @@ export const ShowVolumeBackups = ({
 														}
 													>
 														{runningBackups.has(volumeBackup.volumeBackupId) ? (
-															<Loader2 className="size-4 animate-spin" />
+															<CircleNotch className="size-4 animate-spin" />
 														) : (
 															<Play className="size-4 transition-colors" />
 														)}
@@ -224,7 +224,7 @@ export const ShowVolumeBackups = ({
 												className="group hover:bg-red-500/10"
 												isLoading={isDeleting}
 											>
-												<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+												<Trash className="size-4 text-primary group-hover:text-red-500" />
 											</Button>
 										</DialogAction>
 									</div>
@@ -234,7 +234,7 @@ export const ShowVolumeBackups = ({
 					</div>
 				) : (
 					<div className="flex flex-col gap-2 items-center justify-center py-12 rounded-lg">
-						<DatabaseBackup className="size-8 mb-4 text-muted-foreground" />
+						<Database className="size-8 mb-4 text-muted-foreground" />
 						<p className="text-lg font-medium text-muted-foreground">
 							No volume backups
 						</p>

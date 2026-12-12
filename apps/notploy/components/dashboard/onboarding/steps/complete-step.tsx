@@ -1,10 +1,4 @@
-import {
-	BookIcon,
-	DatabaseIcon,
-	GitMergeIcon,
-	GlobeIcon,
-	UsersIcon,
-} from "lucide-react";
+import { Book, Database, GitMerge, Globe, Users } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
@@ -20,22 +14,22 @@ interface Props {
 
 const features = [
 	{
-		icon: DatabaseIcon,
+		icon: Database,
 		title: "Databases",
 		description: "Postgres, MySQL, MongoDB, Redis and more, one click away.",
 	},
 	{
-		icon: GlobeIcon,
+		icon: Globe,
 		title: "Custom domains",
 		description: "Attach your own domains and get automatic HTTPS.",
 	},
 	{
-		icon: GitMergeIcon,
+		icon: GitMerge,
 		title: "CI/CD",
 		description: "Auto-deploy on every push from GitHub, GitLab or Bitbucket.",
 	},
 	{
-		icon: UsersIcon,
+		icon: Users,
 		title: "Team collaboration",
 		description: "Invite teammates with fine-grained permissions.",
 	},
@@ -123,7 +117,7 @@ export const CompleteStep = ({ projectId, environmentId, onFinish }: Props) => {
 						target="_blank"
 						className="flex items-center gap-1.5"
 					>
-						<BookIcon size={14} />
+						<Book size={14} />
 						Read the docs
 					</Link>
 				</Button>

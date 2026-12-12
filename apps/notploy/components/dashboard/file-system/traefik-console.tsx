@@ -1,7 +1,7 @@
 "use client";
 
+import { ArrowUpRight, HardDrives, SidebarSimple } from "@phosphor-icons/react";
 import { formatDistanceToNow } from "date-fns";
-import { ArrowUpRight, GalleryVerticalEnd, Server } from "lucide-react";
 import Link from "next/link";
 import { ShowTraefikSystem } from "@/components/dashboard/file-system/show-traefik-system";
 import { AlertBlock } from "@/components/shared/alert-block";
@@ -53,7 +53,7 @@ export const TraefikConsole = ({ serverId }: Props) => {
 	return (
 		<ConsoleShell>
 			<ConsoleHeader
-				icon={GalleryVerticalEnd}
+				icon={SidebarSimple}
 				title="Traefik Manager"
 				description="Manage ingress, routing and TLS for your Notploy workloads."
 				status={
@@ -201,7 +201,7 @@ export const TraefikConsole = ({ serverId }: Props) => {
 											</div>
 										) : (
 											<ConsoleEmpty
-												icon={Server}
+												icon={HardDrives}
 												title="No recent requests"
 												description="The Traefik access log did not report any entry yet."
 												className="min-h-40"
@@ -221,7 +221,7 @@ export const TraefikConsole = ({ serverId }: Props) => {
 							</>
 						) : (
 							<ConsoleEmpty
-								icon={GalleryVerticalEnd}
+								icon={SidebarSimple}
 								title="No Traefik data available"
 								description="Notploy did not receive any Traefik configuration for this server."
 							/>

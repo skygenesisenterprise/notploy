@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Loader2 } from "lucide-react";
+import { CircleNotch } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -108,7 +108,7 @@ export const ShowTraefikFile = ({ path, serverId }: Props) => {
 								<span className="text-muted-foreground text-lg font-medium">
 									Loading...
 								</span>
-								<Loader2 className="animate-spin size-8 text-muted-foreground" />
+								<CircleNotch className="animate-spin size-8 text-muted-foreground" />
 							</div>
 						) : (
 							<FormField

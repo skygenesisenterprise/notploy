@@ -1,4 +1,4 @@
-import { Check, ChevronsUpDown, X } from "lucide-react";
+import { CaretUpDown, Check, X } from "@phosphor-icons/react";
 import * as React from "react";
 import { HandleTag } from "@/components/dashboard/settings/tags/handle-tag";
 import { TagBadge } from "@/components/shared/tag-badge";
@@ -98,7 +98,7 @@ export function TagSelector({
 								<span className="text-muted-foreground">{placeholder}</span>
 							)}
 						</div>
-						<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+						<CaretUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 					</Button>
 				</PopoverTrigger>
 				<PopoverContent className="w-full p-0" align="start">

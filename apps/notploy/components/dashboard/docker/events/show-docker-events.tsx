@@ -1,4 +1,10 @@
 import {
+	ArrowsClockwise,
+	ArrowsDownUp,
+	CircleNotch,
+	Pulse,
+} from "@phosphor-icons/react";
+import {
 	type ColumnDef,
 	flexRender,
 	getCoreRowModel,
@@ -8,7 +14,6 @@ import {
 	type SortingState,
 	useReactTable,
 } from "@tanstack/react-table";
-import { Activity, ArrowUpDown, Loader2, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -110,7 +115,7 @@ const SortableHeader = ({
 		onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 	>
 		{title}
-		<ArrowUpDown className="ml-2 size-4" />
+		<ArrowsDownUp className="ml-2 size-4" />
 	</Button>
 );
 
@@ -251,7 +256,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div>
 								<CardTitle className="text-xl flex flex-row gap-2">
-									<Activity className="size-6 text-muted-foreground self-center" />
+									<Pulse className="size-6 text-muted-foreground self-center" />
 									Docker Events
 								</CardTitle>
 								<CardDescription>
@@ -265,7 +270,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 								onClick={() => refetch()}
 								disabled={isRefetching}
 							>
-								<RefreshCw
+								<ArrowsClockwise
 									className={`size-4 mr-1 ${isRefetching ? "animate-spin" : ""}`}
 								/>
 								Refresh
@@ -329,7 +334,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 											>
 												<div className="flex flex-row items-center justify-center gap-2">
 													<span>Loading events...</span>
-													<Loader2 className="size-4 animate-spin" />
+													<CircleNotch className="size-4 animate-spin" />
 												</div>
 											</TableCell>
 										</TableRow>

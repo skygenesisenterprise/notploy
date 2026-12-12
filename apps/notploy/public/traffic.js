@@ -50,7 +50,10 @@
 		return;
 	}
 
-	let endpoint = (script.getAttribute("data-endpoint") ?? "").replace(/\/+$/, "");
+	let endpoint = (script.getAttribute("data-endpoint") ?? "").replace(
+		/\/+$/,
+		"",
+	);
 	if (!endpoint) {
 		try {
 			endpoint = new URL(script.src).origin;
@@ -60,7 +63,9 @@
 	}
 
 	const respectDnt = script.getAttribute("data-respect-dnt") !== "false";
-	let sampleRate = Number.parseFloat(script.getAttribute("data-sample-rate") ?? "1");
+	let sampleRate = Number.parseFloat(
+		script.getAttribute("data-sample-rate") ?? "1",
+	);
 	if (!(sampleRate > 0) || sampleRate > 1) {
 		sampleRate = 1;
 	}
@@ -77,7 +82,8 @@
 		return;
 	}
 	if (
-		(respectDnt && (navigator.doNotTrack === "1" || window.doNotTrack === "1")) ||
+		(respectDnt &&
+			(navigator.doNotTrack === "1" || window.doNotTrack === "1")) ||
 		window.globalPrivacyControl === true
 	) {
 		return;

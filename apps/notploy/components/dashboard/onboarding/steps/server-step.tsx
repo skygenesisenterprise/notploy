@@ -1,12 +1,12 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import copy from "copy-to-clipboard";
 import {
-	CheckCircle2,
-	CopyIcon,
-	InfoIcon,
-	Loader2,
+	CheckCircle,
+	CircleNotch,
+	Copy,
+	Info,
 	XCircle,
-} from "lucide-react";
+} from "@phosphor-icons/react";
+import copy from "copy-to-clipboard";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -52,9 +52,9 @@ const StatusRow = ({
 }) => (
 	<div className="flex items-center gap-2 text-sm">
 		{ok ? (
-			<CheckCircle2 className="size-4 text-green-600 dark:text-green-500 shrink-0" />
+			<CheckCircle className="size-4 text-green-600 dark:text-green-500 shrink-0" />
 		) : pending ? (
-			<Loader2 className="size-4 text-muted-foreground shrink-0 animate-spin" />
+			<CircleNotch className="size-4 text-muted-foreground shrink-0 animate-spin" />
 		) : (
 			<XCircle className="size-4 text-muted-foreground shrink-0" />
 		)}
@@ -210,7 +210,7 @@ export const ServerStep = ({ onNext, plainTitle }: Props) => {
 					(Hetzner, DigitalOcean, Hostinger...) and paste its IP below.
 				</p>
 				<div className="flex items-start gap-2.5 rounded-lg border p-3 max-w-md">
-					<InfoIcon className="size-4 text-muted-foreground shrink-0 mt-0.5" />
+					<Info className="size-4 text-muted-foreground shrink-0 mt-0.5" />
 					<div className="flex flex-col gap-0.5">
 						<span className="text-sm font-medium">Requirements</span>
 						<span className="text-sm text-muted-foreground">
@@ -249,7 +249,7 @@ export const ServerStep = ({ onNext, plainTitle }: Props) => {
 										toast.success("Copied to clipboard");
 									}}
 								>
-									<CopyIcon className="size-4 text-muted-foreground" />
+									<Copy className="size-4 text-muted-foreground" />
 								</button>
 							)}
 						</div>
@@ -302,12 +302,12 @@ export const ServerStep = ({ onNext, plainTitle }: Props) => {
 					<div className="flex flex-col gap-3 rounded-lg border p-4">
 						{isSettingUp ? (
 							<div className="flex items-center justify-center gap-3 py-4 text-sm text-muted-foreground">
-								<Loader2 className="size-4 animate-spin shrink-0" />
+								<CircleNotch className="size-4 animate-spin shrink-0" />
 								Setting up your server – installing Docker and dependencies…
 							</div>
 						) : isValidating && !validation ? (
 							<div className="flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground">
-								<Loader2 className="size-4 animate-spin" />
+								<CircleNotch className="size-4 animate-spin" />
 								Checking your server...
 							</div>
 						) : (

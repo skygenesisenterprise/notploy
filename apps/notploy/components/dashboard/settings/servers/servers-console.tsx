@@ -1,6 +1,17 @@
 "use client";
 
 import {
+	ArrowsClockwise,
+	Clock,
+	Cpu,
+	HardDrive,
+	HardDrives,
+	Memory as MemoryStick,
+	Pulse,
+	Terminal,
+	Trash,
+} from "@phosphor-icons/react";
+import {
 	type ColumnDef,
 	getCoreRowModel,
 	getPaginationRowModel,
@@ -10,17 +21,6 @@ import {
 	useReactTable,
 } from "@tanstack/react-table";
 import { formatDistanceToNow } from "date-fns";
-import {
-	Activity,
-	Clock3,
-	Cpu,
-	HardDrive,
-	MemoryStick,
-	RefreshCw,
-	Server as ServerIcon,
-	Terminal,
-	Trash2,
-} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useMemo, useState } from "react";
@@ -167,7 +167,7 @@ export const ServersConsole = ({ serverId }: Props) => {
 				cell: ({ row }) => (
 					<div className="space-y-1">
 						<div className="flex flex-wrap items-center gap-2">
-							<ServerIcon
+							<HardDrives
 								className="size-4 shrink-0 text-muted-foreground"
 								aria-hidden
 							/>
@@ -298,7 +298,7 @@ export const ServersConsole = ({ serverId }: Props) => {
 			{router.query?.success && cloudQuery.data && <WelcomeSubscription />}
 			<ConsoleShell>
 				<ConsoleHeader
-					icon={ServerIcon}
+					icon={HardDrives}
 					title="Servers"
 					description="Manage the execution servers Notploy can use to run workloads."
 					actions={
@@ -396,7 +396,7 @@ export const ServersConsole = ({ serverId }: Props) => {
 						/>
 					) : servers.length === 0 && !showLocalInstance ? (
 						<ConsoleEmpty
-							icon={ServerIcon}
+							icon={HardDrives}
 							title="No execution servers configured"
 							description="Servers are the machines Notploy connects to run and manage your workloads. Add a server to start managing your infrastructure."
 						>
@@ -462,7 +462,7 @@ function ServerRowActions({
 					aria-label={`Refresh connection status for ${server.name}`}
 					title="Test connection / refresh"
 				>
-					<RefreshCw className="size-4" aria-hidden />
+					<ArrowsClockwise className="size-4" aria-hidden />
 				</Button>
 			)}
 			{isActive && canCreateServer && (
@@ -522,7 +522,7 @@ function ServerRowActions({
 						className="text-destructive hover:bg-destructive/10 hover:text-destructive"
 						aria-label={`Remove ${server.name}`}
 					>
-						<Trash2 className="size-4" aria-hidden />
+						<Trash className="size-4" aria-hidden />
 					</Button>
 				</DeleteServerModal>
 			)}
@@ -560,7 +560,7 @@ function ServerConnectionBadge({
 			<ConnectionBadge status={status} />
 			{checkedAt && (
 				<p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-					<Clock3 className="size-3.5" aria-hidden />
+					<Clock className="size-3.5" aria-hidden />
 					Checked{" "}
 					{formatDistanceToNow(new Date(checkedAt), { addSuffix: true })}
 				</p>
@@ -603,7 +603,7 @@ function LocalExecutionTarget({
 			<CardContent className="grid gap-4 p-4 lg:grid-cols-[minmax(15rem,1.2fr)_minmax(17rem,1fr)_auto] lg:items-center">
 				<div className="min-w-0 space-y-2">
 					<div className="flex flex-wrap items-center gap-2">
-						<ServerIcon className="size-4 text-muted-foreground" aria-hidden />
+						<HardDrives className="size-4 text-muted-foreground" aria-hidden />
 						<h2 className="font-semibold">Notploy instance</h2>
 						<Badge variant="outline">Local</Badge>
 						<ConnectionBadge status={status} />
@@ -613,7 +613,7 @@ function LocalExecutionTarget({
 					</p>
 					{health.data?.checkedAt && !health.data.error && (
 						<p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-							<Clock3 className="size-3.5" aria-hidden />
+							<Clock className="size-3.5" aria-hidden />
 							Checked{" "}
 							{formatDistanceToNow(new Date(health.data.checkedAt), {
 								addSuffix: true,
@@ -662,7 +662,7 @@ function LocalExecutionTarget({
 						loading={health.isPending}
 					/>
 					<ResourceValue
-						icon={Activity}
+						icon={Pulse}
 						label="Docker"
 						value={
 							health.data?.error

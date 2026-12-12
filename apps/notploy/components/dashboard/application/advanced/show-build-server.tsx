@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Server } from "lucide-react";
+import { HardDrives } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
@@ -59,7 +59,7 @@ const schema = z
 		},
 		{
 			message:
-				"Both Build Server and Build Registry must be selected together, or both set to None",
+				"Both Build HardDrives and Build Registry must be selected together, or both set to None",
 			path: ["buildServerId"], // Show error on buildServerId field
 		},
 	);
@@ -106,7 +106,7 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 					: formData?.buildRegistryId,
 		})
 			.then(async () => {
-				toast.success("Build Server Settings Updated");
+				toast.success("Build HardDrives Settings Updated");
 				await refetch();
 			})
 			.catch(() => {
@@ -118,9 +118,9 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 		<Card className="bg-background">
 			<CardHeader>
 				<div className="flex flex-row items-center gap-2">
-					<Server className="size-6 text-muted-foreground" />
+					<HardDrives className="size-6 text-muted-foreground" />
 					<div>
-						<CardTitle className="text-xl">Build Server</CardTitle>
+						<CardTitle className="text-xl">Build HardDrives</CardTitle>
 						<CardDescription>
 							Configure a dedicated server for building your application.
 						</CardDescription>
@@ -143,7 +143,7 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 				</AlertBlock>
 
 				<AlertBlock type="info">
-					<strong>Note:</strong> Build Server and Build Registry must be
+					<strong>Note:</strong> Build HardDrives and Build Registry must be
 					configured together. You can either select both or set both to None.
 				</AlertBlock>
 
@@ -171,7 +171,7 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 							name="buildServerId"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel>Build Server</FormLabel>
+									<FormLabel>Build HardDrives</FormLabel>
 									<Select
 										onValueChange={(value) => {
 											field.onChange(value);

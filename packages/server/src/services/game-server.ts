@@ -7,6 +7,7 @@ import {
 	type apiUpdateGameServerPort,
 	buildAppName,
 	deployments,
+	environments,
 	gameServers,
 	mounts,
 	ports,
@@ -35,7 +36,11 @@ import {
 	createDeploymentGameServer,
 	updateDeploymentStatus,
 } from "./deployment";
-import { assertServiceQuotaChange, type ResourceLimits } from "./project-quota";
+import {
+	assertServiceQuotaChange,
+	hasResourceLimitChange,
+	type ResourceLimits,
+} from "./project-quota";
 import { validUniqueServerAppName } from "./project";
 
 export type GameServer = typeof gameServers.$inferSelect;
@@ -89,6 +94,19 @@ export const createGameServer = async (
 	const rconPassword = generatePassword(24);
 	const dataVolumeName = `${appName}-data`;
 	const eulaAccepted = input.eulaAccepted ?? false;
+
+	const environment = await db.query.environments.findFirst({
+		where: eq(environments.environmentId, input.environmentId),
+		columns: { projectId: true },
+	});
+	if (environment) {
+		await assertGameServerQuota({
+			projectId: environment.projectId,
+			gameServerId: "",
+			current: {},
+			changes: input,
+		});
+	}
 
 	const created = await db.transaction(async (tx) => {
 		const inserted = await tx
@@ -203,9 +221,21 @@ export const updateGameServer = async (
 	gameServerId: string,
 	data: Partial<Omit<GameServer, "gameServerId">>,
 ) => {
+	const { appName, ...rest } = data;
+
+	if (hasResourceLimitChange(rest)) {
+		const current = await findGameServerById(gameServerId);
+		await assertGameServerQuota({
+			projectId: current.environment.project.projectId,
+			gameServerId,
+			current,
+			changes: rest,
+		});
+	}
+
 	const result = await db
 		.update(gameServers)
-		.set(data)
+		.set(rest)
 		.where(eq(gameServers.gameServerId, gameServerId))
 		.returning()
 		.then((rows) => rows[0]);

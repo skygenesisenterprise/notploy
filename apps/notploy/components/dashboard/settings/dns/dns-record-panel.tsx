@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Cloud, CloudOff, PlusIcon, XIcon } from "lucide-react";
+import { Cloud, CloudSlash, Plus, X } from "@phosphor-icons/react";
 import { type ReactNode, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -371,7 +371,7 @@ export const DnsRecordForm = ({
 													: "text-foreground",
 											)}
 										>
-											<CloudOff className="size-3.5" />
+											<CloudSlash className="size-3.5" />
 											DNS only
 										</button>
 										<button
@@ -501,7 +501,7 @@ export const DnsRecordPanel = ({
 					onClick={onClose}
 					aria-label="Close panel"
 				>
-					<XIcon className="size-4" />
+					<X className="size-4" />
 				</Button>
 			</div>
 
@@ -540,7 +540,7 @@ export const AddDnsRecordDialog = ({
 			<DialogTrigger asChild>
 				{trigger ?? (
 					<Button>
-						<PlusIcon className="size-4" />
+						<Plus className="size-4" />
 						Add record
 					</Button>
 				)}

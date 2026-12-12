@@ -1,7 +1,12 @@
 "use client";
 
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ArrowLeft, Github, Loader2, LogIn } from "lucide-react";
+import {
+	ArrowLeft,
+	CircleNotch,
+	GithubLogo,
+	SignIn,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -148,7 +153,7 @@ export function SignInWithSSO({
 					className="w-full"
 					onClick={() => setExpanded(true)}
 				>
-					<LogIn className="mr-2 size-4" />
+					<SignIn className="mr-2 size-4" />
 					Sign in with SSO
 				</Button>
 				{!enforce && children}
@@ -181,7 +186,7 @@ export function SignInWithSSO({
 						/>
 						<Button type="submit" variant="outline" disabled={isPending}>
 							{isPending ? (
-								<Loader2 className="size-4 animate-spin" />
+								<CircleNotch className="size-4 animate-spin" />
 							) : (
 								"Sign in"
 							)}
@@ -212,7 +217,7 @@ export function SignInWithSSO({
 					className="w-full"
 					onClick={startSocialSignIn}
 				>
-					<Github className="mr-2 size-4" />
+					<GithubLogo className="mr-2 size-4" />
 					Continue with {socialLabel}
 				</Button>
 			)}
@@ -239,7 +244,7 @@ export function SignInWithSSO({
 											disabled={isPending}
 										>
 											{isPending ? (
-												<Loader2 className="size-4 animate-spin" />
+												<CircleNotch className="size-4 animate-spin" />
 											) : (
 												"Continue"
 											)}

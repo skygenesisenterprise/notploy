@@ -1,7 +1,13 @@
 "use client";
 
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Network, PenBoxIcon, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import {
+	Network,
+	NotePencil,
+	Plus,
+	ShieldCheck,
+	Trash,
+} from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -705,7 +711,7 @@ export const HandleNetwork = ({
 									size="sm"
 									onClick={() => peerFieldArray.remove(index)}
 								>
-									<Trash2 className="size-4" />
+									<Trash className="size-4" />
 									Remove peer
 								</Button>
 							</div>
@@ -859,7 +865,7 @@ export const HandleNetwork = ({
 								aria-label="Remove IPAM config"
 								onClick={() => ipamConfigFieldArray.remove(index)}
 							>
-								<Trash2 className="size-4" />
+								<Trash className="size-4" />
 							</Button>
 						</div>
 					))}
@@ -1056,7 +1062,7 @@ export const HandleNetwork = ({
 								size="icon"
 								className="text-muted-foreground"
 							>
-								<PenBoxIcon className="size-4" />
+								<NotePencil className="size-4" />
 								<span className="sr-only">Edit network provider</span>
 							</Button>
 						</DialogTrigger>

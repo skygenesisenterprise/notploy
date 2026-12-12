@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { FileTerminal } from "lucide-react";
+import { FileCode } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -96,7 +96,7 @@ export const EditScript = ({ serverId }: Props) => {
 			<DialogTrigger asChild>
 				<Button variant="outline">
 					Modify Script
-					<FileTerminal className="size-4 text-muted-foreground" />
+					<FileCode className="size-4 text-muted-foreground" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-5xl overflow-x-hidden">

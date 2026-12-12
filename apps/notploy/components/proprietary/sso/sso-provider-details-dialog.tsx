@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { CircleNotch } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -142,7 +142,7 @@ export const SsoProviderDetailsDialog = ({ provider, onOpenChange }: Props) => {
 
 					{isPending ? (
 						<div className="flex items-center gap-2 rounded-md border p-3 text-sm text-muted-foreground">
-							<Loader2 className="size-4 animate-spin" />
+							<CircleNotch className="size-4 animate-spin" />
 							Running diagnostics...
 						</div>
 					) : (

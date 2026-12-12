@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Folder, HelpCircle } from "lucide-react";
+import { Folder, Question } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -181,7 +181,7 @@ export const AddApplication = ({ environmentId, projectName }: Props) => {
 													<FormLabel className="break-all w-fit flex flex-row gap-1 items-center">
 														Select a Server{" "}
 														{showLocalOption ? "(Optional)" : ""}
-														<HelpCircle className="size-4 text-muted-foreground" />
+														<Question className="size-4 text-muted-foreground" />
 													</FormLabel>
 												</TooltipTrigger>
 												<TooltipContent
@@ -257,7 +257,7 @@ export const AddApplication = ({ environmentId, projectName }: Props) => {
 										<TooltipProvider delayDuration={0}>
 											<Tooltip>
 												<TooltipTrigger asChild>
-													<HelpCircle className="size-4 text-muted-foreground" />
+													<Question className="size-4 text-muted-foreground" />
 												</TooltipTrigger>
 												<TooltipContent side="right">
 													<p>

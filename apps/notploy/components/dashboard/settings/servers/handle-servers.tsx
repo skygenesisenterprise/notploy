@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Pencil, PlusIcon } from "lucide-react";
+import { PencilSimple, Plus } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -187,7 +187,7 @@ export const HandleServers = ({ serverId, asButton = false }: Props) => {
 				asButton ? (
 					<DialogTrigger asChild>
 						<Button variant="outline" size="icon" className="h-9 w-9">
-							<Pencil className="h-4 w-4" />
+							<PencilSimple className="h-4 w-4" />
 						</Button>
 					</DialogTrigger>
 				) : (
@@ -204,7 +204,7 @@ export const HandleServers = ({ serverId, asButton = false }: Props) => {
 			) : (
 				<DialogTrigger asChild>
 					<Button className="cursor-pointer space-x-3">
-						<PlusIcon className="h-4 w-4" />
+						<Plus className="h-4 w-4" />
 						Add server
 					</Button>
 				</DialogTrigger>

@@ -1,14 +1,14 @@
 import {
-	Boxes,
 	Cloud,
-	Container,
-	Cuboid,
+	Cube,
+	Cube as Cuboid,
 	Database,
-	FolderTree,
-	Layers,
+	HardDrives,
 	Package,
-	Server,
-} from "lucide-react";
+	ShippingContainer,
+	Stack,
+	TreeView,
+} from "@phosphor-icons/react";
 import type { ComponentType, SVGProps } from "react";
 import {
 	type BrandIconData,
@@ -16,7 +16,7 @@ import {
 } from "@/lib/registry-provider-brand-icons";
 
 /**
- * Provider marks for Container Registries.
+ * Provider marks for ShippingContainer Registries.
  *
  * Providers are described by the server catalogue; this module only decides how
  * each one is drawn. Brands published by simple-icons are used where they exist
@@ -86,17 +86,17 @@ export const GenericOciIcon = ({ className }: IconProps) => (
 /** Amazon ECR: simple-icons no longer ships the AWS mark. */
 export const EcrIcon = GlyphIcon(Cloud);
 
-/** Azure Container Registry: same, the Azure mark is not published. */
+/** Azure ShippingContainer Registry: same, the Azure mark is not published. */
 export const AcrIcon = GlyphIcon(Cloud);
 
 /** Quay has no published mark; boxes convey a multi-repository registry. */
-export const QuayIcon = GlyphIcon(Boxes);
+export const QuayIcon = GlyphIcon(Cube);
 
 /** Zot is OCI-native but unpublished in simple-icons. */
 export const ZotIcon = GlyphIcon(Cuboid);
 
 /** The reference Distribution registry carries no vendor mark of its own. */
-export const DistributionIcon = GlyphIcon(Container);
+export const DistributionIcon = GlyphIcon(ShippingContainer);
 
 export const registryProviderIcons = {
 	"docker-hub": DockerHubIcon,
@@ -120,9 +120,9 @@ export type RegistryProviderIconKey = keyof typeof registryProviderIcons;
 export const RegistryIcons = {
 	registry: Package,
 	storage: Database,
-	selfHosted: Server,
-	layers: Layers,
-	tree: FolderTree,
-	artifacts: Boxes,
+	selfHosted: HardDrives,
+	layers: Stack,
+	tree: TreeView,
+	artifacts: Cube,
 	generic: GenericOciIcon,
 } as const;

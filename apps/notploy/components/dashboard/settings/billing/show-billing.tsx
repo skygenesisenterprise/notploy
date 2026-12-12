@@ -1,13 +1,13 @@
-import clsx from "clsx";
 import {
-	AlertTriangle,
-	CheckIcon,
+	Check,
+	CircleNotch,
 	Clock,
-	Loader2,
-	MinusIcon,
-	PlusIcon,
+	Minus,
+	Plus,
 	ShieldCheck,
-} from "lucide-react";
+	Warning,
+} from "@phosphor-icons/react";
+import clsx from "clsx";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -249,7 +249,7 @@ export const ShowBilling = () => {
 						</div>
 						{admin && admin.user.serversQuantity! <= (servers ?? 0) && (
 							<div className="flex flex-row gap-4 p-2 bg-yellow-50 dark:bg-yellow-950 rounded-lg items-center">
-								<AlertTriangle className="text-yellow-600 dark:text-yellow-400" />
+								<Warning className="text-yellow-600 dark:text-yellow-400" />
 								<span className="text-sm text-yellow-600 dark:text-yellow-400">
 									You have reached the maximum number of servers you can create,
 									please upgrade your plan to add more servers.
@@ -368,7 +368,7 @@ export const ShowBilling = () => {
 												)
 											}
 										>
-											<MinusIcon className="h-4 w-4" />
+											<Minus className="h-4 w-4" />
 										</Button>
 										<NumberInput
 											value={upgradeServerQty}
@@ -392,7 +392,7 @@ export const ShowBilling = () => {
 											className="h-8 w-8"
 											onClick={() => setUpgradeServerQty((q) => q + 1)}
 										>
-											<PlusIcon className="h-4 w-4" />
+											<Plus className="h-4 w-4" />
 										</Button>
 									</div>
 									<p className="text-sm text-muted-foreground">
@@ -457,7 +457,7 @@ export const ShowBilling = () => {
 										>
 											{isUpgrading ? (
 												<>
-													<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+													<CircleNotch className="mr-2 h-4 w-4 animate-spin" />
 													Upgrading…
 												</>
 											) : (
@@ -574,7 +574,7 @@ export const ShowBilling = () => {
 												)
 											}
 										>
-											<MinusIcon className="h-4 w-4" />
+											<Minus className="h-4 w-4" />
 										</Button>
 										<NumberInput
 											value={upgradeServerQty}
@@ -598,7 +598,7 @@ export const ShowBilling = () => {
 											className="h-8 w-8"
 											onClick={() => setUpgradeServerQty((q) => q + 1)}
 										>
-											<PlusIcon className="h-4 w-4" />
+											<Plus className="h-4 w-4" />
 										</Button>
 									</div>
 									<p className="text-sm text-muted-foreground">
@@ -678,7 +678,7 @@ export const ShowBilling = () => {
 										>
 											{isUpgrading ? (
 												<>
-													<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+													<CircleNotch className="mr-2 h-4 w-4 animate-spin" />
 													Updating…
 												</>
 											) : (
@@ -719,7 +719,7 @@ export const ShowBilling = () => {
 				{isPending ? (
 					<span className="text-base text-muted-foreground flex flex-row gap-3 items-center justify-center min-h-[10vh]">
 						Loading...
-						<Loader2 className="animate-spin" />
+						<CircleNotch className="animate-spin" />
 					</span>
 				) : useNewPricing ? (
 					<>
@@ -785,7 +785,7 @@ export const ShowBilling = () => {
 										"Community Support (Discord)",
 									].map((f) => (
 										<li key={f} className="flex items-start gap-2">
-											<CheckIcon className="h-4 w-4 shrink-0 text-green-600 dark:text-green-500 mt-0.5" />
+											<Check className="h-4 w-4 shrink-0 text-green-600 dark:text-green-500 mt-0.5" />
 											<span>{f}</span>
 										</li>
 									))}
@@ -804,7 +804,7 @@ export const ShowBilling = () => {
 													setHobbyServerQuantity((q) => Math.max(1, q - 1))
 												}
 											>
-												<MinusIcon className="h-4 w-4" />
+												<Minus className="h-4 w-4" />
 											</Button>
 											<NumberInput
 												value={hobbyServerQuantity}
@@ -823,7 +823,7 @@ export const ShowBilling = () => {
 												size="icon"
 												onClick={() => setHobbyServerQuantity((q) => q + 1)}
 											>
-												<PlusIcon className="h-4 w-4" />
+												<Plus className="h-4 w-4" />
 											</Button>
 										</div>
 									)}
@@ -897,7 +897,7 @@ export const ShowBilling = () => {
 								</div>
 								<ul className="mt-5 flex flex-col gap-2 text-sm text-muted-foreground">
 									<li className="flex items-start gap-2 font-medium text-foreground">
-										<CheckIcon className="h-4 w-4 shrink-0 text-green-600 dark:text-green-500 mt-0.5" />
+										<Check className="h-4 w-4 shrink-0 text-green-600 dark:text-green-500 mt-0.5" />
 										All the features of Hobby, plus…
 									</li>
 									{[
@@ -913,7 +913,7 @@ export const ShowBilling = () => {
 										"Email and Chat Support",
 									].map((f) => (
 										<li key={f} className="flex items-start gap-2">
-											<CheckIcon className="h-4 w-4 shrink-0 text-green-600 dark:text-green-500 mt-0.5" />
+											<Check className="h-4 w-4 shrink-0 text-green-600 dark:text-green-500 mt-0.5" />
 											<span>{f}</span>
 										</li>
 									))}
@@ -938,7 +938,7 @@ export const ShowBilling = () => {
 														)
 													}
 												>
-													<MinusIcon className="h-4 w-4" />
+													<Minus className="h-4 w-4" />
 												</Button>
 												<NumberInput
 													value={startupServerQuantity}
@@ -959,7 +959,7 @@ export const ShowBilling = () => {
 													className="h-8 w-8"
 													onClick={() => setStartupServerQuantity((q) => q + 1)}
 												>
-													<PlusIcon className="h-4 w-4" />
+													<Plus className="h-4 w-4" />
 												</Button>
 											</div>
 										</div>
@@ -1008,7 +1008,7 @@ export const ShowBilling = () => {
 								</div>
 								<ul className="mt-5 flex flex-col gap-2 text-sm text-muted-foreground">
 									<li className="flex items-start gap-2 font-medium text-foreground">
-										<CheckIcon className="h-4 w-4 shrink-0 text-green-600 dark:text-green-500 mt-0.5" />
+										<Check className="h-4 w-4 shrink-0 text-green-600 dark:text-green-500 mt-0.5" />
 										All the features of Startup, plus…
 									</li>
 									{[
@@ -1023,7 +1023,7 @@ export const ShowBilling = () => {
 										"Priority Support and Services",
 									].map((f) => (
 										<li key={f} className="flex items-start gap-2">
-											<CheckIcon className="h-4 w-4 shrink-0 text-green-600 dark:text-green-500 mt-0.5" />
+											<Check className="h-4 w-4 shrink-0 text-green-600 dark:text-green-500 mt-0.5" />
 											<span>{f}</span>
 										</li>
 									))}
@@ -1129,7 +1129,7 @@ export const ShowBilling = () => {
 													key={feature}
 													className="flex text-muted-foreground"
 												>
-													<CheckIcon />
+													<Check />
 													<span className="ml-4">{feature}</span>
 												</li>
 											))}
@@ -1151,7 +1151,7 @@ export const ShowBilling = () => {
 														setHobbyServerQuantity(hobbyServerQuantity - 1);
 													}}
 												>
-													<MinusIcon className="h-4 w-4" />
+													<Minus className="h-4 w-4" />
 												</Button>
 												<NumberInput
 													value={hobbyServerQuantity}
@@ -1168,7 +1168,7 @@ export const ShowBilling = () => {
 														setHobbyServerQuantity(hobbyServerQuantity + 1);
 													}}
 												>
-													<PlusIcon className="h-4 w-4" />
+													<Plus className="h-4 w-4" />
 												</Button>
 											</div>
 											<div className="flex flex-col gap-2 mt-4 w-full">

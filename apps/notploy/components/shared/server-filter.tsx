@@ -1,4 +1,4 @@
-import { Loader2, PlusIcon, ServerIcon } from "lucide-react";
+import { CircleNotch, HardDrives, Plus } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { Fragment, type ReactNode } from "react";
@@ -70,7 +70,7 @@ export const ServerFilter = ({ children, emptyAction }: Props) => {
 					<span className="text-muted-foreground text-lg font-medium">
 						Loading...
 					</span>
-					<Loader2 className="animate-spin size-8 text-muted-foreground" />
+					<CircleNotch className="animate-spin size-8 text-muted-foreground" />
 				</div>
 			</Card>
 		);
@@ -81,7 +81,7 @@ export const ServerFilter = ({ children, emptyAction }: Props) => {
 			<Card className="bg-sidebar p-2.5 rounded-xl w-full">
 				<div className="rounded-xl bg-background shadow-md flex flex-col items-center justify-center gap-5 min-h-[60vh] border border-dashed px-4">
 					<div className="flex items-center justify-center size-16 rounded-full bg-muted">
-						<ServerIcon className="size-8 text-muted-foreground" />
+						<HardDrives className="size-8 text-muted-foreground" />
 					</div>
 					<div className="flex flex-col items-center gap-1.5 text-center max-w-md">
 						<span className="text-lg font-medium">No servers yet</span>
@@ -95,7 +95,7 @@ export const ServerFilter = ({ children, emptyAction }: Props) => {
 						(permissions?.server.create && (
 							<Button asChild>
 								<Link href="/dashboard/settings/servers">
-									<PlusIcon className="size-4" />
+									<Plus className="size-4" />
 									Add Server
 								</Link>
 							</Button>
@@ -121,7 +121,7 @@ export const ServerFilter = ({ children, emptyAction }: Props) => {
 					>
 						<SelectTrigger id="server-filter" className="w-fit min-w-[220px]">
 							<div className="flex items-center gap-2">
-								<ServerIcon className="size-4 text-muted-foreground" />
+								<HardDrives className="size-4 text-muted-foreground" />
 								<SelectValue placeholder="Select a server" />
 							</div>
 						</SelectTrigger>

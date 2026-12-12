@@ -1,12 +1,12 @@
-import { format } from "date-fns";
 import {
-	LockKeyhole,
-	MoreHorizontal,
-	Search,
+	DotsThree,
+	LockKey,
+	MagnifyingGlass,
 	ShieldCheck,
-	UserRound,
+	User as UserRound,
 	Users,
-} from "lucide-react";
+} from "@phosphor-icons/react";
+import { format } from "date-fns";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "@/components/shared/dialog-action";
@@ -267,12 +267,12 @@ export const ShowUsers = () => {
 						/>
 					)}
 					<div className="relative min-w-0 sm:w-64">
-						<Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+						<MagnifyingGlass className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
 						<Input
 							value={search}
 							onChange={(event) => setSearch(event.target.value)}
-							placeholder="Search members..."
-							aria-label="Search members"
+							placeholder="MagnifyingGlass members..."
+							aria-label="MagnifyingGlass members"
 							className="pl-9"
 						/>
 					</div>
@@ -329,7 +329,10 @@ export const ShowUsers = () => {
 					</div>
 				) : filteredMembers.length === 0 ? (
 					<div className="flex min-h-40 flex-col items-center justify-center gap-2 p-6 text-center">
-						<Search className="size-6 text-muted-foreground" aria-hidden />
+						<MagnifyingGlass
+							className="size-6 text-muted-foreground"
+							aria-hidden
+						/>
 						<p className="text-sm text-muted-foreground">
 							No members match these search and filter criteria.
 						</p>
@@ -401,7 +404,7 @@ export const ShowUsers = () => {
 												{member.user.banned ? "Deactivated" : "Active"}
 											</Badge>
 											<span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-												<LockKeyhole className="size-3" />
+												<LockKey className="size-3" />
 												2FA {member.user.twoFactorEnabled ? "on" : "off"}
 											</span>
 										</div>
@@ -497,7 +500,7 @@ function MemberRow({
 					{member.user.twoFactorEnabled ? (
 						<ShieldCheck className="size-4 text-primary" />
 					) : (
-						<LockKeyhole className="size-4" />
+						<LockKey className="size-4" />
 					)}
 					{member.user.twoFactorEnabled ? "2FA enabled" : "2FA disabled"}
 				</span>
@@ -565,7 +568,7 @@ function MemberActions({
 					size="icon-sm"
 					aria-label={`Actions for ${member.user.email}`}
 				>
-					<MoreHorizontal className="size-4" />
+					<DotsThree className="size-4" />
 				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end">

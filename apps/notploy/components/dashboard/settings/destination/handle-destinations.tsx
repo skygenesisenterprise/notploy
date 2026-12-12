@@ -1,9 +1,9 @@
+import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import {
 	ADDITIONAL_FLAG_ERROR,
 	ADDITIONAL_FLAG_REGEX,
 } from "@notploy/server/db/validations/destination";
-import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBoxIcon, PlusIcon, Trash2 } from "lucide-react";
+import { NotePencil, Plus, Trash } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -76,7 +76,9 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 
 	const updateMutation = api.destination.update.useMutation();
 	const createMutation = api.destination.create.useMutation();
-	const { mutateAsync, isError, error, isPending } = destinationId ? updateMutation : createMutation;
+	const { mutateAsync, isError, error, isPending } = destinationId
+		? updateMutation
+		: createMutation;
 
 	const { data: destination } = api.destination.one.useQuery(
 		{
@@ -229,11 +231,11 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 						size="icon"
 						className="group hover:bg-blue-500/10 "
 					>
-						<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
+						<NotePencil className="size-3.5  text-primary group-hover:text-blue-500" />
 					</Button>
 				) : (
 					<Button className="cursor-pointer space-x-3">
-						<PlusIcon className="h-4 w-4" />
+						<Plus className="h-4 w-4" />
 						Add Destination
 					</Button>
 				)}
@@ -397,7 +399,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 									size="sm"
 									onClick={() => append({ value: "" })}
 								>
-									<PlusIcon className="size-4" />
+									<Plus className="size-4" />
 									Add Flag
 								</Button>
 							</div>
@@ -421,7 +423,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 													size="icon"
 													onClick={() => remove(index)}
 												>
-													<Trash2 className="size-4 text-muted-foreground" />
+													<Trash className="size-4 text-muted-foreground" />
 												</Button>
 											</div>
 											<FormMessage />

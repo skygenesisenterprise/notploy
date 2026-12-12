@@ -1,12 +1,12 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import copy from "copy-to-clipboard";
 import {
-	CopyIcon,
-	DownloadIcon,
-	KeyRound,
-	RefreshCw,
-	ShieldOff,
-} from "lucide-react";
+	ArrowsClockwise,
+	Copy as CopyIcon,
+	DownloadSimple,
+	Key,
+	ShieldSlash,
+} from "@phosphor-icons/react";
+import copy from "copy-to-clipboard";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -225,7 +225,7 @@ export const Configure2FA = () => {
 			<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 				<DialogTrigger asChild>
 					<Button variant="secondary">
-						<KeyRound className="size-4 text-muted-foreground" />
+						<Key className="size-4 text-muted-foreground" />
 						Manage 2FA
 					</Button>
 				</DialogTrigger>
@@ -295,7 +295,7 @@ export const Configure2FA = () => {
 									<div className="flex items-start justify-between">
 										<div className="flex-1">
 											<h4 className="font-medium flex items-center gap-2">
-												<RefreshCw className="size-4" />
+												<ArrowsClockwise className="size-4" />
 												Regenerate Backup Codes
 											</h4>
 											<p className="text-sm text-muted-foreground mt-1">
@@ -310,7 +310,7 @@ export const Configure2FA = () => {
 										className="w-full mt-2"
 										isLoading={isRegenerating}
 									>
-										<RefreshCw className="size-4 mr-2" />
+										<ArrowsClockwise className="size-4 mr-2" />
 										Regenerate Backup Codes
 									</Button>
 								</div>
@@ -319,7 +319,7 @@ export const Configure2FA = () => {
 									<div className="flex items-start justify-between">
 										<div className="flex-1">
 											<h4 className="font-medium flex items-center gap-2 text-destructive">
-												<ShieldOff className="size-4" />
+												<ShieldSlash className="size-4" />
 												Disable 2FA
 											</h4>
 											<p className="text-sm text-muted-foreground mt-1">
@@ -333,7 +333,7 @@ export const Configure2FA = () => {
 										variant="destructive"
 										className="w-full mt-2"
 									>
-										<ShieldOff className="size-4 mr-2" />
+										<ShieldSlash className="size-4 mr-2" />
 										Disable 2FA
 									</Button>
 								</div>
@@ -376,7 +376,7 @@ export const Configure2FA = () => {
 									onClick={handleDownloadBackupCodes}
 									className="flex-1"
 								>
-									<DownloadIcon className="size-4 mr-2" />
+									<DownloadSimple className="size-4 mr-2" />
 									Download
 								</Button>
 								<Button

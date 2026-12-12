@@ -1,11 +1,12 @@
-import type { LucideIcon } from "lucide-react";
+import type { Icon as IconType } from "@phosphor-icons/react";
 import {
 	CircleDashed,
-	CircleSlash,
 	Info,
-	TriangleAlert,
-	WifiOff,
-} from "lucide-react";
+	ProhibitInset,
+	Warning,
+	WifiSlash,
+} from "@phosphor-icons/react";
+
 import { AlertBlock } from "@/components/shared/alert-block";
 import {
 	ConsoleEmpty,
@@ -34,12 +35,12 @@ export const SECTION_STATE_LABELS: Record<TrafficSectionState, string> = {
 	unavailable: "Collector unavailable",
 };
 
-const STATE_ICONS: Record<TrafficSectionState, LucideIcon> = {
+const STATE_ICONS: Record<TrafficSectionState, IconType> = {
 	ok: Info,
-	partial: TriangleAlert,
+	partial: Warning,
 	"no-data": CircleDashed,
-	"not-configured": CircleSlash,
-	unavailable: WifiOff,
+	"not-configured": ProhibitInset,
+	unavailable: WifiSlash,
 };
 
 const STATE_ALERT_TYPES: Record<

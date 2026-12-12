@@ -1,5 +1,11 @@
 import { createMetricUsage } from "@notploy/server/monitoring/status";
-import { Clock, Cpu, HardDrive, Loader2, MemoryStick } from "lucide-react";
+import {
+	CircleNotch,
+	Clock,
+	Cpu,
+	HardDrive,
+	Memory as MemoryStick,
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { MetricUsage } from "@/components/dashboard/monitoring/metric-usage";
 import {
@@ -125,8 +131,10 @@ export const ShowPaidMonitoring = ({ BASE_URL, token }: Props) => {
 		kind: "memory",
 	});
 	const diskUsage = createMetricUsage({
-		used: (Number.parseFloat(String(metrics.totalDisk ?? "0")) *
-			Number.parseFloat(String(metrics.diskUsed ?? "0"))) / 100,
+		used:
+			(Number.parseFloat(String(metrics.totalDisk ?? "0")) *
+				Number.parseFloat(String(metrics.diskUsed ?? "0"))) /
+			100,
 		total: Number.parseFloat(String(metrics.totalDisk ?? "0")),
 		percentage: Number.parseFloat(String(metrics.diskUsed ?? "")),
 		kind: "disk",
@@ -143,7 +151,7 @@ export const ShowPaidMonitoring = ({ BASE_URL, token }: Props) => {
 	if (isLoading) {
 		return (
 			<div className="flex h-[400px] w-full items-center justify-center">
-				<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+				<CircleNotch className="h-8 w-8 animate-spin text-muted-foreground" />
 			</div>
 		);
 	}

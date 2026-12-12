@@ -1,14 +1,14 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import {
+	ArrowCounterClockwise,
+	ArrowsClockwise,
+	CaretUpDown,
+	Check,
+	Copy,
+	Database as DatabaseZap,
+} from "@phosphor-icons/react";
 import copy from "copy-to-clipboard";
 import debounce from "lodash/debounce";
-import {
-	CheckIcon,
-	ChevronsUpDown,
-	Copy,
-	DatabaseZap,
-	RefreshCw,
-	RotateCcw,
-} from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -315,7 +315,7 @@ export const RestoreBackup = ({
 			<DialogTrigger asChild>
 				{trigger ?? (
 					<Button variant="outline">
-						<RotateCcw className="mr-2 size-4" />
+						<ArrowCounterClockwise className="mr-2 size-4" />
 						Restore Backup
 					</Button>
 				)}
@@ -323,7 +323,7 @@ export const RestoreBackup = ({
 			<DialogContent className="sm:max-w-2xl">
 				<DialogHeader>
 					<DialogTitle className="flex items-center">
-						<RotateCcw className="mr-2 size-4" />
+						<ArrowCounterClockwise className="mr-2 size-4" />
 						Restore Backup
 					</DialogTitle>
 					<DialogDescription>
@@ -358,7 +358,7 @@ export const RestoreBackup = ({
 																(d) => d.destinationId === field.value,
 															)?.name
 														: "Select Destination"}
-													<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+													<CaretUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 												</Button>
 											</FormControl>
 										</PopoverTrigger>
@@ -383,7 +383,7 @@ export const RestoreBackup = ({
 																}}
 															>
 																{destination.name}
-																<CheckIcon
+																<Check
 																	className={cn(
 																		"ml-auto h-4 w-4",
 																		destination.destinationId === field.value
@@ -438,7 +438,7 @@ export const RestoreBackup = ({
 													<span className="truncate text-left flex-1 w-52">
 														{field.value || "Search and select a backup file"}
 													</span>
-													<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+													<CaretUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 												</Button>
 											</FormControl>
 										</PopoverTrigger>
@@ -486,7 +486,7 @@ export const RestoreBackup = ({
 																				{file.Path}
 																			</span>
 
-																			<CheckIcon
+																			<Check
 																				className={cn(
 																					"ml-auto h-4 w-4",
 																					file.Path === field.value
@@ -620,7 +620,7 @@ export const RestoreBackup = ({
 																	}
 																}}
 															>
-																<RefreshCw className="size-4 text-muted-foreground" />
+																<ArrowsClockwise className="size-4 text-muted-foreground" />
 															</Button>
 														</TooltipTrigger>
 														<TooltipContent

@@ -1,13 +1,17 @@
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, CircleNotch } from "@phosphor-icons/react";
 import Link from "next/link";
 import type * as React from "react";
 import { Badge } from "@/components/ui/badge";
-import { HomePanel, HomePanelMessage } from "../shared/home-panel";
 import { HOME_TONES } from "../home-state";
+import { HomePanel, HomePanelMessage } from "../shared/home-panel";
 import type { ConsoleDependencyModel } from "./console-home-data";
 
 const statusTone = (status: string) =>
-	status === "outage" ? "critical" : status === "degraded" ? "warning" : "neutral";
+	status === "outage"
+		? "critical"
+		: status === "degraded"
+			? "warning"
+			: "neutral";
 
 export const ConsoleDependencyPanel = ({
 	dependencies,
@@ -21,7 +25,7 @@ export const ConsoleDependencyPanel = ({
 			dependencies.state === "loading" ? (
 				<HomePanelMessage>
 					<span className="inline-flex items-center gap-2">
-						<Loader2 className="size-4 animate-spin" aria-hidden />
+						<CircleNotch className="size-4 animate-spin" aria-hidden />
 						Loading workload placement.
 					</span>
 				</HomePanelMessage>
@@ -55,7 +59,9 @@ export const ConsoleDependencyPanel = ({
 										href="/dashboard/settings/servers"
 										className="flex items-center justify-between gap-3 px-3 py-2 transition-colors hover:bg-muted/40"
 									>
-										<span className="min-w-0 truncate text-sm">{server.name}</span>
+										<span className="min-w-0 truncate text-sm">
+											{server.name}
+										</span>
 										<span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
 											<span className="tabular-nums">
 												{server.total} workload(s)
@@ -71,8 +77,8 @@ export const ConsoleDependencyPanel = ({
 					)}
 					{dependencies.unassigned > 0 && (
 						<p className="text-xs text-muted-foreground">
-							{dependencies.unassigned} workload(s) have no server recorded. Their
-							runtime location is unknown.
+							{dependencies.unassigned} workload(s) have no server recorded.
+							Their runtime location is unknown.
 						</p>
 					)}
 					<Link
@@ -94,8 +100,8 @@ export const ConsoleDependencyPanel = ({
 					</div>
 					{dependencies.impactedComponents.length === 0 ? (
 						<p className="text-sm text-muted-foreground">
-							No observed status component is degraded or in outage in the status
-							platform.
+							No observed status component is degraded or in outage in the
+							status platform.
 						</p>
 					) : (
 						<ul className="space-y-2">

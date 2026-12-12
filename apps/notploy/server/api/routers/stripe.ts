@@ -10,6 +10,7 @@ import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import Stripe from "stripe";
 import { z } from "zod";
+import { PLAN_LIMITS } from "@/server/api/utils/plan-limits";
 import {
 	getBillingStatus,
 	getCurrentPlan as getCurrentPlanForOrganization,
@@ -17,8 +18,6 @@ import {
 	TRIAL_DURATION_DAYS,
 	TRIAL_SERVER_LIMITS,
 } from "@/server/utils/billing";
-import { PLAN_LIMITS } from "@/server/api/utils/plan-limits";
-import { PLAN_DEFINITIONS } from "@/utils/plans";
 import {
 	type BillingTier,
 	getStripeItems,
@@ -33,11 +32,8 @@ import {
 	STARTUP_PRODUCT_ID,
 	WEBSITE_URL,
 } from "@/server/utils/stripe";
-import {
-	createTRPCRouter,
-	protectedProcedure,
-	withPermission,
-} from "../trpc";
+import { PLAN_DEFINITIONS } from "@/utils/plans";
+import { createTRPCRouter, protectedProcedure, withPermission } from "../trpc";
 
 /**
  * Resolves the account that owns billing for the active organization.
@@ -75,56 +71,60 @@ export const stripeRouter = createTRPCRouter({
 	 * Organization-level billing snapshot: plan, trial, subscription renewal,
 	 * payment-method presence, seat usage and the Stripe customer we bill.
 	 */
-	getBillingOverview: withPermission("billing", "read").query(async ({ ctx }) => {
-		const owner = await getBillingOwner(ctx);
-		const status = await getBillingStatus(owner.id);
-		const servers = await findServersByUserId(owner.id);
+	getBillingOverview: withPermission("billing", "read").query(
+		async ({ ctx }) => {
+			const owner = await getBillingOwner(ctx);
+			const status = await getBillingStatus(owner.id);
+			const servers = await findServersByUserId(owner.id);
 
-		let subscriptionStatus: string | null = null;
-		let currentPeriodEnd: Date | null = null;
-		let cancelAtPeriodEnd = false;
-		let customerEmail: string | null = owner.email;
-		let customerName: string | null = null;
+			let subscriptionStatus: string | null = null;
+			let currentPeriodEnd: Date | null = null;
+			let cancelAtPeriodEnd = false;
+			let customerEmail: string | null = owner.email;
+			let customerName: string | null = null;
 
-		if (owner.stripeCustomerId) {
-			const stripe = getStripeClient();
-			const customer = await stripe.customers.retrieve(owner.stripeCustomerId);
-			if (!customer.deleted) {
-				customerEmail = customer.email ?? owner.email;
-				customerName = customer.name ?? null;
-			}
-			if (owner.stripeSubscriptionId) {
-				const subscription = await stripe.subscriptions.retrieve(
-					owner.stripeSubscriptionId,
+			if (owner.stripeCustomerId) {
+				const stripe = getStripeClient();
+				const customer = await stripe.customers.retrieve(
+					owner.stripeCustomerId,
 				);
-				subscriptionStatus = subscription.status;
-				cancelAtPeriodEnd = subscription.cancel_at_period_end;
-				currentPeriodEnd = subscription.current_period_end
-					? new Date(subscription.current_period_end * 1000)
-					: null;
+				if (!customer.deleted) {
+					customerEmail = customer.email ?? owner.email;
+					customerName = customer.name ?? null;
+				}
+				if (owner.stripeSubscriptionId) {
+					const subscription = await stripe.subscriptions.retrieve(
+						owner.stripeSubscriptionId,
+					);
+					subscriptionStatus = subscription.status;
+					cancelAtPeriodEnd = subscription.cancel_at_period_end;
+					currentPeriodEnd = subscription.current_period_end
+						? new Date(subscription.current_period_end * 1000)
+						: null;
+				}
 			}
-		}
 
-		return {
-			organizationId: ctx.session.activeOrganizationId,
-			plan: status.plan,
-			isOnTrial: status.isOnTrial,
-			trialEndsAt: status.trialEndsAt,
-			trialDaysRemaining: status.trialDaysRemaining,
-			hasUsedTrial: status.hasUsedTrial,
-			hasActiveAccess: status.hasActiveAccess,
-			hasPaymentMethod: status.hasPaymentMethod,
-			isAnnual: status.isAnnual,
-			serversUsed: servers.length,
-			serversIncluded: owner.serversQuantity,
-			isEnterpriseCloud: owner.isEnterpriseCloud,
-			customerEmail,
-			customerName,
-			subscriptionStatus,
-			currentPeriodEnd,
-			cancelAtPeriodEnd,
-		};
-	}),
+			return {
+				organizationId: ctx.session.activeOrganizationId,
+				plan: status.plan,
+				isOnTrial: status.isOnTrial,
+				trialEndsAt: status.trialEndsAt,
+				trialDaysRemaining: status.trialDaysRemaining,
+				hasUsedTrial: status.hasUsedTrial,
+				hasActiveAccess: status.hasActiveAccess,
+				hasPaymentMethod: status.hasPaymentMethod,
+				isAnnual: status.isAnnual,
+				serversUsed: servers.length,
+				serversIncluded: owner.serversQuantity,
+				isEnterpriseCloud: owner.isEnterpriseCloud,
+				customerEmail,
+				customerName,
+				subscriptionStatus,
+				currentPeriodEnd,
+				cancelAtPeriodEnd,
+			};
+		},
+	),
 
 	/** Public plan catalogue enriched with the enforced resource limits. */
 	getPlans: withPermission("billing", "read").query(async () => {
@@ -188,59 +188,67 @@ export const stripeRouter = createTRPCRouter({
 	}),
 
 	/** Saved payment methods on the organization's Stripe customer. */
-	getPaymentMethods: withPermission("billing", "read").query(async ({ ctx }) => {
-		const owner = await getBillingOwner(ctx);
-		if (!owner.stripeCustomerId) {
-			return { defaultPaymentMethodId: null, paymentMethods: [] };
-		}
-		const stripe = getStripeClient();
-		try {
-			let defaultPaymentMethodId: string | null = null;
-			const customer = await stripe.customers.retrieve(owner.stripeCustomerId);
-			if (!customer.deleted) {
-				const fallback = customer.invoice_settings?.default_payment_method;
-				defaultPaymentMethodId =
-					typeof fallback === "string" ? fallback : (fallback?.id ?? null);
+	getPaymentMethods: withPermission("billing", "read").query(
+		async ({ ctx }) => {
+			const owner = await getBillingOwner(ctx);
+			if (!owner.stripeCustomerId) {
+				return { defaultPaymentMethodId: null, paymentMethods: [] };
 			}
-			const methods = await stripe.paymentMethods.list({
-				customer: owner.stripeCustomerId,
-				type: "card",
-			});
-			return {
-				defaultPaymentMethodId,
-				paymentMethods: methods.data.map((pm) => ({
-					id: pm.id,
-					brand: pm.card?.brand ?? null,
-					last4: pm.card?.last4 ?? null,
-					expMonth: pm.card?.exp_month ?? null,
-					expYear: pm.card?.exp_year ?? null,
-				})),
-			};
-		} catch {
-			return { defaultPaymentMethodId: null, paymentMethods: [] };
-		}
-	}),
+			const stripe = getStripeClient();
+			try {
+				let defaultPaymentMethodId: string | null = null;
+				const customer = await stripe.customers.retrieve(
+					owner.stripeCustomerId,
+				);
+				if (!customer.deleted) {
+					const fallback = customer.invoice_settings?.default_payment_method;
+					defaultPaymentMethodId =
+						typeof fallback === "string" ? fallback : (fallback?.id ?? null);
+				}
+				const methods = await stripe.paymentMethods.list({
+					customer: owner.stripeCustomerId,
+					type: "card",
+				});
+				return {
+					defaultPaymentMethodId,
+					paymentMethods: methods.data.map((pm) => ({
+						id: pm.id,
+						brand: pm.card?.brand ?? null,
+						last4: pm.card?.last4 ?? null,
+						expMonth: pm.card?.exp_month ?? null,
+						expYear: pm.card?.exp_year ?? null,
+					})),
+				};
+			} catch {
+				return { defaultPaymentMethodId: null, paymentMethods: [] };
+			}
+		},
+	),
 
 	/** Billing contact details held on the Stripe customer. */
-	getBillingContact: withPermission("billing", "read").query(async ({ ctx }) => {
-		const owner = await getBillingOwner(ctx);
-		if (!owner.stripeCustomerId) {
-			return { email: owner.email, name: null };
-		}
-		const stripe = getStripeClient();
-		try {
-			const customer = await stripe.customers.retrieve(owner.stripeCustomerId);
-			if (customer.deleted) {
+	getBillingContact: withPermission("billing", "read").query(
+		async ({ ctx }) => {
+			const owner = await getBillingOwner(ctx);
+			if (!owner.stripeCustomerId) {
 				return { email: owner.email, name: null };
 			}
-			return {
-				email: customer.email ?? owner.email,
-				name: customer.name ?? null,
-			};
-		} catch {
-			return { email: owner.email, name: null };
-		}
-	}),
+			const stripe = getStripeClient();
+			try {
+				const customer = await stripe.customers.retrieve(
+					owner.stripeCustomerId,
+				);
+				if (customer.deleted) {
+					return { email: owner.email, name: null };
+				}
+				return {
+					email: customer.email ?? owner.email,
+					name: customer.name ?? null,
+				};
+			} catch {
+				return { email: owner.email, name: null };
+			}
+		},
+	),
 
 	startFreeTrial: withPermission("billing", "manage")
 		.input(z.object({ tier: z.enum(["hobby", "startup"]) }))
@@ -481,34 +489,35 @@ export const stripeRouter = createTRPCRouter({
 		}),
 	createCustomerPortalSession: withPermission("billing", "manage").mutation(
 		async ({ ctx }) => {
-		// Use the organization's owner account for billing portal
-		const owner = await findUserById(ctx.user.ownerId);
+			// Use the organization's owner account for billing portal
+			const owner = await findUserById(ctx.user.ownerId);
 
-		if (!owner.stripeCustomerId) {
-			throw new TRPCError({
-				code: "BAD_REQUEST",
-				message: "Stripe Customer ID not found",
-			});
-		}
-		const stripeCustomerId = owner.stripeCustomerId;
+			if (!owner.stripeCustomerId) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Stripe Customer ID not found",
+				});
+			}
+			const stripeCustomerId = owner.stripeCustomerId;
 
-		const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-			apiVersion: "2024-09-30.acacia",
-		});
-
-		try {
-			const session = await stripe.billingPortal.sessions.create({
-				customer: stripeCustomerId,
-				return_url: `${WEBSITE_URL}/dashboard/settings/billing`,
+			const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+				apiVersion: "2024-09-30.acacia",
 			});
 
-			return { url: session.url };
-		} catch (_) {
-			return {
-				url: "",
-			};
-		}
-	}),
+			try {
+				const session = await stripe.billingPortal.sessions.create({
+					customer: stripeCustomerId,
+					return_url: `${WEBSITE_URL}/dashboard/settings/billing`,
+				});
+
+				return { url: session.url };
+			} catch (_) {
+				return {
+					url: "",
+				};
+			}
+		},
+	),
 
 	upgradeSubscription: withPermission("billing", "manage")
 		.input(

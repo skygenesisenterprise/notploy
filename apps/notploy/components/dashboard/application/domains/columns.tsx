@@ -1,16 +1,16 @@
 import { getDomainRequirements } from "@notploy/server/utils/domain-scope";
-import type { ColumnDef } from "@tanstack/react-table";
 import {
-	ArrowUpDown,
-	CheckCircle2,
-	ExternalLink,
-	Loader2,
-	PenBoxIcon,
-	RefreshCw,
-	Server,
-	Trash2,
+	ArrowSquareOut,
+	ArrowsClockwise,
+	ArrowsDownUp,
+	CheckCircle,
+	CircleNotch,
+	HardDrives,
+	NotePencil,
+	Trash,
 	XCircle,
-} from "lucide-react";
+} from "@phosphor-icons/react";
+import type { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
 import { OnionRowActions } from "@/components/dashboard/compose/onion/onion-row-actions";
 import {
@@ -120,7 +120,7 @@ export const createColumns = ({
 						if (!serviceName) return null;
 						return (
 							<Badge variant="outline">
-								<Server className="size-3 mr-1" />
+								<HardDrives className="size-3 mr-1" />
 								{serviceName}
 							</Badge>
 						);
@@ -137,7 +137,7 @@ export const createColumns = ({
 					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 				>
 					Host
-					<ArrowUpDown className="ml-2 h-4 w-4" />
+					<ArrowsDownUp className="ml-2 h-4 w-4" />
 				</Button>
 			);
 		},
@@ -163,7 +163,7 @@ export const createColumns = ({
 					href={`${domain.https ? "https" : "http"}://${domain.host}${domain.path}`}
 				>
 					{domain.host}
-					<ExternalLink className="size-3" />
+					<ArrowSquareOut className="size-3" />
 					<Badge variant="secondary" className="capitalize">
 						{requirements.scope}
 					</Badge>
@@ -180,7 +180,7 @@ export const createColumns = ({
 					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 				>
 					Path
-					<ArrowUpDown className="ml-2 h-4 w-4" />
+					<ArrowsDownUp className="ml-2 h-4 w-4" />
 				</Button>
 			);
 		},
@@ -202,7 +202,7 @@ export const createColumns = ({
 					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 				>
 					Port
-					<ArrowUpDown className="ml-2 h-4 w-4" />
+					<ArrowsDownUp className="ml-2 h-4 w-4" />
 				</Button>
 			);
 		},
@@ -280,12 +280,12 @@ export const createColumns = ({
 									>
 										{validationState?.isLoading ? (
 											<>
-												<Loader2 className="size-3 mr-1 animate-spin" />
+												<CircleNotch className="size-3 mr-1 animate-spin" />
 												Checking...
 											</>
 										) : validationState?.isValid ? (
 											<>
-												<CheckCircle2 className="size-3 mr-1" />
+												<CheckCircle className="size-3 mr-1" />
 												{validationState.message && validationState.cdnProvider
 													? `${validationState.cdnProvider}`
 													: "Valid"}
@@ -297,7 +297,7 @@ export const createColumns = ({
 											</>
 										) : (
 											<>
-												<RefreshCw className="size-3 mr-1" />
+												<ArrowsClockwise className="size-3 mr-1" />
 												Validate
 											</>
 										)}
@@ -331,7 +331,7 @@ export const createColumns = ({
 					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 				>
 					Created
-					<ArrowUpDown className="ml-2 h-4 w-4" />
+					<ArrowsDownUp className="ml-2 h-4 w-4" />
 				</Button>
 			);
 		},
@@ -417,7 +417,7 @@ export const createColumns = ({
 								size="icon"
 								className="group hover:bg-blue-500/10 h-8 w-8"
 							>
-								<PenBoxIcon className="size-3.5 text-primary group-hover:text-blue-500" />
+								<NotePencil className="size-3.5 text-primary group-hover:text-blue-500" />
 							</Button>
 						</AddDomain>
 					)}
@@ -436,7 +436,7 @@ export const createColumns = ({
 								className="group hover:bg-red-500/10 h-8 w-8"
 								isLoading={isDeleting}
 							>
-								<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+								<Trash className="size-4 text-primary group-hover:text-red-500" />
 							</Button>
 						</DialogAction>
 					)}

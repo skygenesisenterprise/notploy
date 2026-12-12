@@ -1,4 +1,4 @@
-import { ExternalLink, Loader2, Trash2 } from "lucide-react";
+import { ArrowSquareOut, CircleNotch, Trash } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -131,7 +131,7 @@ export const DeleteServerModal = ({
 
 				{isLoading ? (
 					<div className="flex justify-center py-6">
-						<Loader2 className="size-5 animate-spin text-muted-foreground" />
+						<CircleNotch className="size-5 animate-spin text-muted-foreground" />
 					</div>
 				) : canDelete ? (
 					<AlertBlock type="info">
@@ -162,7 +162,7 @@ export const DeleteServerModal = ({
 									<div className="flex shrink-0 items-center gap-1">
 										<Link href={service.url} target="_blank">
 											<Button variant="ghost" size="icon" className="h-8 w-8">
-												<ExternalLink className="h-4 w-4" />
+												<ArrowSquareOut className="h-4 w-4" />
 											</Button>
 										</Link>
 										<DialogAction
@@ -177,9 +177,9 @@ export const DeleteServerModal = ({
 												className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
 											>
 												{deletingId === service.id ? (
-													<Loader2 className="h-4 w-4 animate-spin" />
+													<CircleNotch className="h-4 w-4 animate-spin" />
 												) : (
-													<Trash2 className="h-4 w-4" />
+													<Trash className="h-4 w-4" />
 												)}
 											</Button>
 										</DialogAction>

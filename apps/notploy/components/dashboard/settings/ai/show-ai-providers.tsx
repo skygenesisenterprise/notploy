@@ -1,14 +1,14 @@
 "use client";
 
 import {
-	Activity,
-	Bot,
-	Loader2,
-	PenBoxIcon,
+	CircleNotch,
+	NotePencil,
+	Pulse,
+	Robot,
 	ShieldCheck,
-	Sparkles,
-	Trash2,
-} from "lucide-react";
+	Sparkle,
+	Trash,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "@/components/shared/dialog-action";
@@ -75,11 +75,11 @@ const ConnectionBadge = ({ setting }: { setting: AiSetting }) => {
 					)}
 				>
 					{isPending ? (
-						<Loader2 className="size-3 animate-spin" aria-hidden="true" />
+						<CircleNotch className="size-3 animate-spin" aria-hidden="true" />
 					) : status === "success" ? (
 						<ShieldCheck className="size-3" aria-hidden="true" />
 					) : (
-						<Activity className="size-3" aria-hidden="true" />
+						<Pulse className="size-3" aria-hidden="true" />
 					)}
 					{label}
 				</button>
@@ -123,7 +123,7 @@ export const ShowAiProviders = () => {
 					<div className="flex flex-wrap items-center justify-between gap-4 p-6">
 						<CardHeader className="flex-1 p-0">
 							<CardTitle className="text-xl flex flex-row gap-2">
-								<Bot className="size-6 text-muted-foreground self-center" />
+								<Robot className="size-6 text-muted-foreground self-center" />
 								AI Providers
 							</CardTitle>
 							<CardDescription>
@@ -150,11 +150,11 @@ export const ShowAiProviders = () => {
 						{isPending ? (
 							<div className="flex flex-1 flex-row items-center justify-center gap-2 text-sm text-muted-foreground">
 								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
+								<CircleNotch className="animate-spin size-4" />
 							</div>
 						) : count === 0 ? (
 							<div className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
-								<Bot className="size-8 text-muted-foreground" />
+								<Robot className="size-8 text-muted-foreground" />
 								<span className="font-medium text-muted-foreground">
 									No AI providers configured
 								</span>
@@ -222,7 +222,7 @@ export const ShowAiProviders = () => {
 																	aria-label="Edit provider"
 																	title="Edit provider"
 																>
-																	<PenBoxIcon className="size-4" />
+																	<NotePencil className="size-4" />
 																</Button>
 															}
 														/>
@@ -257,7 +257,7 @@ export const ShowAiProviders = () => {
 																		className="text-muted-foreground hover:bg-red-500/10 hover:text-red-500"
 																		isLoading={removingId === setting.aiId}
 																	>
-																		<Trash2 className="size-4" />
+																		<Trash className="size-4" />
 																		<span className="sr-only">
 																			Delete provider
 																		</span>
@@ -274,7 +274,7 @@ export const ShowAiProviders = () => {
 								</ul>
 
 								<div className="mt-2 flex items-start gap-2 rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
-									<Sparkles className="mt-0.5 size-4 shrink-0" />
+									<Sparkle className="mt-0.5 size-4 shrink-0" />
 									<p>
 										AI features such as Compose generation and log analysis
 										resolve one of the enabled providers at run time. Open a

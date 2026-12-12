@@ -1,5 +1,16 @@
 "use client";
 
+import type { Icon as IconType } from "@phosphor-icons/react";
+import {
+	ArrowsDownUp,
+	CircleNotch,
+	Cube,
+	Database,
+	Gauge,
+	HardDrive,
+	Stack,
+	Trash,
+} from "@phosphor-icons/react";
 import {
 	type ColumnDef,
 	flexRender,
@@ -11,17 +22,6 @@ import {
 	useReactTable,
 } from "@tanstack/react-table";
 import type { inferRouterOutputs } from "@trpc/server";
-import {
-	ArrowUpDown,
-	Boxes,
-	Database,
-	Gauge,
-	HardDrive,
-	Layers,
-	Loader2,
-	type LucideIcon,
-	Trash2,
-} from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "@/components/shared/dialog-action";
@@ -56,9 +56,9 @@ interface Props {
 	serverId?: string;
 }
 
-const STAT_CARDS: { type: string; title: string; icon: LucideIcon }[] = [
-	{ type: "Images", title: "Images", icon: Layers },
-	{ type: "Containers", title: "Containers", icon: Boxes },
+const STAT_CARDS: { type: string; title: string; icon: IconType }[] = [
+	{ type: "Images", title: "Images", icon: Stack },
+	{ type: "Containers", title: "Containers", icon: Cube },
 	{ type: "Local Volumes", title: "Volumes", icon: HardDrive },
 	{ type: "Build Cache", title: "Build Cache", icon: Database },
 ];
@@ -79,7 +79,7 @@ const SortableHeader = ({
 		onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 	>
 		{title}
-		<ArrowUpDown className="ml-2 size-4" />
+		<ArrowsDownUp className="ml-2 size-4" />
 	</Button>
 );
 
@@ -89,7 +89,7 @@ const StatCard = ({
 	item,
 	isLoading,
 }: {
-	icon: LucideIcon;
+	icon: IconType;
 	title: string;
 	item?: DiskUsageItem;
 	isLoading: boolean;
@@ -101,7 +101,7 @@ const StatCard = ({
 		</div>
 		{isLoading ? (
 			<div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
-				<Loader2 className="size-4 animate-spin" />
+				<CircleNotch className="size-4 animate-spin" />
 			</div>
 		) : (
 			<>
@@ -312,7 +312,7 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 								disabled={isPruning}
 							>
 								<Button variant="outline" size="sm" disabled={isPruning}>
-									<Trash2 className="size-4 mr-1" />
+									<Trash className="size-4 mr-1" />
 									Prune build cache
 								</Button>
 							</DialogAction>
@@ -322,7 +322,7 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 						{isLoadingBuildCache ? (
 							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[45vh]">
 								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
+								<CircleNotch className="animate-spin size-4" />
 							</div>
 						) : !buildCache?.length ? (
 							<div className="flex min-h-[45vh] w-full flex-col items-center justify-center gap-4 rounded-lg border border-dashed p-8">
@@ -332,7 +332,7 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 								<div className="space-y-1 text-center">
 									<p className="text-sm font-medium">No build cache found</p>
 									<p className="max-w-sm text-sm text-muted-foreground">
-										Layers cached by "docker build" on this server will appear
+										Stack cached by "docker build" on this server will appear
 										here.
 									</p>
 								</div>

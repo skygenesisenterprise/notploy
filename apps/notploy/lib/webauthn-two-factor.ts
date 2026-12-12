@@ -270,14 +270,14 @@ export const getSecurityKeyQrLoginStatus = async (
 	token: string | null;
 	error: AuthFetchError | null;
 }> => {
-	const { data, error } = await authClient.$fetch(
-		"/webauthn-2fa/qr/status",
-		{ method: "POST", body: { requestId } },
-	);
+	const { data, error } = await authClient.$fetch("/webauthn-2fa/qr/status", {
+		method: "POST",
+		body: { requestId },
+	});
 
-	const payload = (data as
-		| { status?: SecurityKeyQrLoginStatus; token?: string }
-		| null) ?? null;
+	const payload =
+		(data as { status?: SecurityKeyQrLoginStatus; token?: string } | null) ??
+		null;
 	return {
 		status: payload?.status ?? null,
 		token: payload?.token ?? null,
@@ -292,13 +292,14 @@ export const approveSecurityKeyQrLogin = async (
 	status: SecurityKeyQrLoginStatus | null;
 	error: AuthFetchError | null;
 }> => {
-	const { data, error } = await authClient.$fetch(
-		"/webauthn-2fa/qr/approve",
-		{ method: "POST", body: { requestId } },
-	);
+	const { data, error } = await authClient.$fetch("/webauthn-2fa/qr/approve", {
+		method: "POST",
+		body: { requestId },
+	});
 
 	return {
-		status: (data as { status?: SecurityKeyQrLoginStatus } | null)?.status ?? null,
+		status:
+			(data as { status?: SecurityKeyQrLoginStatus } | null)?.status ?? null,
 		error: asError(error),
 	};
 };

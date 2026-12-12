@@ -1,5 +1,5 @@
+import { CircleNotch, Copy } from "@phosphor-icons/react";
 import copy from "copy-to-clipboard";
-import { CopyIcon, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { CardContent } from "@/components/ui/card";
@@ -27,7 +27,7 @@ export const AddWorker = ({ serverId }: Props) => {
 			</DialogHeader>
 			{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 			{isPending ? (
-				<Loader2 className="w-full animate-spin text-muted-foreground" />
+				<CircleNotch className="w-full animate-spin text-muted-foreground" />
 			) : (
 				<>
 					<div className="flex flex-col gap-2.5 text-sm">
@@ -44,7 +44,7 @@ export const AddWorker = ({ serverId }: Props) => {
 									toast.success("Copied to clipboard");
 								}}
 							>
-								<CopyIcon className="h-4 w-4 cursor-pointer" />
+								<Copy className="h-4 w-4 cursor-pointer" />
 							</button>
 						</span>
 					</div>
@@ -65,7 +65,7 @@ export const AddWorker = ({ serverId }: Props) => {
 									toast.success("Copied to clipboard");
 								}}
 							>
-								<CopyIcon className="h-4 w-4 cursor-pointer" />
+								<Copy className="h-4 w-4 cursor-pointer" />
 							</button>
 						</span>
 					</div>

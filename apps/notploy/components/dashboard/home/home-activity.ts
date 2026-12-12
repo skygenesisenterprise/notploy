@@ -1,9 +1,9 @@
 import { formatDistanceToNow } from "date-fns";
 import {
 	metricState,
-	severityTone,
 	serviceStatusLabel,
 	serviceStatusTone,
+	severityTone,
 } from "./home-state";
 import type {
 	DeploymentFeedLike,
@@ -43,7 +43,9 @@ export const deploymentTarget = (deployment: DeploymentLike) => {
 const relativeTime = (value: string): string =>
 	formatDistanceToNow(new Date(value), { addSuffix: true });
 
-const deploymentItem = (deployment: DeploymentLike): HomeActivityItem | null => {
+const deploymentItem = (
+	deployment: DeploymentLike,
+): HomeActivityItem | null => {
 	const target = deploymentTarget(deployment);
 	if (!target) return null;
 	return {

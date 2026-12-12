@@ -21,7 +21,9 @@ export default async function handler(
 		return res.status(405).json({ message: "Method not allowed" });
 	}
 
-	const blueprintId = Array.isArray(req.query.id) ? req.query.id[0] : req.query.id;
+	const blueprintId = Array.isArray(req.query.id)
+		? req.query.id[0]
+		: req.query.id;
 	const logo = Array.isArray(req.query.logo)
 		? req.query.logo[0]
 		: req.query.logo;

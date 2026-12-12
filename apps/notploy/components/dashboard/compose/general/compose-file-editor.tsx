@@ -109,39 +109,39 @@ export const ComposeFileEditor = ({ composeId }: Props) => {
 
 	return (
 		<div className="w-full flex flex-col gap-4 ">
-				<div className="flex items-center justify-between">
-					<div>
-						<h3 className="text-lg font-medium">Compose File</h3>
-						<p className="text-sm text-muted-foreground">
-							Configure your Docker Compose file for this service.
-							{hasUnsavedChanges && (
-								<span className="text-yellow-500 ml-2">
-									(You have unsaved changes)
-								</span>
-							)}
-						</p>
-					</div>
+			<div className="flex items-center justify-between">
+				<div>
+					<h3 className="text-lg font-medium">Compose File</h3>
+					<p className="text-sm text-muted-foreground">
+						Configure your Docker Compose file for this service.
+						{hasUnsavedChanges && (
+							<span className="text-yellow-500 ml-2">
+								(You have unsaved changes)
+							</span>
+						)}
+					</p>
 				</div>
-				<Form {...form}>
-					<form
-						id="hook-form-save-compose-file"
-						onSubmit={form.handleSubmit(onSubmit)}
-						className="w-full relative space-y-4"
-					>
-						<FormField
-							control={form.control}
-							name="composeFile"
-							render={({ field }) => (
-								<FormItem className="overflow-auto">
-									<FormControl className="">
-										<div className="flex flex-col gap-4 w-full outline-hidden focus:outline-hidden overflow-auto">
-											<CodeEditor
-												// disabled
-												language="yaml"
-												value={field.value}
-												className="font-mono"
-												wrapperClassName="compose-file-editor"
-												placeholder={`version: '3'
+			</div>
+			<Form {...form}>
+				<form
+					id="hook-form-save-compose-file"
+					onSubmit={form.handleSubmit(onSubmit)}
+					className="w-full relative space-y-4"
+				>
+					<FormField
+						control={form.control}
+						name="composeFile"
+						render={({ field }) => (
+							<FormItem className="overflow-auto">
+								<FormControl className="">
+									<div className="flex flex-col gap-4 w-full outline-hidden focus:outline-hidden overflow-auto">
+										<CodeEditor
+											// disabled
+											language="yaml"
+											value={field.value}
+											className="font-mono"
+											wrapperClassName="compose-file-editor"
+											placeholder={`version: '3'
 services:
     web:
     image: nginx
@@ -149,33 +149,33 @@ services:
         - "80:80"
     
     `}
-												onChange={(value) => {
-													field.onChange(value);
-												}}
-											/>
-										</div>
-									</FormControl>
-									<pre>
-										<FormMessage />
-									</pre>
-								</FormItem>
-							)}
-						/>
-					</form>
-				</Form>
-				<div className="flex justify-between flex-col lg:flex-row gap-2">
-					<div className="w-full flex flex-col lg:flex-row gap-4 items-end" />
-					{canUpdate && (
-						<Button
-							type="submit"
-							form="hook-form-save-compose-file"
-							isLoading={isPending}
-							className="lg:w-fit w-full"
-						>
-							Save
-						</Button>
-					)}
-				</div>
+											onChange={(value) => {
+												field.onChange(value);
+											}}
+										/>
+									</div>
+								</FormControl>
+								<pre>
+									<FormMessage />
+								</pre>
+							</FormItem>
+						)}
+					/>
+				</form>
+			</Form>
+			<div className="flex justify-between flex-col lg:flex-row gap-2">
+				<div className="w-full flex flex-col lg:flex-row gap-4 items-end" />
+				{canUpdate && (
+					<Button
+						type="submit"
+						form="hook-form-save-compose-file"
+						isLoading={isPending}
+						className="lg:w-fit w-full"
+					>
+						Save
+					</Button>
+				)}
 			</div>
+		</div>
 	);
 };

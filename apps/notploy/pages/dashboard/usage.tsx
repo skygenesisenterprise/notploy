@@ -1,4 +1,4 @@
-import { ChartPie } from "lucide-react";
+import { ChartPie } from "@phosphor-icons/react";
 import type { ReactElement } from "react";
 import { ConsoleComingSoon } from "@/components/dashboard/console/console-coming-soon";
 import { DashboardLayout } from "@/components/layouts/dashboard-layout";

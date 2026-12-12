@@ -1,4 +1,4 @@
-import { AlertTriangle, DatabaseIcon } from "lucide-react";
+import { Database as DatabaseIcon, Warning } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -63,7 +63,7 @@ export const RebuildDatabase = ({ id, type }: Props) => {
 		<Card className="bg-background border-destructive/50">
 			<CardHeader>
 				<CardTitle className="text-xl flex items-center gap-2">
-					<AlertTriangle className="h-5 w-5 text-destructive" />
+					<Warning className="h-5 w-5 text-destructive" />
 					Danger Zone
 				</CardTitle>
 			</CardHeader>
@@ -90,7 +90,7 @@ export const RebuildDatabase = ({ id, type }: Props) => {
 						<AlertDialogContent>
 							<AlertDialogHeader>
 								<AlertDialogTitle className="flex items-center gap-2">
-									<AlertTriangle className="h-5 w-5 text-destructive" />
+									<Warning className="h-5 w-5 text-destructive" />
 									Are you absolutely sure?
 								</AlertDialogTitle>
 								<AlertDialogDescription asChild>

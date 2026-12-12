@@ -1,15 +1,15 @@
-import copy from "copy-to-clipboard";
 import {
-	ChevronDown,
-	ChevronUp,
+	ArrowsCounterClockwise,
+	CaretDown,
+	CaretUp,
+	CircleNotch,
 	Clock,
 	Copy,
-	Loader2,
-	RefreshCcw,
-	RocketIcon,
-	Settings,
-	Trash2,
-} from "lucide-react";
+	Gear,
+	Rocket,
+	Trash,
+} from "@phosphor-icons/react";
+import copy from "copy-to-clipboard";
 import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "@/components/shared/alert-block";
@@ -170,7 +170,7 @@ export const ShowDeployments = ({
 					{type === "application" && (
 						<ShowRollbackSettings applicationId={id}>
 							<Button variant="outline">
-								Configure Rollbacks <Settings className="size-4" />
+								Configure Rollbacks <Gear className="size-4" />
 							</Button>
 						</ShowRollbackSettings>
 					)}
@@ -264,14 +264,14 @@ export const ShowDeployments = ({
 
 				{isLoadingDeployments ? (
 					<div className="flex w-full flex-row items-center justify-center gap-3 pt-10 min-h-[25vh]">
-						<Loader2 className="size-6 text-muted-foreground animate-spin" />
+						<CircleNotch className="size-6 text-muted-foreground animate-spin" />
 						<span className="text-base text-muted-foreground">
 							Loading deployments...
 						</span>
 					</div>
 				) : deployments?.length === 0 ? (
 					<div className="flex w-full flex-col items-center justify-center gap-3 pt-10 min-h-[25vh]">
-						<RocketIcon className="size-8 text-muted-foreground" />
+						<Rocket className="size-8 text-muted-foreground" />
 						<span className="text-base text-muted-foreground">
 							No deployments found
 						</span>
@@ -328,12 +328,12 @@ export const ShowDeployments = ({
 												>
 													{isExpanded ? (
 														<>
-															<ChevronUp className="size-3" />
+															<CaretUp className="size-3" />
 															Show less
 														</>
 													) : (
 														<>
-															<ChevronDown className="size-3" />
+															<CaretDown className="size-3" />
 															Show more
 														</>
 													)}
@@ -354,9 +354,9 @@ export const ShowDeployments = ({
 												{"server" in deployment && deployment.server
 													? `Target: ${deployment.server.name}`
 													: "Target: local"}
-											{"buildServer" in deployment &&
-												deployment.buildServer &&
-												` · Built on ${deployment.buildServer.name}`}
+												{"buildServer" in deployment &&
+													deployment.buildServer &&
+													` · Built on ${deployment.buildServer.name}`}
 											</Badge>
 											{deployment.startedAt && deployment.finishedAt && (
 												<Badge
@@ -451,7 +451,7 @@ export const ShowDeployments = ({
 														)}
 													>
 														Delete
-														<Trash2 className="size-4" />
+														<Trash className="size-4" />
 													</Button>
 												</DialogAction>
 											)}
@@ -495,7 +495,7 @@ export const ShowDeployments = ({
 															isLoading={isRollingBack}
 															className="w-full sm:w-auto"
 														>
-															<RefreshCcw className="size-4 text-primary group-hover:text-red-500" />
+															<ArrowsCounterClockwise className="size-4 text-primary group-hover:text-red-500" />
 															Rollback
 														</Button>
 													</DialogAction>
@@ -509,7 +509,8 @@ export const ShowDeployments = ({
 				)}
 				<ShowDeployment
 					serverId={
-						(activeLog as unknown as { buildServerId?: string | null })?.buildServerId ||
+						(activeLog as unknown as { buildServerId?: string | null })
+							?.buildServerId ||
 						(activeLog as unknown as { serverId?: string | null })?.serverId ||
 						serverId
 					}

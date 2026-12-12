@@ -1,4 +1,8 @@
-import { Loader2, Puzzle, RefreshCw } from "lucide-react";
+import {
+	ArrowsClockwise,
+	CircleNotch,
+	PuzzlePiece,
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "@/components/shared/alert-block";
@@ -48,7 +52,7 @@ export const ShowConvertedCompose = ({ composeId }: Props) => {
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
 				<Button className="max-lg:w-full" variant="outline">
-					<Puzzle className="h-4 w-4" />
+					<PuzzlePiece className="h-4 w-4" />
 					Preview Compose
 				</Button>
 			</DialogTrigger>
@@ -64,11 +68,11 @@ export const ShowConvertedCompose = ({ composeId }: Props) => {
 
 				{isPending ? (
 					<div className="flex flex-row items-center justify-center min-h-100 border p-4 rounded-md">
-						<Loader2 className="h-8 w-8 text-muted-foreground mb-2 animate-spin" />
+						<CircleNotch className="h-8 w-8 text-muted-foreground mb-2 animate-spin" />
 					</div>
 				) : compose?.length === 5 ? (
 					<div className="border p-4 rounded-md flex flex-col items-center justify-center min-h-100">
-						<Puzzle className="h-8 w-8 text-muted-foreground mb-2" />
+						<PuzzlePiece className="h-8 w-8 text-muted-foreground mb-2" />
 						<span className="text-muted-foreground">
 							No converted compose data available.
 						</span>
@@ -92,7 +96,7 @@ export const ShowConvertedCompose = ({ composeId }: Props) => {
 										});
 								}}
 							>
-								Refresh <RefreshCw className="ml-2 h-4 w-4" />
+								Refresh <ArrowsClockwise className="ml-2 h-4 w-4" />
 							</Button>
 						</div>
 

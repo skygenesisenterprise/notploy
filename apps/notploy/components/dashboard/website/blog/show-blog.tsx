@@ -1,4 +1,4 @@
-import { Loader2, Newspaper } from "lucide-react";
+import { CircleNotch, Newspaper } from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -99,7 +99,7 @@ export const ShowBlog = ({ posts, tags, isPending }: ShowBlogProps) => {
 						{isPending ? (
 							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[25vh]">
 								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
+								<CircleNotch className="animate-spin size-4" />
 							</div>
 						) : (
 							<>

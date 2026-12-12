@@ -1,4 +1,4 @@
-import { CreditCard, FileText } from "lucide-react";
+import { CreditCard, FileText } from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import type { ReactNode } from "react";
 import {

@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { HelpCircle, PlusIcon, SquarePen } from "lucide-react";
+import { NotePencil, Plus, Question } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -189,11 +189,11 @@ export const HandleCertificate = ({ certificateId }: Props) => {
 						size="icon"
 						className="group hover:bg-blue-500/10"
 					>
-						<SquarePen className="size-3.5 text-primary group-hover:text-blue-500" />
+						<NotePencil className="size-3.5 text-primary group-hover:text-blue-500" />
 					</Button>
 				) : (
 					<Button>
-						<PlusIcon className="h-4 w-4" />
+						<Plus className="h-4 w-4" />
 						Add Certificate
 					</Button>
 				)}
@@ -286,7 +286,7 @@ export const HandleCertificate = ({ certificateId }: Props) => {
 												<TooltipTrigger asChild>
 													<FormLabel className="break-all w-fit flex flex-row gap-1 items-center">
 														Select a Server {!isCloud && "(Optional)"}
-														<HelpCircle className="size-4 text-muted-foreground" />
+														<Question className="size-4 text-muted-foreground" />
 													</FormLabel>
 												</TooltipTrigger>
 											</Tooltip>

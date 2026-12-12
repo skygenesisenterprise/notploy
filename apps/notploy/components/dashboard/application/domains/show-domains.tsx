@@ -1,4 +1,19 @@
 import {
+	ArrowSquareOut,
+	ArrowsClockwise,
+	CaretDown,
+	CheckCircle,
+	CircleNotch,
+	Globe,
+	HardDrives,
+	Info as InfoIcon,
+	ListDashes,
+	NotePencil,
+	SquaresFour,
+	Trash,
+	XCircle,
+} from "@phosphor-icons/react";
+import {
 	type ColumnFiltersState,
 	flexRender,
 	getCoreRowModel,
@@ -9,21 +24,6 @@ import {
 	useReactTable,
 	type VisibilityState,
 } from "@tanstack/react-table";
-import {
-	CheckCircle2,
-	ChevronDown,
-	ExternalLink,
-	GlobeIcon,
-	InfoIcon,
-	LayoutGrid,
-	LayoutList,
-	Loader2,
-	PenBoxIcon,
-	RefreshCw,
-	Server,
-	Trash2,
-	XCircle,
-} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -143,11 +143,14 @@ export const ShowDomains = ({ id, type }: Props) => {
 			composeId: id,
 		},
 		{
-				enabled: !!id && type === "compose",
+			enabled: !!id && type === "compose",
 		},
 	);
-	const { data, refetch, isLoading: isLoadingDomains } =
-		type === "application" ? byApplicationQuery : byComposeQuery;
+	const {
+		data,
+		refetch,
+		isLoading: isLoadingDomains,
+	} = type === "application" ? byApplicationQuery : byComposeQuery;
 	// A Tor Onion Service is another address the application answers on, so it is
 	// listed with the DNS domains instead of living in its own section.
 	const { data: onionServices, isLoading: isLoadingOnionServices } =
@@ -291,15 +294,15 @@ export const ShowDomains = ({ id, type }: Props) => {
 									}}
 								>
 									{viewMode === "grid" ? (
-										<LayoutList className="size-4" />
+										<ListDashes className="size-4" />
 									) : (
-										<LayoutGrid className="size-4" />
+										<SquaresFour className="size-4" />
 									)}
 								</Button>
 								{canCreateDomain && (
 									<AddDomain id={id} type={type}>
 										<Button>
-											<GlobeIcon className="size-4" /> Add Domain
+											<Globe className="size-4" /> Add Domain
 										</Button>
 									</AddDomain>
 								)}
@@ -320,14 +323,14 @@ export const ShowDomains = ({ id, type }: Props) => {
 				<CardContent className="flex w-full flex-row gap-4">
 					{isLoadingDomains || isLoadingOnionServices ? (
 						<div className="flex w-full flex-row gap-4 min-h-[40vh] justify-center items-center">
-							<Loader2 className="size-5 animate-spin text-muted-foreground" />
+							<CircleNotch className="size-5 animate-spin text-muted-foreground" />
 							<span className="text-base text-muted-foreground">
 								Loading domains...
 							</span>
 						</div>
 					) : rows.length === 0 ? (
 						<div className="flex w-full flex-col items-center justify-center gap-3 min-h-[40vh]">
-							<GlobeIcon className="size-8 text-muted-foreground" />
+							<Globe className="size-8 text-muted-foreground" />
 							<span className="text-base text-muted-foreground">
 								To access the application it is required to set at least 1
 								domain or Tor Onion Service
@@ -336,7 +339,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 								<div className="flex flex-row gap-4 flex-wrap">
 									<AddDomain id={id} type={type}>
 										<Button>
-											<GlobeIcon className="size-4" /> Add Domain
+											<Globe className="size-4" /> Add Domain
 										</Button>
 									</AddDomain>
 								</div>
@@ -361,7 +364,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 											variant="outline"
 											className="sm:ml-auto max-sm:w-full"
 										>
-											Columns <ChevronDown className="ml-2 h-4 w-4" />
+											Columns <CaretDown className="ml-2 h-4 w-4" />
 										</Button>
 									</DropdownMenuTrigger>
 									<DropdownMenuContent align="end">
@@ -485,7 +488,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 												<div className="flex items-center justify-between flex-wrap gap-y-2">
 													{item.serviceName && (
 														<Badge variant="outline" className="w-fit">
-															<Server className="size-3 mr-1" />
+															<HardDrives className="size-3 mr-1" />
 															{item.serviceName}
 														</Badge>
 													)}
@@ -514,7 +517,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 																	size="icon"
 																	className="group hover:bg-blue-500/10"
 																>
-																	<PenBoxIcon className="size-3.5 text-primary group-hover:text-blue-500" />
+																	<NotePencil className="size-3.5 text-primary group-hover:text-blue-500" />
 																</Button>
 															</AddDomain>
 														)}
@@ -539,7 +542,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 																	className="group hover:bg-red-500/10"
 																	isLoading={isRemoving}
 																>
-																	<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+																	<Trash className="size-4 text-primary group-hover:text-red-500" />
 																</Button>
 															</DialogAction>
 														)}
@@ -553,7 +556,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 															href={`${item.https ? "https" : "http"}://${item.host}${item.path}`}
 														>
 															{item.host}
-															<ExternalLink className="size-4 min-w-4" />
+															<ArrowSquareOut className="size-4 min-w-4" />
 														</Link>
 													</div>
 													{canCreateDomain && (
@@ -680,12 +683,12 @@ export const ShowDomains = ({ id, type }: Props) => {
 																>
 																	{validationState?.isLoading ? (
 																		<>
-																			<Loader2 className="size-3 mr-1 animate-spin" />
+																			<CircleNotch className="size-3 mr-1 animate-spin" />
 																			Checking DNS...
 																		</>
 																	) : validationState?.isValid ? (
 																		<>
-																			<CheckCircle2 className="size-3 mr-1" />
+																			<CheckCircle className="size-3 mr-1" />
 																			{validationState.message &&
 																			validationState.cdnProvider
 																				? `Behind ${validationState.cdnProvider}`
@@ -698,7 +701,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 																		</>
 																	) : (
 																		<>
-																			<RefreshCw className="size-3 mr-1" />
+																			<ArrowsClockwise className="size-3 mr-1" />
 																			Validate DNS
 																		</>
 																	)}

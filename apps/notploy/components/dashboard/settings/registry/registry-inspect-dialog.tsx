@@ -1,12 +1,12 @@
 import {
-	Boxes,
+	CircleNotch,
 	Copy,
+	Cube,
 	Fingerprint,
-	Loader2,
-	ScanSearch,
-	Search,
-	Trash2,
-} from "lucide-react";
+	MagnifyingGlass,
+	Scan,
+	Trash,
+} from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "@/components/shared/dialog-action";
@@ -170,7 +170,7 @@ export const RegistryInspectDialog = ({
 					className="text-muted-foreground"
 					title="Inspect registry"
 				>
-					<ScanSearch className="size-4" />
+					<Scan className="size-4" />
 					<span className="sr-only">Inspect registry</span>
 				</Button>
 			</DialogTrigger>
@@ -178,7 +178,7 @@ export const RegistryInspectDialog = ({
 			<DialogContent className="max-h-[85vh] sm:max-w-4xl">
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
-						<Boxes className="size-5" />
+						<Cube className="size-5" />
 						{registryName}
 					</DialogTitle>
 					<DialogDescription>
@@ -217,7 +217,7 @@ export const RegistryInspectDialog = ({
 										size="icon"
 										aria-label="Inspect repository"
 									>
-										<Search className="size-4" />
+										<MagnifyingGlass className="size-4" />
 									</Button>
 								</form>
 
@@ -231,7 +231,7 @@ export const RegistryInspectDialog = ({
 								<ScrollArea className="h-[38vh] rounded-lg border">
 									{isLoadingRepositories ? (
 										<div className="flex items-center justify-center gap-2 p-4 text-sm text-muted-foreground">
-											<Loader2 className="size-4 animate-spin" />
+											<CircleNotch className="size-4 animate-spin" />
 											Loading catalogue
 										</div>
 									) : filteredRepositories.length === 0 ? (
@@ -265,7 +265,7 @@ export const RegistryInspectDialog = ({
 							<div className="flex min-w-0 flex-col gap-3">
 								{!repository ? (
 									<div className="flex h-[45vh] flex-col items-center justify-center gap-2 rounded-lg border px-6 text-center text-sm text-muted-foreground">
-										<Boxes className="size-6" />
+										<Cube className="size-6" />
 										<span>
 											Enter a repository{namespace ? ` under ${namespace}` : ""}{" "}
 											to list its tags and digests.
@@ -288,7 +288,7 @@ export const RegistryInspectDialog = ({
 
 										{isLoadingTags ? (
 											<div className="flex items-center gap-2 text-sm text-muted-foreground">
-												<Loader2 className="size-4 animate-spin" />
+												<CircleNotch className="size-4 animate-spin" />
 												Loading tags
 											</div>
 										) : tagsError ? (
@@ -319,7 +319,7 @@ export const RegistryInspectDialog = ({
 										{reference &&
 											(isLoadingManifest ? (
 												<div className="flex items-center gap-2 text-sm text-muted-foreground">
-													<Loader2 className="size-4 animate-spin" />
+													<CircleNotch className="size-4 animate-spin" />
 													Resolving {reference}
 												</div>
 											) : manifest ? (
@@ -350,7 +350,7 @@ export const RegistryInspectDialog = ({
 																	size="icon"
 																	className="size-6 text-muted-foreground hover:bg-red-500/10 hover:text-red-500"
 																>
-																	<Trash2 className="size-3.5" />
+																	<Trash className="size-3.5" />
 																	<span className="sr-only">Delete image</span>
 																</Button>
 															</DialogAction>

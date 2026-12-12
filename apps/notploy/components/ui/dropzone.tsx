@@ -1,4 +1,4 @@
-import { FolderIcon } from "lucide-react";
+import { Folder } from "@phosphor-icons/react";
 import React, { type ChangeEvent, useRef } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -71,7 +71,7 @@ export const Dropzone = React.forwardRef<HTMLDivElement, DropzoneProps>(
 					onClick={handleButtonClick}
 				>
 					<div className="flex flex-col items-center justify-center text-muted-foreground">
-						<FolderIcon className="size-6 text-muted-foreground" />
+						<Folder className="size-6 text-muted-foreground" />
 						<span className="font-medium text-xl text-center">
 							{dropMessage}
 						</span>

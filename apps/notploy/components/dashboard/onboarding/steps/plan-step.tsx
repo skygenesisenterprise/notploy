@@ -1,4 +1,4 @@
-import { ArrowRightIcon, CheckIcon } from "lucide-react";
+import { ArrowRight, Check } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -152,7 +152,7 @@ export const PlanStep = ({ onNext }: Props) => {
 											key={f}
 											className="flex items-center gap-2 text-sm text-muted-foreground"
 										>
-											<CheckIcon className="size-3.5 shrink-0" />
+											<Check className="size-3.5 shrink-0" />
 											{f}
 										</li>
 									))}
@@ -165,7 +165,7 @@ export const PlanStep = ({ onNext }: Props) => {
 									onClick={() => handleTrial(plan.tier)}
 								>
 									Start 7-day free trial
-									<ArrowRightIcon className="size-4" />
+									<ArrowRight className="size-4" />
 								</Button>
 								<Button
 									variant="outline"

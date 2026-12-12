@@ -3,7 +3,7 @@ import {
 	INVALID_HOSTNAME_MESSAGE,
 	VALID_HOSTNAME_REGEX,
 } from "@notploy/server/utils/hostname-validation";
-import { GlobeIcon } from "lucide-react";
+import { Globe } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -85,7 +85,7 @@ export const WebDomain = () => {
 		<section className="space-y-4 rounded-md border p-4">
 			<header className="space-y-1">
 				<h2 className="flex items-center gap-2 text-lg font-semibold">
-					<GlobeIcon className="size-5 text-muted-foreground" aria-hidden />
+					<Globe className="size-5 text-muted-foreground" aria-hidden />
 					Instance URL
 				</h2>
 				<p className="text-sm text-muted-foreground">

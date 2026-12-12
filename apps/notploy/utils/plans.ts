@@ -88,7 +88,11 @@ export const PLAN_DEFINITIONS: PlanDefinition[] = [
 		contactSales: false,
 		purchaseEnabled: true,
 		includedServers: 1,
-		pricing: { monthly: calculatePriceHobby(1, false), annual: calculatePriceHobby(1, true), unit: "server" },
+		pricing: {
+			monthly: calculatePriceHobby(1, false),
+			annual: calculatePriceHobby(1, true),
+			unit: "server",
+		},
 		features: [
 			"Unlimited Deployments",
 			"Unlimited Databases",

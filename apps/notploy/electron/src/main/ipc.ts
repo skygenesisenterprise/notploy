@@ -20,10 +20,7 @@
  */
 
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
-import type {
-	ConnectionKind,
-	ConnectionUpdate,
-} from "@/shared/domain";
+import type { ConnectionKind, ConnectionUpdate } from "@/shared/domain";
 import type {
 	AppInfo,
 	DesktopPreferences,
@@ -33,7 +30,11 @@ import type {
 	IpcResultOf,
 	SerializedError,
 } from "@/shared/ipc";
-import { DEFAULT_PREFERENCES, IPC_CHANNELS, NATIVE_CHANNELS } from "@/shared/ipc";
+import {
+	DEFAULT_PREFERENCES,
+	IPC_CHANNELS,
+	NATIVE_CHANNELS,
+} from "@/shared/ipc";
 import { NotployError, toNotployError } from "./client/errors";
 import type { ConnectionManager } from "./connection/connection-manager";
 import type { Logger } from "./logging";

@@ -1,14 +1,14 @@
 import type { AuditLog } from "@notploy/server/db/schema";
-import { format } from "date-fns";
 import {
-	CalendarDays,
-	ChevronDown,
+	CalendarDots,
+	CaretDown,
+	CircleNotch,
 	Copy,
-	FileJson,
-	Loader2,
-	Search,
+	FileCode,
+	MagnifyingGlass,
 	X,
-} from "lucide-react";
+} from "@phosphor-icons/react";
+import { format } from "date-fns";
 import React from "react";
 import type { DateRange } from "react-day-picker";
 import { toast } from "sonner";
@@ -159,7 +159,7 @@ export function DataTable({
 		<div className="flex w-full flex-col gap-4">
 			<div className="flex flex-wrap items-center gap-2">
 				<div className="relative min-w-48 flex-1">
-					<Search
+					<MagnifyingGlass
 						className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
 						aria-hidden
 					/>
@@ -167,8 +167,8 @@ export function DataTable({
 						type="search"
 						value={search}
 						onChange={(event) => onSearchChange(event.target.value)}
-						placeholder="Search actor, action, resource, or ID"
-						aria-label="Search audit logs"
+						placeholder="MagnifyingGlass actor, action, resource, or ID"
+						aria-label="MagnifyingGlass audit logs"
 						className="flex h-9 w-full rounded-md border border-input bg-transparent py-1 pl-9 pr-3 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
 					/>
 				</div>
@@ -177,13 +177,14 @@ export function DataTable({
 					onValueChange={(value) =>
 						onFilterChange(
 							"action",
-							value === "__all__"
-								? ""
-								: (value as AuditLogFilters["action"]),
+							value === "__all__" ? "" : (value as AuditLogFilters["action"]),
 						)
 					}
 				>
-					<SelectTrigger className="w-full sm:w-40" aria-label="Filter by action">
+					<SelectTrigger
+						className="w-full sm:w-40"
+						aria-label="Filter by action"
+					>
 						<SelectValue placeholder="All actions" />
 					</SelectTrigger>
 					<SelectContent>
@@ -224,13 +225,13 @@ export function DataTable({
 				<Popover>
 					<PopoverTrigger asChild>
 						<Button variant="outline" className="gap-2">
-							<CalendarDays className="size-4" aria-hidden />
+							<CalendarDots className="size-4" aria-hidden />
 							{filters.dateRange?.from
 								? filters.dateRange.to
 									? `${format(filters.dateRange.from, "MMM d")} – ${format(filters.dateRange.to, "MMM d")}`
 									: format(filters.dateRange.from, "MMM d, yyyy")
 								: "Date range"}
-							<ChevronDown className="size-4" aria-hidden />
+							<CaretDown className="size-4" aria-hidden />
 						</Button>
 					</PopoverTrigger>
 					<PopoverContent align="end" className="w-auto p-3">
@@ -291,7 +292,7 @@ export function DataTable({
 						Unable to load audit logs: {errorMessage ?? "Unknown API error"}
 					</AlertBlock>
 					<Button variant="outline" onClick={onRetry}>
-						<Loader2 className="size-4" aria-hidden />
+						<CircleNotch className="size-4" aria-hidden />
 						Retry
 					</Button>
 				</div>
@@ -317,13 +318,18 @@ export function DataTable({
 										className="h-28 text-center text-muted-foreground"
 									>
 										<span className="inline-flex items-center gap-2">
-											<Loader2 className="size-4 animate-spin" aria-hidden />
+											<CircleNotch
+												className="size-4 animate-spin"
+												aria-hidden
+											/>
 											Loading audit history…
 										</span>
 									</TableCell>
 								</TableRow>
 							) : data.length ? (
-								data.map((entry) => <AuditLogRow key={entry.id} entry={entry} />)
+								data.map((entry) => (
+									<AuditLogRow key={entry.id} entry={entry} />
+								))
 							) : (
 								<TableRow>
 									<TableCell
@@ -335,8 +341,7 @@ export function DataTable({
 												No audit logs
 											</p>
 											<p>
-												Actions performed in this organization will appear
-												here.
+												Actions performed in this organization will appear here.
 											</p>
 										</div>
 									</TableCell>
@@ -410,7 +415,9 @@ function AuditLogRow({ entry }: { entry: AuditLog }) {
 			</TableCell>
 			<TableCell className="min-w-40">
 				<p className="font-medium">{entry.userEmail || "Unknown actor"}</p>
-				<p className="text-xs text-muted-foreground">{entry.userId ?? "System"}</p>
+				<p className="text-xs text-muted-foreground">
+					{entry.userId ?? "System"}
+				</p>
 			</TableCell>
 			<TableCell>
 				<span className="rounded-md border px-2 py-1 text-xs font-medium">
@@ -421,7 +428,10 @@ function AuditLogRow({ entry }: { entry: AuditLog }) {
 				{humanize(entry.resourceType)}
 			</TableCell>
 			<TableCell className="max-w-56">
-				<p className="truncate text-sm font-medium" title={entry.resourceName ?? undefined}>
+				<p
+					className="truncate text-sm font-medium"
+					title={entry.resourceName ?? undefined}
+				>
 					{entry.resourceName || "—"}
 				</p>
 				{entry.resourceId && (
@@ -444,7 +454,10 @@ function AuditLogRow({ entry }: { entry: AuditLog }) {
 }
 
 function AuditLogDetails({ entry }: { entry: AuditLog }) {
-	const safeMetadata = React.useMemo(() => redactMetadata(entry.metadata), [entry.metadata]);
+	const safeMetadata = React.useMemo(
+		() => redactMetadata(entry.metadata),
+		[entry.metadata],
+	);
 	const copyMetadata = async () => {
 		try {
 			await navigator.clipboard.writeText(safeMetadata);
@@ -458,7 +471,7 @@ function AuditLogDetails({ entry }: { entry: AuditLog }) {
 		<Dialog>
 			<DialogTrigger asChild>
 				<Button variant="outline" size="sm">
-					<FileJson className="size-3.5" aria-hidden />
+					<FileCode className="size-3.5" aria-hidden />
 					Details
 				</Button>
 			</DialogTrigger>
@@ -475,11 +488,23 @@ function AuditLogDetails({ entry }: { entry: AuditLog }) {
 					<Detail label="Role" value={entry.userRole} />
 					<Detail label="Action" value={entry.action} />
 					<Detail label="Resource type" value={entry.resourceType} />
-					<Detail label="Resource name" value={entry.resourceName ?? "Unavailable"} />
-					<Detail label="Resource ID" value={entry.resourceId ?? "Unavailable"} />
+					<Detail
+						label="Resource name"
+						value={entry.resourceName ?? "Unavailable"}
+					/>
+					<Detail
+						label="Resource ID"
+						value={entry.resourceId ?? "Unavailable"}
+					/>
 					<Detail label="Timestamp" value={format(entry.createdAt, "PPpp")} />
-					<Detail label="Result" value="Not recorded by the current audit schema" />
-					<Detail label="Source" value="Not recorded by the current audit schema" />
+					<Detail
+						label="Result"
+						value="Not recorded by the current audit schema"
+					/>
+					<Detail
+						label="Source"
+						value="Not recorded by the current audit schema"
+					/>
 				</div>
 				{entry.metadata && (
 					<details className="rounded-lg border">
@@ -526,7 +551,11 @@ function redactMetadata(metadata: string | null) {
 }
 
 function redactValue(value: unknown, key = ""): unknown {
-	if (/(password|secret|token|api.?key|credential|private.?key|authorization|cookie)/i.test(key)) {
+	if (
+		/(password|secret|token|api.?key|credential|private.?key|authorization|cookie)/i.test(
+			key,
+		)
+	) {
 		return "[REDACTED]";
 	}
 	if (Array.isArray(value)) {

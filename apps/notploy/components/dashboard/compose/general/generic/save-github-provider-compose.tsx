@@ -1,6 +1,6 @@
-import { VALID_BRANCH_REGEX } from "@notploy/server/utils/git-branch-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { CheckIcon, ChevronsUpDown, HelpCircle, X } from "lucide-react";
+import { VALID_BRANCH_REGEX } from "@notploy/server/utils/git-branch-validation";
+import { CaretUpDown, Check, Question, X } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
@@ -256,7 +256,7 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 																		repo.owner.login === field.value.owner,
 																)?.name ?? field.value.repo)}
 
-													<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+													<CaretUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 												</Button>
 											</FormControl>
 										</PopoverTrigger>
@@ -299,7 +299,7 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 																		{repo.owner.login}
 																	</span>
 																</span>
-																<CheckIcon
+																<Check
 																	className={cn(
 																		"ml-auto h-4 w-4",
 																		repo.name === field.value.repo &&
@@ -346,7 +346,7 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 																	(branch) => branch.name === field.value,
 																)?.name ?? field.value)
 															: "Select branch"}
-													<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+													<CaretUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 												</Button>
 											</FormControl>
 										</PopoverTrigger>
@@ -382,7 +382,7 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 																}}
 															>
 																<span className="truncate">{branch.name}</span>
-																<CheckIcon
+																<Check
 																	className={cn(
 																		"ml-auto h-4 w-4",
 																		branch.name === field.value
@@ -426,7 +426,7 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 										<TooltipProvider>
 											<Tooltip>
 												<TooltipTrigger asChild>
-													<HelpCircle className="size-4 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" />
+													<Question className="size-4 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" />
 												</TooltipTrigger>
 												<TooltipContent>
 													<p>

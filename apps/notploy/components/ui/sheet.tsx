@@ -1,4 +1,4 @@
-import { XIcon } from "lucide-react";
+import { X } from "@phosphor-icons/react";
 import { Dialog as SheetPrimitive } from "radix-ui";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -72,7 +72,7 @@ function SheetContent({
 							className="absolute top-3 right-3"
 							size="icon-sm"
 						>
-							<XIcon />
+							<X />
 							<span className="sr-only">Close</span>
 						</Button>
 					</SheetPrimitive.Close>
@@ -133,11 +133,11 @@ function SheetDescription({
 
 export {
 	Sheet,
-	SheetTrigger,
 	SheetClose,
 	SheetContent,
-	SheetHeader,
-	SheetFooter,
-	SheetTitle,
 	SheetDescription,
+	SheetFooter,
+	SheetHeader,
+	SheetTitle,
+	SheetTrigger,
 };

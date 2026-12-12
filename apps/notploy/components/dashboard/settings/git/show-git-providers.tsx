@@ -1,12 +1,12 @@
 import {
-	Activity,
-	ExternalLinkIcon,
+	ArrowSquareOut,
+	CircleNotch,
 	GitBranch,
-	HeartPulse,
-	Loader2,
-	Trash2,
+	Heartbeat,
+	Pulse,
+	Trash,
 	Users,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "@/components/shared/dialog-action";
@@ -120,9 +120,9 @@ const GitHealthBadge = ({
 					)}
 				>
 					{isPending || isFetching ? (
-						<Loader2 className="size-3 animate-spin" aria-hidden="true" />
+						<CircleNotch className="size-3 animate-spin" aria-hidden="true" />
 					) : (
-						<HeartPulse className="size-3" aria-hidden="true" />
+						<Heartbeat className="size-3" aria-hidden="true" />
 					)}
 					{label}
 				</button>
@@ -292,7 +292,7 @@ const GitProviderRow = ({
 									rel="noreferrer noopener"
 									onClick={(event) => event.stopPropagation()}
 								>
-									<ExternalLinkIcon className="size-4" />
+									<ArrowSquareOut className="size-4" />
 									<span className="sr-only">
 										{needsAuthorization
 											? "Authorize provider"
@@ -334,7 +334,7 @@ const GitProviderRow = ({
 									className="text-muted-foreground hover:bg-red-500/10 hover:text-red-500"
 									isLoading={isRemoving}
 								>
-									<Trash2 className="size-4" />
+									<Trash className="size-4" />
 									<span className="sr-only">Delete provider</span>
 								</Button>
 							</TooltipTrigger>
@@ -389,11 +389,11 @@ export const ShowGitProviders = () => {
 							{isPending ? (
 								<div className="flex flex-1 flex-row items-center justify-center gap-2 text-sm text-muted-foreground">
 									<span>Loading...</span>
-									<Loader2 className="animate-spin size-4" />
+									<CircleNotch className="animate-spin size-4" />
 								</div>
 							) : connectedCount === 0 ? (
 								<div className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
-									<Activity className="size-8 text-muted-foreground" />
+									<Pulse className="size-8 text-muted-foreground" />
 									<span className="font-medium text-muted-foreground">
 										No Git providers connected
 									</span>

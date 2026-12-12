@@ -1,4 +1,4 @@
-import { Scissors } from "lucide-react";
+import { Scissors } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -22,7 +22,8 @@ interface Props {
 export const KillBuild = ({ id, type }: Props) => {
 	const applicationMutation = api.application.killBuild.useMutation();
 	const composeMutation = api.compose.killBuild.useMutation();
-	const { mutateAsync, isPending } = type === "application" ? applicationMutation : composeMutation;
+	const { mutateAsync, isPending } =
+		type === "application" ? applicationMutation : composeMutation;
 
 	return (
 		<AlertDialog>

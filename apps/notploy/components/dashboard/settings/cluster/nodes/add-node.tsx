@@ -1,4 +1,4 @@
-import { ExternalLink, PlusIcon } from "lucide-react";
+import { ArrowSquareOut, Plus } from "@phosphor-icons/react";
 import Link from "next/link";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ export const AddNode = ({ serverId }: Props) => {
 		<Dialog>
 			<DialogTrigger asChild>
 				<Button className="w-full cursor-pointer space-x-3">
-					<PlusIcon className="h-4 w-4" />
+					<Plus className="h-4 w-4" />
 					Add Node
 				</Button>
 			</DialogTrigger>
@@ -39,7 +39,7 @@ export const AddNode = ({ serverId }: Props) => {
 							className="text-primary flex flex-row gap-2 items-center"
 						>
 							Docker Swarm
-							<ExternalLink className="h-4 w-4" />
+							<ArrowSquareOut className="h-4 w-4" />
 						</Link>
 						<Link
 							href="https://docs.docker.com/engine/swarm/how-swarm-mode-works/nodes/"
@@ -47,7 +47,7 @@ export const AddNode = ({ serverId }: Props) => {
 							className="text-primary flex flex-row gap-2 items-center"
 						>
 							Architecture
-							<ExternalLink className="h-4 w-4" />
+							<ArrowSquareOut className="h-4 w-4" />
 						</Link>
 						<AlertBlock type="warning">
 							Make sure you use the same architecture as the node you are

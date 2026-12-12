@@ -1,12 +1,12 @@
 import { validateRequest } from "@notploy/server";
-import { createServerSideHelpers } from "@trpc/react-query/server";
 import {
-	Building2,
-	KeyRound,
-	Loader2,
+	Buildings,
+	CircleNotch,
+	Key,
 	ShieldCheck,
-	UserRound,
-} from "lucide-react";
+	User,
+} from "@phosphor-icons/react";
+import { createServerSideHelpers } from "@trpc/react-query/server";
 import type { GetServerSidePropsContext } from "next";
 import type { ReactElement } from "react";
 import { useCallback, useEffect, useState } from "react";
@@ -165,7 +165,7 @@ const Page = () => {
 
 					{userPending ? (
 						<div className="flex min-h-14 items-center justify-center rounded-lg border px-4 sm:min-w-64">
-							<Loader2 className="size-5 animate-spin text-muted-foreground" />
+							<CircleNotch className="size-5 animate-spin text-muted-foreground" />
 						</div>
 					) : userIsError ? (
 						<AlertBlock type="error">
@@ -192,7 +192,7 @@ const Page = () => {
 									{user.email}
 								</p>
 							</div>
-							<Building2 className="size-4 shrink-0 text-muted-foreground" />
+							<Buildings className="size-4 shrink-0 text-muted-foreground" />
 							<div className="max-w-36 min-w-0">
 								<p className="text-xs text-muted-foreground">Organization</p>
 								<p className="truncate text-sm font-medium">
@@ -230,7 +230,7 @@ const Page = () => {
 								value="identity"
 								className="h-auto min-h-9 justify-start whitespace-normal px-2 text-left sm:px-3"
 							>
-								<UserRound aria-hidden />
+								<User aria-hidden />
 								Personal information
 							</TabsTrigger>
 							<TabsTrigger
@@ -245,7 +245,7 @@ const Page = () => {
 									value="developer-access"
 									className="h-auto min-h-9 justify-start whitespace-normal px-2 text-left sm:px-3"
 								>
-									<KeyRound aria-hidden />
+									<Key aria-hidden />
 									Developer access
 								</TabsTrigger>
 							)}

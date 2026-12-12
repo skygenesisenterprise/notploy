@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import type { Icon as IconType } from "@phosphor-icons/react";
 
 /**
  * Availability of a single homepage datum.
@@ -32,7 +32,7 @@ export interface HomeMetric {
 	state: MetricState;
 	description?: string;
 	href?: string;
-	icon?: LucideIcon;
+	icon?: IconType;
 	tone?: HomeTone;
 }
 

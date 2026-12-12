@@ -1,14 +1,14 @@
 import { createMetricUsage } from "@notploy/server/monitoring/status";
 import {
+	CaretDown,
 	Check,
-	ChevronDown,
+	CircleNotch,
 	Cpu,
 	HardDrive,
-	LoaderCircle,
-	MemoryStick,
+	HardDrives,
+	Memory as MemoryStick,
 	Network,
-	Server as ServerIcon,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import { useEffect, useMemo } from "react";
 import { ContainerFreeMonitoring } from "@/components/dashboard/monitoring/free/container/show-free-container-monitoring";
@@ -265,9 +265,7 @@ function MetricUsageCard({
 				unit={unit}
 				precision={2}
 			/>
-			{detail && (
-				<p className="mt-2 text-xs text-muted-foreground">{detail}</p>
-			)}
+			{detail && <p className="mt-2 text-xs text-muted-foreground">{detail}</p>}
 		</div>
 	);
 }
@@ -348,10 +346,10 @@ export function MonitoringOverview() {
 									aria-label={`Data workspace: ${workspaceLabel}`}
 								>
 									<span className="flex min-w-0 items-center gap-2">
-										<ServerIcon className="size-4 shrink-0 text-muted-foreground" />
+										<HardDrives className="size-4 shrink-0 text-muted-foreground" />
 										<span className="truncate">{workspaceLabel}</span>
 									</span>
-									<ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+									<CaretDown className="size-4 shrink-0 text-muted-foreground" />
 								</Button>
 							</DropdownMenuTrigger>
 							<DropdownMenuContent align="start" className="w-64">
@@ -363,7 +361,7 @@ export function MonitoringOverview() {
 											workspace.type === "global" ? "true" : undefined
 										}
 									>
-										<ServerIcon className="size-4" />
+										<HardDrives className="size-4" />
 										Global
 										{workspace.type === "global" && (
 											<Check className="ml-auto size-4" />
@@ -386,7 +384,7 @@ export function MonitoringOverview() {
 														: undefined
 												}
 											>
-												<ServerIcon className="size-4 text-muted-foreground" />
+												<HardDrives className="size-4 text-muted-foreground" />
 												<span className="truncate">{server.name}</span>
 												{selectedServer?.serverId === server.serverId && (
 													<Check className="ml-auto size-4" />
@@ -422,7 +420,7 @@ export function MonitoringOverview() {
 
 				{serversQuery.isPending || metricsQuery.isLoading ? (
 					<div className="flex min-h-64 items-center justify-center text-muted-foreground">
-						<LoaderCircle className="mr-2 size-5 animate-spin" />
+						<CircleNotch className="mr-2 size-5 animate-spin" />
 						Loading server monitoring data…
 					</div>
 				) : metricsQuery.isError ? (

@@ -1,7 +1,7 @@
 "use client";
 
+import { CircleNotch, Copy, Key, Plus, Trash } from "@phosphor-icons/react";
 import copy from "copy-to-clipboard";
-import { Copy, KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "@/components/shared/dialog-action";
@@ -91,7 +91,7 @@ export const ScimDialog = ({ children }: Props) => {
 			<DialogContent className="sm:max-w-[560px]">
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
-						<KeyRound className="size-5" />
+						<Key className="size-5" />
 						SCIM provisioning
 					</DialogTitle>
 					<DialogDescription>
@@ -184,7 +184,7 @@ export const ScimDialog = ({ children }: Props) => {
 						<Label className="text-sm font-medium">Existing providers</Label>
 						{isPending ? (
 							<div className="flex items-center gap-2 justify-center py-4">
-								<Loader2 className="size-4 animate-spin text-muted-foreground" />
+								<CircleNotch className="size-4 animate-spin text-muted-foreground" />
 								<span className="text-sm text-muted-foreground">
 									Loading...
 								</span>
@@ -215,7 +215,7 @@ export const ScimDialog = ({ children }: Props) => {
 												className="size-8 shrink-0 text-destructive hover:text-destructive"
 												disabled={isDeleting}
 											>
-												<Trash2 className="size-3.5" />
+												<Trash className="size-3.5" />
 											</Button>
 										</DialogAction>
 									</li>

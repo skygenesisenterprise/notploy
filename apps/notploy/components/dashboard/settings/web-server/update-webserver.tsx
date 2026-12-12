@@ -1,11 +1,11 @@
 import {
-	AlertTriangle,
-	CheckCircle2,
-	HardDriveDownload,
-	Loader2,
-	RefreshCw,
+	ArrowsClockwise,
+	CheckCircle,
+	CircleNotch,
+	HardDrive,
+	Warning,
 	XCircle,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -44,7 +44,7 @@ const ServiceStatusItem = ({
 }) => (
 	<div className="flex items-center gap-2">
 		{service.status === "healthy" ? (
-			<CheckCircle2 className="h-4 w-4 text-green-500" />
+			<CheckCircle className="h-4 w-4 text-green-500" />
 		) : (
 			<XCircle className="h-4 w-4 text-red-500" />
 		)}
@@ -167,7 +167,7 @@ export const UpdateWebServer = ({
 						variant="secondary"
 						onClick={() => setOpen(true)}
 					>
-						<HardDriveDownload className="h-4 w-4" />
+						<HardDrive className="h-4 w-4" />
 						<span className="absolute -right-1 -top-2 flex h-3 w-3">
 							<span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
 							<span className="relative inline-flex rounded-full h-3 w-3 bg-green-500" />
@@ -201,7 +201,7 @@ export const UpdateWebServer = ({
 
 							{modalState === "checking" && (
 								<span className="flex items-center gap-2">
-									<Loader2 className="animate-spin h-4 w-4" />
+									<CircleNotch className="animate-spin h-4 w-4" />
 									Checking PostgreSQL and Traefik...
 								</span>
 							)}
@@ -221,7 +221,7 @@ export const UpdateWebServer = ({
 
 									{!allHealthy && (
 										<div className="flex items-start gap-2 rounded-md border border-yellow-500/30 bg-yellow-500/10 p-3">
-											<AlertTriangle className="h-4 w-4 text-yellow-500 mt-0.5 shrink-0" />
+											<Warning className="h-4 w-4 text-yellow-500 mt-0.5 shrink-0" />
 											<span className="text-sm text-yellow-600 dark:text-yellow-400">
 												Some services are not healthy. You can still proceed
 												with the update.
@@ -239,7 +239,7 @@ export const UpdateWebServer = ({
 
 							{modalState === "results" && !healthResult && (
 								<div className="flex items-start gap-2 rounded-md border border-yellow-500/30 bg-yellow-500/10 p-3">
-									<AlertTriangle className="h-4 w-4 text-yellow-500 mt-0.5 shrink-0" />
+									<Warning className="h-4 w-4 text-yellow-500 mt-0.5 shrink-0" />
 									<span className="text-sm text-yellow-600 dark:text-yellow-400">
 										Could not verify services. You can still proceed with the
 										update.
@@ -249,7 +249,7 @@ export const UpdateWebServer = ({
 
 							{modalState === "updating" && (
 								<span className="flex items-center gap-2">
-									<Loader2 className="animate-spin h-4 w-4" />
+									<CircleNotch className="animate-spin h-4 w-4" />
 									The server is being updated, please wait...
 								</span>
 							)}
@@ -260,7 +260,7 @@ export const UpdateWebServer = ({
 					<AlertDialogFooter>
 						<AlertDialogCancel onClick={handleClose}>Cancel</AlertDialogCancel>
 						<Button variant="secondary" onClick={handleVerify}>
-							<RefreshCw className="h-4 w-4" />
+							<ArrowsClockwise className="h-4 w-4" />
 							Verify Status
 						</Button>
 						<AlertDialogAction onClick={handleConfirm}>
@@ -272,7 +272,7 @@ export const UpdateWebServer = ({
 					<AlertDialogFooter>
 						<AlertDialogCancel onClick={handleClose}>Cancel</AlertDialogCancel>
 						<Button variant="secondary" onClick={handleVerify}>
-							<RefreshCw className="h-4 w-4" />
+							<ArrowsClockwise className="h-4 w-4" />
 							Re-check
 						</Button>
 						<AlertDialogAction onClick={handleConfirm}>

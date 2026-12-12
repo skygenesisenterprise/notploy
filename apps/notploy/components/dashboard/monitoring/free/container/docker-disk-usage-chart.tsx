@@ -1,4 +1,4 @@
-import { Loader2, RefreshCw } from "lucide-react";
+import { ArrowsClockwise, CircleNotch } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import { Cell, Label, Pie, PieChart } from "recharts";
 import { Button } from "@/components/ui/button";
@@ -79,7 +79,7 @@ export const DockerDiskUsageChart = () => {
 	if (isLoading) {
 		return (
 			<div className="flex items-center justify-center h-64">
-				<Loader2 className="size-5 animate-spin text-muted-foreground" />
+				<CircleNotch className="size-5 animate-spin text-muted-foreground" />
 			</div>
 		);
 	}
@@ -105,7 +105,7 @@ export const DockerDiskUsageChart = () => {
 					onClick={() => refetch()}
 					disabled={isRefetching}
 				>
-					<RefreshCw
+					<ArrowsClockwise
 						className={`size-3.5 ${isRefetching ? "animate-spin" : ""}`}
 					/>
 				</Button>

@@ -1,6 +1,6 @@
-import type { ServiceType } from "@notploy/server/db/schema";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ArrowRightLeft } from "lucide-react";
+import type { ServiceType } from "@notploy/server/db/schema";
+import { ArrowsLeftRight } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -159,7 +159,7 @@ export const TransferService = ({ id, type, serverId }: Props) => {
 						className="group hover:bg-blue-500/10"
 						isLoading={isTransferring}
 					>
-						<ArrowRightLeft className="size-4 text-primary group-hover:text-blue-500" />
+						<ArrowsLeftRight className="size-4 text-primary group-hover:text-blue-500" />
 					</Button>
 				</DialogTrigger>
 				<DialogContent className="sm:max-w-lg">

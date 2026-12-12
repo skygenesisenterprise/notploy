@@ -1,11 +1,11 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import {
-	AlertTriangle,
-	Mail,
-	PenBoxIcon,
-	PlusIcon,
-	Trash2,
-} from "lucide-react";
+	Envelope,
+	NotePencil,
+	Plus,
+	Trash,
+	Warning,
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -205,7 +205,7 @@ export const notificationsMap = {
 		label: "Microsoft Teams",
 	},
 	email: {
-		icon: <Mail size={29} className="text-muted-foreground" />,
+		icon: <Envelope size={29} className="text-muted-foreground" />,
 		label: "Email",
 	},
 	resend: {
@@ -229,7 +229,7 @@ export const notificationsMap = {
 		label: "Pushover",
 	},
 	custom: {
-		icon: <PenBoxIcon size={29} className="text-muted-foreground" />,
+		icon: <NotePencil size={29} className="text-muted-foreground" />,
 		label: "Custom",
 	},
 };
@@ -282,40 +282,62 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 
 	const updateCustomMutation = api.notification.updateCustom.useMutation();
 	const createCustomMutation = api.notification.createCustom.useMutation();
-	const customMutation = notificationId ? updateCustomMutation : createCustomMutation;
+	const customMutation = notificationId
+		? updateCustomMutation
+		: createCustomMutation;
 	const updateSlackMutation = api.notification.updateSlack.useMutation();
 	const createSlackMutation = api.notification.createSlack.useMutation();
-	const slackMutation = notificationId ? updateSlackMutation : createSlackMutation;
+	const slackMutation = notificationId
+		? updateSlackMutation
+		: createSlackMutation;
 	const updateTelegramMutation = api.notification.updateTelegram.useMutation();
 	const createTelegramMutation = api.notification.createTelegram.useMutation();
-	const telegramMutation = notificationId ? updateTelegramMutation : createTelegramMutation;
+	const telegramMutation = notificationId
+		? updateTelegramMutation
+		: createTelegramMutation;
 	const updateDiscordMutation = api.notification.updateDiscord.useMutation();
 	const createDiscordMutation = api.notification.createDiscord.useMutation();
-	const discordMutation = notificationId ? updateDiscordMutation : createDiscordMutation;
+	const discordMutation = notificationId
+		? updateDiscordMutation
+		: createDiscordMutation;
 	const updateEmailMutation = api.notification.updateEmail.useMutation();
 	const createEmailMutation = api.notification.createEmail.useMutation();
-	const emailMutation = notificationId ? updateEmailMutation : createEmailMutation;
+	const emailMutation = notificationId
+		? updateEmailMutation
+		: createEmailMutation;
 	const updateResendMutation = api.notification.updateResend.useMutation();
 	const createResendMutation = api.notification.createResend.useMutation();
-	const resendMutation = notificationId ? updateResendMutation : createResendMutation;
+	const resendMutation = notificationId
+		? updateResendMutation
+		: createResendMutation;
 	const updateGotifyMutation = api.notification.updateGotify.useMutation();
 	const createGotifyMutation = api.notification.createGotify.useMutation();
-	const gotifyMutation = notificationId ? updateGotifyMutation : createGotifyMutation;
+	const gotifyMutation = notificationId
+		? updateGotifyMutation
+		: createGotifyMutation;
 	const updateNtfyMutation = api.notification.updateNtfy.useMutation();
 	const createNtfyMutation = api.notification.createNtfy.useMutation();
 	const ntfyMutation = notificationId ? updateNtfyMutation : createNtfyMutation;
-	const updateMattermostMutation = api.notification.updateMattermost.useMutation();
-	const createMattermostMutation = api.notification.createMattermost.useMutation();
-	const mattermostMutation = notificationId ? updateMattermostMutation : createMattermostMutation;
+	const updateMattermostMutation =
+		api.notification.updateMattermost.useMutation();
+	const createMattermostMutation =
+		api.notification.createMattermost.useMutation();
+	const mattermostMutation = notificationId
+		? updateMattermostMutation
+		: createMattermostMutation;
 	const updateLarkMutation = api.notification.updateLark.useMutation();
 	const createLarkMutation = api.notification.createLark.useMutation();
 	const larkMutation = notificationId ? updateLarkMutation : createLarkMutation;
 	const updateTeamsMutation = api.notification.updateTeams.useMutation();
 	const createTeamsMutation = api.notification.createTeams.useMutation();
-	const teamsMutation = notificationId ? updateTeamsMutation : createTeamsMutation;
+	const teamsMutation = notificationId
+		? updateTeamsMutation
+		: createTeamsMutation;
 	const updatePushoverMutation = api.notification.updatePushover.useMutation();
 	const createPushoverMutation = api.notification.createPushover.useMutation();
-	const pushoverMutation = notificationId ? updatePushoverMutation : createPushoverMutation;
+	const pushoverMutation = notificationId
+		? updatePushoverMutation
+		: createPushoverMutation;
 
 	const form = useForm({
 		defaultValues: {
@@ -838,11 +860,11 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 						size="icon"
 						className="group hover:bg-blue-500/10 "
 					>
-						<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
+						<NotePencil className="size-3.5  text-primary group-hover:text-blue-500" />
 					</Button>
 				) : (
 					<Button className="cursor-pointer space-x-3">
-						<PlusIcon className="h-4 w-4" />
+						<Plus className="h-4 w-4" />
 						Add Notification
 					</Button>
 				)}
@@ -907,7 +929,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 									<FormMessage />
 									{activeMutation[field.value].isError && (
 										<div className="flex flex-row gap-4 rounded-lg bg-red-50 p-2 dark:bg-red-950">
-											<AlertTriangle className="text-red-600 dark:text-red-400" />
+											<Warning className="text-red-600 dark:text-red-400" />
 											<span className="text-sm text-red-600 dark:text-red-400">
 												{activeMutation[field.value].error?.message}
 											</span>
@@ -1608,7 +1630,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 															onClick={() => removeHeader(index)}
 															className="text-red-500 hover:text-red-700 hover:bg-red-50"
 														>
-															<Trash2 className="h-4 w-4" />
+															<Trash className="h-4 w-4" />
 														</Button>
 													</div>
 												))}
@@ -1621,7 +1643,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 												onClick={() => appendHeader({ key: "", value: "" })}
 												className="w-full"
 											>
-												<PlusIcon className="h-4 w-4 mr-2" />
+												<Plus className="h-4 w-4 mr-2" />
 												Add header
 											</Button>
 										</div>
@@ -1630,45 +1652,45 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 
 								{type === "lark" && (
 									<FormField
-											control={form.control}
-											name="webhookUrl"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Webhook URL</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="https://open.larksuite.com/open-apis/bot/v2/hook/xxxxxxxxxxxxxxxxxxxxxxxx"
-															{...field}
-														/>
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
+										control={form.control}
+										name="webhookUrl"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Webhook URL</FormLabel>
+												<FormControl>
+													<Input
+														placeholder="https://open.larksuite.com/open-apis/bot/v2/hook/xxxxxxxxxxxxxxxxxxxxxxxx"
+														{...field}
+													/>
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
 								)}
 
 								{type === "teams" && (
 									<FormField
-											control={form.control}
-											name="webhookUrl"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Webhook URL</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="https://xxx.webhook.office.com/webhookb2/..."
-															{...field}
-														/>
-													</FormControl>
-													<FormDescription>
-														Incoming Webhook URL from a Teams channel. Add an
-														Incoming Webhook in your channel settings to get the
-														URL.
-													</FormDescription>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
+										control={form.control}
+										name="webhookUrl"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Webhook URL</FormLabel>
+												<FormControl>
+													<Input
+														placeholder="https://xxx.webhook.office.com/webhookb2/..."
+														{...field}
+													/>
+												</FormControl>
+												<FormDescription>
+													Incoming Webhook URL from a Teams channel. Add an
+													Incoming Webhook in your channel settings to get the
+													URL.
+												</FormDescription>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
 								)}
 								{type === "pushover" && (
 									<>

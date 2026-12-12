@@ -1,17 +1,17 @@
+import {
+	ArrowsClockwise,
+	CircleNotch,
+	Copy,
+	Cube,
+	DotsThree,
+	HardDrives,
+	MagnifyingGlass,
+	Play,
+	ShippingContainer,
+	Square,
+} from "@phosphor-icons/react";
 import copy from "copy-to-clipboard";
 import { formatDistanceToNow } from "date-fns";
-import {
-	Boxes,
-	Container as ContainerIcon,
-	Copy,
-	Ellipsis,
-	Loader2,
-	Play,
-	RefreshCw,
-	Search,
-	Server as ServerIcon,
-	Square,
-} from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -178,7 +178,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 				<header className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center sm:p-6">
 					<div className="space-y-1">
 						<h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-							<ContainerIcon
+							<ShippingContainer
 								className="size-6 text-muted-foreground"
 								aria-hidden
 							/>
@@ -192,7 +192,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 						{servers.length > 1 && (
 							<Select value={selectedServer} onValueChange={setSelectedServer}>
 								<SelectTrigger className="w-full min-w-44 sm:w-auto">
-									<ServerIcon
+									<HardDrives
 										className="size-4 text-muted-foreground"
 										aria-hidden
 									/>
@@ -217,7 +217,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 							onClick={() => void refetch()}
 							disabled={isRefetching || isPending}
 						>
-							<RefreshCw
+							<ArrowsClockwise
 								className={`size-4 ${isRefetching ? "animate-spin" : ""}`}
 								aria-hidden
 							/>
@@ -238,16 +238,16 @@ export const ShowContainers = ({ serverId }: Props) => {
 							</div>
 							<div className="grid gap-2 sm:grid-cols-[minmax(14rem,1fr)_10rem_11rem]">
 								<div className="relative">
-									<Search
+									<MagnifyingGlass
 										className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
 										aria-hidden
 									/>
 									<Input
 										className="pl-9"
-										placeholder="Search name, image, server, project…"
+										placeholder="MagnifyingGlass name, image, server, project…"
 										value={search}
 										onChange={(event) => setSearch(event.target.value)}
-										aria-label="Search containers"
+										aria-label="MagnifyingGlass containers"
 									/>
 								</div>
 								<Select
@@ -291,7 +291,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 							role="status"
 						>
 							Loading containers…
-							<Loader2 className="size-4 animate-spin" aria-hidden />
+							<CircleNotch className="size-4 animate-spin" aria-hidden />
 						</div>
 					) : isError ? (
 						<AlertBlock type="error">
@@ -310,7 +310,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 							)}
 							{containers.length === 0 ? (
 								<div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center">
-									<Boxes className="size-8 text-muted-foreground" aria-hidden />
+									<Cube className="size-8 text-muted-foreground" aria-hidden />
 									<div className="space-y-1">
 										<p className="font-medium">No containers</p>
 										<p className="max-w-md text-sm text-muted-foreground">
@@ -437,7 +437,7 @@ function ContainerRow({
 			</TableCell>
 			<TableCell>
 				<span className="flex items-center gap-1.5 whitespace-nowrap text-sm">
-					<ServerIcon className="size-3.5 text-muted-foreground" aria-hidden />
+					<HardDrives className="size-3.5 text-muted-foreground" aria-hidden />
 					{container.serverName}
 					{container.local && <Badge variant="outline">Local</Badge>}
 				</span>
@@ -468,9 +468,9 @@ function ContainerRow({
 							disabled={isMutating}
 						>
 							{isMutating ? (
-								<Loader2 className="size-4 animate-spin" aria-hidden />
+								<CircleNotch className="size-4 animate-spin" aria-hidden />
 							) : (
-								<Ellipsis className="size-4" aria-hidden />
+								<DotsThree className="size-4" aria-hidden />
 							)}
 						</Button>
 					</DropdownMenuTrigger>
@@ -497,7 +497,7 @@ function ContainerRow({
 								<DropdownMenuItem
 									onSelect={() => void runAction("restart", restart)}
 								>
-									<RefreshCw className="size-4" />
+									<ArrowsClockwise className="size-4" />
 									Restart
 								</DropdownMenuItem>
 							</>
@@ -607,7 +607,7 @@ function ContainerDetails({
 				{config.isPending ? (
 					<div className="flex min-h-40 items-center justify-center gap-2 text-sm text-muted-foreground">
 						Loading container details…
-						<Loader2 className="size-4 animate-spin" aria-hidden />
+						<CircleNotch className="size-4 animate-spin" aria-hidden />
 					</div>
 				) : config.isError ? (
 					<AlertBlock type="error">

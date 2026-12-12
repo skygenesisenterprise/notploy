@@ -10,8 +10,8 @@ import { TRPCError } from "@trpc/server";
 import { and, count, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
-	createTRPCRouter,
 	adminProcedure,
+	createTRPCRouter,
 	protectedProcedure,
 } from "../../trpc";
 import { audit } from "../../utils/audit";

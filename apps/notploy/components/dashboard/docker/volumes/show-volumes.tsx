@@ -1,6 +1,14 @@
 "use client";
 
 import {
+	ArrowsDownUp,
+	CircleNotch,
+	Eye,
+	FolderOpen,
+	HardDrive,
+	Trash,
+} from "@phosphor-icons/react";
+import {
 	type ColumnDef,
 	flexRender,
 	getCoreRowModel,
@@ -11,14 +19,6 @@ import {
 	useReactTable,
 } from "@tanstack/react-table";
 import type { inferRouterOutputs } from "@trpc/server";
-import {
-	ArrowUpDown,
-	Eye,
-	FolderOpen,
-	HardDrive,
-	Loader2,
-	Trash2,
-} from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { FilesExplorerModal } from "@/components/dashboard/docker/files/files-explorer-modal";
@@ -92,7 +92,7 @@ const SortableHeader = ({
 		onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 	>
 		{title}
-		<ArrowUpDown className="ml-2 size-4" />
+		<ArrowsDownUp className="ml-2 size-4" />
 	</Button>
 );
 
@@ -128,7 +128,7 @@ const ShowVolumeConfig = ({
 				) : isLoading ? (
 					<div className="flex flex-row gap-2 items-center justify-center py-10 text-sm text-muted-foreground">
 						<span>Loading...</span>
-						<Loader2 className="animate-spin size-4" />
+						<CircleNotch className="animate-spin size-4" />
 					</div>
 				) : (
 					<div className="text-wrap rounded-lg border p-4 overflow-y-auto text-sm bg-card max-h-[80vh]">
@@ -223,7 +223,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 					parseSize(sizeByName.get(b.original.Name) ?? undefined),
 				cell: ({ row }) =>
 					isLoadingSizes ? (
-						<Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+						<CircleNotch className="size-3.5 animate-spin text-muted-foreground" />
 					) : (
 						<span className="text-muted-foreground">
 							{sizeByName.get(row.original.Name) ?? "-"}
@@ -287,7 +287,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 							}}
 						>
 							<Button variant="ghost" size="icon-sm" aria-label="Delete volume">
-								<Trash2 className="size-4 text-destructive" />
+								<Trash className="size-4 text-destructive" />
 							</Button>
 						</DialogAction>
 					</div>
@@ -329,7 +329,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 						{isLoading ? (
 							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[45vh]">
 								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
+								<CircleNotch className="animate-spin size-4" />
 							</div>
 						) : !volumes?.length ? (
 							<div className="flex min-h-[45vh] w-full flex-col items-center justify-center gap-4 rounded-lg border border-dashed p-8">

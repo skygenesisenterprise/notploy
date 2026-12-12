@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 
-import { PenBoxIcon, Plus, X } from "lucide-react";
+import { NotePencil, Plus, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -72,7 +72,9 @@ export function AddOrganization({
 	);
 	const updateMutation = api.organization.update.useMutation();
 	const createMutation = api.organization.create.useMutation();
-	const { mutateAsync, isPending } = organizationId ? updateMutation : createMutation;
+	const { mutateAsync, isPending } = organizationId
+		? updateMutation
+		: createMutation;
 
 	const form = useForm<OrganizationFormValues>({
 		resolver: zodResolver(organizationSchema),
@@ -220,7 +222,7 @@ export function AddOrganization({
 						className="group hover:bg-blue-500/10"
 						title="Edit organization"
 					>
-						<PenBoxIcon className="size-3.5 text-primary group-hover:text-blue-500" />
+						<NotePencil className="size-3.5 text-primary group-hover:text-blue-500" />
 					</Button>
 				) : (
 					<button

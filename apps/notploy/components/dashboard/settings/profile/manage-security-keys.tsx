@@ -1,15 +1,15 @@
+import {
+	ArrowsClockwise,
+	CircleNotch,
+	Copy,
+	Fingerprint,
+	Key as KeyRound,
+	Plus,
+	ShieldSlash,
+	Trash,
+} from "@phosphor-icons/react";
 import { startRegistration } from "@simplewebauthn/browser";
 import copy from "copy-to-clipboard";
-import {
-	CopyIcon,
-	Fingerprint,
-	KeyRound,
-	Loader2,
-	Plus,
-	RefreshCw,
-	ShieldOff,
-	Trash2,
-} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DateTooltip } from "@/components/shared/date-tooltip";
@@ -239,252 +239,249 @@ export const ManageSecurityKeys = ({
 
 	return (
 		<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-				<DialogTrigger asChild>
-					<Button variant="outline">
-						<Fingerprint className="size-4 text-muted-foreground" />
-						Security key
-					</Button>
-				</DialogTrigger>
-				<DialogContent className="sm:max-w-xl">
-					<DialogHeader>
-						<DialogTitle>Security key</DialogTitle>
-						<DialogDescription>
-							Verify your sign-in with a device instead of typing a 6-digit
-							code. The key is created and stored by your browser or password
-							manager (Bitwarden, 1Password, iCloud Keychain) or by a hardware
-							key such as a YubiKey or Windows Hello. Your password is still
-							required at every sign-in.
-						</DialogDescription>
-					</DialogHeader>
+			<DialogTrigger asChild>
+				<Button variant="outline">
+					<Fingerprint className="size-4 text-muted-foreground" />
+					Security key
+				</Button>
+			</DialogTrigger>
+			<DialogContent className="sm:max-w-xl">
+				<DialogHeader>
+					<DialogTitle>Security key</DialogTitle>
+					<DialogDescription>
+						Verify your sign-in with a device instead of typing a 6-digit code.
+						The key is created and stored by your browser or password manager
+						(Bitwarden, 1Password, iCloud Keychain) or by a hardware key such as
+						a YubiKey or Windows Hello. Your password is still required at every
+						sign-in.
+					</DialogDescription>
+				</DialogHeader>
 
-					<div className="space-y-4">
-						{isSecurityKeyMethod ? (
-							<div className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-3 text-sm">
-								<span className="flex items-center gap-2 font-medium">
-									<KeyRound className="size-4" />
-									Security key is your second factor
-								</span>
-								<p className="mt-1 text-muted-foreground">
-									After your password, Notploy asks for one of your keys.
-									Authenticator codes no longer complete the sign-in.
-								</p>
+				<div className="space-y-4">
+					{isSecurityKeyMethod ? (
+						<div className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-3 text-sm">
+							<span className="flex items-center gap-2 font-medium">
+								<KeyRound className="size-4" />
+								Security key is your second factor
+							</span>
+							<p className="mt-1 text-muted-foreground">
+								After your password, Notploy asks for one of your keys.
+								Authenticator codes no longer complete the sign-in.
+							</p>
+						</div>
+					) : summary && securityKeys.length > 0 ? (
+						<div className="space-y-2 rounded-lg border p-3 text-sm">
+							<span className="font-medium">
+								{summary.method === "totp"
+									? "Authenticator codes are your second factor"
+									: "Your keys are not required yet"}
+							</span>
+							<p className="text-muted-foreground">
+								{summary.method === "totp"
+									? "Your keys are registered but not required. Make a key the required factor to sign in with it instead of codes."
+									: "Make a key the required factor and Notploy asks for it after your password."}
+							</p>
+							<Button
+								variant="outline"
+								size="sm"
+								isLoading={isSwitching}
+								onClick={handleUseSecurityKey}
+							>
+								<Fingerprint className="size-4" />
+								Use a security key instead
+							</Button>
+						</div>
+					) : (
+						<div className="rounded-lg border p-3 text-sm text-muted-foreground">
+							{summary?.method === "totp"
+								? "Registering a key adds it to your account. You can then make it the required factor."
+								: "Registering a key turns on two-factor authentication and makes the key the factor required after your password. Backup codes are issued at the same time."}
+						</div>
+					)}
+
+					{isLoading ? (
+						<div className="flex min-h-[10vh] flex-row items-center justify-center gap-2 text-sm text-muted-foreground">
+							<span>Loading...</span>
+							<CircleNotch className="size-4 animate-spin" />
+						</div>
+					) : securityKeys.length > 0 ? (
+						<div className="grid gap-3">
+							{securityKeys.map((securityKey) => (
+								<div
+									key={securityKey.id}
+									className="flex items-center justify-between gap-2 rounded-lg border p-4"
+								>
+									<div className="flex min-w-0 flex-col gap-1">
+										<span className="flex items-center gap-2 font-medium">
+											<Fingerprint className="size-4 shrink-0 text-muted-foreground" />
+											<span className="truncate">
+												{securityKey.name || "Unnamed security key"}
+											</span>
+											<Badge variant="outline">
+												{securityKey.deviceType === "singleDevice"
+													? "Device"
+													: "Synced"}
+											</Badge>
+										</span>
+										{securityKey.createdAt && (
+											<DateTooltip
+												date={securityKey.createdAt}
+												className="text-sm"
+											>
+												Added
+											</DateTooltip>
+										)}
+									</div>
+									<DialogAction
+										title="Remove this security key?"
+										description="It will no longer work as a second factor. Keep at least one other way to sign in."
+										onClick={() => handleDeleteSecurityKey(securityKey.id)}
+									>
+										<Button
+											variant="ghost"
+											size="icon"
+											isLoading={deletingId === securityKey.id}
+											className="text-muted-foreground hover:text-destructive"
+										>
+											<Trash className="size-4" />
+										</Button>
+									</DialogAction>
+								</div>
+							))}
+						</div>
+					) : (
+						<div className="flex flex-col items-center gap-2 rounded-lg border py-6 text-sm text-muted-foreground">
+							<Fingerprint className="size-6" />
+							<span>No security key registered yet</span>
+							<span className="text-center text-xs">
+								Register one to require a device after your password.
+							</span>
+						</div>
+					)}
+
+					<form onSubmit={handleAddSecurityKey} className="flex flex-col gap-2">
+						<Label htmlFor="security-key-name">Key name</Label>
+						<div className="flex gap-2">
+							<Input
+								id="security-key-name"
+								placeholder="e.g. Bitwarden vault"
+								value={name}
+								onChange={(e) => setName(e.target.value)}
+							/>
+							<Button type="submit" isLoading={isAdding}>
+								<Plus className="size-4" />
+								Register key
+							</Button>
+						</div>
+					</form>
+
+					{backupCodes.length > 0 && (
+						<div className="space-y-3 rounded-lg border p-4">
+							<div className="flex items-center justify-between">
+								<h4 className="font-medium">Backup codes</h4>
+								<Button
+									variant="outline"
+									size="icon"
+									type="button"
+									onClick={handleCopyBackupCodes}
+								>
+									<Copy className="size-4" />
+								</Button>
 							</div>
-						) : summary && securityKeys.length > 0 ? (
-							<div className="space-y-2 rounded-lg border p-3 text-sm">
-								<span className="font-medium">
-									{summary.method === "totp"
-										? "Authenticator codes are your second factor"
-										: "Your keys are not required yet"}
-								</span>
-								<p className="text-muted-foreground">
-									{summary.method === "totp"
-										? "Your keys are registered but not required. Make a key the required factor to sign in with it instead of codes."
-										: "Make a key the required factor and Notploy asks for it after your password."}
-								</p>
+							<div className="grid grid-cols-2 gap-2">
+								{backupCodes.map((code) => (
+									<code
+										key={code}
+										className="rounded bg-muted p-2 text-center font-mono text-sm"
+									>
+										{code}
+									</code>
+								))}
+							</div>
+							<p className="text-sm text-muted-foreground">
+								Store these codes now: they are shown only once. Each one works
+								a single time and replaces the key after your password.
+							</p>
+						</div>
+					)}
+
+					{isSecurityKeyMethod && (
+						<div className="space-y-3 rounded-lg border p-4">
+							<div className="flex items-center justify-between gap-2">
+								<div>
+									<h4 className="font-medium">Recovery codes</h4>
+									<p className="text-sm text-muted-foreground">
+										{remaining === null
+											? "Loading…"
+											: `${remaining} left. They are the way back in if you lose every key.`}
+									</p>
+								</div>
 								<Button
 									variant="outline"
 									size="sm"
-									isLoading={isSwitching}
-									onClick={handleUseSecurityKey}
+									isLoading={isRegenerating}
+									onClick={handleRegenerateBackupCodes}
 								>
-									<Fingerprint className="size-4" />
-									Use a security key instead
+									<ArrowsClockwise className="size-4" />
+									Regenerate
 								</Button>
 							</div>
-						) : (
-							<div className="rounded-lg border p-3 text-sm text-muted-foreground">
-								{summary?.method === "totp"
-									? "Registering a key adds it to your account. You can then make it the required factor."
-									: "Registering a key turns on two-factor authentication and makes the key the factor required after your password. Backup codes are issued at the same time."}
-							</div>
-						)}
+						</div>
+					)}
 
-						{isLoading ? (
-							<div className="flex min-h-[10vh] flex-row items-center justify-center gap-2 text-sm text-muted-foreground">
-								<span>Loading...</span>
-								<Loader2 className="size-4 animate-spin" />
-							</div>
-						) : securityKeys.length > 0 ? (
-							<div className="grid gap-3">
-								{securityKeys.map((securityKey) => (
-									<div
-										key={securityKey.id}
-										className="flex items-center justify-between gap-2 rounded-lg border p-4"
-									>
-										<div className="flex min-w-0 flex-col gap-1">
-											<span className="flex items-center gap-2 font-medium">
-												<Fingerprint className="size-4 shrink-0 text-muted-foreground" />
-												<span className="truncate">
-													{securityKey.name || "Unnamed security key"}
-												</span>
-												<Badge variant="outline">
-													{securityKey.deviceType === "singleDevice"
-														? "Device"
-														: "Synced"}
-												</Badge>
-											</span>
-											{securityKey.createdAt && (
-												<DateTooltip
-													date={securityKey.createdAt}
-													className="text-sm"
-												>
-													Added
-												</DateTooltip>
-											)}
-										</div>
-										<DialogAction
-											title="Remove this security key?"
-											description="It will no longer work as a second factor. Keep at least one other way to sign in."
-											onClick={() => handleDeleteSecurityKey(securityKey.id)}
+					{isSecurityKeyMethod && (
+						<div className="flex flex-col gap-2 rounded-lg border border-destructive/50 p-4">
+							<span className="flex items-center gap-2 font-medium text-destructive">
+								<ShieldSlash className="size-4" />
+								Disable two-factor authentication
+							</span>
+							<p className="text-sm text-muted-foreground">
+								Your keys stay registered but stop being required. You can turn
+								two-factor back on at any time.
+							</p>
+							{showDisable ? (
+								<div className="flex flex-col gap-2">
+									<Input
+										type="password"
+										placeholder="Confirm your password"
+										value={disablePassword}
+										onChange={(e) => setDisablePassword(e.target.value)}
+									/>
+									<div className="flex gap-2">
+										<Button
+											variant="outline"
+											className="flex-1"
+											onClick={() => {
+												setShowDisable(false);
+												setDisablePassword("");
+											}}
 										>
-											<Button
-												variant="ghost"
-												size="icon"
-												isLoading={deletingId === securityKey.id}
-												className="text-muted-foreground hover:text-destructive"
-											>
-												<Trash2 className="size-4" />
-											</Button>
-										</DialogAction>
+											Cancel
+										</Button>
+										<Button
+											variant="destructive"
+											className="flex-1"
+											isLoading={isDisabling}
+											disabled={disablePassword.length < 8}
+											onClick={handleDisable}
+										>
+											Disable 2FA
+										</Button>
 									</div>
-								))}
-							</div>
-						) : (
-							<div className="flex flex-col items-center gap-2 rounded-lg border py-6 text-sm text-muted-foreground">
-								<Fingerprint className="size-6" />
-								<span>No security key registered yet</span>
-								<span className="text-center text-xs">
-									Register one to require a device after your password.
-								</span>
-							</div>
-						)}
-
-						<form
-							onSubmit={handleAddSecurityKey}
-							className="flex flex-col gap-2"
-						>
-							<Label htmlFor="security-key-name">Key name</Label>
-							<div className="flex gap-2">
-								<Input
-									id="security-key-name"
-									placeholder="e.g. Bitwarden vault"
-									value={name}
-									onChange={(e) => setName(e.target.value)}
-								/>
-								<Button type="submit" isLoading={isAdding}>
-									<Plus className="size-4" />
-									Register key
+								</div>
+							) : (
+								<Button
+									variant="destructive"
+									onClick={() => setShowDisable(true)}
+								>
+									<ShieldSlash className="size-4" />
+									Disable 2FA
 								</Button>
-							</div>
-						</form>
-
-						{backupCodes.length > 0 && (
-							<div className="space-y-3 rounded-lg border p-4">
-								<div className="flex items-center justify-between">
-									<h4 className="font-medium">Backup codes</h4>
-									<Button
-										variant="outline"
-										size="icon"
-										type="button"
-										onClick={handleCopyBackupCodes}
-									>
-										<CopyIcon className="size-4" />
-									</Button>
-								</div>
-								<div className="grid grid-cols-2 gap-2">
-									{backupCodes.map((code) => (
-										<code
-											key={code}
-											className="rounded bg-muted p-2 text-center font-mono text-sm"
-										>
-											{code}
-										</code>
-									))}
-								</div>
-								<p className="text-sm text-muted-foreground">
-									Store these codes now: they are shown only once. Each one
-									works a single time and replaces the key after your password.
-								</p>
-							</div>
-						)}
-
-						{isSecurityKeyMethod && (
-							<div className="space-y-3 rounded-lg border p-4">
-								<div className="flex items-center justify-between gap-2">
-									<div>
-										<h4 className="font-medium">Recovery codes</h4>
-										<p className="text-sm text-muted-foreground">
-											{remaining === null
-												? "Loading…"
-												: `${remaining} left. They are the way back in if you lose every key.`}
-										</p>
-									</div>
-									<Button
-										variant="outline"
-										size="sm"
-										isLoading={isRegenerating}
-										onClick={handleRegenerateBackupCodes}
-									>
-										<RefreshCw className="size-4" />
-										Regenerate
-									</Button>
-								</div>
-							</div>
-						)}
-
-						{isSecurityKeyMethod && (
-							<div className="flex flex-col gap-2 rounded-lg border border-destructive/50 p-4">
-								<span className="flex items-center gap-2 font-medium text-destructive">
-									<ShieldOff className="size-4" />
-									Disable two-factor authentication
-								</span>
-								<p className="text-sm text-muted-foreground">
-									Your keys stay registered but stop being required. You can
-									turn two-factor back on at any time.
-								</p>
-								{showDisable ? (
-									<div className="flex flex-col gap-2">
-										<Input
-											type="password"
-											placeholder="Confirm your password"
-											value={disablePassword}
-											onChange={(e) => setDisablePassword(e.target.value)}
-										/>
-										<div className="flex gap-2">
-											<Button
-												variant="outline"
-												className="flex-1"
-												onClick={() => {
-													setShowDisable(false);
-													setDisablePassword("");
-												}}
-											>
-												Cancel
-											</Button>
-											<Button
-												variant="destructive"
-												className="flex-1"
-												isLoading={isDisabling}
-												disabled={disablePassword.length < 8}
-												onClick={handleDisable}
-											>
-												Disable 2FA
-											</Button>
-										</div>
-									</div>
-								) : (
-									<Button
-										variant="destructive"
-										onClick={() => setShowDisable(true)}
-									>
-										<ShieldOff className="size-4" />
-										Disable 2FA
-									</Button>
-								)}
-							</div>
-						)}
-					</div>
-				</DialogContent>
-			</Dialog>
+							)}
+						</div>
+					)}
+				</div>
+			</DialogContent>
+		</Dialog>
 	);
 };

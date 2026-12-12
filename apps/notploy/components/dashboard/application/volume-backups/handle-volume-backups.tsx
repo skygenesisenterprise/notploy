@@ -1,5 +1,10 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { DatabaseZap, PenBoxIcon, PlusCircle, RefreshCw } from "lucide-react";
+import {
+	ArrowsClockwise,
+	Database as DatabaseZap,
+	NotePencil,
+	PlusCircle,
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -203,7 +208,9 @@ export const HandleVolumeBackups = ({
 
 	const updateMutation = api.volumeBackups.update.useMutation();
 	const createMutation = api.volumeBackups.create.useMutation();
-	const { mutateAsync, isPending } = volumeBackupId ? updateMutation : createMutation;
+	const { mutateAsync, isPending } = volumeBackupId
+		? updateMutation
+		: createMutation;
 
 	const onSubmit = async (values: z.infer<typeof formSchema>) => {
 		if (!id && !volumeBackupId) return;
@@ -268,7 +275,7 @@ export const HandleVolumeBackups = ({
 						size="icon"
 						className="group hover:bg-blue-500/10"
 					>
-						<PenBoxIcon className="size-3.5 text-primary group-hover:text-blue-500" />
+						<NotePencil className="size-3.5 text-primary group-hover:text-blue-500" />
 					</Button>
 				) : (
 					<Button>
@@ -404,7 +411,7 @@ export const HandleVolumeBackups = ({
 																		}
 																	}}
 																>
-																	<RefreshCw className="size-4 text-muted-foreground" />
+																	<ArrowsClockwise className="size-4 text-muted-foreground" />
 																</Button>
 															</TooltipTrigger>
 															<TooltipContent

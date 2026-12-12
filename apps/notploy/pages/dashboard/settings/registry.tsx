@@ -14,7 +14,9 @@ const Page = () => {
 export default Page;
 
 Page.getLayout = (page: ReactElement) => {
-	return <DashboardLayout metaName="Container Registries">{page}</DashboardLayout>;
+	return (
+		<DashboardLayout metaName="Container Registries">{page}</DashboardLayout>
+	);
 };
 
 export async function getServerSideProps(ctx: GetServerSidePropsContext) {

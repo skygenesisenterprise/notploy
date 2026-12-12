@@ -1,5 +1,10 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Eye, EyeOff, LayoutDashboardIcon, RefreshCw } from "lucide-react";
+import {
+	ArrowsClockwise,
+	Eye,
+	EyeSlash,
+	SquaresFour,
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -237,7 +242,7 @@ export const SetupMonitoring = ({ serverId }: Props) => {
 		<>
 			<CardHeader className="">
 				<CardTitle className="text-xl flex flex-row gap-2">
-					<LayoutDashboardIcon className="size-6 text-muted-foreground self-center" />
+					<SquaresFour className="size-6 text-muted-foreground self-center" />
 					Monitoring
 				</CardTitle>
 				<CardDescription>
@@ -577,7 +582,7 @@ export const SetupMonitoring = ({ serverId }: Props) => {
 														title={showToken ? "Hide token" : "Show token"}
 													>
 														{showToken ? (
-															<EyeOff className="h-4 w-4" />
+															<EyeSlash className="h-4 w-4" />
 														) : (
 															<Eye className="h-4 w-4" />
 														)}
@@ -597,7 +602,7 @@ export const SetupMonitoring = ({ serverId }: Props) => {
 													}}
 													title="Generate new token"
 												>
-													<RefreshCw className="h-4 w-4" />
+													<ArrowsClockwise className="h-4 w-4" />
 												</Button>
 											</div>
 										</FormControl>

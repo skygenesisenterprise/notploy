@@ -1,6 +1,6 @@
+import { Check, Hash } from "@phosphor-icons/react";
 import { Command as CommandPrimitive } from "cmdk";
 import debounce from "lodash/debounce";
-import { CheckIcon, Hash } from "lucide-react";
 import React, { useCallback, useRef } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -124,7 +124,8 @@ export function LineCountFilter({
 								if (e.key === "Enter") {
 									e.preventDefault();
 									const numValue = Number.parseInt(
-										inputValue.replace(/[^0-9]/g, ""), 10
+										inputValue.replace(/[^0-9]/g, ""),
+										10,
 									);
 									if (
 										!Number.isNaN(numValue) &&
@@ -156,7 +157,7 @@ export function LineCountFilter({
 													: "opacity-50 [&_svg]:invisible",
 											)}
 										>
-											<CheckIcon className={cn("h-4 w-4")} />
+											<Check className={cn("h-4 w-4")} />
 										</div>
 										<span>{option.label}</span>
 									</CommandPrimitive.Item>

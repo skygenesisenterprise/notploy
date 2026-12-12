@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { NotePencil, Plus } from "@phosphor-icons/react";
 import { format } from "date-fns";
-import { PenBoxIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -42,11 +42,12 @@ import {
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { api } from "@/utils/api";
-import { DEFAULT_GITHUB_URL, resolveGithubBaseUrl } from "@/utils/github-utils";
 import { getGiteaOAuthUrl } from "@/utils/gitea-utils";
+import { DEFAULT_GITHUB_URL, resolveGithubBaseUrl } from "@/utils/github-utils";
 import { useUrl } from "@/utils/hooks/use-url";
 import { GitCapabilityMatrix } from "./git-capability-matrix";
 import {
+	type GitProviderType,
 	gitProviderCategoryByType,
 	gitProviderCategoryDescriptions,
 	gitProviderCategoryLabels,
@@ -54,7 +55,6 @@ import {
 	gitProviderIcon,
 	gitProviderLabel,
 	gitProviderTypeOrder,
-	type GitProviderType,
 } from "./git-provider-meta";
 
 /**
@@ -200,7 +200,7 @@ export const HandleGitProvider = ({
 						endpoint:
 							defaultProviderType === "bitbucket"
 								? ""
-								: (defaultValues.endpoint || ""),
+								: defaultValues.endpoint || "",
 					}
 				: {}),
 		},
@@ -269,9 +269,7 @@ export const HandleGitProvider = ({
 		if (!isEdit) {
 			form.reset({
 				...defaultValues,
-				...(defaultProviderType
-					? { providerType: defaultProviderType }
-					: {}),
+				...(defaultProviderType ? { providerType: defaultProviderType } : {}),
 			});
 			return;
 		}
@@ -544,7 +542,11 @@ export const HandleGitProvider = ({
 			case "gitea":
 				await giteaTest
 					.mutateAsync({ giteaId: providerId ?? "" })
-					.then((message) => toast.success("Gitea connection verified", { description: message }))
+					.then((message) =>
+						toast.success("Gitea connection verified", {
+							description: message,
+						}),
+					)
 					.catch((error) => {
 						const values = form.getValues();
 						const authUrl = getGiteaOAuthUrl(
@@ -703,7 +705,7 @@ export const HandleGitProvider = ({
 								size="icon"
 								className="text-muted-foreground hover:bg-blue-500/10 hover:text-blue-500"
 							>
-								<PenBoxIcon className="size-4" />
+								<NotePencil className="size-4" />
 								<span className="sr-only">Edit provider</span>
 							</Button>
 						</DialogTrigger>
@@ -713,7 +715,7 @@ export const HandleGitProvider = ({
 			) : (
 				<DialogTrigger asChild>
 					<Button>
-						<PlusIcon className="size-4" />
+						<Plus className="size-4" />
 						Add Provider
 					</Button>
 				</DialogTrigger>
@@ -780,9 +782,11 @@ export const HandleGitProvider = ({
 											</SelectContent>
 										</Select>
 										<FormDescription>
-											{gitProviderCategoryDescriptions[
-												gitProviderCategoryByType[providerType]
-											]}
+											{
+												gitProviderCategoryDescriptions[
+													gitProviderCategoryByType[providerType]
+												]
+											}
 										</FormDescription>
 										<FormMessage />
 									</FormItem>
@@ -803,8 +807,8 @@ export const HandleGitProvider = ({
 									<span className="text-sm font-medium">GitHub URL</span>
 									<Input value={form.watch("endpoint")} readOnly />
 									<span className="text-muted-foreground text-xs">
-										Set when the app was created; the app credentials
-										belong to this instance.
+										Set when the app was created; the app credentials belong to
+										this instance.
 									</span>
 								</div>
 							</>
@@ -826,9 +830,7 @@ export const HandleGitProvider = ({
 									render={({ field }) => (
 										<FormItem className="flex flex-row items-center justify-between gap-3 rounded-lg border p-3">
 											<div className="flex flex-col gap-0.5">
-												<FormLabel className="text-sm">
-													Organization
-												</FormLabel>
+												<FormLabel className="text-sm">Organization</FormLabel>
 												<FormDescription>
 													Install the app on an organization instead of your
 													personal account.
@@ -890,7 +892,8 @@ export const HandleGitProvider = ({
 								<Button
 									type="button"
 									disabled={
-										!!githubBase.error || (isOrganization && !form.watch("organizationName"))
+										!!githubBase.error ||
+										(isOrganization && !form.watch("organizationName"))
 									}
 									onClick={() => {
 										const state = `gh_init:${activeOrganization?.id ?? ""}:${session?.user?.id ?? ""}`;

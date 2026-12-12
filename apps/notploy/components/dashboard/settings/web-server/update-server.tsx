@@ -1,15 +1,15 @@
 import type { IUpdateStatusData } from "@notploy/server/index";
 import {
+	ArrowsCounterClockwise,
 	Bug,
-	Download,
+	DownloadSimple,
+	HardDrives,
 	Hourglass,
 	Info,
-	RefreshCcw,
-	Server,
-	Sparkles,
-	Stars,
+	Sparkle,
+	StarFour,
 	X,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -55,9 +55,7 @@ export const UpdateServer = ({
 	const [updateData, setUpdateData] = useState<IUpdateStatusData | null>(
 		initialUpdateData ?? null,
 	);
-	const [hasCheckedUpdate, setHasCheckedUpdate] = useState(
-		!!initialUpdateData,
-	);
+	const [hasCheckedUpdate, setHasCheckedUpdate] = useState(!!initialUpdateData);
 	const [isChecking, setIsChecking] = useState(false);
 	const { refetch: refetchUpdateStatus } =
 		api.settings.getUpdateStatus.useQuery(undefined, { enabled: false });
@@ -120,7 +118,7 @@ export const UpdateServer = ({
 									size="sm"
 									onClick={() => onOpenChange?.(true)}
 								>
-									<Download className="h-4 w-4 shrink-0" />
+									<DownloadSimple className="h-4 w-4 shrink-0" />
 									<span className="font-medium truncate group-data-[collapsible=icon]:hidden">
 										{updateData ? "Update Available" : "Check for updates"}
 									</span>
@@ -144,11 +142,11 @@ export const UpdateServer = ({
 			<DialogContent className="max-w-lg" showCloseButton={false}>
 				<div className="flex items-center gap-2 mb-8">
 					<DialogTitle className="text-2xl font-semibold mr-auto">
-						Web Server Update
+						Web HardDrives Update
 					</DialogTitle>
 					{notployVersion && (
 						<div className="flex items-center gap-1.5 rounded-full px-3 py-1 bg-muted">
-							<Server className="h-4 w-4 text-muted-foreground" />
+							<HardDrives className="h-4 w-4 text-muted-foreground" />
 							<span className="text-sm text-muted-foreground">
 								{notployVersion}{" "}
 								{(releaseTag === "canary" || releaseTag === "feature") &&
@@ -182,7 +180,7 @@ export const UpdateServer = ({
 					<div className="mb-8">
 						<div className="inline-flex items-center gap-2 rounded-lg px-3 py-2 border border-emerald-900 bg-emerald-900 dark:bg-emerald-900/40 mb-4 w-full">
 							<div className="flex items-center gap-1.5">
-								<Download className="h-4 w-4 text-emerald-400" />
+								<DownloadSimple className="h-4 w-4 text-emerald-400" />
 								<span className="text font-medium text-emerald-400 ">
 									New version available:
 								</span>
@@ -199,7 +197,7 @@ export const UpdateServer = ({
 							</p>
 							<ul className="space-y-3">
 								<li className="flex items-start gap-2">
-									<Stars className="h-5 w-5 mt-0.5 text-[#5B9DFF]" />
+									<StarFour className="h-5 w-5 mt-0.5 text-[#5B9DFF]" />
 									<span className="text">
 										Want to access the latest features and improvements
 									</span>
@@ -238,33 +236,30 @@ export const UpdateServer = ({
 				)}
 
 				{/* Up to date state */}
-				{hasCheckedUpdate &&
-					!isReady &&
-					!isWaitingForAssets &&
-					!isChecking && (
-						<div className="mb-8">
-							<div className="flex flex-col items-center gap-6 mb-6">
-								<div className="rounded-full p-4 bg-emerald-400/40">
-									<Sparkles className="h-8 w-8 text-emerald-400" />
-								</div>
-								<div className="text-center space-y-2">
-									<h3 className="text-lg font-medium">
-										You are using the latest version
-									</h3>
-									<p className="text text-muted-foreground">
-										Your server is up to date with all the latest features and
-										security improvements.
-									</p>
-								</div>
+				{hasCheckedUpdate && !isReady && !isWaitingForAssets && !isChecking && (
+					<div className="mb-8">
+						<div className="flex flex-col items-center gap-6 mb-6">
+							<div className="rounded-full p-4 bg-emerald-400/40">
+								<Sparkle className="h-8 w-8 text-emerald-400" />
+							</div>
+							<div className="text-center space-y-2">
+								<h3 className="text-lg font-medium">
+									You are using the latest version
+								</h3>
+								<p className="text text-muted-foreground">
+									Your server is up to date with all the latest features and
+									security improvements.
+								</p>
 							</div>
 						</div>
-					)}
+					</div>
+				)}
 
 				{isChecking && (
 					<div className="mb-8">
 						<div className="flex flex-col items-center gap-6 mb-6">
 							<div className="rounded-full p-4 bg-[#5B9DFF]/40 text-foreground">
-								<RefreshCcw className="h-8 w-8 animate-spin" />
+								<ArrowsCounterClockwise className="h-8 w-8 animate-spin" />
 							</div>
 							<div className="text-center space-y-2">
 								<h3 className="text-lg font-medium">Checking for updates...</h3>
@@ -319,12 +314,12 @@ export const UpdateServer = ({
 							>
 								{isChecking ? (
 									<>
-										<RefreshCcw className="h-4 w-4 animate-spin" />
+										<ArrowsCounterClockwise className="h-4 w-4 animate-spin" />
 										Checking for updates
 									</>
 								) : (
 									<>
-										<RefreshCcw className="h-4 w-4" />
+										<ArrowsCounterClockwise className="h-4 w-4" />
 										Check for updates
 									</>
 								)}

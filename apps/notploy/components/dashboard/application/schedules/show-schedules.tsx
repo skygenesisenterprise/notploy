@@ -1,11 +1,11 @@
 import {
-	ClipboardList,
+	CircleNotch,
+	ClipboardText,
 	Clock,
-	Loader2,
 	Play,
 	Terminal,
-	Trash2,
-} from "lucide-react";
+	Trash,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "@/components/shared/dialog-action";
@@ -96,7 +96,7 @@ export const ShowSchedules = ({ id, scheduleType = "application" }: Props) => {
 			<CardContent className="px-0">
 				{isLoadingSchedules ? (
 					<div className="flex gap-4 w-full items-center justify-center text-center mx-auto min-h-[45vh]">
-						<Loader2 className="size-4 text-muted-foreground/70 transition-colors animate-spin self-center" />
+						<CircleNotch className="size-4 text-muted-foreground/70 transition-colors animate-spin self-center" />
 						<span className="text-sm text-muted-foreground/70">
 							Loading scheduled tasks...
 						</span>
@@ -173,7 +173,7 @@ export const ShowSchedules = ({ id, scheduleType = "application" }: Props) => {
 											serverId={serverId || undefined}
 										>
 											<Button variant="ghost" size="icon">
-												<ClipboardList className="size-4 transition-colors" />
+												<ClipboardText className="size-4 transition-colors" />
 											</Button>
 										</ShowDeploymentsModal>
 										<TooltipProvider delayDuration={0}>
@@ -189,7 +189,7 @@ export const ShowSchedules = ({ id, scheduleType = "application" }: Props) => {
 														}
 													>
 														{runningSchedules.has(schedule.scheduleId) ? (
-															<Loader2 className="size-4 animate-spin" />
+															<CircleNotch className="size-4 animate-spin" />
 														) : (
 															<Play className="size-4 transition-colors" />
 														)}
@@ -229,7 +229,7 @@ export const ShowSchedules = ({ id, scheduleType = "application" }: Props) => {
 												className="group hover:bg-red-500/10"
 												disabled={isDeleting}
 											>
-												<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+												<Trash className="size-4 text-primary group-hover:text-red-500" />
 											</Button>
 										</DialogAction>
 									</div>

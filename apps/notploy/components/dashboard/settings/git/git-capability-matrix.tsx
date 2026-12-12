@@ -1,4 +1,4 @@
-import { Check, Minus } from "lucide-react";
+import { Check, Minus } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { gitCapabilityLabels, gitCapabilityOrder } from "./git-provider-meta";
 
@@ -32,11 +32,7 @@ export const GitCapabilityMatrix = ({
 
 	return (
 		<div
-			className={cn(
-				"flex flex-wrap gap-1.5",
-				compact && "gap-1",
-				className,
-			)}
+			className={cn("flex flex-wrap gap-1.5", compact && "gap-1", className)}
 		>
 			{shown.map((key) => {
 				const supported = capabilities[key];

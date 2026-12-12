@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { AlertTriangle, Database, HelpCircle } from "lucide-react";
+import { Database, Question, Warning } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -432,7 +432,7 @@ export const AddDatabase = ({ environmentId, projectName }: Props) => {
 									<FormMessage />
 									{activeMutation[field.value].isError && (
 										<div className="flex flex-row gap-4 rounded-lg bg-red-50 p-2 dark:bg-red-950">
-											<AlertTriangle className="text-red-600 dark:text-red-400" />
+											<Warning className="text-red-600 dark:text-red-400" />
 											<span className="text-sm text-red-600 dark:text-red-400">
 												{activeMutation[field.value].error?.message}
 											</span>
@@ -532,7 +532,7 @@ export const AddDatabase = ({ environmentId, projectName }: Props) => {
 												<TooltipProvider delayDuration={0}>
 													<Tooltip>
 														<TooltipTrigger asChild>
-															<HelpCircle className="size-4 text-muted-foreground" />
+															<Question className="size-4 text-muted-foreground" />
 														</TooltipTrigger>
 														<TooltipContent side="right">
 															<p>

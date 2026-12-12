@@ -1,6 +1,6 @@
+import { ArrowsDownUp } from "@phosphor-icons/react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { format } from "date-fns";
-import { ArrowUpDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { LogEntry } from "./show-requests";
@@ -61,7 +61,7 @@ export const columns: ColumnDef<LogEntry>[] = [
 					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 				>
 					Message
-					<ArrowUpDown className="ml-2 h-4 w-4" />
+					<ArrowsDownUp className="ml-2 h-4 w-4" />
 				</Button>
 			);
 		},
@@ -101,7 +101,7 @@ export const columns: ColumnDef<LogEntry>[] = [
 					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 				>
 					Time
-					<ArrowUpDown className="ml-2 h-4 w-4" />
+					<ArrowsDownUp className="ml-2 h-4 w-4" />
 				</Button>
 			);
 		},

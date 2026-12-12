@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotch } from "@phosphor-icons/react";
 import { HOME_TONES, segmentTotal } from "../home-state";
 import type { HomeStatusGroup } from "../types";
 import { HomePanel, HomePanelMessage } from "./home-panel";
@@ -70,7 +70,7 @@ const PanelBody = ({ group }: { group: HomeStatusGroup }) => {
 		return (
 			<HomePanelMessage>
 				<span className="inline-flex items-center gap-2">
-					<Loader2 className="size-4 animate-spin" aria-hidden />
+					<CircleNotch className="size-4 animate-spin" aria-hidden />
 					{statusStateMessage(group)}
 				</span>
 			</HomePanelMessage>

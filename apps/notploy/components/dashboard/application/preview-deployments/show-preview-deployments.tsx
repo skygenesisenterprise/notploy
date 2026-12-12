@@ -1,13 +1,13 @@
 import {
-	ExternalLink,
+	ArrowSquareOut,
+	CircleNotch,
 	FileText,
 	GitPullRequest,
 	Hammer,
-	Loader2,
-	PenSquare,
-	RocketIcon,
-	Trash2,
-} from "lucide-react";
+	NotePencil,
+	Rocket,
+	Trash,
+} from "@phosphor-icons/react";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { toast } from "sonner";
 import { GithubIcon } from "@/components/icons/data-tools-icons";
@@ -97,14 +97,14 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 						</div>
 						{isLoadingPreviewDeployments ? (
 							<div className="flex w-full flex-row items-center justify-center gap-3 min-h-[35vh]">
-								<Loader2 className="size-5 text-muted-foreground animate-spin" />
+								<CircleNotch className="size-5 text-muted-foreground animate-spin" />
 								<span className="text-base text-muted-foreground">
 									Loading preview deployments...
 								</span>
 							</div>
 						) : !previewDeployments?.length ? (
 							<div className="flex w-full flex-col items-center justify-center gap-3 min-h-[35vh]">
-								<RocketIcon className="size-8 text-muted-foreground" />
+								<Rocket className="size-8 text-muted-foreground" />
 								<span className="text-base text-muted-foreground">
 									No preview deployments found
 								</span>
@@ -161,7 +161,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 																window.open(deploymentUrl, "_blank")
 															}
 														/>
-														<ExternalLink className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-gray-400" />
+														<ArrowSquareOut className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-gray-400" />
 													</div>
 
 													<div className="flex gap-2 opacity-80 group-hover:opacity-100 transition-opacity">
@@ -200,7 +200,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 																size="sm"
 																className="gap-2"
 															>
-																<RocketIcon className="size-4" />
+																<Rocket className="size-4" />
 																Deployments
 															</Button>
 														</ShowDeploymentsModal>
@@ -266,7 +266,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 																size="sm"
 																className="gap-2"
 															>
-																<PenSquare className="size-4" />
+																<NotePencil className="size-4" />
 															</Button>
 														</AddPreviewDomain>
 														<DialogAction
@@ -284,7 +284,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 																isLoading={isPending}
 																className="text-red-600 hover:text-red-700 hover:bg-red-50"
 															>
-																<Trash2 className="size-4" />
+																<Trash className="size-4" />
 															</Button>
 														</DialogAction>
 													</div>
@@ -298,7 +298,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 					</>
 				) : (
 					<div className="flex w-full flex-col items-center justify-center gap-3 pt-10">
-						<RocketIcon className="size-8 text-muted-foreground" />
+						<Rocket className="size-8 text-muted-foreground" />
 						<span className="text-base text-muted-foreground">
 							Preview deployments are disabled for this application, please
 							enable it

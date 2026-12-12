@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { Copy, HardDrive, Warning } from "@phosphor-icons/react";
 import copy from "copy-to-clipboard";
-import { AlertTriangle, Copy, HardDriveDownload } from "lucide-react";
 import { useRouter } from "next/router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -89,7 +89,7 @@ export const FreshVolumes = ({ composeId }: Props) => {
 		<Card className="bg-background border-destructive/50">
 			<CardHeader>
 				<CardTitle className="text-xl flex items-center gap-2">
-					<AlertTriangle className="h-5 w-5 text-destructive" />
+					<Warning className="h-5 w-5 text-destructive" />
 					Danger Zone
 				</CardTitle>
 			</CardHeader>
@@ -118,14 +118,14 @@ export const FreshVolumes = ({ composeId }: Props) => {
 								variant="outline"
 								className="w-full border-destructive/50 hover:bg-destructive/10 hover:text-destructive text-destructive"
 							>
-								<HardDriveDownload className="mr-2 h-4 w-4" />
+								<HardDrive className="mr-2 h-4 w-4" />
 								Deploy with Fresh Volumes
 							</Button>
 						</DialogTrigger>
 						<DialogContent className="sm:max-w-lg">
 							<DialogHeader>
 								<DialogTitle className="flex items-center gap-2">
-									<AlertTriangle className="h-5 w-5 text-destructive" />
+									<Warning className="h-5 w-5 text-destructive" />
 									Are you absolutely sure?
 								</DialogTitle>
 								<DialogDescription asChild>

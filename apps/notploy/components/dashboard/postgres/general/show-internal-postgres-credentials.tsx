@@ -16,60 +16,60 @@ export const ShowInternalPostgresCredentials = ({ postgresId }: Props) => {
 		api.postgres.changePassword.useMutation();
 	return (
 		<div className="flex w-full flex-col gap-5 ">
-				<Card className="bg-background">
-					<CardHeader>
-						<CardTitle className="text-xl">Internal Credentials</CardTitle>
-					</CardHeader>
-					<CardContent className="flex w-full flex-row gap-4">
-						<div className="grid w-full md:grid-cols-2 gap-4 md:gap-8">
-							<div className="flex flex-col gap-2">
-								<Label>User</Label>
-								<Input enableCopyButton disabled value={data?.databaseUser} />
-							</div>
-							<div className="flex flex-col gap-2">
-								<Label>Database Name</Label>
-								<Input enableCopyButton disabled value={data?.databaseName} />
-							</div>
-							<div className="flex flex-col gap-2">
-								<Label>Password</Label>
-								<div className="flex flex-row gap-2 items-center">
-									<ToggleVisibilityInput
-										value={data?.databasePassword}
-										disabled
-									/>
-									<UpdateDatabasePassword
-										onUpdatePassword={async (newPassword) => {
-											await changePassword({
-												postgresId,
-												password: newPassword,
-											});
-											toast.success("Password updated successfully");
-											utils.postgres.one.invalidate({ postgresId });
-										}}
-									/>
-								</div>
-							</div>
-							<div className="flex flex-col gap-2">
-								<Label>Internal Port (Container)</Label>
-								<Input disabled value="5432" />
-							</div>
-
-							<div className="flex flex-col gap-2">
-								<Label>Internal Host</Label>
-								<Input enableCopyButton disabled value={data?.appName} />
-							</div>
-
-							<div className="flex flex-col gap-2">
-								<Label>Internal Connection URL </Label>
+			<Card className="bg-background">
+				<CardHeader>
+					<CardTitle className="text-xl">Internal Credentials</CardTitle>
+				</CardHeader>
+				<CardContent className="flex w-full flex-row gap-4">
+					<div className="grid w-full md:grid-cols-2 gap-4 md:gap-8">
+						<div className="flex flex-col gap-2">
+							<Label>User</Label>
+							<Input enableCopyButton disabled value={data?.databaseUser} />
+						</div>
+						<div className="flex flex-col gap-2">
+							<Label>Database Name</Label>
+							<Input enableCopyButton disabled value={data?.databaseName} />
+						</div>
+						<div className="flex flex-col gap-2">
+							<Label>Password</Label>
+							<div className="flex flex-row gap-2 items-center">
 								<ToggleVisibilityInput
+									value={data?.databasePassword}
 									disabled
-									value={`postgresql://${data?.databaseUser}:${data?.databasePassword}@${data?.appName}:5432/${data?.databaseName}`}
+								/>
+								<UpdateDatabasePassword
+									onUpdatePassword={async (newPassword) => {
+										await changePassword({
+											postgresId,
+											password: newPassword,
+										});
+										toast.success("Password updated successfully");
+										utils.postgres.one.invalidate({ postgresId });
+									}}
 								/>
 							</div>
 						</div>
-					</CardContent>
-				</Card>
-			</div>
+						<div className="flex flex-col gap-2">
+							<Label>Internal Port (Container)</Label>
+							<Input disabled value="5432" />
+						</div>
+
+						<div className="flex flex-col gap-2">
+							<Label>Internal Host</Label>
+							<Input enableCopyButton disabled value={data?.appName} />
+						</div>
+
+						<div className="flex flex-col gap-2">
+							<Label>Internal Connection URL </Label>
+							<ToggleVisibilityInput
+								disabled
+								value={`postgresql://${data?.databaseUser}:${data?.databasePassword}@${data?.appName}:5432/${data?.databaseName}`}
+							/>
+						</div>
+					</div>
+				</CardContent>
+			</Card>
+		</div>
 	);
 };
 // ReplyError: MISCONF Redis is configured to save RDB snapshots, but it's currently unable to persist to disk. Commands that may modify the data set are disabled, because this instance is configured to report errors during writes if RDB snapshotting fails (stop-w

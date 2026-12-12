@@ -1,13 +1,13 @@
 import {
-	AlertTriangle,
+	ArrowsClockwise,
+	CircleNotch,
 	Cpu,
-	Download,
+	DownloadSimple,
 	HardDrive,
-	Loader2,
+	HardDrives,
 	Network,
-	RefreshCw,
-	Server as ServerIcon,
-} from "lucide-react";
+	Warning,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { CodeEditor } from "@/components/shared/code-editor";
 import { Badge } from "@/components/ui/badge";
@@ -213,16 +213,16 @@ export const ShowHealth = ({ serverId }: Props) => {
 							</Select>
 							<Button onClick={() => refetch()} disabled={isFetching}>
 								{isFetching ? (
-									<Loader2 className="size-4 animate-spin mr-2" />
+									<CircleNotch className="size-4 animate-spin mr-2" />
 								) : (
-									<RefreshCw className="size-4 mr-2" />
+									<ArrowsClockwise className="size-4 mr-2" />
 								)}
 								{isFetched ? "Re-check" : "Check server health"}
 							</Button>
 							{health && !health.error && (
 								<Button variant="outline" onClick={handleDownload}>
-									<Download className="size-4 mr-2" />
-									Download report
+									<DownloadSimple className="size-4 mr-2" />
+									DownloadSimple report
 								</Button>
 							)}
 						</div>
@@ -230,7 +230,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 
 					{isFetching && !health && (
 						<div className="flex flex-col items-center justify-center gap-2 py-12 text-muted-foreground border border-dashed rounded-xl">
-							<Loader2 className="size-8 animate-spin" />
+							<CircleNotch className="size-8 animate-spin" />
 							<span>Checking server health…</span>
 						</div>
 					)}
@@ -247,7 +247,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 						>
 							<Card className="p-4">
 								<div className="flex items-center gap-2 text-sm font-medium mb-2">
-									<ServerIcon className="size-4 text-muted-foreground" />
+									<HardDrives className="size-4 text-muted-foreground" />
 									Containers &amp; services
 								</div>
 								<div className="text-2xl font-semibold">
@@ -288,7 +288,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 							<Card className="p-4">
 								<div className="flex items-center justify-between gap-2 text-sm font-medium mb-2">
 									<span className="flex items-center gap-2">
-										<AlertTriangle className="size-4 text-muted-foreground" />
+										<Warning className="size-4 text-muted-foreground" />
 										Inotify
 									</span>
 									<Badge

@@ -1,15 +1,15 @@
-import { ArrowRight, BookOpen, FolderInput } from "lucide-react";
+import { ArrowRight, BookOpen, FolderSimplePlus } from "@phosphor-icons/react";
 import Link from "next/link";
 import { HandleProject } from "@/components/dashboard/projects/handle-project";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Button } from "@/components/ui/button";
-import { useWorkspaceOverview } from "../use-workspace-overview";
 import { HomeEmptyState } from "../shared/home-empty";
 import { HomeHeader } from "../shared/home-header";
 import { HomeShell } from "../shared/home-shell";
 import { RecentActivityPanel } from "../shared/recent-activity";
 import { StatusGroupPanel } from "../shared/status-overview";
 import { SummaryGrid } from "../shared/summary-grid";
+import { useWorkspaceOverview } from "../use-workspace-overview";
 import { buildSelfHomeModel } from "./self-home-data";
 
 /**
@@ -55,7 +55,7 @@ export const SelfHome = () => {
 			<SummaryGrid metrics={model.metrics} ariaLabel="Instance summary" />
 			{model.isEmpty ? (
 				<HomeEmptyState
-					icon={FolderInput}
+					icon={FolderSimplePlus}
 					title="This instance has no project yet"
 					description="Create a project to group your environments, applications and databases. Deployments, service state and server counts then appear on this page."
 				>
@@ -91,7 +91,8 @@ export const SelfHome = () => {
 									href="/dashboard/deployments"
 									className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
 								>
-									All deployments <ArrowRight className="size-3.5" aria-hidden />
+									All deployments{" "}
+									<ArrowRight className="size-3.5" aria-hidden />
 								</Link>
 							}
 						/>

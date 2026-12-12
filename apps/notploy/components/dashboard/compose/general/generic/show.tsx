@@ -1,4 +1,4 @@
-import { CodeIcon, GitBranch, Loader2 } from "lucide-react";
+import { CircleNotch, Code, GitBranch } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -78,7 +78,7 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 				<CardContent>
 					<div className="flex min-h-[25vh] items-center justify-center">
 						<div className="flex items-center gap-2 text-muted-foreground">
-							<Loader2 className="size-4 animate-spin" />
+							<CircleNotch className="size-4 animate-spin" />
 							<span>Loading providers...</span>
 						</div>
 					</div>
@@ -185,7 +185,7 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 								value="raw"
 								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
 							>
-								<CodeIcon className="size-4" />
+								<Code className="size-4" />
 								Raw
 							</TabsTrigger>
 						</TabsList>

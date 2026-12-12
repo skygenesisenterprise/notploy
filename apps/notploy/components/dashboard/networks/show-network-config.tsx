@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Loader2 } from "lucide-react";
+import { CircleNotch, Eye } from "@phosphor-icons/react";
 import { useState } from "react";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { CodeEditor } from "@/components/shared/code-editor";
@@ -46,7 +46,7 @@ export const ShowNetworkConfig = ({ networkId, networkName }: Props) => {
 				) : isLoading ? (
 					<div className="flex flex-row gap-2 items-center justify-center py-10 text-sm text-muted-foreground">
 						<span>Loading...</span>
-						<Loader2 className="animate-spin size-4" />
+						<CircleNotch className="animate-spin size-4" />
 					</div>
 				) : (
 					<div className="text-wrap rounded-lg border p-4 overflow-y-auto text-sm bg-card max-h-[80vh]">

@@ -1,4 +1,4 @@
-import { ArrowLeft, Globe, Loader2 } from "lucide-react";
+import { ArrowLeft, CircleNotch, Globe } from "@phosphor-icons/react";
 import Link from "next/link";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,9 @@ const RecordCount = ({
 	});
 
 	if (isPending) {
-		return <Loader2 className="animate-spin size-4 text-muted-foreground" />;
+		return (
+			<CircleNotch className="animate-spin size-4 text-muted-foreground" />
+		);
 	}
 
 	if (isError) {
@@ -80,7 +82,7 @@ export const ShowDnsZones = ({ dnsProviderId }: Props) => {
 						{isPending ? (
 							<div className="flex flex-1 flex-row items-center justify-center gap-2 text-sm text-muted-foreground">
 								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
+								<CircleNotch className="animate-spin size-4" />
 							</div>
 						) : data?.length === 0 ? (
 							<div className="flex min-h-[45vh] w-full flex-col items-center justify-center gap-4 rounded-lg border border-dashed p-8">

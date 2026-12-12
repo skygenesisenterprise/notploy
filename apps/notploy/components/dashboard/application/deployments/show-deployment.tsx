@@ -1,5 +1,5 @@
+import { Check, CircleNotch, Copy } from "@phosphor-icons/react";
 import copy from "copy-to-clipboard";
-import { Check, Copy, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AnalyzeLogs } from "@/components/dashboard/docker/logs/analyze-logs";
 import { Badge } from "@/components/ui/badge";
@@ -202,20 +202,18 @@ export const ShowDeployment = ({
 								noTimestamp
 							/>
 						))
+					) : optionalErrors.length > 0 ? (
+						optionalErrors.map((log: LogLine, index: number) => (
+							<TerminalLine
+								key={`extra-${log.rawTimestamp ?? ""}-${index}`}
+								log={log}
+								noTimestamp
+							/>
+						))
 					) : (
-						optionalErrors.length > 0 ? (
-								optionalErrors.map((log: LogLine, index: number) => (
-									<TerminalLine
-										key={`extra-${log.rawTimestamp ?? ""}-${index}`}
-										log={log}
-										noTimestamp
-									/>
-								))
-							) : (
-								<div className="flex justify-center items-center h-full text-muted-foreground">
-									<Loader2 className="h-6 w-6 animate-spin" />
-								</div>
-							)
+						<div className="flex justify-center items-center h-full text-muted-foreground">
+							<CircleNotch className="h-6 w-6 animate-spin" />
+						</div>
 					)}
 				</div>
 			</DialogContent>

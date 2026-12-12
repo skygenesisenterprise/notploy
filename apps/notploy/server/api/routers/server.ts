@@ -650,9 +650,18 @@ export const serverRouter = createTRPCRouter({
 					});
 				}
 				return observable<string>((emit) => {
-					serverSetup(input.serverId, (log) => {
+					// `serverSetup` records success/failure in the deployment and emits a
+					// terminal marker. Complete the stream afterwards so the client can
+					// release the subscription instead of holding it open forever.
+					void serverSetup(input.serverId, (log) => {
 						emit.next(log);
-					});
+					})
+						.catch((error) => {
+							console.error("Server setup subscription failed", error);
+						})
+						.finally(() => {
+							emit.complete();
+						});
 				});
 			} catch (error) {
 				throw error;

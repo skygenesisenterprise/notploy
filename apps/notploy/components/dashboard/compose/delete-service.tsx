@@ -1,7 +1,7 @@
-import type { ServiceType } from "@notploy/server/db/schema";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import type { ServiceType } from "@notploy/server/db/schema";
+import { Copy, Trash } from "@phosphor-icons/react";
 import copy from "copy-to-clipboard";
-import { Copy, Trash2 } from "lucide-react";
 import { useRouter } from "next/router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -82,6 +82,10 @@ export const DeleteService = ({ id, type }: Props) => {
 		{ composeId: id },
 		{ enabled: !!id && type === "compose" },
 	);
+	const gameServerQuery = api.gameServer.one.useQuery(
+		{ gameServerId: id },
+		{ enabled: !!id && type === "game-server" },
+	);
 	const serviceQueries = {
 		postgres: postgresQuery,
 		redis: redisQuery,
@@ -91,6 +95,7 @@ export const DeleteService = ({ id, type }: Props) => {
 		application: applicationQuery,
 		mongo: mongoQuery,
 		compose: composeQuery,
+		"game-server": gameServerQuery,
 	};
 	const { data } =
 		serviceQueries[type as keyof typeof serviceQueries] ?? mongoQuery;
@@ -103,6 +108,7 @@ export const DeleteService = ({ id, type }: Props) => {
 	const applicationMutation = api.application.delete.useMutation();
 	const mongoMutation = api.mongo.remove.useMutation();
 	const composeMutation = api.compose.delete.useMutation();
+	const gameServerMutation = api.gameServer.remove.useMutation();
 	const serviceMutations = {
 		postgres: postgresMutation,
 		redis: redisMutation,
@@ -112,6 +118,7 @@ export const DeleteService = ({ id, type }: Props) => {
 		application: applicationMutation,
 		mongo: mongoMutation,
 		compose: composeMutation,
+		"game-server": gameServerMutation,
 	};
 	const { mutateAsync, isPending } =
 		serviceMutations[type as keyof typeof serviceMutations] ?? mongoMutation;
@@ -137,6 +144,7 @@ export const DeleteService = ({ id, type }: Props) => {
 				libsqlId: id || "",
 				applicationId: id || "",
 				composeId: id || "",
+				gameServerId: id || "",
 				deleteVolumes,
 			})
 				.then((result) => {
@@ -173,7 +181,7 @@ export const DeleteService = ({ id, type }: Props) => {
 					className="group hover:bg-red-500/10 "
 					isLoading={isPending}
 				>
-					<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+					<Trash className="size-4 text-primary group-hover:text-red-500" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-lg">
@@ -226,7 +234,7 @@ export const DeleteService = ({ id, type }: Props) => {
 									</FormItem>
 								)}
 							/>
-							{type === "compose" && (
+							{(type === "compose" || type === "game-server") && (
 								<FormField
 									control={form.control}
 									name="deleteVolumes"
@@ -241,7 +249,9 @@ export const DeleteService = ({ id, type }: Props) => {
 												</FormControl>
 
 												<FormLabel className="ml-2">
-													Delete volumes associated with this compose
+													{type === "game-server"
+														? "Permanently delete the world data volume"
+														: "Delete volumes associated with this compose"}
 												</FormLabel>
 											</div>
 											<FormMessage />

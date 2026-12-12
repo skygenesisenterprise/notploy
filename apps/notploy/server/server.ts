@@ -8,8 +8,8 @@ import {
 	initCancelDeployments,
 	initCronJobs,
 	initializeNetwork,
-	initSchedules,
 	initializeSwarm,
+	initSchedules,
 	initVolumeBackupsCronJobs,
 	sendNotployRestartNotifications,
 	setupDirectories,
@@ -178,14 +178,16 @@ void app.prepare().then(async () => {
 					return originalSetHeader(name, value);
 				};
 				const originalWriteHead = res.writeHead.bind(res);
-				(res as any).writeHead = (
-					statusCode: number,
-					...args: any[]
-				) => {
+				(res as any).writeHead = (statusCode: number, ...args: any[]) => {
 					for (const arg of args) {
-						if (arg && typeof arg === "object" && "content-type" in Object.fromEntries(
-							Object.entries(arg).map(([k, v]) => [k.toLowerCase(), v]),
-						)) {
+						if (
+							arg &&
+							typeof arg === "object" &&
+							"content-type" in
+								Object.fromEntries(
+									Object.entries(arg).map(([k, v]) => [k.toLowerCase(), v]),
+								)
+						) {
 							(arg as Record<string, string>)["content-type"] =
 								"application/javascript; charset=utf-8";
 							(arg as Record<string, string>)["Content-Type"] =

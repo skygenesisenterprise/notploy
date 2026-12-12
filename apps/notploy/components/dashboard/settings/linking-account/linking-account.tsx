@@ -1,6 +1,6 @@
 "use client";
 
-import { Link2, Loader2, Unlink } from "lucide-react";
+import { CircleNotch, Link as Link2, LinkBreak } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -131,7 +131,7 @@ export function LinkingAccount() {
 						<p className="text-sm font-medium">Linked accounts</p>
 						{accountsLoading ? (
 							<div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
-								<Loader2 className="size-4 animate-spin" />
+								<CircleNotch className="size-4 animate-spin" />
 								Loading...
 							</div>
 						) : socialAccounts.length === 0 ? (
@@ -160,11 +160,11 @@ export function LinkingAccount() {
 												isLoading={unlinkingProviderId === acc.providerId}
 											>
 												{unlinkingProviderId === acc.providerId ? (
-													<Loader2 className="size-4 animate-spin" />
+													<CircleNotch className="size-4 animate-spin" />
 												) : (
 													<>
-														<Unlink className="mr-1.5 size-4" />
-														Unlink
+														<LinkBreak className="mr-1.5 size-4" />
+														LinkBreak
 													</>
 												)}
 											</Button>
@@ -190,7 +190,7 @@ export function LinkingAccount() {
 								isLoading={linkingProvider === "google"}
 							>
 								{linkingProvider === "google" ? (
-									<Loader2 className="mr-2 size-4 animate-spin" />
+									<CircleNotch className="mr-2 size-4 animate-spin" />
 								) : (
 									<svg viewBox="0 0 24 24" className="mr-2 size-4">
 										<path
@@ -224,7 +224,7 @@ export function LinkingAccount() {
 								isLoading={linkingProvider === "github"}
 							>
 								{linkingProvider === "github" ? (
-									<Loader2 className="mr-2 size-4 animate-spin" />
+									<CircleNotch className="mr-2 size-4 animate-spin" />
 								) : (
 									<svg
 										viewBox="0 0 24 24"

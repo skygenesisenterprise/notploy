@@ -1,4 +1,4 @@
-import { Loader2, PcCase, RefreshCw } from "lucide-react";
+import { ArrowsClockwise, CircleNotch, Desktop } from "@phosphor-icons/react";
 import { useState } from "react";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Button } from "@/components/ui/button";
@@ -41,7 +41,7 @@ export const ValidateServer = ({ serverId }: Props) => {
 						<div className="flex flex-row gap-2 justify-between w-full  max-sm:flex-col">
 							<div className="flex flex-col gap-1">
 								<div className="flex items-center gap-2">
-									<PcCase className="size-5" />
+									<Desktop className="size-5" />
 									<CardTitle className="text-xl">Setup Validation</CardTitle>
 								</div>
 								<CardDescription>
@@ -56,7 +56,7 @@ export const ValidateServer = ({ serverId }: Props) => {
 									setIsRefreshing(false);
 								}}
 							>
-								<RefreshCw className="size-4" />
+								<ArrowsClockwise className="size-4" />
 								Refresh
 							</Button>
 						</div>
@@ -72,7 +72,7 @@ export const ValidateServer = ({ serverId }: Props) => {
 					<CardContent className="flex flex-col gap-4">
 						{isPending ? (
 							<div className="flex items-center justify-center text-muted-foreground py-4">
-								<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+								<CircleNotch className="mr-2 h-4 w-4 animate-spin" />
 								<span>Checking Server configuration</span>
 							</div>
 						) : (

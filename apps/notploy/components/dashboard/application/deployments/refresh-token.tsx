@@ -1,4 +1,4 @@
-import { RefreshCcw } from "lucide-react";
+import { ArrowsCounterClockwise } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -20,12 +20,13 @@ interface Props {
 export const RefreshToken = ({ id, type }: Props) => {
 	const applicationMutation = api.application.refreshToken.useMutation();
 	const composeMutation = api.compose.refreshToken.useMutation();
-	const { mutateAsync } = type === "application" ? applicationMutation : composeMutation;
+	const { mutateAsync } =
+		type === "application" ? applicationMutation : composeMutation;
 	const utils = api.useUtils();
 	return (
 		<AlertDialog>
 			<AlertDialogTrigger>
-				<RefreshCcw className="h-4 w-4 cursor-pointer text-muted-foreground" />
+				<ArrowsCounterClockwise className="h-4 w-4 cursor-pointer text-muted-foreground" />
 			</AlertDialogTrigger>
 			<AlertDialogContent>
 				<AlertDialogHeader>

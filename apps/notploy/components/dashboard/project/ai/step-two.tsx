@@ -1,4 +1,4 @@
-import { Bot, PlusCircle, Trash2 } from "lucide-react";
+import { PlusCircle, Robot, Trash } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import ReactMarkdown from "react-markdown";
 import { toast } from "sonner";
@@ -176,7 +176,7 @@ export const StepTwo = ({ templateInfo, setTemplateInfo }: StepProps) => {
 	if (isError) {
 		return (
 			<div className="flex flex-col items-center justify-center h-full space-y-4">
-				<Bot className="w-16 h-16 text-primary animate-pulse" />
+				<Robot className="w-16 h-16 text-primary animate-pulse" />
 				<h2 className="text-2xl font-semibold animate-pulse">Error</h2>
 				<AlertBlock type="error">
 					{error?.message || "Error generating suggestions"}
@@ -187,7 +187,7 @@ export const StepTwo = ({ templateInfo, setTemplateInfo }: StepProps) => {
 	if (isPending) {
 		return (
 			<div className="flex flex-col items-center justify-center h-full space-y-4">
-				<Bot className="w-16 h-16 text-primary animate-pulse" />
+				<Robot className="w-16 h-16 text-primary animate-pulse" />
 				<h2 className="text-2xl font-semibold animate-pulse">
 					AI is processing your request
 				</h2>
@@ -323,7 +323,7 @@ export const StepTwo = ({ templateInfo, setTemplateInfo }: StepProps) => {
 																size="icon"
 																onClick={() => removeEnvVariable(index)}
 															>
-																<Trash2 className="h-4 w-4" />
+																<Trash className="h-4 w-4" />
 															</Button>
 														</div>
 													))}
@@ -394,7 +394,7 @@ export const StepTwo = ({ templateInfo, setTemplateInfo }: StepProps) => {
 																size="icon"
 																onClick={() => removeDomain(index)}
 															>
-																<Trash2 className="h-4 w-4" />
+																<Trash className="h-4 w-4" />
 															</Button>
 														</div>
 													))}

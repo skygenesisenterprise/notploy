@@ -1,4 +1,4 @@
-import { Check, CircleHelp, Minus } from "lucide-react";
+import { Check, Minus, Question } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import {
 	AI_CAPABILITY_META,
@@ -59,7 +59,7 @@ export const AiCapabilityMatrix = ({
 						{supported ? (
 							<Check className="size-3 shrink-0" aria-hidden="true" />
 						) : support === "unknown" ? (
-							<CircleHelp className="size-3 shrink-0" aria-hidden="true" />
+							<Question className="size-3 shrink-0" aria-hidden="true" />
 						) : (
 							<Minus className="size-3 shrink-0" aria-hidden="true" />
 						)}

@@ -1,12 +1,12 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import {
-	Loader2,
-	PlusIcon,
+	CircleNotch,
+	Plus,
 	ShieldCheck,
-	Sparkles,
-	TrashIcon,
+	Sparkle,
+	Trash,
 	Users,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -743,7 +743,7 @@ function HandleCustomRole({
 					</Button>
 				) : (
 					<Button size="sm">
-						<PlusIcon className="size-4 mr-1" />
+						<Plus className="size-4 mr-1" />
 						Create Role
 					</Button>
 				)}
@@ -786,7 +786,7 @@ function HandleCustomRole({
 				{!isEdit && (
 					<div className="space-y-2 mt-4">
 						<p className="text-sm font-medium flex items-center gap-1.5">
-							<Sparkles className="size-3.5 text-muted-foreground" />
+							<Sparkle className="size-3.5 text-muted-foreground" />
 							Start from a preset
 						</p>
 						<div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -934,7 +934,7 @@ const CustomRolesContent = () => {
 		return (
 			<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[15vh]">
 				<span>Loading...</span>
-				<Loader2 className="animate-spin size-4" />
+				<CircleNotch className="animate-spin size-4" />
 			</div>
 		);
 	}
@@ -1030,7 +1030,7 @@ const CustomRolesContent = () => {
 											onClick={() => handleDelete(role.role)}
 										>
 											<Button variant="ghost" size="icon" className="h-7 w-7">
-												<TrashIcon className="size-3.5 text-red-500" />
+												<Trash className="size-3.5 text-red-500" />
 											</Button>
 										</DialogAction>
 									</div>
@@ -1094,7 +1094,7 @@ function MembersBadge({
 				</p>
 				{isLoading ? (
 					<div className="flex items-center justify-center py-4">
-						<Loader2 className="size-4 animate-spin text-muted-foreground" />
+						<CircleNotch className="size-4 animate-spin text-muted-foreground" />
 					</div>
 				) : members && members.length > 0 ? (
 					<ul className="space-y-1">

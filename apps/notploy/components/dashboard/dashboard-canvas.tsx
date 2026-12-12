@@ -1,14 +1,14 @@
 import {
+	ArrowCounterClockwise,
 	ArrowDown,
-	ArrowLeftRight,
+	ArrowsClockwise,
+	ArrowsLeftRight,
 	ArrowUp,
-	CircleDot,
+	Record as CircleDot,
 	Database,
-	LayoutDashboard,
-	RefreshCw,
-	RotateCcw,
 	SlidersHorizontal,
-} from "lucide-react";
+	SquaresFour,
+} from "@phosphor-icons/react";
 import type * as React from "react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -196,7 +196,7 @@ export function DashboardCanvas({
 									size="icon-sm"
 									aria-label="Dashboard blocks"
 								>
-									<LayoutDashboard aria-hidden />
+									<SquaresFour aria-hidden />
 								</Button>
 							</DropdownMenuTrigger>
 							<DropdownMenuContent align="end" className="w-56">
@@ -234,7 +234,7 @@ export function DashboardCanvas({
 												setPreferences({ hidden: [], order: [], sizes: {} })
 											}
 										>
-											<RotateCcw aria-hidden />
+											<ArrowCounterClockwise aria-hidden />
 											Reset layout
 										</DropdownMenuItem>
 									</>
@@ -247,7 +247,7 @@ export function DashboardCanvas({
 							aria-label="Refresh dashboard data"
 							onClick={() => window.location.reload()}
 						>
-							<RefreshCw aria-hidden />
+							<ArrowsClockwise aria-hidden />
 						</Button>
 					</div>
 				</div>
@@ -324,7 +324,7 @@ export function DashboardCanvas({
 													}))
 												}
 											>
-												<ArrowLeftRight aria-hidden />
+												<ArrowsLeftRight aria-hidden />
 											</Button>
 										</div>
 									</div>
@@ -336,10 +336,7 @@ export function DashboardCanvas({
 				</ul>
 			) : (
 				<div className="flex flex-col items-center gap-3 rounded-xl border border-dashed py-12 text-center">
-					<LayoutDashboard
-						className="size-8 text-muted-foreground"
-						aria-hidden
-					/>
+					<SquaresFour className="size-8 text-muted-foreground" aria-hidden />
 					<p className="text-sm text-muted-foreground">
 						{preferences.hidden.length > 0
 							? "All dashboard blocks are hidden."
@@ -356,7 +353,7 @@ export function DashboardCanvas({
 								}))
 							}
 						>
-							<RotateCcw aria-hidden />
+							<ArrowCounterClockwise aria-hidden />
 							Restore default blocks
 						</Button>
 					)}

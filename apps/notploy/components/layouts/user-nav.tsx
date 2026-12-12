@@ -1,4 +1,4 @@
-import { LogOut, Moon, Sun, User } from "lucide-react";
+import { Moon, SignOut, Sun, User } from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import { useTheme } from "next-themes";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -145,7 +145,7 @@ export const UserNav = ({
 						router.push("/");
 					}}
 				>
-					<LogOut className="size-4" />
+					<SignOut className="size-4" />
 					Log out
 				</DropdownMenuItem>
 			</DropdownMenuContent>

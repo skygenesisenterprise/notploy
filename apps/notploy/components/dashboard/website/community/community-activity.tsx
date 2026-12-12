@@ -1,4 +1,4 @@
-import { Activity, ExternalLink } from "lucide-react";
+import { ArrowSquareOut, Pulse } from "@phosphor-icons/react";
 import { useState } from "react";
 import { AlertBlock } from "@/components/shared/alert-block";
 import {
@@ -12,10 +12,10 @@ import { Label } from "@/components/ui/label";
 import { api } from "@/utils/api";
 import {
 	COMMUNITY_EVENT_TYPE_LABELS,
+	type CommunityFilterState,
 	formatRelative,
 	toCommunityRangeInput,
 	toRepositoryScope,
-	type CommunityFilterState,
 } from "./community-types";
 
 const PAGE_SIZE = 30;
@@ -43,7 +43,7 @@ export const CommunityActivityPanel = ({
 			repositoryIds: toRepositoryScope(filters),
 			types:
 				filters.eventTypes.length > 0
-					? (filters.eventTypes as ("issue-opened")[])
+					? (filters.eventTypes as "issue-opened"[])
 					: undefined,
 			limit: PAGE_SIZE,
 			offset,
@@ -68,7 +68,7 @@ export const CommunityActivityPanel = ({
 	if (items.length === 0) {
 		return (
 			<ConsoleEmpty
-				icon={Activity}
+				icon={Pulse}
 				title="No activity on this period"
 				description="No repository event was recorded for the selected filters. Try a wider period or a different repository."
 			/>
@@ -108,7 +108,7 @@ export const CommunityActivityPanel = ({
 									rel="noreferrer noopener"
 									className="inline-flex items-center gap-1 text-xs underline"
 								>
-									<ExternalLink className="size-3" aria-hidden />
+									<ArrowSquareOut className="size-3" aria-hidden />
 									View on GitHub
 								</a>
 							)}
@@ -134,9 +134,7 @@ export const CommunityActivityPanel = ({
 						variant="outline"
 						size="sm"
 						onClick={() => setOffset(offset + PAGE_SIZE)}
-						disabled={
-							offset + PAGE_SIZE >= total || activity.isFetching
-						}
+						disabled={offset + PAGE_SIZE >= total || activity.isFetching}
 					>
 						Next
 					</Button>

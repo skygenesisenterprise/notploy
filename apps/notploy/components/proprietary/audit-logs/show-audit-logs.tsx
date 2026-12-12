@@ -1,5 +1,5 @@
-import { startOfDay, endOfDay } from "date-fns";
-import { ClipboardList, RefreshCw } from "lucide-react";
+import { ArrowsClockwise, ClipboardText } from "@phosphor-icons/react";
+import { endOfDay, startOfDay } from "date-fns";
 import React from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -82,7 +82,7 @@ function AuditLogsContent() {
 				<header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
 					<div className="space-y-1">
 						<h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight">
-							<ClipboardList
+							<ClipboardText
 								className="size-6 text-muted-foreground"
 								aria-hidden
 							/>
@@ -98,7 +98,7 @@ function AuditLogsContent() {
 						onClick={() => void query.refetch()}
 						disabled={query.isFetching}
 					>
-						<RefreshCw
+						<ArrowsClockwise
 							className={`size-4 ${query.isFetching ? "animate-spin" : ""}`}
 							aria-hidden
 						/>

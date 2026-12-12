@@ -1,8 +1,8 @@
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, CircleNotch } from "@phosphor-icons/react";
 import Link from "next/link";
 import type * as React from "react";
-import { HomePanel, HomePanelMessage } from "../shared/home-panel";
 import { HOME_TONES } from "../home-state";
+import { HomePanel, HomePanelMessage } from "../shared/home-panel";
 import type { HomeTone } from "../types";
 import type { ConsoleCapacityModel } from "./console-home-data";
 
@@ -28,7 +28,7 @@ export const ConsoleCapacityPanel = ({
 			capacity.state === "loading" ? (
 				<HomePanelMessage>
 					<span className="inline-flex items-center gap-2">
-						<Loader2 className="size-4 animate-spin" aria-hidden />
+						<CircleNotch className="size-4 animate-spin" aria-hidden />
 						Reading the latest monitoring samples.
 					</span>
 				</HomePanelMessage>
@@ -73,7 +73,9 @@ export const ConsoleCapacityPanel = ({
 									{resource.percentage !== null && (
 										<div
 											className={`h-full rounded-full ${tone.bar}`}
-											style={{ width: `${Math.min(resource.percentage, 100)}%` }}
+											style={{
+												width: `${Math.min(resource.percentage, 100)}%`,
+											}}
 										/>
 									)}
 								</div>

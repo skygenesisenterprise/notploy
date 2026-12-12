@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBoxIcon } from "lucide-react";
+import { NotePencil } from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -172,7 +172,7 @@ export const EditGiteaProvider = ({ giteaId }: Props) => {
 	if (isLoading) {
 		return (
 			<Button variant="ghost" size="icon" disabled>
-				<PenBoxIcon className="h-4 w-4 text-muted-foreground" />
+				<NotePencil className="h-4 w-4 text-muted-foreground" />
 			</Button>
 		);
 	}
@@ -190,7 +190,7 @@ export const EditGiteaProvider = ({ giteaId }: Props) => {
 					size="icon"
 					className="group hover:bg-blue-500/10"
 				>
-					<PenBoxIcon className="size-3.5 text-primary group-hover:text-blue-500" />
+					<NotePencil className="size-3.5 text-primary group-hover:text-blue-500" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent>

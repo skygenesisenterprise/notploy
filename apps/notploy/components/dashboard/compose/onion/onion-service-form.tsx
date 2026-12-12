@@ -197,11 +197,7 @@ export const OnionServiceForm = ({
 							<FormItem>
 								<FormLabel>Target port</FormLabel>
 								<FormControl>
-									<Input
-										inputMode="numeric"
-										placeholder="3000"
-										{...field}
-									/>
+									<Input inputMode="numeric" placeholder="3000" {...field} />
 								</FormControl>
 								<FormDescription>
 									Port the service listens on inside its container.
@@ -238,11 +234,7 @@ export const OnionServiceForm = ({
 				</AlertBlock>
 
 				<DialogFooter>
-					<Button
-						isLoading={isPending}
-						form="onion-service-form"
-						type="submit"
-					>
+					<Button isLoading={isPending} form="onion-service-form" type="submit">
 						{onionServiceId ? "Save" : "Create"}
 					</Button>
 				</DialogFooter>

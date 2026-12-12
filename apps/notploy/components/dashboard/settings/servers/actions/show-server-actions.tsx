@@ -1,4 +1,4 @@
-import { Activity } from "lucide-react";
+import { Pulse } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,7 +25,7 @@ export const ShowServerActions = ({ serverId, asButton = false }: Props) => {
 			{asButton ? (
 				<DialogTrigger asChild>
 					<Button variant="outline" size="icon" className="h-9 w-9">
-						<Activity className="h-4 w-4" />
+						<Pulse className="h-4 w-4" />
 					</Button>
 				</DialogTrigger>
 			) : (

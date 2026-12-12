@@ -1,4 +1,9 @@
-import { HardDrive, HeartPulse, Loader2, Trash2 } from "lucide-react";
+import {
+	CircleNotch,
+	HardDrive,
+	Heartbeat,
+	Trash,
+} from "@phosphor-icons/react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -76,9 +81,9 @@ const HealthBadge = ({ objectStorageProviderId }: HealthBadgeProps) => {
 					)}
 				>
 					{isPending || isFetching ? (
-						<Loader2 className="size-3 animate-spin" aria-hidden="true" />
+						<CircleNotch className="size-3 animate-spin" aria-hidden="true" />
 					) : (
-						<HeartPulse className="size-3" aria-hidden="true" />
+						<Heartbeat className="size-3" aria-hidden="true" />
 					)}
 					{label}
 				</button>
@@ -145,7 +150,7 @@ export const ShowObjectStorage = () => {
 						{isPending ? (
 							<div className="flex flex-1 flex-row items-center justify-center gap-2 text-sm text-muted-foreground">
 								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
+								<CircleNotch className="animate-spin size-4" />
 							</div>
 						) : providerCount === 0 ? (
 							<div className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
@@ -243,7 +248,7 @@ export const ShowObjectStorage = () => {
 																		provider.objectStorageProviderId
 																	}
 																>
-																	<Trash2 className="size-4" />
+																	<Trash className="size-4" />
 																	<span className="sr-only">
 																		Delete storage
 																	</span>

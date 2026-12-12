@@ -5,9 +5,9 @@ import {
 	findAllDeploymentsByComposeId,
 	findAllDeploymentsByServerId,
 	findAllDeploymentsCentralized,
+	findDeploymentById,
 	findDeploymentsCentralizedPage,
 	findHomeDeploymentsCentralized,
-	findDeploymentById,
 	findScheduleById,
 	IS_CLOUD,
 	readDeploymentLogs,
@@ -129,11 +129,7 @@ export const deploymentRouter = createTRPCRouter({
 				ctx.user.role !== "owner" && ctx.user.role !== "admin"
 					? (await findMemberByUserId(ctx.user.id, orgId)).accessedServices
 					: null;
-			return findDeploymentsCentralizedPage(
-				orgId,
-				accessedServices,
-				input,
-			);
+			return findDeploymentsCentralizedPage(orgId, accessedServices, input);
 		}),
 	homeActivity: withPermission("deployment", "read").query(async ({ ctx }) => {
 		const orgId = ctx.session.activeOrganizationId;

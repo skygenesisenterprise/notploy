@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBoxIcon, PlusIcon } from "lucide-react";
+import { NotePencil, Plus } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -86,7 +86,7 @@ interface Props {
 export const HandleRedirect = ({
 	applicationId,
 	redirectId,
-	children = <PlusIcon className="w-4 h-4" />,
+	children = <Plus className="w-4 h-4" />,
 }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const [presetSelected, setPresetSelected] = useState("");
@@ -104,7 +104,9 @@ export const HandleRedirect = ({
 
 	const updateMutation = api.redirects.update.useMutation();
 	const createMutation = api.redirects.create.useMutation();
-	const { mutateAsync, isPending, error, isError } = redirectId ? updateMutation : createMutation;
+	const { mutateAsync, isPending, error, isError } = redirectId
+		? updateMutation
+		: createMutation;
 
 	const form = useForm({
 		defaultValues: {
@@ -175,7 +177,7 @@ export const HandleRedirect = ({
 						size="icon"
 						className="group hover:bg-blue-500/10 "
 					>
-						<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
+						<NotePencil className="size-3.5  text-primary group-hover:text-blue-500" />
 					</Button>
 				) : (
 					<Button>{children}</Button>

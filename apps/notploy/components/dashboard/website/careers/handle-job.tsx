@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { PlusIcon } from "lucide-react";
+import { Plus } from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -98,7 +98,7 @@ export const HandleJob = () => {
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
 				<Button>
-					<PlusIcon className="h-4 w-4" />
+					<Plus className="h-4 w-4" />
 					New Job
 				</Button>
 			</DialogTrigger>

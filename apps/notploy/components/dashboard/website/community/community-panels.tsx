@@ -1,10 +1,10 @@
 import {
-	AlertTriangle,
-	ExternalLink,
-	HeartPulse,
+	ArrowSquareOut,
+	Heartbeat,
 	Package,
 	Tag,
-} from "lucide-react";
+	Warning,
+} from "@phosphor-icons/react";
 import { AlertBlock } from "@/components/shared/alert-block";
 import {
 	ConsoleEmpty,
@@ -58,7 +58,7 @@ export const CommunityOverviewPanel = ({
 	if (!data) {
 		return (
 			<ConsoleEmpty
-				icon={HeartPulse}
+				icon={Heartbeat}
 				title="No overview yet"
 				description="Track at least one repository and run a sync to see community metrics."
 			/>
@@ -110,8 +110,9 @@ export const CommunityOverviewPanel = ({
 				/>
 			</div>
 			<p className="text-xs text-muted-foreground">
-				Last successful sync: {formatRelative(data.lastSyncedAt)}. Period-over-period
-				changes are not shown because no historical aggregate is stored yet.
+				Last successful sync: {formatRelative(data.lastSyncedAt)}.
+				Period-over-period changes are not shown because no historical aggregate
+				is stored yet.
 			</p>
 		</div>
 	);
@@ -145,7 +146,7 @@ export const CommunityAttentionPanel = ({
 	if (items.length === 0) {
 		return (
 			<ConsoleEmpty
-				icon={AlertTriangle}
+				icon={Warning}
 				title="Nothing needs attention"
 				description="No open issue or pull request matches the configured rules. Rules are explicit: awaiting review, stale, unanswered and unassigned."
 			/>
@@ -160,15 +161,10 @@ export const CommunityAttentionPanel = ({
 						<div className="space-y-1">
 							<div className="flex flex-wrap items-center gap-2">
 								<Badge variant="outline" className="text-[11px]">
-									{item.kind === "pull-request" ? "PR" : "Issue"} #
-									{item.number}
+									{item.kind === "pull-request" ? "PR" : "Issue"} #{item.number}
 								</Badge>
 								{item.attention.map((rule) => (
-									<Badge
-										key={rule}
-										variant="secondary"
-										className="text-[11px]"
-									>
+									<Badge key={rule} variant="secondary" className="text-[11px]">
 										{COMMUNITY_ATTENTION_LABELS[rule] ?? rule}
 									</Badge>
 								))}
@@ -186,12 +182,8 @@ export const CommunityAttentionPanel = ({
 							</ul>
 						</div>
 						<Button variant="outline" size="sm" asChild>
-							<a
-								href={item.url}
-								target="_blank"
-								rel="noreferrer noopener"
-							>
-								<ExternalLink className="size-4" aria-hidden />
+							<a href={item.url} target="_blank" rel="noreferrer noopener">
+								<ArrowSquareOut className="size-4" aria-hidden />
 								Open on GitHub
 							</a>
 						</Button>
@@ -262,7 +254,7 @@ export const CommunityReleasesPanel = ({
 					</div>
 					<Button variant="outline" size="sm" asChild>
 						<a href={release.url} target="_blank" rel="noreferrer noopener">
-							<ExternalLink className="size-4" aria-hidden />
+							<ArrowSquareOut className="size-4" aria-hidden />
 							Release notes
 						</a>
 					</Button>
@@ -299,7 +291,7 @@ export const CommunityHealthPanel = ({
 	if (!data || data.items.length === 0) {
 		return (
 			<ConsoleEmpty
-				icon={HeartPulse}
+				icon={Heartbeat}
 				title="No repository to check"
 				description="Track repositories to see which contribution resources are present."
 			/>
@@ -322,9 +314,7 @@ export const CommunityHealthPanel = ({
 					{data.items.map((item) => (
 						<div key={item.repositoryId} className="space-y-1">
 							<div className="flex flex-wrap items-center gap-2">
-								<span className="font-medium">
-									{item.repositoryFullName}
-								</span>
+								<span className="font-medium">{item.repositoryFullName}</span>
 								{item.healthPercentage !== null && (
 									<Badge variant="secondary" className="text-[11px]">
 										GitHub health {item.healthPercentage}%

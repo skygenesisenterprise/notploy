@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { AlertTriangle } from "lucide-react";
+import { Warning } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -131,7 +131,7 @@ export const RandomizeCompose = ({ composeId }: Props) => {
 				>
 					{isError && (
 						<div className="flex flex-row gap-4 rounded-lg items-center bg-red-50 p-2 dark:bg-red-950">
-							<AlertTriangle className="text-red-600 dark:text-red-400" />
+							<Warning className="text-red-600 dark:text-red-400" />
 							<span className="text-sm text-red-600 dark:text-red-400">
 								{error?.message}
 							</span>

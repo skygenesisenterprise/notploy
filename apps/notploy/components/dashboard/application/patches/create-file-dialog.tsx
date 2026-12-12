@@ -1,4 +1,4 @@
-import { FilePlus } from "lucide-react";
+import { FilePlus } from "@phosphor-icons/react";
 import { useState } from "react";
 import { CodeEditor } from "@/components/shared/code-editor";
 import { Button } from "@/components/ui/button";

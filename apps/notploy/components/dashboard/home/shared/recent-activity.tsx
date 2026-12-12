@@ -1,4 +1,4 @@
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, CircleNotch } from "@phosphor-icons/react";
 import Link from "next/link";
 import type * as React from "react";
 import { Badge } from "@/components/ui/badge";
@@ -88,7 +88,7 @@ export const RecentActivityPanel = ({
 		body = (
 			<HomePanelMessage>
 				<span className="inline-flex items-center gap-2">
-					<Loader2 className="size-4 animate-spin" aria-hidden />
+					<CircleNotch className="size-4 animate-spin" aria-hidden />
 					Loading recent activity.
 				</span>
 			</HomePanelMessage>

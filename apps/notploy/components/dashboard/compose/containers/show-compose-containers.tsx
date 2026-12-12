@@ -1,4 +1,4 @@
-import { Loader2, MoreHorizontal, RefreshCw } from "lucide-react";
+import { ArrowsClockwise, CircleNotch, DotsThree } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -92,13 +92,15 @@ export const ShowComposeContainers = ({
 					onClick={() => refetch()}
 					disabled={isPending}
 				>
-					<RefreshCw className={`h-4 w-4 ${isPending ? "animate-spin" : ""}`} />
+					<ArrowsClockwise
+						className={`h-4 w-4 ${isPending ? "animate-spin" : ""}`}
+					/>
 				</Button>
 			</CardHeader>
 			<CardContent>
 				{isPending ? (
 					<div className="flex items-center justify-center h-[20vh]">
-						<Loader2 className="animate-spin h-6 w-6 text-muted-foreground" />
+						<CircleNotch className="animate-spin h-6 w-6 text-muted-foreground" />
 					</div>
 				) : !data || data.length === 0 ? (
 					<div className="flex items-center justify-center h-[20vh]">
@@ -223,9 +225,9 @@ const ContainerRow = ({
 							<DropdownMenuTrigger asChild>
 								<Button variant="ghost" className="h-8 w-8 p-0">
 									{actionLoading ? (
-										<Loader2 className="h-4 w-4 animate-spin" />
+										<CircleNotch className="h-4 w-4 animate-spin" />
 									) : (
-										<MoreHorizontal className="h-4 w-4" />
+										<DotsThree className="h-4 w-4" />
 									)}
 								</Button>
 							</DropdownMenuTrigger>

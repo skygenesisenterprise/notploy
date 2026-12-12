@@ -1,4 +1,4 @@
-import { Rss, Trash2 } from "lucide-react";
+import { Rss, Trash } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { DialogAction } from "@/components/shared/dialog-action";
@@ -115,7 +115,7 @@ export const ShowPorts = ({ applicationId }: Props) => {
 													className="group hover:bg-red-500/10 "
 													isLoading={isRemoving}
 												>
-													<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+													<Trash className="size-4 text-primary group-hover:text-red-500" />
 												</Button>
 											</DialogAction>
 										</div>

@@ -19,6 +19,7 @@ import { dockerImageRouter } from "./routers/docker-image";
 import { dockerVolumeRouter } from "./routers/docker-volume";
 import { domainRouter } from "./routers/domain";
 import { environmentRouter } from "./routers/environment";
+import { gameServerRouter } from "./routers/game-server";
 import { gitProviderRouter } from "./routers/git-provider";
 import { giteaRouter } from "./routers/gitea";
 import { githubRouter } from "./routers/github";
@@ -94,6 +95,7 @@ export const appRouter = createTRPCRouter({
 	dockerVolume: dockerVolumeRouter,
 	cloudDomain: cloudDomainRouter,
 	domain: domainRouter,
+	gameServer: gameServerRouter,
 	gitea: giteaRouter,
 	gitProvider: gitProviderRouter,
 	github: githubRouter,

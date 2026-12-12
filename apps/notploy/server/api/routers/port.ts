@@ -63,11 +63,9 @@ export const portRouter = createTRPCRouter({
 		.query(async ({ input, ctx }) => {
 			try {
 				const port = await finPortById(input.portId);
-				await checkServicePermissionAndAccess(
-					ctx,
-					requireApplicationId(port),
-					{ service: ["read"] },
-				);
+				await checkServicePermissionAndAccess(ctx, requireApplicationId(port), {
+					service: ["read"],
+				});
 				return port;
 			} catch (error) {
 				throw new TRPCError({
@@ -81,11 +79,9 @@ export const portRouter = createTRPCRouter({
 		.input(apiFindOnePort)
 		.mutation(async ({ input, ctx }) => {
 			const port = await finPortById(input.portId);
-			await checkServicePermissionAndAccess(
-				ctx,
-				requireApplicationId(port),
-				{ service: ["delete"] },
-			);
+			await checkServicePermissionAndAccess(ctx, requireApplicationId(port), {
+				service: ["delete"],
+			});
 			try {
 				const result = await removePortById(input.portId);
 				await audit(ctx, {
@@ -108,11 +104,9 @@ export const portRouter = createTRPCRouter({
 		.input(apiUpdatePort)
 		.mutation(async ({ input, ctx }) => {
 			const port = await finPortById(input.portId);
-			await checkServicePermissionAndAccess(
-				ctx,
-				requireApplicationId(port),
-				{ service: ["create"] },
-			);
+			await checkServicePermissionAndAccess(ctx, requireApplicationId(port), {
+				service: ["create"],
+			});
 			try {
 				const result = await updatePortChecked(
 					input.portId,

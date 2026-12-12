@@ -1,15 +1,15 @@
 "use client";
 
 import {
-	AlertTriangle,
+	ArrowSquareOut,
+	ArrowsClockwise,
 	Check,
+	CircleNotch,
 	Copy,
-	ExternalLink,
-	Globe2,
-	Loader2,
-	LockKeyhole,
-	RefreshCw,
-} from "lucide-react";
+	GlobeHemisphereWest,
+	LockKey,
+	Warning,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -95,13 +95,16 @@ export const CloudDomainCard = ({
 			<CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
 				<div className="min-w-0 space-y-1.5">
 					<div className="flex flex-wrap items-center gap-2">
-						<Globe2 className="size-4 text-muted-foreground" aria-hidden />
+						<GlobeHemisphereWest
+							className="size-4 text-muted-foreground"
+							aria-hidden
+						/>
 						<span className="text-sm font-medium">Notploy Cloud domain</span>
 						<Badge variant={STATUS_VARIANT[domain?.status ?? "unavailable"]}>
 							{STATUS_LABEL[domain?.status ?? "unavailable"]}
 						</Badge>
 						<Badge variant="outline" className="gap-1">
-							<LockKeyhole className="size-3" aria-hidden />
+							<LockKey className="size-3" aria-hidden />
 							HTTPS
 						</Badge>
 					</div>
@@ -122,7 +125,7 @@ export const CloudDomainCard = ({
 					)}
 					{domain?.errorMessage && (
 						<p className="flex items-start gap-1.5 text-xs text-destructive">
-							<AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+							<Warning className="mt-0.5 size-3.5 shrink-0" aria-hidden />
 							<span className="break-words">{domain.errorMessage}</span>
 						</p>
 					)}
@@ -148,7 +151,7 @@ export const CloudDomainCard = ({
 					{domain && (
 						<Button asChild size="sm">
 							<a href={domain.url} target="_blank" rel="noreferrer">
-								<ExternalLink className="size-4" aria-hidden />
+								<ArrowSquareOut className="size-4" aria-hidden />
 								Open
 							</a>
 						</Button>
@@ -160,9 +163,9 @@ export const CloudDomainCard = ({
 						disabled={ensure.isPending}
 					>
 						{ensure.isPending ? (
-							<Loader2 className="size-4 animate-spin" aria-hidden />
+							<CircleNotch className="size-4 animate-spin" aria-hidden />
 						) : (
-							<RefreshCw className="size-4" aria-hidden />
+							<ArrowsClockwise className="size-4" aria-hidden />
 						)}
 						{domain?.status === "error"
 							? "Retry"

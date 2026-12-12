@@ -1,5 +1,6 @@
 "use client";
 
+import { Network, Trash } from "@phosphor-icons/react";
 import {
 	type ColumnDef,
 	getCoreRowModel,
@@ -9,7 +10,6 @@ import {
 	type SortingState,
 	useReactTable,
 } from "@tanstack/react-table";
-import { Network, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -290,7 +290,7 @@ const NetworkDetails = ({
 								}}
 							>
 								<Button variant="destructive" size="sm" isLoading={isRemoving}>
-									<Trash2 className="size-4" aria-hidden />
+									<Trash className="size-4" aria-hidden />
 									Remove network
 								</Button>
 							</DialogAction>

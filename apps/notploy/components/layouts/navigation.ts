@@ -1,52 +1,52 @@
-import type { inferRouterOutputs } from "@trpc/server";
+import type { Icon as IconType } from "@phosphor-icons/react";
 import {
-	Activity,
 	AppWindow,
-	BarChartHorizontalBigIcon,
 	Bell,
-	BlocksIcon,
-	BookIcon,
-	BotIcon,
-	Boxes,
+	Book,
 	Briefcase,
-	Building2,
+	Buildings,
+	ChartBarHorizontal,
 	ChartPie,
-	CircleHelp,
-	ClipboardList,
+	ClipboardText,
 	Clock,
 	CreditCard,
+	Cube,
 	Database,
+	DeviceMobile,
 	Folder,
-	GalleryVerticalEnd,
 	Gauge,
 	GitBranch,
 	Globe,
+	Handshake,
 	HardDrive,
-	HeartHandshake,
+	HardDrives,
 	House,
-	KeyRound,
-	Layers,
-	LayoutGrid,
-	Link2,
-	LogIn,
-	type LucideIcon,
+	Key,
+	Stack as Layers,
+	Layout,
+	Link,
 	Network,
 	Newspaper,
 	Package,
-	PanelsTopLeft,
+	Path,
+	Pulse,
+	Question,
+	Robot,
 	Rocket,
-	Server,
 	ShieldCheck,
-	Smartphone,
-	Tags,
-	TrendingUp,
-	TriangleAlert,
+	SidebarSimple,
+	SignIn,
+	SquaresFour,
+	Stack,
+	TagSimple,
+	TrendUp,
 	User,
 	Users,
 	Vault,
-	Waypoints,
+	Warning,
 	Wrench,
-} from "lucide-react";
+} from "@phosphor-icons/react";
+import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@/server/api/root";
 
 type AuthQueryOutput = inferRouterOutputs<AppRouter>["user"]["get"];
@@ -88,7 +88,7 @@ export type NavigationItem = {
 	id: string;
 	label: string;
 	href: string;
-	icon: LucideIcon;
+	icon: IconType;
 	activeTab?: string | null;
 	activeRoutes?: Array<{ href: string; activeTab?: string | null }>;
 	/** Environments where the item is rendered. Omitted means every environment. */
@@ -131,7 +131,7 @@ export type ExternalNavigationItem = {
 	id: string;
 	label: string;
 	href: string;
-	icon: LucideIcon;
+	icon: IconType;
 	environments?: NavigationEnvironment[];
 	isEnabled?: (opts: NavigationContext) => boolean;
 };
@@ -154,7 +154,7 @@ type ActiveRoute = {
 type NavigationDestination = {
 	label: string;
 	href: string;
-	icon: LucideIcon;
+	icon: IconType;
 	activeTab?: string | null;
 	activeRoutes?: readonly ActiveRoute[];
 	environments?: readonly NavigationEnvironment[];
@@ -179,12 +179,12 @@ const NAVIGATION_DESTINATIONS = {
 	monitoring: {
 		label: "Monitoring",
 		href: "/dashboard/monitoring",
-		icon: BarChartHorizontalBigIcon,
+		icon: ChartBarHorizontal,
 	},
 	services: {
 		label: "Services",
 		href: "/dashboard/overview",
-		icon: LayoutGrid,
+		icon: SquaresFour,
 		activeTab: null,
 		isEnabled: ({ permissions }) => !!permissions?.service.read,
 	},
@@ -204,42 +204,42 @@ const NAVIGATION_DESTINATIONS = {
 	incidents: {
 		label: "Incidents",
 		href: "/dashboard/incidents",
-		icon: TriangleAlert,
+		icon: Warning,
 	},
 	operations: {
 		label: "Operations",
 		href: "/dashboard/operations",
-		icon: Activity,
+		icon: Pulse,
 	},
 	traffic: {
 		label: "Traffic",
 		href: "/dashboard/website/traffic",
-		icon: TrendingUp,
+		icon: TrendUp,
 		isEnabled: ({ permissions }) => !!permissions?.traffic.read,
 	},
 	servers: {
 		label: "Servers",
 		href: "/dashboard/settings/servers",
-		icon: Server,
+		icon: HardDrives,
 		isEnabled: ({ permissions }) => !!permissions?.server.read,
 	},
 	docker: {
 		label: "Docker",
 		href: "/dashboard/docker",
-		icon: BlocksIcon,
+		icon: Stack,
 		activeTab: null,
 		isEnabled: ({ permissions }) => !!permissions?.docker.read,
 	},
 	swarm: {
 		label: "Swarm",
 		href: "/dashboard/swarm",
-		icon: Waypoints,
+		icon: Path,
 		isEnabled: ({ permissions }) => !!permissions?.docker.read,
 	},
 	runtime: {
 		label: "Runtime",
 		href: "/dashboard/containers",
-		icon: Boxes,
+		icon: Cube,
 		isEnabled: ({ permissions }) => !!permissions?.docker.read,
 	},
 	networks: {
@@ -251,7 +251,7 @@ const NAVIGATION_DESTINATIONS = {
 	traefik: {
 		label: "Traefik Manager",
 		href: "/dashboard/traefik",
-		icon: GalleryVerticalEnd,
+		icon: SidebarSimple,
 		isEnabled: ({ permissions }) => !!permissions?.traefikFiles.read,
 	},
 	certificates: {
@@ -263,7 +263,7 @@ const NAVIGATION_DESTINATIONS = {
 	sso: {
 		label: "SSO",
 		href: "/dashboard/settings/sso",
-		icon: LogIn,
+		icon: SignIn,
 		isEnabled: ({ permissions }) => !!permissions?.organization.update,
 	},
 	secrets: {
@@ -299,13 +299,13 @@ const NAVIGATION_DESTINATIONS = {
 	aiProviders: {
 		label: "AI Providers",
 		href: "/dashboard/settings/ai",
-		icon: BotIcon,
+		icon: Robot,
 		isEnabled: ({ permissions }) => !!permissions?.organization.update,
 	},
 	webServer: {
-		label: "Web Server",
+		label: "Web HardDrives",
 		href: "/dashboard/settings/server",
-		icon: PanelsTopLeft,
+		icon: Layout,
 		isEnabled: ({ permissions }) => !!permissions?.organization.update,
 	},
 	storage: {
@@ -322,18 +322,18 @@ const NAVIGATION_DESTINATIONS = {
 	sessions: {
 		label: "Sessions",
 		href: "/dashboard/settings/sessions",
-		icon: Smartphone,
+		icon: DeviceMobile,
 	},
 	auditLogs: {
 		label: "Audit Logs",
 		href: "/dashboard/settings/audit-logs",
-		icon: ClipboardList,
+		icon: ClipboardText,
 		isEnabled: ({ permissions }) => !!permissions?.auditLog.read,
 	},
 	tags: {
-		label: "Tags",
+		label: "TagSimple",
 		href: "/dashboard/settings/tags",
-		icon: Tags,
+		icon: TagSimple,
 		isEnabled: ({ permissions }) => !!permissions?.tag.read,
 	},
 	notifications: {
@@ -345,7 +345,7 @@ const NAVIGATION_DESTINATIONS = {
 	apiKeys: {
 		label: "API Keys",
 		href: "/dashboard/settings/api-keys",
-		icon: KeyRound,
+		icon: Key,
 		isEnabled: ({ permissions }) => !!permissions?.api.read,
 	},
 	billing: {
@@ -362,7 +362,7 @@ const NAVIGATION_DESTINATIONS = {
 	workspaces: {
 		label: "Workspaces",
 		href: "/dashboard/workspaces",
-		icon: Building2,
+		icon: Buildings,
 	},
 	applications: {
 		label: "Applications",
@@ -372,7 +372,7 @@ const NAVIGATION_DESTINATIONS = {
 	domains: {
 		label: "Domains",
 		href: "/dashboard/domains",
-		icon: Link2,
+		icon: Link,
 	},
 	usage: {
 		label: "Usage",
@@ -397,7 +397,7 @@ const NAVIGATION_DESTINATIONS = {
 	community: {
 		label: "Community",
 		href: "/dashboard/website/community",
-		icon: HeartHandshake,
+		icon: Handshake,
 		isEnabled: ({ permissions }) => !!permissions?.community.read,
 	},
 	blog: {
@@ -428,7 +428,7 @@ type NavigationDestinationId = keyof typeof NAVIGATION_DESTINATIONS;
  * - `pro` corresponds to the marketed Startup plan and `enterprise` to the
  *   Enterprise plan. The licence tier is resolved by the sidebar from the
  *   active organization's subscription, not from this file.
- * - This table controls navigation visibility only. Server-side authorization
+ * - This table controls navigation visibility only. HardDrives-side authorization
  *   and plan limits remain authoritative for direct URL access and mutations.
  */
 const CLOUD_DESTINATION_MIN_LICENSE = {
@@ -569,7 +569,10 @@ const NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
 				id: "compute-runtime",
 				label: "Compute & Runtime",
 				items: [
-					{ destination: "servers", environments: ["self", "cloud", "console"] },
+					{
+						destination: "servers",
+						environments: ["self", "cloud", "console"],
+					},
 					{
 						destination: "docker",
 						environments: ["self", "cloud", "console"],
@@ -587,7 +590,10 @@ const NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
 				id: "networking-edge",
 				label: "Networking & Edge",
 				items: [
-					{ destination: "networks", environments: ["self", "cloud", "console"] },
+					{
+						destination: "networks",
+						environments: ["self", "cloud", "console"],
+					},
 					{ destination: "traefik", environments: ["self", "cloud"] },
 					{
 						destination: "dnsProviders",
@@ -670,7 +676,7 @@ const NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
 					{
 						destination: "tags",
 						environments: ["self", "cloud"],
-						label: { cloud: "Workspace & Tags" },
+						label: { cloud: "Workspace & TagSimple" },
 					},
 				],
 			},
@@ -724,7 +730,7 @@ const NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
 type ExternalNavigationDestination = {
 	label: string;
 	href: string;
-	icon: LucideIcon;
+	icon: IconType;
 	environments?: readonly NavigationEnvironment[];
 	isEnabled?: (opts: NavigationContext) => boolean;
 };
@@ -733,12 +739,12 @@ const EXTERNAL_DESTINATIONS = {
 	documentation: {
 		label: "Documentation",
 		href: "https://docs.notploy.com/docs/core",
-		icon: BookIcon,
+		icon: Book,
 	},
 	support: {
 		label: "Support",
 		href: "https://discord.gg/GUkDugVh34",
-		icon: CircleHelp,
+		icon: Question,
 	},
 } satisfies Record<string, ExternalNavigationDestination>;
 

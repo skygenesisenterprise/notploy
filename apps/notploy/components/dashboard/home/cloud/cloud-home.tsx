@@ -1,12 +1,14 @@
-import { ArrowRight, CreditCard, FolderInput } from "lucide-react";
+import {
+	ArrowRight,
+	CreditCard,
+	FolderSimplePlus,
+} from "@phosphor-icons/react";
 import Link from "next/link";
 import { HandleProject } from "@/components/dashboard/projects/handle-project";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Button } from "@/components/ui/button";
 import { api } from "@/utils/api";
 import { formatLimit } from "../home-state";
-import type { HomeUsageRow, MetricState } from "../types";
-import { useWorkspaceOverview } from "../use-workspace-overview";
 import { HomeEmptyState } from "../shared/home-empty";
 import { HomeHeader } from "../shared/home-header";
 import { HomePanel, HomePanelMessage } from "../shared/home-panel";
@@ -14,6 +16,8 @@ import { HomeShell } from "../shared/home-shell";
 import { RecentActivityPanel } from "../shared/recent-activity";
 import { StatusGroupPanel } from "../shared/status-overview";
 import { SummaryGrid } from "../shared/summary-grid";
+import type { HomeUsageRow, MetricState } from "../types";
+import { useWorkspaceOverview } from "../use-workspace-overview";
 import { buildCloudHomeModel } from "./cloud-home-data";
 
 /**
@@ -123,7 +127,7 @@ export const CloudHome = () => {
 			<SummaryGrid metrics={model.metrics} ariaLabel="Workspace summary" />
 			{model.isEmpty ? (
 				<HomeEmptyState
-					icon={FolderInput}
+					icon={FolderSimplePlus}
 					title="Your workspace is empty"
 					description="Create a project to organise your environments, then add the applications and databases you want Notploy Cloud to run for you. Deployments and workload state appear here once a project exists."
 				>
@@ -159,7 +163,8 @@ export const CloudHome = () => {
 									href="/dashboard/deployments"
 									className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
 								>
-									All deployments <ArrowRight className="size-3.5" aria-hidden />
+									All deployments{" "}
+									<ArrowRight className="size-3.5" aria-hidden />
 								</Link>
 							}
 						/>

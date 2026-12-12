@@ -1,12 +1,12 @@
 import {
 	ArrowLeft,
-	ChevronRight,
+	CaretRight,
+	CircleNotch,
 	File,
+	FloppyDisk,
 	Folder,
-	Loader2,
-	Save,
-	Trash2,
-} from "lucide-react";
+	Trash,
+} from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CodeEditor } from "@/components/shared/code-editor";
@@ -198,7 +198,7 @@ export const PatchEditor = ({ id, type, repoPath, onClose }: Props) => {
 										}
 										style={{ paddingLeft: `${depth * 12 + 8}px` }}
 									>
-										<ChevronRight
+										<CaretRight
 											className={`h-4 w-4 shrink-0 transition-transform ${
 												isExpanded ? "rotate-90" : ""
 											}`}
@@ -240,7 +240,7 @@ export const PatchEditor = ({ id, type, repoPath, onClose }: Props) => {
 							<File className="h-4 w-4 shrink-0 text-muted-foreground" />
 							<span className="truncate">{entry.name}</span>
 							{isMarkedForDeletion && (
-								<Trash2 className="h-3 w-3 shrink-0 text-destructive ml-auto" />
+								<Trash className="h-3 w-3 shrink-0 text-destructive ml-auto" />
 							)}
 						</button>
 					);
@@ -275,7 +275,7 @@ export const PatchEditor = ({ id, type, repoPath, onClose }: Props) => {
 								disabled={updatePatch.isPending}
 							>
 								{updatePatch.isPending && (
-									<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+									<CircleNotch className="mr-2 h-4 w-4 animate-spin" />
 								)}
 								Unmark deletion
 							</Button>
@@ -288,9 +288,9 @@ export const PatchEditor = ({ id, type, repoPath, onClose }: Props) => {
 									disabled={isMarkingDeletion}
 								>
 									{isMarkingDeletion && (
-										<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+										<CircleNotch className="mr-2 h-4 w-4 animate-spin" />
 									)}
-									<Trash2 className="mr-2 h-4 w-4" />
+									<Trash className="mr-2 h-4 w-4" />
 									Mark for deletion
 								</Button>
 								<Button
@@ -298,10 +298,10 @@ export const PatchEditor = ({ id, type, repoPath, onClose }: Props) => {
 									disabled={isSavingPatch || !hasChanges}
 								>
 									{isSavingPatch && (
-										<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+										<CircleNotch className="mr-2 h-4 w-4 animate-spin" />
 									)}
-									<Save className="mr-2 h-4 w-4" />
-									Save Patch
+									<FloppyDisk className="mr-2 h-4 w-4" />
+									FloppyDisk Patch
 								</Button>
 							</>
 						)}
@@ -330,7 +330,7 @@ export const PatchEditor = ({ id, type, repoPath, onClose }: Props) => {
 								</div>
 								{isDirLoading ? (
 									<div className="flex items-center justify-center py-8">
-										<Loader2 className="h-6 w-6 animate-spin" />
+										<CircleNotch className="h-6 w-6 animate-spin" />
 									</div>
 								) : directories ? (
 									renderTree(directories)
@@ -345,7 +345,7 @@ export const PatchEditor = ({ id, type, repoPath, onClose }: Props) => {
 					<div className="h-full overflow-hidden relative">
 						{isFileLoading ? (
 							<div className="flex items-center justify-center h-full">
-								<Loader2 className="h-6 w-6 animate-spin" />
+								<CircleNotch className="h-6 w-6 animate-spin" />
 							</div>
 						) : selectedFile ? (
 							<CodeEditor

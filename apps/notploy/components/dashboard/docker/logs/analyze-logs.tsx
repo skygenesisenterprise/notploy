@@ -1,14 +1,14 @@
 "use client";
-import copy from "copy-to-clipboard";
 import {
-	Bot,
+	ArrowCounterClockwise,
 	Check,
+	CircleNotch,
 	Copy,
-	Loader2,
-	RotateCcw,
-	Settings,
+	Gear,
+	Robot,
 	X,
-} from "lucide-react";
+} from "@phosphor-icons/react";
+import copy from "copy-to-clipboard";
 import Link from "next/link";
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
@@ -90,14 +90,14 @@ export function AnalyzeLogs({ logs, context }: Props) {
 					disabled={logs.length === 0}
 					title="Analyze logs with AI"
 				>
-					<Bot className="mr-2 size-4" />
+					<Robot className="mr-2 size-4" />
 					AI
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent className="w-[550px] p-0" align="end">
 				<div className="flex items-center justify-between border-b px-4 py-3">
 					<div className="flex items-center gap-2">
-						<Bot className="h-4 w-4" />
+						<Robot className="h-4 w-4" />
 						<span className="text-sm font-medium">Log Analysis</span>
 					</div>
 					<Button
@@ -119,7 +119,7 @@ export function AnalyzeLogs({ logs, context }: Props) {
 								</p>
 								<Button size="sm" variant="outline" asChild>
 									<Link href="/dashboard/settings/ai">
-										<Settings className="mr-2 h-3.5 w-3.5" />
+										<Gear className="mr-2 h-3.5 w-3.5" />
 										Configure AI Provider
 									</Link>
 								</Button>
@@ -146,12 +146,12 @@ export function AnalyzeLogs({ logs, context }: Props) {
 								>
 									{isPending ? (
 										<>
-											<Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+											<CircleNotch className="mr-2 h-3.5 w-3.5 animate-spin" />
 											Analyzing...
 										</>
 									) : (
 										<>
-											<Bot className="mr-2 h-3.5 w-3.5" />
+											<Robot className="mr-2 h-3.5 w-3.5" />
 											Analyze{" "}
 											{logs.length > MAX_LOG_LINES
 												? `last ${MAX_LOG_LINES}`
@@ -181,9 +181,9 @@ export function AnalyzeLogs({ logs, context }: Props) {
 									disabled={isPending}
 								>
 									{isPending ? (
-										<Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+										<CircleNotch className="mr-2 h-3.5 w-3.5 animate-spin" />
 									) : (
-										<RotateCcw className="mr-2 h-3.5 w-3.5" />
+										<ArrowCounterClockwise className="mr-2 h-3.5 w-3.5" />
 									)}
 									Re-analyze
 								</Button>

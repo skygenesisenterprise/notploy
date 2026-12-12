@@ -130,9 +130,7 @@ export const isCommunityDataStale = (
 	if (Number.isNaN(date.getTime())) {
 		return true;
 	}
-	return (
-		(Date.now() - date.getTime()) / 60000 > COMMUNITY_STALE_AFTER_MINUTES
-	);
+	return (Date.now() - date.getTime()) / 60000 > COMMUNITY_STALE_AFTER_MINUTES;
 };
 
 /** GitHub links are always opened in a new tab, marked as external. */

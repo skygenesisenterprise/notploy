@@ -1,20 +1,20 @@
 "use client";
 
 import {
-	Activity,
 	ArrowRight,
-	Bot,
-	Boxes,
 	Cloud,
+	Cube,
 	Database,
-	Layers,
-	LayoutTemplate,
+	Layout,
+	LockOpen,
+	Pulse,
+	Robot,
 	Rocket,
 	Shield,
+	Stack,
 	Terminal,
-	Unlock,
 	Users,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -33,13 +33,13 @@ const SLIDES: ShowcaseItem[][] = [
 				"Anyone in your team can deploy simply and securely in a safe, governed environment.",
 		},
 		{
-			icon: Layers,
+			icon: Stack,
 			title: "Open source",
 			description:
 				"Deploy for free with the open-source alternative to Netlify, Vercel, and Heroku.",
 		},
 		{
-			icon: Bot,
+			icon: Robot,
 			title: "AI sandbox",
 			description:
 				"Unleash the power of AI and test AI-generated code in a sandbox before deploying to a live URL.",
@@ -59,7 +59,7 @@ const SLIDES: ShowcaseItem[][] = [
 				"Deploy any application using Nixpacks, Heroku Buildpacks, or your own Dockerfile.",
 		},
 		{
-			icon: Boxes,
+			icon: Cube,
 			title: "Docker Compose",
 			description:
 				"Deploy complex applications natively with full Docker Compose integration.",
@@ -71,7 +71,7 @@ const SLIDES: ShowcaseItem[][] = [
 				"Effortlessly deploy your applications on remote servers, with zero configuration hassle.",
 		},
 		{
-			icon: LayoutTemplate,
+			icon: Layout,
 			title: "Ready templates",
 			description:
 				"Get started quickly with pre-configured templates for Supabase, Cal.com, PocketBase, and more.",
@@ -90,13 +90,13 @@ const SLIDES: ShowcaseItem[][] = [
 			description: "Full API and CLI access to fit any custom workflow.",
 		},
 		{
-			icon: Activity,
+			icon: Pulse,
 			title: "Live monitoring",
 			description:
 				"Monitor CPU, memory, and network usage in real time across every deployment.",
 		},
 		{
-			icon: Unlock,
+			icon: LockOpen,
 			title: "No lock-in",
 			description:
 				"Modify, scale, and customize Notploy however your project needs.",

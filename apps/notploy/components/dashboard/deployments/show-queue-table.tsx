@@ -1,12 +1,17 @@
 "use client";
 
+import {
+	ArrowRight,
+	CircleNotch,
+	ListChecks,
+	XCircle,
+} from "@phosphor-icons/react";
 import type { inferRouterOutputs } from "@trpc/server";
-import { ArrowRight, ListTodo, Loader2, XCircle } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { DialogAction } from "@/components/shared/dialog-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DialogAction } from "@/components/shared/dialog-action";
 import {
 	Table,
 	TableBody,
@@ -93,7 +98,7 @@ export function ShowQueueTable(props: { embedded?: boolean }) {
 		<div className="px-0">
 			{isLoading ? (
 				<div className="flex gap-4 w-full items-center justify-center min-h-[30vh] text-muted-foreground">
-					<Loader2 className="size-4 animate-spin" />
+					<CircleNotch className="size-4 animate-spin" />
 					<span>Loading queue...</span>
 				</div>
 			) : (
@@ -219,7 +224,7 @@ export function ShowQueueTable(props: { embedded?: boolean }) {
 								<TableRow>
 									<TableCell colSpan={9} className="text-center py-12">
 										<div className="flex flex-col items-center justify-center gap-2 text-muted-foreground min-h-[30vh]">
-											<ListTodo className="size-8" />
+											<ListChecks className="size-8" />
 											<p className="font-medium">Queue is empty</p>
 											<p className="text-sm">
 												Deployment jobs will appear here when they are queued.

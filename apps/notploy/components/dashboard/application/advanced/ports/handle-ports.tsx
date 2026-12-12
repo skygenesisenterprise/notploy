@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBoxIcon, PlusIcon } from "lucide-react";
+import { NotePencil, Plus } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -51,7 +51,7 @@ interface Props {
 export const HandlePorts = ({
 	applicationId,
 	portId,
-	children = <PlusIcon className="h-4 w-4" />,
+	children = <Plus className="h-4 w-4" />,
 }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const utils = api.useUtils();
@@ -66,7 +66,9 @@ export const HandlePorts = ({
 	);
 	const updateMutation = api.port.update.useMutation();
 	const createMutation = api.port.create.useMutation();
-	const { mutateAsync, isPending, error, isError } = portId ? updateMutation : createMutation;
+	const { mutateAsync, isPending, error, isError } = portId
+		? updateMutation
+		: createMutation;
 
 	const form = useForm<AddPort>({
 		defaultValues: {
@@ -119,7 +121,7 @@ export const HandlePorts = ({
 						size="icon"
 						className="group hover:bg-blue-500/10 "
 					>
-						<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
+						<NotePencil className="size-3.5  text-primary group-hover:text-blue-500" />
 					</Button>
 				) : (
 					<Button>{children}</Button>

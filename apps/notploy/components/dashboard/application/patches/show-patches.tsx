@@ -1,4 +1,4 @@
-import { File, FilePlus2, Loader2, Trash2 } from "lucide-react";
+import { CircleNotch, File, FilePlus, Trash } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -87,8 +87,10 @@ export const ShowPatches = ({ id, type }: Props) => {
 				</div>
 				{patches && patches?.length > 0 && (
 					<Button onClick={handleOpenEditor} disabled={isLoadingRepo}>
-						{isLoadingRepo && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-						<FilePlus2 className="mr-2 h-4 w-4" />
+						{isLoadingRepo && (
+							<CircleNotch className="mr-2 h-4 w-4 animate-spin" />
+						)}
+						<FilePlus className="mr-2 h-4 w-4" />
 						Create Patch
 					</Button>
 				)}
@@ -96,12 +98,12 @@ export const ShowPatches = ({ id, type }: Props) => {
 			<CardContent>
 				{isPatchesLoading ? (
 					<div className="flex items-center justify-center py-8">
-						<Loader2 className="h-6 w-6 animate-spin" />
+						<CircleNotch className="h-6 w-6 animate-spin" />
 					</div>
 				) : patches?.length === 0 ? (
 					<div className="flex min-h-[40vh] w-full flex-col items-center justify-center gap-4 rounded-lg border border-dashed p-8">
 						<div className="rounded-full bg-muted p-4">
-							<FilePlus2 className="h-10 w-10 text-muted-foreground" />
+							<FilePlus className="h-10 w-10 text-muted-foreground" />
 						</div>
 						<div className="space-y-1 text-center">
 							<p className="text-sm font-medium">No patches yet</p>
@@ -112,9 +114,9 @@ export const ShowPatches = ({ id, type }: Props) => {
 						</div>
 						<Button onClick={handleOpenEditor} disabled={isLoadingRepo}>
 							{isLoadingRepo && (
-								<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+								<CircleNotch className="mr-2 h-4 w-4 animate-spin" />
 							)}
-							<FilePlus2 className="mr-2 h-4 w-4" />
+							<FilePlus className="mr-2 h-4 w-4" />
 							Create Patch
 						</Button>
 					</div>
@@ -203,7 +205,7 @@ export const ShowPatches = ({ id, type }: Props) => {
 												}}
 												title="Delete patch"
 											>
-												<Trash2 className="h-4 w-4 text-destructive" />
+												<Trash className="h-4 w-4 text-destructive" />
 											</Button>
 										</div>
 									</TableCell>

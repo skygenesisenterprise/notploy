@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Dices } from "lucide-react";
+import { DiceFive } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -77,7 +77,9 @@ export const AddPreviewDomain = ({
 
 	const updateMutation = api.domain.update.useMutation();
 	const createMutation = api.domain.create.useMutation();
-	const { mutateAsync, isError, error, isPending } = domainId ? updateMutation : createMutation;
+	const { mutateAsync, isError, error, isPending } = domainId
+		? updateMutation
+		: createMutation;
 
 	const { mutateAsync: generateDomain, isPending: isLoadingGenerate } =
 		api.domain.generateDomain.useMutation();
@@ -194,7 +196,7 @@ export const AddPreviewDomain = ({
 																		});
 																}}
 															>
-																<Dices className="size-4 text-muted-foreground" />
+																<DiceFive className="size-4 text-muted-foreground" />
 															</Button>
 														</TooltipTrigger>
 														<TooltipContent

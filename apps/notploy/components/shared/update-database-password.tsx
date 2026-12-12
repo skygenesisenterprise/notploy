@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBox } from "lucide-react";
+import { NotePencil } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -95,7 +95,7 @@ export const UpdateDatabasePassword = ({
 		>
 			<DialogTrigger asChild>
 				<Button variant="ghost" size="icon">
-					<PenBox className="size-3.5 text-muted-foreground" />
+					<NotePencil className="size-3.5 text-muted-foreground" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-lg">

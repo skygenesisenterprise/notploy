@@ -170,9 +170,7 @@ export const DashboardLayout = ({ children, metaName }: Props) => {
 				<title>{`${pageTitle} | ${appName}`}</title>
 			</Head>
 			<Page pageTitle={pageTitle}>{children}</Page>
-			{isChatEnabled && (
-				<HubSpotWidget />
-			)}
+			{isChatEnabled && <HubSpotWidget />}
 
 			{haveRootAccess === true && <ImpersonationBar />}
 		</>

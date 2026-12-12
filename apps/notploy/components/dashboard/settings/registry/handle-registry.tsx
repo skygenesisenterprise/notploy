@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { KeyRound, PenBoxIcon, PlugZap, PlusIcon } from "lucide-react";
+import { Key, NotePencil, PlugsConnected, Plus } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -312,12 +312,12 @@ export const HandleRegistry = ({ registryId }: Props) => {
 								size="icon"
 								className="text-muted-foreground"
 							>
-								<PenBoxIcon className="size-4" />
+								<NotePencil className="size-4" />
 								<span className="sr-only">Edit registry</span>
 							</Button>
 						) : (
 							<Button>
-								<PlusIcon className="mr-1 size-4" />
+								<Plus className="mr-1 size-4" />
 								Add registry
 							</Button>
 						)}
@@ -555,7 +555,7 @@ export const HandleRegistry = ({ registryId }: Props) => {
 											</SelectContent>
 										</Select>
 										<FormDescription className="flex items-center gap-1">
-											<KeyRound className="size-3" />
+											<Key className="size-3" />
 											Store the password alone, or a JSON object with username
 											and password.
 										</FormDescription>
@@ -656,7 +656,7 @@ export const HandleRegistry = ({ registryId }: Props) => {
 						isLoading={isTesting}
 						onClick={form.handleSubmit(onTest)}
 					>
-						<PlugZap className="mr-1 size-4" />
+						<PlugsConnected className="mr-1 size-4" />
 						Test connection
 					</Button>
 					<Button type="submit" form="registry-form" isLoading={isPending}>

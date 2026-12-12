@@ -2,15 +2,15 @@
 
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import {
+	ArrowsClockwise,
+	CaretDown,
 	Check,
-	ChevronDown,
-	CircleHelp,
-	PenBoxIcon,
+	NotePencil,
 	Plug,
-	PlusIcon,
-	RefreshCw,
+	Plus,
+	Question,
 	ShieldCheck,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -396,14 +396,14 @@ export const HandleAi = ({ aiId, trigger }: Props) => {
 			) : aiId ? (
 				<DialogTrigger asChild>
 					<Button variant="ghost" size="icon" className="text-muted-foreground">
-						<PenBoxIcon className="size-4" />
+						<NotePencil className="size-4" />
 						<span className="sr-only">Edit provider</span>
 					</Button>
 				</DialogTrigger>
 			) : (
 				<DialogTrigger asChild>
 					<Button>
-						<PlusIcon className="size-4" />
+						<Plus className="size-4" />
 						Add Provider
 					</Button>
 				</DialogTrigger>
@@ -565,7 +565,9 @@ export const HandleAi = ({ aiId, trigger }: Props) => {
 											disabled={!canLoadModels || isLoadingSetting}
 											onClick={onLoadModels}
 										>
-											{!isDiscovering && <RefreshCw className="size-3.5" />}
+											{!isDiscovering && (
+												<ArrowsClockwise className="size-3.5" />
+											)}
 											Load models
 										</Button>
 									</div>
@@ -586,7 +588,7 @@ export const HandleAi = ({ aiId, trigger }: Props) => {
 														{field.value
 															? (selectedModel?.id ?? field.value)
 															: "Select a model"}
-														<ChevronDown className="ml-2 size-4 shrink-0 opacity-50" />
+														<CaretDown className="ml-2 size-4 shrink-0 opacity-50" />
 													</Button>
 												</PopoverTrigger>
 												<PopoverContent className="w-[400px] p-0" align="start">
@@ -690,7 +692,7 @@ export const HandleAi = ({ aiId, trigger }: Props) => {
 											key={warning}
 											className="flex items-start gap-1.5 text-[11px] text-muted-foreground"
 										>
-											<CircleHelp className="mt-0.5 size-3 shrink-0" />
+											<Question className="mt-0.5 size-3 shrink-0" />
 											{warning}
 										</li>
 									))}
@@ -732,7 +734,7 @@ export const HandleAi = ({ aiId, trigger }: Props) => {
 									{testResult.success ? (
 										<ShieldCheck className="size-4" />
 									) : (
-										<CircleHelp className="size-4" />
+										<Question className="size-4" />
 									)}
 									{testResult.success
 										? "Connection verified"

@@ -1,19 +1,19 @@
 "use client";
 import {
+	ArrowSquareOut,
 	ArrowUpRight,
 	Bell,
+	CaretUpDown,
 	Check,
-	ChevronsUpDown,
-	CircleAlert,
-	CircleCheck,
-	Clock3,
-	ExternalLink,
+	CheckCircle,
+	CircleNotch,
+	Clock,
 	Info,
-	Loader2,
 	Star,
-	Trash2,
-	TriangleAlert,
-} from "lucide-react";
+	Trash,
+	Warning,
+	WarningCircle,
+} from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRouter } from "next/router";
@@ -283,7 +283,7 @@ function SidebarLogo() {
 		<>
 			{isLoading ? (
 				<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[5vh] pt-4">
-					<Loader2 className="animate-spin size-4" />
+					<CircleNotch className="animate-spin size-4" />
 				</div>
 			) : (
 				<SidebarMenu
@@ -342,7 +342,7 @@ function SidebarLogo() {
 											)}
 										</div>
 									</div>
-									<ChevronsUpDown
+									<CaretUpDown
 										className={cn("ml-auto shrink-0", isCollapsed && "hidden")}
 									/>
 								</SidebarMenuButton>
@@ -487,7 +487,7 @@ function SidebarLogo() {
 																			className="group hover:bg-red-500/10"
 																			isLoading={isRemoving}
 																		>
-																			<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+																			<Trash className="size-4 text-primary group-hover:text-red-500" />
 																		</Button>
 																	</DialogAction>
 																</>
@@ -534,11 +534,11 @@ function NotificationsButton() {
 	const eventIcon = (severity: OperationalEvent["severity"]) => {
 		switch (severity) {
 			case "critical":
-				return <CircleAlert className="size-4 text-destructive" />;
+				return <WarningCircle className="size-4 text-destructive" />;
 			case "warning":
-				return <TriangleAlert className="size-4 text-yellow-500" />;
+				return <Warning className="size-4 text-yellow-500" />;
 			case "success":
-				return <CircleCheck className="size-4 text-emerald-500" />;
+				return <CheckCircle className="size-4 text-emerald-500" />;
 			default:
 				return <Info className="size-4 text-muted-foreground" />;
 		}
@@ -583,7 +583,7 @@ function NotificationsButton() {
 						<Button variant="link" size="xs" className="h-auto px-0" asChild>
 							<Link href={event.resourceHref}>
 								{event.resourceName ?? "Open resource"}
-								<ExternalLink />
+								<ArrowSquareOut />
 							</Link>
 						</Button>
 					)}
@@ -646,7 +646,7 @@ function NotificationsButton() {
 							Operational events and actions
 						</div>
 					</div>
-					<Clock3 className="size-4 text-muted-foreground" />
+					<Clock className="size-4 text-muted-foreground" />
 				</div>
 				<Tabs defaultValue="action-required" className="gap-0">
 					<TabsList className="mx-3 mt-3 grid w-auto grid-cols-2">
@@ -668,7 +668,7 @@ function NotificationsButton() {
 										key={invitation.id}
 										className="flex items-start gap-3 rounded-lg border bg-background p-3"
 									>
-										<CircleAlert className="mt-0.5 size-4 shrink-0 text-blue-500" />
+										<WarningCircle className="mt-0.5 size-4 shrink-0 text-blue-500" />
 										<div className="min-w-0 flex-1 space-y-1">
 											<div className="font-medium">
 												Invitation to {invitation.organization?.name}
@@ -710,7 +710,7 @@ function NotificationsButton() {
 								)}
 								{attentionCount === 0 && (
 									<div className="flex flex-col items-center gap-2 py-10 text-center">
-										<CircleCheck className="size-6 text-emerald-500" />
+										<CheckCircle className="size-6 text-emerald-500" />
 										<p className="font-medium">All clear</p>
 										<p className="text-xs text-muted-foreground">
 											No actions need your attention.

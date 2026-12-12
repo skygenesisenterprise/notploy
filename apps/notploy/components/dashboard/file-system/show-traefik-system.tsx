@@ -1,6 +1,11 @@
 "use client";
 
-import { Folder, FolderOpen, MousePointerClick, Workflow } from "lucide-react";
+import {
+	CursorClick,
+	FlowArrow,
+	Folder,
+	FolderOpen,
+} from "@phosphor-icons/react";
 import React from "react";
 import { AlertBlock } from "@/components/shared/alert-block";
 import {
@@ -63,14 +68,14 @@ export const ShowTraefikSystem = ({ serverId }: Props) => {
 						className="w-full rounded-lg border lg:h-165 lg:max-w-76"
 						onSelectChange={(item) => setFile(item?.id || null)}
 						folderIcon={Folder}
-						itemIcon={Workflow}
+						itemIcon={FlowArrow}
 					/>
 					<div className="w-full">
 						{file ? (
 							<ShowTraefikFile path={file} serverId={serverId} />
 						) : (
 							<ConsoleEmpty
-								icon={MousePointerClick}
+								icon={CursorClick}
 								title="Select a file to edit"
 								description="Choose a file from the tree to view and edit its contents."
 							/>

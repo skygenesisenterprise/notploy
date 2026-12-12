@@ -2,7 +2,8 @@
 
 // import { ScrollArea } from "@acme/components/ui/scroll-area";
 // import { cn } from "@acme/components/lib/utils";
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import type { Icon as IconType } from "@phosphor-icons/react";
+import { CaretRight } from "@phosphor-icons/react";
 import { Accordion as AccordionPrimitive } from "radix-ui";
 import React from "react";
 import useResizeObserver from "use-resize-observer";
@@ -12,7 +13,7 @@ import { ScrollArea } from "./scroll-area";
 interface TreeDataItem {
 	id: string;
 	name: string;
-	icon?: LucideIcon;
+	icon?: IconType;
 	type: "file" | "directory";
 	children?: TreeDataItem[];
 }
@@ -22,8 +23,8 @@ type TreeProps = React.HTMLAttributes<HTMLDivElement> & {
 	initialSelectedItemId?: string;
 	onSelectChange?: (item: TreeDataItem | undefined) => void;
 	expandAll?: boolean;
-	folderIcon?: LucideIcon;
-	itemIcon?: LucideIcon;
+	folderIcon?: IconType;
+	itemIcon?: IconType;
 };
 
 const Tree = React.forwardRef<HTMLDivElement, TreeProps>(
@@ -114,8 +115,8 @@ type TreeItemProps = TreeProps & {
 	selectedItemId?: string;
 	handleSelectChange: (item: TreeDataItem | undefined) => void;
 	expandedItemIds: string[];
-	FolderIcon?: LucideIcon;
-	ItemIcon?: LucideIcon;
+	FolderIcon?: IconType;
+	ItemIcon?: IconType;
 };
 
 const TreeItem = React.forwardRef<HTMLDivElement, TreeItemProps>(
@@ -218,7 +219,7 @@ const Leaf = React.forwardRef<
 	React.HTMLAttributes<HTMLButtonElement> & {
 		item: TreeDataItem;
 		isSelected?: boolean;
-		Icon?: LucideIcon;
+		Icon?: IconType;
 	}
 >(({ className, item, isSelected, Icon, ...props }, ref) => {
 	return (
@@ -269,7 +270,7 @@ const AccordionTrigger = React.forwardRef<
 			{...props}
 		>
 			{children}
-			<ChevronRight className="h-4 w-4 shrink-0 transition-transform duration-200 text-accent-foreground/50 ml-auto" />
+			<CaretRight className="h-4 w-4 shrink-0 transition-transform duration-200 text-accent-foreground/50 ml-auto" />
 		</AccordionPrimitive.Trigger>
 	</AccordionPrimitive.Header>
 ));

@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { CircleNotch } from "@phosphor-icons/react";
 import Link from "next/link";
 import { HOME_TONES } from "../home-state";
 import type { HomeMetric } from "../types";
@@ -22,12 +22,18 @@ const MetricStripItem = ({ metric }: { metric: HomeMetric }) => {
 				{Icon ? (
 					<Icon className={`size-3.5 shrink-0 ${tone.text}`} aria-hidden />
 				) : (
-					<span className={`size-1.5 shrink-0 rounded-full ${tone.dot}`} aria-hidden />
+					<span
+						className={`size-1.5 shrink-0 rounded-full ${tone.dot}`}
+						aria-hidden
+					/>
 				)}
 			</div>
 			<div className="flex min-w-0 items-baseline gap-2">
 				{metric.state === "loading" ? (
-					<Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />
+					<CircleNotch
+						className="size-4 animate-spin text-muted-foreground"
+						aria-hidden
+					/>
 				) : (
 					<span
 						className={`text-2xl font-semibold tracking-tight tabular-nums ${
@@ -44,7 +50,10 @@ const MetricStripItem = ({ metric }: { metric: HomeMetric }) => {
 					</span>
 				)}
 			</div>
-			<p className="truncate text-[11px] text-muted-foreground" title={metric.description}>
+			<p
+				className="truncate text-[11px] text-muted-foreground"
+				title={metric.description}
+			>
 				{metric.description ?? "\u00a0"}
 			</p>
 		</div>
@@ -53,7 +62,10 @@ const MetricStripItem = ({ metric }: { metric: HomeMetric }) => {
 	return (
 		<div className="min-w-0 rounded-lg border bg-card">
 			{metric.href ? (
-				<Link href={metric.href} className="block h-full transition-colors hover:bg-muted/40">
+				<Link
+					href={metric.href}
+					className="block h-full transition-colors hover:bg-muted/40"
+				>
 					{body}
 				</Link>
 			) : (

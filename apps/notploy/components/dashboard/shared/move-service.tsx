@@ -1,5 +1,5 @@
 import type { ServiceType } from "@notploy/server/db/schema";
-import { FolderInput } from "lucide-react";
+import { FolderSimplePlus } from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -69,6 +69,7 @@ export const MoveService = ({ id, type, currentEnvironmentId }: Props) => {
 	const mongoMove = api.mongo.move.useMutation();
 	const redisMove = api.redis.move.useMutation();
 	const libsqlMove = api.libsql.move.useMutation();
+	const gameServerMove = api.gameServer.move.useMutation();
 
 	const selectedProject = useMemo(
 		() => projects.find((project) => project.projectId === targetProjectId),
@@ -104,6 +105,7 @@ export const MoveService = ({ id, type, currentEnvironmentId }: Props) => {
 		mongoMove,
 		redisMove,
 		libsqlMove,
+		gameServerMove,
 	].some((mutation) => mutation.isPending);
 
 	const runMove = () => {
@@ -125,6 +127,8 @@ export const MoveService = ({ id, type, currentEnvironmentId }: Props) => {
 				return redisMove.mutateAsync({ redisId: id, ...target });
 			case "libsql":
 				return libsqlMove.mutateAsync({ libsqlId: id, ...target });
+			case "game-server":
+				return gameServerMove.mutateAsync({ gameServerId: id, ...target });
 		}
 	};
 
@@ -156,7 +160,7 @@ export const MoveService = ({ id, type, currentEnvironmentId }: Props) => {
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
 				<Button variant="ghost" size="icon" className="group">
-					<FolderInput className="size-4" />
+					<FolderSimplePlus className="size-4" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-2xl">

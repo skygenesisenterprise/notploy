@@ -88,7 +88,9 @@ async function generateOpenAPI() {
 		for (const pathItem of Object.values(openApiDocument.paths ?? {})) {
 			for (const operation of Object.values(pathItem ?? {})) {
 				if (!operation || typeof operation !== "object") continue;
-				const secured = operation as { security?: Array<Record<string, unknown>> };
+				const secured = operation as {
+					security?: Array<Record<string, unknown>>;
+				};
 				if (!Array.isArray(secured.security)) continue;
 				secured.security = secured.security.map((requirement) =>
 					Object.hasOwn(requirement, "Authorization")

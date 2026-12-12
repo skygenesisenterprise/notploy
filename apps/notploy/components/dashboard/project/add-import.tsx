@@ -1,5 +1,11 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Code2, FileInput, Globe2, HardDrive, HelpCircle } from "lucide-react";
+import {
+	Code,
+	FileArrowDown,
+	GlobeHemisphereWest,
+	HardDrive,
+	Question,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -177,7 +183,7 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 						className="w-full cursor-pointer space-x-3"
 						onSelect={(e) => e.preventDefault()}
 					>
-						<FileInput className="size-4 text-muted-foreground" />
+						<FileArrowDown className="size-4 text-muted-foreground" />
 						<span>Import</span>
 					</DropdownMenuItem>
 				</DialogTrigger>
@@ -232,7 +238,7 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 														<FormLabel className="break-all w-fit flex flex-row gap-1 items-center">
 															Select a Server{" "}
 															{showLocalOption ? "(Optional)" : ""}
-															<HelpCircle className="size-4 text-muted-foreground" />
+															<Question className="size-4 text-muted-foreground" />
 														</FormLabel>
 													</TooltipTrigger>
 													<TooltipContent
@@ -370,7 +376,7 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 					<div className="flex flex-col gap-6">
 						<div className="space-y-4">
 							<div className="flex items-center gap-2">
-								<Code2 className="h-5 w-5 text-primary" />
+								<Code className="h-5 w-5 text-primary" />
 								<h3 className="text-lg font-semibold">Docker Compose</h3>
 							</div>
 							<CodeEditor
@@ -387,7 +393,7 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 									<Separator />
 									<div className="space-y-4">
 										<div className="flex items-center gap-2">
-											<Globe2 className="h-5 w-5 text-primary" />
+											<GlobeHemisphereWest className="h-5 w-5 text-primary" />
 											<h3 className="text-lg font-semibold">Domains</h3>
 										</div>
 										<div className="grid grid-cols-1 gap-3">
@@ -417,7 +423,7 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 									<Separator />
 									<div className="space-y-4">
 										<div className="flex items-center gap-2">
-											<Code2 className="h-5 w-5 text-primary" />
+											<Code className="h-5 w-5 text-primary" />
 											<h3 className="text-lg font-semibold">
 												Environment Variables
 											</h3>

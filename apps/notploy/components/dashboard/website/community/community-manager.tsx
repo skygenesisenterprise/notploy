@@ -1,4 +1,8 @@
-import { HeartHandshake, RefreshCw, Settings2 } from "lucide-react";
+import {
+	ArrowsClockwise,
+	Handshake,
+	SlidersHorizontal,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { AlertBlock } from "@/components/shared/alert-block";
 import {
@@ -38,12 +42,12 @@ import {
 	COMMUNITY_RANGE_PRESETS,
 	COMMUNITY_SOURCE_STATUS_LABELS,
 	type CommunityFilterState,
+	type CommunityRangePreset,
 	DEFAULT_COMMUNITY_FILTERS,
 	formatRelative,
 	isCommunityDataStale,
 	toCommunityRangeInput,
 	toRepositoryScope,
-	type CommunityRangePreset,
 } from "./community-types";
 
 /**
@@ -75,7 +79,10 @@ export const CommunityManager = () => {
 		filters.preset !== "custom" || (!!filters.from && !!filters.to);
 
 	const overview = api.community.overview.useQuery(
-		{ ...toCommunityRangeInput(filters), repositoryIds: toRepositoryScope(filters) },
+		{
+			...toCommunityRangeInput(filters),
+			repositoryIds: toRepositoryScope(filters),
+		},
 		{ enabled: rangeReady },
 	);
 
@@ -122,7 +129,7 @@ export const CommunityManager = () => {
 		return (
 			<ConsoleShell>
 				<ConsoleHeader
-					icon={HeartHandshake}
+					icon={Handshake}
 					title="Community"
 					description="Follow the open-source activity of the repositories SGE tracks."
 				/>
@@ -138,7 +145,7 @@ export const CommunityManager = () => {
 	return (
 		<ConsoleShell>
 			<ConsoleHeader
-				icon={HeartHandshake}
+				icon={Handshake}
 				title="Community"
 				description="Follow the open-source activity of the repositories SGE tracks: issues, pull requests, releases and contributions that need attention."
 				status={
@@ -147,9 +154,14 @@ export const CommunityManager = () => {
 							<Badge variant="outline">Not configured</Badge>
 						) : (
 							sources.map((source) => (
-								<Badge key={source.id} variant="outline" className="text-[11px]">
+								<Badge
+									key={source.id}
+									variant="outline"
+									className="text-[11px]"
+								>
 									{source.owner}:{" "}
-									{COMMUNITY_SOURCE_STATUS_LABELS[source.status] ?? source.status}
+									{COMMUNITY_SOURCE_STATUS_LABELS[source.status] ??
+										source.status}
 								</Badge>
 							))
 						)}
@@ -169,18 +181,16 @@ export const CommunityManager = () => {
 							variant="outline"
 							onClick={() => setShowSources((value) => !value)}
 						>
-							<Settings2 className="size-4" aria-hidden />
+							<SlidersHorizontal className="size-4" aria-hidden />
 							Sources
 						</Button>
 						{syncableSource && (
 							<Button
 								variant="outline"
-								onClick={() =>
-									syncNow.mutate({ sourceId: syncableSource.id })
-								}
+								onClick={() => syncNow.mutate({ sourceId: syncableSource.id })}
 								disabled={syncNow.isPending}
 							>
-								<RefreshCw
+								<ArrowsClockwise
 									className={`size-4 ${syncNow.isPending ? "animate-spin" : ""}`}
 									aria-hidden
 								/>
@@ -192,7 +202,7 @@ export const CommunityManager = () => {
 							onClick={() => void utils.community.invalidate()}
 							disabled={isRefetching}
 						>
-							<RefreshCw
+							<ArrowsClockwise
 								className={`size-4 ${isRefetching ? "animate-spin" : ""}`}
 								aria-hidden
 							/>
@@ -217,7 +227,7 @@ export const CommunityManager = () => {
 
 				{sources.length === 0 ? (
 					<ConsoleEmpty
-						icon={HeartHandshake}
+						icon={Handshake}
 						title="Community monitoring is not configured"
 						description="Follow a GitHub account above. The page will then show its repositories, contributions needing attention and recent releases. Nothing is simulated while no source exists."
 					/>

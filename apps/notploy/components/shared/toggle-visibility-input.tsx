@@ -1,5 +1,5 @@
+import { Clipboard } from "@phosphor-icons/react";
 import copy from "copy-to-clipboard";
-import { Clipboard } from "lucide-react";
 import { useRef } from "react";
 import { toast } from "sonner";
 import { Button } from "../ui/button";

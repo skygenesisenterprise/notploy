@@ -1,4 +1,4 @@
-import { Copy, Loader2 } from "lucide-react";
+import { CircleNotch, Copy } from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -235,71 +235,70 @@ export const DuplicateProject = ({
 						</>
 					)}
 
-					{duplicateType === "existing-environment" && (
-						allProjects?.filter((p) => p.projectId !== environmentId)
-								.length === 0 ? (
-								<div className="flex flex-col items-center justify-center gap-2 py-4 text-center">
-									<p className="text-sm text-muted-foreground">
-										No other projects available. Create a new project first.
-									</p>
+					{duplicateType === "existing-environment" &&
+						(allProjects?.filter((p) => p.projectId !== environmentId)
+							.length === 0 ? (
+							<div className="flex flex-col items-center justify-center gap-2 py-4 text-center">
+								<p className="text-sm text-muted-foreground">
+									No other projects available. Create a new project first.
+								</p>
+							</div>
+						) : (
+							<>
+								{/* Step 1: Select Project */}
+								<div className="grid gap-2">
+									<Label>Target Project</Label>
+									<Select
+										value={selectedTargetProject}
+										onValueChange={(value) => {
+											setSelectedTargetProject(value);
+											setSelectedTargetEnvironment(""); // Reset environment when project changes
+										}}
+									>
+										<SelectTrigger>
+											<SelectValue placeholder="Select target project" />
+										</SelectTrigger>
+										<SelectContent>
+											{allProjects
+												?.filter((p) => p.projectId !== environmentId)
+												.map((project) => (
+													<SelectItem
+														key={project.projectId}
+														value={project.projectId}
+													>
+														{project.name}
+													</SelectItem>
+												))}
+										</SelectContent>
+									</Select>
 								</div>
-							) : (
-								<>
-									{/* Step 1: Select Project */}
+
+								{/* Step 2: Select Environment (only show if project is selected) */}
+								{selectedTargetProject && (
 									<div className="grid gap-2">
-										<Label>Target Project</Label>
+										<Label>Target Environment</Label>
 										<Select
-											value={selectedTargetProject}
-											onValueChange={(value) => {
-												setSelectedTargetProject(value);
-												setSelectedTargetEnvironment(""); // Reset environment when project changes
-											}}
+											value={selectedTargetEnvironment}
+											onValueChange={setSelectedTargetEnvironment}
 										>
 											<SelectTrigger>
-												<SelectValue placeholder="Select target project" />
+												<SelectValue placeholder="Select target environment" />
 											</SelectTrigger>
 											<SelectContent>
-												{allProjects
-													?.filter((p) => p.projectId !== environmentId)
-													.map((project) => (
-														<SelectItem
-															key={project.projectId}
-															value={project.projectId}
-														>
-															{project.name}
-														</SelectItem>
-													))}
+												{selectedProjectEnvironments?.map((env) => (
+													<SelectItem
+														key={env.environmentId}
+														value={env.environmentId}
+													>
+														{env.name}
+													</SelectItem>
+												))}
 											</SelectContent>
 										</Select>
 									</div>
-
-									{/* Step 2: Select Environment (only show if project is selected) */}
-									{selectedTargetProject && (
-										<div className="grid gap-2">
-											<Label>Target Environment</Label>
-											<Select
-												value={selectedTargetEnvironment}
-												onValueChange={setSelectedTargetEnvironment}
-											>
-												<SelectTrigger>
-													<SelectValue placeholder="Select target environment" />
-												</SelectTrigger>
-												<SelectContent>
-													{selectedProjectEnvironments?.map((env) => (
-														<SelectItem
-															key={env.environmentId}
-															value={env.environmentId}
-														>
-															{env.name}
-														</SelectItem>
-													))}
-												</SelectContent>
-											</Select>
-										</div>
-									)}
-								</>
-							)
-					)}
+								)}
+							</>
+						))}
 
 					<div className="grid gap-2">
 						<Label>Selected services to duplicate</Label>
@@ -334,7 +333,7 @@ export const DuplicateProject = ({
 					>
 						{isPending ? (
 							<>
-								<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+								<CircleNotch className="mr-2 h-4 w-4 animate-spin" />
 								{duplicateType === "new-project"
 									? "Duplicating to new project..."
 									: "Duplicating to environment..."}

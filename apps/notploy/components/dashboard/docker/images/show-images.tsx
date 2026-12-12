@@ -1,6 +1,13 @@
 "use client";
 
 import {
+	ArrowsDownUp,
+	CircleNotch,
+	Eye,
+	Stack,
+	Trash,
+} from "@phosphor-icons/react";
+import {
 	type ColumnDef,
 	flexRender,
 	getCoreRowModel,
@@ -11,7 +18,6 @@ import {
 	useReactTable,
 } from "@tanstack/react-table";
 import type { inferRouterOutputs } from "@trpc/server";
-import { ArrowUpDown, Eye, Layers, Loader2, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "@/components/shared/alert-block";
@@ -103,7 +109,7 @@ const SortableHeader = ({
 		onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 	>
 		{title}
-		<ArrowUpDown className="ml-2 size-4" />
+		<ArrowsDownUp className="ml-2 size-4" />
 	</Button>
 );
 
@@ -139,7 +145,7 @@ const ShowImageConfig = ({
 				) : isLoading ? (
 					<div className="flex flex-row gap-2 items-center justify-center py-10 text-sm text-muted-foreground">
 						<span>Loading...</span>
-						<Loader2 className="animate-spin size-4" />
+						<CircleNotch className="animate-spin size-4" />
 					</div>
 				) : (
 					<div className="text-wrap rounded-lg border p-4 overflow-y-auto text-sm bg-card max-h-[80vh]">
@@ -294,7 +300,7 @@ export const ShowImages = ({ serverId }: Props) => {
 							onClick={() => handleDelete(row.original)}
 						>
 							<Button variant="ghost" size="icon-sm" aria-label="Delete image">
-								<Trash2 className="size-4 text-destructive" />
+								<Trash className="size-4 text-destructive" />
 							</Button>
 						</DialogAction>
 					</div>
@@ -325,7 +331,7 @@ export const ShowImages = ({ serverId }: Props) => {
 				<div className="rounded-xl bg-background shadow-md ">
 					<CardHeader className="">
 						<CardTitle className="text-xl flex flex-row gap-2">
-							<Layers className="size-6 text-muted-foreground self-center" />
+							<Stack className="size-6 text-muted-foreground self-center" />
 							Images
 						</CardTitle>
 						<CardDescription>
@@ -337,12 +343,12 @@ export const ShowImages = ({ serverId }: Props) => {
 						{isLoading ? (
 							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[45vh]">
 								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
+								<CircleNotch className="animate-spin size-4" />
 							</div>
 						) : !images?.length ? (
 							<div className="flex min-h-[45vh] w-full flex-col items-center justify-center gap-4 rounded-lg border border-dashed p-8">
 								<div className="rounded-full bg-muted p-4">
-									<Layers className="size-10 text-muted-foreground" />
+									<Stack className="size-10 text-muted-foreground" />
 								</div>
 								<div className="space-y-1 text-center">
 									<p className="text-sm font-medium">No images found</p>

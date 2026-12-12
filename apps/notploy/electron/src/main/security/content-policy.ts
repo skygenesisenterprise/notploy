@@ -72,14 +72,17 @@ export function isAllowedRendererUrl(
 export function applyContentPolicy(options: ContentPolicyOptions): void {
 	const { session, allowedOrigins, gateUrlPrefix, onBlocked } = options;
 
-	session.webRequest.onBeforeRequest(WEB_REQUEST_FILTER, (details, callback) => {
-		if (isAllowedRendererUrl(details.url, allowedOrigins(), gateUrlPrefix)) {
-			callback({ cancel: false });
-			return;
-		}
-		onBlocked?.(details.url);
-		callback({ cancel: true });
-	});
+	session.webRequest.onBeforeRequest(
+		WEB_REQUEST_FILTER,
+		(details, callback) => {
+			if (isAllowedRendererUrl(details.url, allowedOrigins(), gateUrlPrefix)) {
+				callback({ cancel: false });
+				return;
+			}
+			onBlocked?.(details.url);
+			callback({ cancel: true });
+		},
+	);
 
 	// Everything is denied explicitly rather than left to Chromium's defaults,
 	// which differ per platform.

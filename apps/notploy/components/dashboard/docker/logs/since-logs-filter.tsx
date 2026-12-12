@@ -1,4 +1,4 @@
-import { CheckIcon } from "lucide-react";
+import { Check } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -104,7 +104,7 @@ export function SinceLogsFilter({
 													: "opacity-50 [&_svg]:invisible",
 											)}
 										>
-											<CheckIcon className={cn("h-4 w-4")} />
+											<Check className={cn("h-4 w-4")} />
 										</div>
 										<span className="text-sm">{range.label}</span>
 									</CommandItem>

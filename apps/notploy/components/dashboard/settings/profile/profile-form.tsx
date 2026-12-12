@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Loader2, Palette, User } from "lucide-react";
+import { CircleNotch, Palette, User } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -164,283 +164,279 @@ export const ProfileForm = () => {
 				{isPending ? (
 					<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[35vh]">
 						<span>Loading...</span>
-						<Loader2 className="animate-spin size-4" />
+						<CircleNotch className="animate-spin size-4" />
 					</div>
 				) : (
 					<Form {...form}>
-							<form
-								onSubmit={form.handleSubmit(onSubmit)}
-								className="grid gap-4"
-							>
-								<div className="space-y-4">
-									<FormField
-										control={form.control}
-										name="firstName"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>First Name</FormLabel>
-												<FormControl>
-													<Input placeholder="John" {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-									<FormField
-										control={form.control}
-										name="lastName"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Last Name</FormLabel>
-												<FormControl>
-													<Input placeholder="Doe" {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-									<FormField
-										control={form.control}
-										name="email"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Email</FormLabel>
-												<FormControl>
-													<Input placeholder="Email" {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-									<FormField
-										control={form.control}
-										name="currentPassword"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Current Password</FormLabel>
-												<FormControl>
-													<Input
-														type="password"
-														placeholder="Current Password"
-														{...field}
-														value={field.value || ""}
-													/>
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-									<FormField
-										control={form.control}
-										name="password"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Password</FormLabel>
-												<FormControl>
-													<Input
-														type="password"
-														placeholder="Password"
-														{...field}
-														value={field.value || ""}
-													/>
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
+						<form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4">
+							<div className="space-y-4">
+								<FormField
+									control={form.control}
+									name="firstName"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>First Name</FormLabel>
+											<FormControl>
+												<Input placeholder="John" {...field} />
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+								<FormField
+									control={form.control}
+									name="lastName"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Last Name</FormLabel>
+											<FormControl>
+												<Input placeholder="Doe" {...field} />
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+								<FormField
+									control={form.control}
+									name="email"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Email</FormLabel>
+											<FormControl>
+												<Input placeholder="Email" {...field} />
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+								<FormField
+									control={form.control}
+									name="currentPassword"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Current Password</FormLabel>
+											<FormControl>
+												<Input
+													type="password"
+													placeholder="Current Password"
+													{...field}
+													value={field.value || ""}
+												/>
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+								<FormField
+									control={form.control}
+									name="password"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Password</FormLabel>
+											<FormControl>
+												<Input
+													type="password"
+													placeholder="Password"
+													{...field}
+													value={field.value || ""}
+												/>
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
 
-									<FormField
-										control={form.control}
-										name="image"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Avatar</FormLabel>
-												<FormControl>
-													<RadioGroup
-														onValueChange={(e) => {
-															field.onChange(e);
-														}}
-														defaultValue={getAvatarType(field.value)}
-														value={getAvatarType(field.value)}
-														className="flex flex-row flex-wrap gap-2 max-xl:justify-center"
-													>
-														<FormItem key="no-avatar">
-															<FormLabel className="[&:has([data-state=checked])>.default-avatar]:border-primary [&:has([data-state=checked])>.default-avatar]:border [&:has([data-state=checked])>.default-avatar]:p-px cursor-pointer">
+								<FormField
+									control={form.control}
+									name="image"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Avatar</FormLabel>
+											<FormControl>
+												<RadioGroup
+													onValueChange={(e) => {
+														field.onChange(e);
+													}}
+													defaultValue={getAvatarType(field.value)}
+													value={getAvatarType(field.value)}
+													className="flex flex-row flex-wrap gap-2 max-xl:justify-center"
+												>
+													<FormItem key="no-avatar">
+														<FormLabel className="[&:has([data-state=checked])>.default-avatar]:border-primary [&:has([data-state=checked])>.default-avatar]:border [&:has([data-state=checked])>.default-avatar]:p-px cursor-pointer">
+															<FormControl>
+																<RadioGroupItem value="" className="sr-only" />
+															</FormControl>
+
+															<Avatar className="default-avatar h-12 w-12 rounded-full border hover:p-px hover:border-primary transition-transform">
+																<AvatarFallback className="rounded-lg">
+																	{getFallbackAvatarInitials(
+																		`${data?.user?.firstName} ${data?.user?.lastName}`.trim(),
+																	)}
+																</AvatarFallback>
+															</Avatar>
+														</FormLabel>
+													</FormItem>
+													<FormItem key="custom-upload">
+														<FormLabel className="[&:has([data-state=checked])>.upload-avatar]:border-primary [&:has([data-state=checked])>.upload-avatar]:border [&:has([data-state=checked])>.upload-avatar]:p-px cursor-pointer">
+															<FormControl>
+																<RadioGroupItem
+																	value="upload"
+																	className="sr-only"
+																/>
+															</FormControl>{" "}
+															<button
+																type="button"
+																className="upload-avatar h-12 w-12 rounded-full border border-dashed border-muted-foreground hover:border-primary transition-colors flex items-center justify-center bg-muted/50 hover:bg-muted overflow-hidden cursor-pointer"
+																onClick={() =>
+																	document
+																		.getElementById("avatar-upload")
+																		?.click()
+																}
+															>
+																{field.value?.startsWith("data:") ? (
+																	// biome-ignore lint/performance/noImgElement: this is an justified use of img element
+																	<img
+																		src={field.value}
+																		alt="Custom avatar"
+																		className="h-full w-full object-cover rounded-full"
+																	/>
+																) : (
+																	<svg
+																		className="h-5 w-5 text-muted-foreground"
+																		fill="none"
+																		stroke="currentColor"
+																		viewBox="0 0 24 24"
+																	>
+																		<path
+																			strokeLinecap="round"
+																			strokeLinejoin="round"
+																			strokeWidth={2}
+																			d="M12 4v16m8-8H4"
+																		/>
+																	</svg>
+																)}
+															</button>
+															<input
+																id="avatar-upload"
+																type="file"
+																accept="image/*"
+																className="hidden"
+																onChange={async (e) => {
+																	const file = e.target.files?.[0];
+																	if (file) {
+																		// max file size 2mb
+																		if (file.size > 2 * 1024 * 1024) {
+																			toast.error(
+																				"Image size must be less than 2MB",
+																			);
+																			return;
+																		}
+																		const reader = new FileReader();
+																		reader.onload = (event) => {
+																			const result = event.target
+																				?.result as string;
+																			field.onChange(result);
+																		};
+																		reader.readAsDataURL(file);
+																	}
+																}}
+															/>
+														</FormLabel>
+													</FormItem>
+													<FormItem key="color-avatar">
+														<FormLabel className="[&:has([data-state=checked])>.color-avatar]:border-primary [&:has([data-state=checked])>.color-avatar]:border [&:has([data-state=checked])>.color-avatar]:p-px cursor-pointer relative">
+															<FormControl>
+																<RadioGroupItem
+																	value="color"
+																	className="sr-only"
+																/>
+															</FormControl>{" "}
+															<button
+																type="button"
+																className="color-avatar h-12 w-12 rounded-full border hover:p-px hover:border-primary transition-colors flex items-center justify-center overflow-hidden cursor-pointer"
+																style={{
+																	backgroundColor: isSolidColorAvatar(
+																		field.value,
+																	)
+																		? field.value
+																		: undefined,
+																}}
+																onClick={() => colorInputRef.current?.click()}
+															>
+																{!isSolidColorAvatar(field.value) && (
+																	<Palette className="h-5 w-5 text-muted-foreground" />
+																)}
+															</button>
+															<input
+																ref={colorInputRef}
+																type="color"
+																className="absolute opacity-0 pointer-events-none w-12 h-12 top-0 left-0"
+																value={field.value}
+																onChange={field.onChange}
+															/>
+														</FormLabel>
+													</FormItem>
+													{availableAvatars.map((image) => (
+														<FormItem key={image}>
+															<FormLabel className="[&:has([data-state=checked])>img]:border-primary [&:has([data-state=checked])>img]:border [&:has([data-state=checked])>img]:p-px cursor-pointer">
 																<FormControl>
 																	<RadioGroupItem
-																		value=""
+																		value={image}
 																		className="sr-only"
 																	/>
 																</FormControl>
 
-																<Avatar className="default-avatar h-12 w-12 rounded-full border hover:p-px hover:border-primary transition-transform">
-																	<AvatarFallback className="rounded-lg">
-																		{getFallbackAvatarInitials(
-																			`${data?.user?.firstName} ${data?.user?.lastName}`.trim(),
-																		)}
-																	</AvatarFallback>
-																</Avatar>
-															</FormLabel>
-														</FormItem>
-														<FormItem key="custom-upload">
-															<FormLabel className="[&:has([data-state=checked])>.upload-avatar]:border-primary [&:has([data-state=checked])>.upload-avatar]:border [&:has([data-state=checked])>.upload-avatar]:p-px cursor-pointer">
-																<FormControl>
-																	<RadioGroupItem
-																		value="upload"
-																		className="sr-only"
-																	/>
-																</FormControl>																	<button
-																	type="button"
-																	className="upload-avatar h-12 w-12 rounded-full border border-dashed border-muted-foreground hover:border-primary transition-colors flex items-center justify-center bg-muted/50 hover:bg-muted overflow-hidden cursor-pointer"
-																	onClick={() =>
-																		document
-																			.getElementById("avatar-upload")
-																			?.click()
-																	}
-																>
-																	{field.value?.startsWith("data:") ? (
-																		// biome-ignore lint/performance/noImgElement: this is an justified use of img element
-																		<img
-																			src={field.value}
-																			alt="Custom avatar"
-																			className="h-full w-full object-cover rounded-full"
-																		/>
-																	) : (
-																		<svg
-																			className="h-5 w-5 text-muted-foreground"
-																			fill="none"
-																			stroke="currentColor"
-																			viewBox="0 0 24 24"
-																		>
-																			<path
-																				strokeLinecap="round"
-																				strokeLinejoin="round"
-																				strokeWidth={2}
-																				d="M12 4v16m8-8H4"
-																			/>
-																		</svg>
-																	)}
-																</button>
-																<input
-																	id="avatar-upload"
-																	type="file"
-																	accept="image/*"
-																	className="hidden"
-																	onChange={async (e) => {
-																		const file = e.target.files?.[0];
-																		if (file) {
-																			// max file size 2mb
-																			if (file.size > 2 * 1024 * 1024) {
-																				toast.error(
-																					"Image size must be less than 2MB",
-																				);
-																				return;
-																			}
-																			const reader = new FileReader();
-																			reader.onload = (event) => {
-																				const result = event.target
-																					?.result as string;
-																				field.onChange(result);
-																			};
-																			reader.readAsDataURL(file);
-																		}
-																	}}
+																{/* biome-ignore lint/performance/noImgElement: this is an justified use of img element */}
+																<img
+																	key={image}
+																	src={image}
+																	alt="avatar"
+																	className="h-12 w-12 rounded-full border hover:p-px hover:border-primary transition-transform"
 																/>
 															</FormLabel>
 														</FormItem>
-														<FormItem key="color-avatar">
-															<FormLabel className="[&:has([data-state=checked])>.color-avatar]:border-primary [&:has([data-state=checked])>.color-avatar]:border [&:has([data-state=checked])>.color-avatar]:p-px cursor-pointer relative">
-																<FormControl>
-																	<RadioGroupItem
-																		value="color"
-																		className="sr-only"
-																	/>
-																</FormControl>																	<button
-																	type="button"
-																	className="color-avatar h-12 w-12 rounded-full border hover:p-px hover:border-primary transition-colors flex items-center justify-center overflow-hidden cursor-pointer"
-																	style={{
-																		backgroundColor: isSolidColorAvatar(
-																			field.value,
-																		)
-																			? field.value
-																			: undefined,
-																	}}
-																	onClick={() => colorInputRef.current?.click()}
-																>
-																	{!isSolidColorAvatar(field.value) && (
-																		<Palette className="h-5 w-5 text-muted-foreground" />
-																	)}
-																</button>
-																<input
-																	ref={colorInputRef}
-																	type="color"
-																	className="absolute opacity-0 pointer-events-none w-12 h-12 top-0 left-0"
-																	value={field.value}
-																	onChange={field.onChange}
-																/>
-															</FormLabel>
-														</FormItem>
-														{availableAvatars.map((image) => (
-															<FormItem key={image}>
-																<FormLabel className="[&:has([data-state=checked])>img]:border-primary [&:has([data-state=checked])>img]:border [&:has([data-state=checked])>img]:p-px cursor-pointer">
-																	<FormControl>
-																		<RadioGroupItem
-																			value={image}
-																			className="sr-only"
-																		/>
-																	</FormControl>
-
-																	{/* biome-ignore lint/performance/noImgElement: this is an justified use of img element */}
-																	<img
-																		key={image}
-																		src={image}
-																		alt="avatar"
-																		className="h-12 w-12 rounded-full border hover:p-px hover:border-primary transition-transform"
-																	/>
-																</FormLabel>
-															</FormItem>
-														))}
-													</RadioGroup>
+													))}
+												</RadioGroup>
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+								{isCloud && (
+									<FormField
+										control={form.control}
+										name="allowImpersonation"
+										render={({ field }) => (
+											<FormItem className="flex flex-row items-center justify-between p-3 mt-4 border rounded-lg shadow-xs">
+												<div className="space-y-0.5">
+													<FormLabel>Allow Impersonation</FormLabel>
+													<FormDescription>
+														Enable this option to allow Notploy Cloud
+														administrators to temporarily access your account
+														for troubleshooting and support purposes. This helps
+														them quickly identify and resolve any issues you may
+														encounter.
+													</FormDescription>
+												</div>
+												<FormControl>
+													<Switch
+														checked={field.value}
+														onCheckedChange={field.onChange}
+													/>
 												</FormControl>
-												<FormMessage />
 											</FormItem>
 										)}
 									/>
-									{isCloud && (
-										<FormField
-											control={form.control}
-											name="allowImpersonation"
-											render={({ field }) => (
-												<FormItem className="flex flex-row items-center justify-between p-3 mt-4 border rounded-lg shadow-xs">
-													<div className="space-y-0.5">
-														<FormLabel>Allow Impersonation</FormLabel>
-														<FormDescription>
-															Enable this option to allow Notploy Cloud
-															administrators to temporarily access your account
-															for troubleshooting and support purposes. This
-															helps them quickly identify and resolve any issues
-															you may encounter.
-														</FormDescription>
-													</div>
-													<FormControl>
-														<Switch
-															checked={field.value}
-															onCheckedChange={field.onChange}
-														/>
-													</FormControl>
-												</FormItem>
-											)}
-										/>
-									)}
-								</div>
+								)}
+							</div>
 
-								<div className="flex items-center justify-end gap-2">
-									<Button type="submit" isLoading={isUpdating}>
-										Save
-									</Button>
-								</div>
-							</form>
-						</Form>
+							<div className="flex items-center justify-end gap-2">
+								<Button type="submit" isLoading={isUpdating}>
+									Save
+								</Button>
+							</div>
+						</form>
+					</Form>
 				)}
 			</CardContent>
 		</Card>

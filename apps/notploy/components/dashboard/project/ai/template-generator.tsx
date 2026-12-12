@@ -1,5 +1,5 @@
+import { Robot } from "@phosphor-icons/react";
 import { defineStepper } from "@stepperize/react";
-import { Bot } from "lucide-react";
 import Link from "next/link";
 import React, { useState } from "react";
 import { toast } from "sonner";
@@ -167,7 +167,7 @@ export const TemplateGenerator = ({ environmentId }: Props) => {
 					className="w-full cursor-pointer space-x-3"
 					onSelect={(e) => e.preventDefault()}
 				>
-					<Bot className="size-4 text-muted-foreground" />
+					<Robot className="size-4 text-muted-foreground" />
 					<span>AI Assistant</span>
 				</DropdownMenuItem>
 			</DialogTrigger>

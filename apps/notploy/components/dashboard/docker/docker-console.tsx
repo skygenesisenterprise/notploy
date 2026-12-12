@@ -1,6 +1,6 @@
 "use client";
 
-import { Blocks, Server as ServerIcon } from "lucide-react";
+import { HardDrives, Stack } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useMemo, useState } from "react";
@@ -129,7 +129,7 @@ export const DockerConsole = () => {
 	return (
 		<ConsoleShell>
 			<ConsoleHeader
-				icon={Blocks}
+				icon={Stack}
 				title="Docker"
 				description="Docker Engine runtime and configuration across your infrastructure."
 				actions={
@@ -140,7 +140,7 @@ export const DockerConsole = () => {
 									className="w-full min-w-48 sm:w-auto"
 									aria-label="Filter by Docker engine"
 								>
-									<ServerIcon
+									<HardDrives
 										className="size-4 text-muted-foreground"
 										aria-hidden
 									/>
@@ -183,7 +183,7 @@ export const DockerConsole = () => {
 					/>
 				) : targetCount === 0 ? (
 					<ConsoleEmpty
-						icon={ServerIcon}
+						icon={HardDrives}
 						title="No Docker Engine available"
 						description="Add a server to connect Notploy to a Docker Engine."
 					>

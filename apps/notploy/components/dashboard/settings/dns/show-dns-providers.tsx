@@ -1,11 +1,11 @@
 import {
-	Activity,
-	EyeIcon,
+	CircleNotch,
+	Eye,
 	Globe,
-	HeartPulse,
-	Loader2,
-	Trash2,
-} from "lucide-react";
+	Heartbeat,
+	Pulse,
+	Trash,
+} from "@phosphor-icons/react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -81,9 +81,9 @@ const HealthBadge = ({ dnsProviderId }: HealthBadgeProps) => {
 					)}
 				>
 					{isPending || isFetching ? (
-						<Loader2 className="size-3 animate-spin" aria-hidden="true" />
+						<CircleNotch className="size-3 animate-spin" aria-hidden="true" />
 					) : (
-						<HeartPulse className="size-3" aria-hidden="true" />
+						<Heartbeat className="size-3" aria-hidden="true" />
 					)}
 					{label}
 				</button>
@@ -141,11 +141,11 @@ export const ShowDnsProviders = () => {
 						{isPending ? (
 							<div className="flex flex-1 flex-row items-center justify-center gap-2 text-sm text-muted-foreground">
 								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
+								<CircleNotch className="animate-spin size-4" />
 							</div>
 						) : connectedCount === 0 ? (
 							<div className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
-								<Activity className="size-8 text-muted-foreground" />
+								<Pulse className="size-8 text-muted-foreground" />
 								<span className="font-medium text-muted-foreground">
 									No DNS providers connected
 								</span>
@@ -192,7 +192,7 @@ export const ShowDnsProviders = () => {
 															asChild
 														>
 															<Link href={href}>
-																<EyeIcon className="size-4" />
+																<Eye className="size-4" />
 																<span className="sr-only">View domains</span>
 															</Link>
 														</Button>
@@ -237,7 +237,7 @@ export const ShowDnsProviders = () => {
 																		removingId === provider.dnsProviderId
 																	}
 																>
-																	<Trash2 className="size-4" />
+																	<Trash className="size-4" />
 																	<span className="sr-only">
 																		Delete provider
 																	</span>

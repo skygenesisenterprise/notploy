@@ -1,12 +1,12 @@
-import copy from "copy-to-clipboard";
 import {
 	Check,
+	CircleNotch,
 	Copy,
-	Download as DownloadIcon,
-	Loader2,
+	DownloadSimple,
 	Pause,
 	Play,
-} from "lucide-react";
+} from "@phosphor-icons/react";
+import copy from "copy-to-clipboard";
 import React, { useEffect, useRef } from "react";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Button } from "@/components/ui/button";
@@ -394,7 +394,7 @@ export const DockerLogsId: React.FC<Props> = ({
 								disabled={filteredLogs.length === 0 || !data?.Name}
 								title="Download logs as text file"
 							>
-								<DownloadIcon className="size-4" />
+								<DownloadSimple className="size-4" />
 								<span className="hidden lg:ml-2 lg:inline">Download logs</span>
 							</Button>
 							<AnalyzeLogs logs={filteredLogs} context="runtime" />
@@ -431,7 +431,7 @@ export const DockerLogsId: React.FC<Props> = ({
 							))
 						) : isLoading ? (
 							<div className="flex justify-center items-center h-full text-muted-foreground">
-								<Loader2 className="h-6 w-6 animate-spin" />
+								<CircleNotch className="h-6 w-6 animate-spin" />
 							</div>
 						) : hasContainer ? (
 							<div className="flex justify-center items-center h-full text-muted-foreground">

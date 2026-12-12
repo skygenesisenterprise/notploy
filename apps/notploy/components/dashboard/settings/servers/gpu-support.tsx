@@ -1,4 +1,10 @@
-import { CheckCircle2, Cpu, Loader2, RefreshCw, XCircle } from "lucide-react";
+import {
+	ArrowsClockwise,
+	CheckCircle,
+	CircleNotch,
+	Cpu,
+	XCircle,
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "@/components/shared/alert-block";
@@ -116,7 +122,7 @@ export function GPUSupport({ serverId }: GPUSupportProps) {
 									onClick={handleRefresh}
 									disabled={isChecking || isRefreshing}
 								>
-									<RefreshCw
+									<ArrowsClockwise
 										className={`h-5 w-5 ${isChecking || isRefreshing ? "animate-spin" : ""}`}
 									/>
 								</Button>
@@ -144,7 +150,7 @@ export function GPUSupport({ serverId }: GPUSupportProps) {
 
 						{isChecking ? (
 							<div className="flex items-center justify-center text-muted-foreground py-4">
-								<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+								<CircleNotch className="mr-2 h-4 w-4 animate-spin" />
 								<span>Checking GPU status...</span>
 							</div>
 						) : (
@@ -267,7 +273,7 @@ export function StatusRow({
 							{description || (isEnabled ? "Installed" : "Not Installed")}
 						</span>
 						{isEnabled ? (
-							<CheckCircle2 className="size-4 text-green-500" />
+							<CheckCircle className="size-4 text-green-500" />
 						) : (
 							<XCircle className="size-4 text-red-500" />
 						)}

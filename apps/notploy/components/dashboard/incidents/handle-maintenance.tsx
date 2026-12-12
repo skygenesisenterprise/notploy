@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CalendarPlusIcon } from "lucide-react";
+import { CalendarPlus } from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import * as React from "react";
 import { useForm } from "react-hook-form";
@@ -34,8 +34,8 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { api } from "@/utils/api";
 import type { StatusPageOverview } from "@/lib/status";
+import { api } from "@/utils/api";
 import { ComponentPicker } from "./component-picker";
 
 const MaintenanceFormSchema = z
@@ -134,7 +134,7 @@ export const HandleMaintenance = ({ page }: { page: StatusPageOverview }) => {
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
 				<Button variant="outline">
-					<CalendarPlusIcon className="h-4 w-4" />
+					<CalendarPlus className="h-4 w-4" />
 					New Maintenance
 				</Button>
 			</DialogTrigger>

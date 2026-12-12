@@ -45,8 +45,7 @@ export const dnsProviderCategoryOrder = [
 	"internal",
 ] as const;
 
-export type DnsProviderCategoryKey =
-	(typeof dnsProviderCategoryOrder)[number];
+export type DnsProviderCategoryKey = (typeof dnsProviderCategoryOrder)[number];
 
 export const dnsCapabilityLabels: Record<string, string> = {
 	zones: "Zones",
@@ -66,9 +65,7 @@ export const dnsCapabilityLabels: Record<string, string> = {
 	automaticSync: "Automatic sync",
 };
 
-export const dnsProviderIconKey = (
-	providerType: string,
-): DnsProviderIconKey =>
+export const dnsProviderIconKey = (providerType: string): DnsProviderIconKey =>
 	(providerType in dnsProviderLabels
 		? providerType
 		: "custom") as DnsProviderIconKey;

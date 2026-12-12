@@ -1,13 +1,13 @@
 import type { OverviewBackup } from "@notploy/server/services/overview-shared";
 import { getBackupOverviewIcon } from "@notploy/server/services/overview-shared";
 import {
-	ArrowUpDown,
-	CircuitBoard,
-	GlobeIcon,
-	Loader2,
-	RefreshCw,
-	ServerIcon,
-} from "lucide-react";
+	ArrowsClockwise,
+	ArrowsDownUp,
+	CircleNotch,
+	Circuitry,
+	Globe,
+	HardDrives,
+} from "@phosphor-icons/react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { DB_ENGINE_ICONS } from "@/components/icons/data-tools-icons";
@@ -46,12 +46,12 @@ const renderRowIcon = (row: OverviewBackup) => {
 		return Icon ? <Icon className="h-5 w-5" /> : null;
 	}
 	if (icon.kind === "webServer") {
-		return <ServerIcon className="h-5 w-5 text-muted-foreground" />;
+		return <HardDrives className="h-5 w-5 text-muted-foreground" />;
 	}
 	return icon.type === "compose" ? (
-		<CircuitBoard className="h-5 w-5" />
+		<Circuitry className="h-5 w-5" />
 	) : (
-		<GlobeIcon className="h-5 w-5" />
+		<Globe className="h-5 w-5" />
 	);
 };
 
@@ -157,16 +157,16 @@ export const ShowOverviewBackups = () => {
 										setSortDirection((d) => (d === "desc" ? "asc" : "desc"))
 									}
 								>
-									<ArrowUpDown className="size-4 mr-2" />
+									<ArrowsDownUp className="size-4 mr-2" />
 									{sortDirection === "desc" ? "Newest first" : "Oldest first"}
 								</Button>
 							</>
 						)}
 						<Button onClick={() => refetch()} disabled={isFetching} size="sm">
 							{isFetching ? (
-								<Loader2 className="size-4 animate-spin mr-2" />
+								<CircleNotch className="size-4 animate-spin mr-2" />
 							) : (
-								<RefreshCw className="size-4 mr-2" />
+								<ArrowsClockwise className="size-4 mr-2" />
 							)}
 							Refresh
 						</Button>
@@ -175,7 +175,7 @@ export const ShowOverviewBackups = () => {
 
 				{isFetching && !isFetched && (
 					<div className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
-						<Loader2 className="size-4 animate-spin" />
+						<CircleNotch className="size-4 animate-spin" />
 						Loading backups...
 					</div>
 				)}

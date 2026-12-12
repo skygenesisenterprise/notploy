@@ -1,5 +1,11 @@
 import { createMetricUsage } from "@notploy/server/monitoring/status";
-import { Cpu, HardDrive, Loader2, MemoryStick, Network } from "lucide-react";
+import {
+	CircleNotch,
+	Cpu,
+	HardDrive,
+	Memory as MemoryStick,
+	Network,
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { MetricUsage } from "@/components/dashboard/monitoring/metric-usage";
 import { Card } from "@/components/ui/card";
@@ -119,7 +125,7 @@ export const ContainerPaidMonitoring = ({ appName, baseUrl, token }: Props) => {
 	if (isLoading) {
 		return (
 			<div className="flex h-[400px] w-full items-center justify-center">
-				<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+				<CircleNotch className="h-8 w-8 animate-spin text-muted-foreground" />
 			</div>
 		);
 	}

@@ -32,9 +32,7 @@ async function main() {
 		return;
 	}
 
-	const pending = rows.filter(
-		(row) => !isEncrypted(row.privateKey ?? ""),
-	);
+	const pending = rows.filter((row) => !isEncrypted(row.privateKey ?? ""));
 
 	console.log(
 		`📦 Found ${rows.length} certificate(s), ${pending.length} still in plaintext.`,

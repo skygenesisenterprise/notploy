@@ -1,13 +1,13 @@
 "use client";
 
 import {
+	CircleNotch,
 	Copy,
-	Dices,
-	HelpCircle,
-	Loader2,
+	DiceFive,
+	Question,
 	ShieldCheck,
-	ShieldOff,
-} from "lucide-react";
+	ShieldSlash,
+} from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DnsHelperModal } from "@/components/dashboard/application/domains/dns-helper-modal";
@@ -209,7 +209,7 @@ export const ForwardAuthServers = () => {
 		if (status === "stopped") {
 			return (
 				<Badge variant="secondary">
-					<ShieldOff className="mr-1 size-3" />
+					<ShieldSlash className="mr-1 size-3" />
 					Not deployed
 				</Badge>
 			);
@@ -220,7 +220,7 @@ export const ForwardAuthServers = () => {
 				className="border-amber-500/40 text-amber-500"
 				title="Could not reach this server in time"
 			>
-				<HelpCircle className="mr-1 size-3" />
+				<Question className="mr-1 size-3" />
 				Unknown
 			</Badge>
 		);
@@ -247,7 +247,7 @@ export const ForwardAuthServers = () => {
 			<CardContent>
 				{isPending || !enabled ? (
 					<div className="flex items-center gap-2 justify-center py-6 text-muted-foreground">
-						<Loader2 className="size-5 animate-spin" />
+						<CircleNotch className="size-5 animate-spin" />
 						<span className="text-sm">Checking servers...</span>
 					</div>
 				) : (
@@ -314,7 +314,7 @@ export const ForwardAuthServers = () => {
 													title="Generate sslip.io domain"
 													onClick={() => handleGenerateDomain(srv.serverId)}
 												>
-													<Dices className="size-4 text-muted-foreground" />
+													<DiceFive className="size-4 text-muted-foreground" />
 												</Button>
 											</div>
 										</div>

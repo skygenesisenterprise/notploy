@@ -1,6 +1,6 @@
 import { validateRequest } from "@notploy/server";
+import { ShieldCheck, Users } from "@phosphor-icons/react";
 import { createServerSideHelpers } from "@trpc/react-query/server";
-import { ShieldCheck, Users } from "lucide-react";
 import type { GetServerSidePropsContext } from "next";
 import { useRouter } from "next/router";
 import type { ReactElement } from "react";

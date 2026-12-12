@@ -5,12 +5,12 @@ import {
 	isAdminPresent,
 } from "@notploy/server";
 import { validateRequest } from "@notploy/server/lib/auth";
+import { CircleNotch, Fingerprint } from "@phosphor-icons/react";
 import {
 	browserSupportsWebAuthn,
 	startAuthentication,
 } from "@simplewebauthn/browser";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
-import { Fingerprint, Loader2 } from "lucide-react";
 import type { GetServerSidePropsContext } from "next";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -56,8 +56,8 @@ import {
 	getTwoFactorMethod,
 	isCeremonyCancellation,
 	requestWebAuthnTwoFactorOptions,
-	type TwoFactorMethod,
 	startSecurityKeyQrLogin,
+	type TwoFactorMethod,
 	verifySecurityKeyBackupCode,
 	verifyWebAuthnTwoFactor,
 	type WebAuthnTwoFactorOptions,
@@ -188,7 +188,8 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 
 		const poll = async () => {
 			if (cancelled || !requestId) return;
-			const { status, token, error } = await getSecurityKeyQrLoginStatus(requestId);
+			const { status, token, error } =
+				await getSecurityKeyQrLoginStatus(requestId);
 			if (cancelled) return;
 
 			if (status === "approved" && token) {
@@ -504,9 +505,7 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 										<Label>Scan to approve</Label>
 										{qrExpired ? (
 											<div className="flex flex-col items-center gap-2 rounded-lg border p-4">
-												<CardDescription>
-													This QR code expired.
-												</CardDescription>
+												<CardDescription>This QR code expired.</CardDescription>
 												<Button
 													type="button"
 													variant="outline"
@@ -524,13 +523,13 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 													className="size-44 rounded bg-white p-2"
 												/>
 												<CardDescription className="text-center">
-													Scan with your phone while signed in to this account to
-													approve the sign-in.
+													Scan with your phone while signed in to this account
+													to approve the sign-in.
 												</CardDescription>
 											</div>
 										) : (
 											<div className="flex items-center justify-center rounded-lg border p-6">
-												<Loader2 className="size-5 animate-spin text-muted-foreground" />
+												<CircleNotch className="size-5 animate-spin text-muted-foreground" />
 											</div>
 										)}
 										<div className="my-1 flex items-center gap-3">

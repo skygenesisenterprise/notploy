@@ -1,4 +1,4 @@
-import { Copy, HelpCircle, Server } from "lucide-react";
+import { Copy, HardDrives, Question } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Button } from "@/components/ui/button";
@@ -32,14 +32,14 @@ export const DnsHelperModal = ({ domain, serverIp }: Props) => {
 			    <button>, which is invalid HTML and breaks hydration. */}
 			<DialogTrigger asChild>
 				<Button variant="ghost" size="icon" className="group">
-					<HelpCircle className="size-4" />
+					<Question className="size-4" />
 					<span className="sr-only">DNS configuration guide</span>
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-2xl">
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
-						<Server className="size-5" />
+						<HardDrives className="size-5" />
 						DNS Configuration Guide
 					</DialogTitle>
 					<DialogDescription>

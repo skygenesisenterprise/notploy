@@ -1,4 +1,9 @@
-import { PenBoxIcon, Play, RotateCw, Square } from "lucide-react";
+import {
+	ArrowClockwise,
+	NotePencil,
+	Play,
+	Square,
+} from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { DeleteOnionService } from "@/components/dashboard/compose/onion/delete-onion-service";
 import { EditOnionService } from "@/components/dashboard/compose/onion/edit-onion-service";
@@ -81,7 +86,7 @@ export const OnionRowActions = ({
 									)
 								}
 							>
-								<RotateCw className="size-4 text-primary group-hover:text-blue-500" />
+								<ArrowClockwise className="size-4 text-primary group-hover:text-blue-500" />
 							</Button>
 							<Button
 								variant="ghost"
@@ -123,7 +128,7 @@ export const OnionRowActions = ({
 							title="Edit the Onion Service"
 							onClick={() => onEdit(onionServiceId)}
 						>
-							<PenBoxIcon className="size-3.5 text-primary group-hover:text-blue-500" />
+							<NotePencil className="size-3.5 text-primary group-hover:text-blue-500" />
 						</Button>
 					) : (
 						<EditOnionService
@@ -136,7 +141,7 @@ export const OnionRowActions = ({
 								className="group h-8 w-8 hover:bg-blue-500/10"
 								title="Edit the Onion Service"
 							>
-								<PenBoxIcon className="size-3.5 text-primary group-hover:text-blue-500" />
+								<NotePencil className="size-3.5 text-primary group-hover:text-blue-500" />
 							</Button>
 						</EditOnionService>
 					)}

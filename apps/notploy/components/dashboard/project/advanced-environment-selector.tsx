@@ -1,5 +1,5 @@
 import type { findEnvironmentsByProjectId } from "@notploy/server";
-import { ChevronDownIcon, PencilIcon, PlusIcon, TrashIcon } from "lucide-react";
+import { CaretDown, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -203,7 +203,7 @@ export const AdvancedEnvironmentSelector = ({
 						<div className="flex items-center gap-1">
 							<span className="text-muted-foreground">/</span>
 							<span>{currentEnv?.name || "Select Environment"}</span>
-							<ChevronDownIcon className="h-4 w-4 text-muted-foreground" />
+							<CaretDown className="h-4 w-4 text-muted-foreground" />
 						</div>
 					</Button>
 				</DropdownMenuTrigger>
@@ -253,7 +253,7 @@ export const AdvancedEnvironmentSelector = ({
 												openEditDialog(environment);
 											}}
 										>
-											<PencilIcon className="h-3 w-3" />
+											<PencilSimple className="h-3 w-3" />
 										</Button>
 									)}
 									{canDeleteEnvironments && !environment.isDefault && (
@@ -266,7 +266,7 @@ export const AdvancedEnvironmentSelector = ({
 												openDeleteDialog(environment);
 											}}
 										>
-											<TrashIcon className="h-3 w-3" />
+											<Trash className="h-3 w-3" />
 										</Button>
 									)}
 								</div>
@@ -280,7 +280,7 @@ export const AdvancedEnvironmentSelector = ({
 							className="cursor-pointer"
 							onClick={() => setIsCreateDialogOpen(true)}
 						>
-							<PlusIcon className="h-4 w-4 mr-2" />
+							<Plus className="h-4 w-4 mr-2" />
 							Create Environment
 						</DropdownMenuItem>
 					)}

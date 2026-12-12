@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Code2, Globe2, HardDrive } from "lucide-react";
+import { Code, GlobeHemisphereWest, HardDrive } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -202,7 +202,7 @@ export const ShowImport = ({ composeId }: Props) => {
 									<div className="flex flex-col gap-6 flex-1 min-h-0 overflow-y-auto pr-1">
 										<div className="space-y-4">
 											<div className="flex items-center gap-2">
-												<Code2 className="h-5 w-5 text-primary" />
+												<Code className="h-5 w-5 text-primary" />
 												<h3 className="text-lg font-semibold">
 													Docker Compose
 												</h3>
@@ -223,7 +223,7 @@ export const ShowImport = ({ composeId }: Props) => {
 											templateInfo.template.domains.length > 0 && (
 												<div className="space-y-4">
 													<div className="flex items-center gap-2">
-														<Globe2 className="h-5 w-5 text-primary" />
+														<GlobeHemisphereWest className="h-5 w-5 text-primary" />
 														<h3 className="text-lg font-semibold">Domains</h3>
 													</div>
 													<div className="grid grid-cols-1 gap-3">
@@ -256,7 +256,7 @@ export const ShowImport = ({ composeId }: Props) => {
 											templateInfo.template.envs.length > 0 && (
 												<div className="space-y-4">
 													<div className="flex items-center gap-2">
-														<Code2 className="h-5 w-5 text-primary" />
+														<Code className="h-5 w-5 text-primary" />
 														<h3 className="text-lg font-semibold">
 															Environment Variables
 														</h3>
@@ -282,15 +282,16 @@ export const ShowImport = ({ composeId }: Props) => {
 														<h3 className="text-lg font-semibold">Mounts</h3>
 													</div>
 													<div className="grid grid-cols-1 gap-2">
-														{templateInfo.template.mounts.map(																(mount, index) => (
-																	<button
-																		type="button"
-																		key={index}
-																		className="rounded-lg border bg-card p-2 font-mono text-sm hover:bg-accent cursor-pointer transition-colors w-full text-left"
-																		onClick={() => handleShowMountContent(mount)}
-																	>
-																		{mount.filePath}
-																	</button>
+														{templateInfo.template.mounts.map(
+															(mount, index) => (
+																<button
+																	type="button"
+																	key={index}
+																	className="rounded-lg border bg-card p-2 font-mono text-sm hover:bg-accent cursor-pointer transition-colors w-full text-left"
+																	onClick={() => handleShowMountContent(mount)}
+																>
+																	{mount.filePath}
+																</button>
 															),
 														)}
 													</div>

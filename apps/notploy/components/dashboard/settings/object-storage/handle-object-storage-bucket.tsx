@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBoxIcon, PlusIcon } from "lucide-react";
+import { NotePencil, Plus } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -211,7 +211,7 @@ export const HandleObjectStorageBucket = ({
 								size="icon"
 								className="text-muted-foreground"
 							>
-								<PenBoxIcon className="size-4" />
+								<NotePencil className="size-4" />
 								<span className="sr-only">Edit bucket</span>
 							</Button>
 						</DialogTrigger>
@@ -221,7 +221,7 @@ export const HandleObjectStorageBucket = ({
 			) : (
 				<DialogTrigger asChild>
 					<Button>
-						<PlusIcon className="size-4" />
+						<Plus className="size-4" />
 						Add Bucket
 					</Button>
 				</DialogTrigger>

@@ -1,4 +1,4 @@
-import { CircleSlash, TrendingUp } from "lucide-react";
+import { ProhibitInset, TrendUp } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import {
 	ConsoleBody,
@@ -136,13 +136,13 @@ export const TrafficManager = () => {
 		return (
 			<ConsoleShell>
 				<ConsoleHeader
-					icon={TrendingUp}
+					icon={TrendUp}
 					title="Traffic Manager"
 					description="HTTP observability and audience analytics for the SGE platforms."
 				/>
 				<ConsoleBody>
 					<ConsoleEmpty
-						icon={CircleSlash}
+						icon={ProhibitInset}
 						title="Access denied"
 						description="This account is not allowed to read the traffic reports. Ask an administrator for the traffic read permission."
 					/>
@@ -154,7 +154,7 @@ export const TrafficManager = () => {
 	return (
 		<ConsoleShell>
 			<ConsoleHeader
-				icon={TrendingUp}
+				icon={TrendUp}
 				title="Traffic Manager"
 				description="Traffic actually received by the SGE platforms, and the audience of their sites."
 				status={
@@ -180,7 +180,7 @@ export const TrafficManager = () => {
 
 				{filters.preset === "custom" && !customRangeReady && (
 					<ConsoleEmpty
-						icon={TrendingUp}
+						icon={TrendUp}
 						title="Pick a custom period"
 						description="Both the start and the end of the custom range are required before the queries run."
 					/>

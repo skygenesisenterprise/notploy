@@ -1,5 +1,5 @@
+import { CircleNotch } from "@phosphor-icons/react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { Loader2 } from "lucide-react";
 import { Slot } from "radix-ui";
 import type * as React from "react";
 
@@ -67,7 +67,7 @@ function Button({
 			disabled={isLoading || disabled}
 			{...props}
 		>
-			{isLoading && <Loader2 className="animate-spin" />}
+			{isLoading && <CircleNotch className="animate-spin" />}
 			<Slot.Slottable>{children}</Slot.Slottable>
 		</Comp>
 	);

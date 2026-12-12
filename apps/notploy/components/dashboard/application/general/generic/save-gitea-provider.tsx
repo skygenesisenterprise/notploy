@@ -1,6 +1,6 @@
-import { VALID_BRANCH_REGEX } from "@notploy/server/utils/git-branch-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { CheckIcon, ChevronsUpDown, HelpCircle, Plus, X } from "lucide-react";
+import { VALID_BRANCH_REGEX } from "@notploy/server/utils/git-branch-validation";
+import { CaretUpDown, Check, Plus, Question, X } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
@@ -274,7 +274,7 @@ export const SaveGiteaProvider = ({ applicationId }: Props) => {
 																		repo.owner.username === field.value.owner,
 																)?.name ?? "Select repository")}
 
-													<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+													<CaretUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 												</Button>
 											</FormControl>
 										</PopoverTrigger>
@@ -325,7 +325,7 @@ export const SaveGiteaProvider = ({ applicationId }: Props) => {
 																			{repo.owner.username}
 																		</span>
 																	</span>
-																	<CheckIcon
+																	<Check
 																		className={cn(
 																			"ml-auto h-4 w-4",
 																			repo.name === field.value.repo &&
@@ -375,7 +375,7 @@ export const SaveGiteaProvider = ({ applicationId }: Props) => {
 																		branch.name === field.value,
 																)?.name
 															: "Select branch"}
-													<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+													<CaretUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 												</Button>
 											</FormControl>
 										</PopoverTrigger>
@@ -414,7 +414,7 @@ export const SaveGiteaProvider = ({ applicationId }: Props) => {
 																}}
 															>
 																<span className="truncate">{branch.name}</span>
-																<CheckIcon
+																<Check
 																	className={cn(
 																		"ml-auto h-4 w-4",
 																		branch.name === field.value
@@ -458,7 +458,7 @@ export const SaveGiteaProvider = ({ applicationId }: Props) => {
 										<TooltipProvider>
 											<Tooltip>
 												<TooltipTrigger asChild>
-													<HelpCircle className="size-4 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" />
+													<Question className="size-4 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" />
 												</TooltipTrigger>
 												<TooltipContent>
 													<p>

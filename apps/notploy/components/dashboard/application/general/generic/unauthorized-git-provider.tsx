@@ -1,4 +1,4 @@
-import { AlertCircle, GitBranch, Unlink } from "lucide-react";
+import { GitBranch, LinkBreak, WarningCircle } from "@phosphor-icons/react";
 import {
 	BitbucketIcon,
 	GiteaIcon,
@@ -79,7 +79,7 @@ export const UnauthorizedGitProvider = ({ service, onDisconnect }: Props) => {
 	return (
 		<div className="space-y-4">
 			<Alert>
-				<AlertCircle className="h-4 w-4" />
+				<WarningCircle className="h-4 w-4" />
 				<AlertDescription>
 					This application is connected to a {service.sourceType} repository
 					through a git provider that you don't have access to. You can see
@@ -133,7 +133,7 @@ export const UnauthorizedGitProvider = ({ service, onDisconnect }: Props) => {
 							}}
 						>
 							<Button variant="secondary" className="w-full">
-								<Unlink className="size-4 mr-2" />
+								<LinkBreak className="size-4 mr-2" />
 								Disconnect Repository
 							</Button>
 						</DialogAction>

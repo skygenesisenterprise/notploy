@@ -1,4 +1,4 @@
-import { KeyRound, PlayCircle, TriangleAlert } from "lucide-react";
+import { Key, PlayCircle, Warning } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "@/components/shared/alert-block";
@@ -259,7 +259,7 @@ export const TrafficSourcesPanel = ({
 												onClick={() => setInstallKey(row.publicKey)}
 											>
 												{" "}
-												<KeyRound className="size-4" aria-hidden />
+												<Key className="size-4" aria-hidden />
 												Install
 											</Button>
 										)}
@@ -289,7 +289,7 @@ export const TrafficSourcesPanel = ({
 								.filter((row) => row.warnings.length > 0)
 								.map((row) => (
 									<div key={row.sourceId} className="flex items-start gap-2">
-										<TriangleAlert
+										<Warning
 											className="mt-0.5 size-4 shrink-0 text-orange-500"
 											aria-hidden
 										/>

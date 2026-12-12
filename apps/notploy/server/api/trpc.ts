@@ -10,13 +10,13 @@
 // import { getServerAuthSession } from "@/server/auth";
 import { db } from "@notploy/server/db";
 import type { statements } from "@notploy/server/lib/access-control";
+import { type RequestApiKey, validateRequest } from "@notploy/server/lib/auth";
 import {
 	type CicdAction,
 	type CicdTokenScope,
 	cicdScopeAllows,
 	parseCicdTokenScope,
 } from "@notploy/server/lib/cicd-scope";
-import { validateRequest, type RequestApiKey } from "@notploy/server/lib/auth";
 import { checkPermission } from "@notploy/server/services/permission";
 import type { OpenApiMeta } from "@notploy/trpc-openapi";
 import { initTRPC, TRPCError } from "@trpc/server";

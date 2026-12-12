@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PlusIcon } from "lucide-react";
+import { Plus } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -209,7 +209,7 @@ export const AddInvitation = ({
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger className="" asChild>
 				<Button>
-					<PlusIcon className="h-4 w-4" /> {triggerLabel}
+					<Plus className="h-4 w-4" /> {triggerLabel}
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-2xl">

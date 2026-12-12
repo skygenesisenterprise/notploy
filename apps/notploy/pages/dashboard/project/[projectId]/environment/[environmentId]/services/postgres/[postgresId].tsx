@@ -1,6 +1,6 @@
 import { validateRequest } from "@notploy/server/lib/auth";
+import { HardDrives } from "@phosphor-icons/react";
 import { createServerSideHelpers } from "@trpc/react-query/server";
-import { ServerOff } from "lucide-react";
 import type {
 	GetServerSidePropsContext,
 	InferGetServerSidePropsType,
@@ -122,7 +122,7 @@ const Postgresql = (
 							{data?.server?.serverStatus === "inactive" ? (
 								<div className="flex h-[55vh] border-2 rounded-xl border-dashed p-4">
 									<div className="max-w-3xl mx-auto flex flex-col items-center justify-center self-center gap-3">
-										<ServerOff className="size-10 text-muted-foreground self-center" />
+										<HardDrives className="size-10 text-muted-foreground self-center" />
 										<span className="text-center text-base text-muted-foreground">
 											This service is hosted on the server {data.server.name},
 											but this server has been disabled because your current
@@ -223,8 +223,8 @@ const Postgresql = (
 														/>
 													) : (
 														<ContainerFreeMonitoring
-																appName={data?.appName || ""}
-															/>
+															appName={data?.appName || ""}
+														/>
 													)}
 												</div>
 											</div>

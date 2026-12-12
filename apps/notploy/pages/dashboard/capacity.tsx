@@ -1,4 +1,4 @@
-import { Gauge } from "lucide-react";
+import { Gauge } from "@phosphor-icons/react";
 import type { ReactElement } from "react";
 import { ConsoleComingSoon } from "@/components/dashboard/console/console-coming-soon";
 import { DashboardLayout } from "@/components/layouts/dashboard-layout";

@@ -1,4 +1,4 @@
-import { GitBranchIcon, PuzzleIcon, ServerIcon } from "lucide-react";
+import { GitBranch, HardDrives, PuzzlePiece } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { displayFont } from "../font";
 
@@ -8,19 +8,19 @@ interface Props {
 
 const points = [
 	{
-		icon: GitBranchIcon,
+		icon: GitBranch,
 		title: "Deploy from Git or Docker",
 		description:
 			"Push a repo, a compose file, or a container image and go live.",
 	},
 	{
-		icon: PuzzleIcon,
+		icon: PuzzlePiece,
 		title: "One-click templates",
 		description:
 			"WordPress, databases, and dozens of open source apps, pre-wired.",
 	},
 	{
-		icon: ServerIcon,
+		icon: HardDrives,
 		title: "Your own servers",
 		description: "Runs on infrastructure you control — no vendor lock-in.",
 	},

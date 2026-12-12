@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ArrowRightLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowsLeftRight, Plus, Trash } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -155,7 +155,7 @@ export const ManageTraefikPorts = ({ children, serverId }: Props) => {
 							<div className="grid gap-6 py-4">
 								{fields.length === 0 ? (
 									<div className="flex w-full flex-col items-center justify-center gap-3 pt-10">
-										<ArrowRightLeft className="size-8 text-muted-foreground" />
+										<ArrowsLeftRight className="size-8 text-muted-foreground" />
 										<span className="text-base text-muted-foreground text-center">
 											No port mappings configured
 										</span>
@@ -270,7 +270,7 @@ export const ManageTraefikPorts = ({ children, serverId }: Props) => {
 																size="icon"
 																className="text-muted-foreground hover:text-destructive"
 															>
-																<Trash2 className="h-4 w-4" />
+																<Trash className="h-4 w-4" />
 															</Button>
 														</div>
 													</CardContent>

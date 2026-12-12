@@ -1,7 +1,7 @@
 "use client";
 
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Loader2, RotateCcw } from "lucide-react";
+import { ArrowCounterClockwise, CircleNotch } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -221,7 +221,7 @@ export function WhitelabelingSettings() {
 	if (isLoading) {
 		return (
 			<div className="flex items-center gap-2 justify-center min-h-[25vh]">
-				<Loader2 className="size-6 text-muted-foreground animate-spin" />
+				<CircleNotch className="size-6 text-muted-foreground animate-spin" />
 				<span className="text-sm text-muted-foreground">
 					Loading whitelabeling settings...
 				</span>
@@ -582,7 +582,7 @@ export function WhitelabelingSettings() {
 							onClick={handleReset}
 						>
 							<Button variant="outline" type="button" isLoading={isResetting}>
-								<RotateCcw className="size-4 mr-2" />
+								<ArrowCounterClockwise className="size-4 mr-2" />
 								Reset to Defaults
 							</Button>
 						</DialogAction>

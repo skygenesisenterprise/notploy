@@ -1,6 +1,12 @@
 "use client";
 
-import { Activity, Eye, Loader2, ShieldCheck, Trash2 } from "lucide-react";
+import {
+	CircleNotch,
+	Eye,
+	Pulse,
+	ShieldCheck,
+	Trash,
+} from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { identityProviderIcon } from "@/components/icons/identity-provider-icons";
@@ -69,7 +75,7 @@ export const ShowSsoProviders = () => {
 						{isPending ? (
 							<div className="flex flex-1 flex-row items-center justify-center gap-2 text-sm text-muted-foreground">
 								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
+								<CircleNotch className="animate-spin size-4" />
 							</div>
 						) : isError ? (
 							<div
@@ -89,7 +95,7 @@ export const ShowSsoProviders = () => {
 							</div>
 						) : providerCount === 0 ? (
 							<div className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
-								<Activity className="size-8 text-muted-foreground" />
+								<Pulse className="size-8 text-muted-foreground" />
 								<span className="font-medium text-muted-foreground">
 									No identity providers configured
 								</span>
@@ -208,7 +214,7 @@ export const ShowSsoProviders = () => {
 																className="text-muted-foreground hover:bg-red-500/10 hover:text-red-500"
 																isLoading={removingId === provider.providerId}
 															>
-																<Trash2 className="size-4" />
+																<Trash className="size-4" />
 																<span className="sr-only">Remove provider</span>
 															</Button>
 														</TooltipTrigger>

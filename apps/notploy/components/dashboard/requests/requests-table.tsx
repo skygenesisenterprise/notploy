@@ -1,4 +1,15 @@
 import {
+	CaretDown,
+	CheckCircle,
+	CircleNotch,
+	Copy,
+	DownloadSimple,
+	Globe,
+	HardDrives,
+	Info,
+	TrendUp,
+} from "@phosphor-icons/react";
+import {
 	type ColumnFiltersState,
 	flexRender,
 	getCoreRowModel,
@@ -10,17 +21,6 @@ import {
 	type VisibilityState,
 } from "@tanstack/react-table";
 import copy from "copy-to-clipboard";
-import {
-	CheckCircle2Icon,
-	ChevronDown,
-	Copy,
-	Download,
-	Globe,
-	InfoIcon,
-	Loader2,
-	Server,
-	TrendingUpIcon,
-} from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "@/components/shared/alert-block";
@@ -58,17 +58,17 @@ export const priorities = [
 	{
 		label: "100 - 199",
 		value: "info",
-		icon: InfoIcon,
+		icon: Info,
 	},
 	{
 		label: "200 - 299",
 		value: "success",
-		icon: CheckCircle2Icon,
+		icon: CheckCircle,
 	},
 	{
 		label: "300 - 399",
 		value: "redirect",
-		icon: TrendingUpIcon,
+		icon: TrendUp,
 	},
 	{
 		label: "400 - 499",
@@ -78,7 +78,7 @@ export const priorities = [
 	{
 		label: "500 - 599",
 		value: "server",
-		icon: Server,
+		icon: HardDrives,
 	},
 ];
 
@@ -209,7 +209,7 @@ export const RequestsTable = ({ dateRange }: RequestsTableProps) => {
 										variant="outline"
 										className="sm:ml-auto max-sm:w-full"
 									>
-										Columns <ChevronDown className="ml-2 h-4 w-4" />
+										Columns <CaretDown className="ml-2 h-4 w-4" />
 									</Button>
 								</DropdownMenuTrigger>
 								<DropdownMenuContent align="end">
@@ -282,7 +282,7 @@ export const RequestsTable = ({ dateRange }: RequestsTableProps) => {
 											>
 												{isLoading ? (
 													<div className="w-full flex gap-4 items-center justify-center h-[55vh] text-muted-foreground">
-														<Loader2 className="size-4 animate-spin" />
+														<CircleNotch className="size-4 animate-spin" />
 														<span>Loading requests...</span>
 													</div>
 												) : isError ? (
@@ -403,8 +403,8 @@ export const RequestsTable = ({ dateRange }: RequestsTableProps) => {
 								document.body.removeChild(element);
 							}}
 						>
-							<Download className="h-4 w-4" />
-							Download as JSON
+							<DownloadSimple className="h-4 w-4" />
+							DownloadSimple as JSON
 						</Button>
 					</div>
 				</SheetContent>

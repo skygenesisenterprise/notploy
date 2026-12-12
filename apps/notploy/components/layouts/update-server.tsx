@@ -1,5 +1,5 @@
 import type { UpdateStatus } from "@notploy/server/services/update";
-import { Download } from "lucide-react";
+import { DownloadSimple } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/utils/api";
 import UpdateServer from "../dashboard/settings/web-server/update-server";
@@ -68,8 +68,7 @@ export const UpdateServerButton = () => {
 
 				const { data } = await checkUpdateStatus();
 				const status = data?.status ?? null;
-				const pending =
-					!!status && UPDATE_PENDING_STATUSES.includes(status);
+				const pending = !!status && UPDATE_PENDING_STATUSES.includes(status);
 
 				setUpdateStatus(status);
 
@@ -113,7 +112,7 @@ export const UpdateServerButton = () => {
 						className="w-full"
 						onClick={() => setIsOpen(true)}
 					>
-						<Download className="h-4 w-4 shrink-0" />
+						<DownloadSimple className="h-4 w-4 shrink-0" />
 						<span className="font-medium truncate group-data-[collapsible=icon]:hidden">
 							Update Available
 						</span>

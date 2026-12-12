@@ -1,4 +1,4 @@
-import { Settings } from "lucide-react";
+import { Gear } from "@phosphor-icons/react";
 import { useState } from "react";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Button } from "@/components/ui/button";
@@ -136,13 +136,13 @@ export const AddSwarmSettings = ({ id, type }: Props) => {
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
 				<Button variant="secondary" className="cursor-pointer w-fit">
-					<Settings className="size-4 text-muted-foreground" />
-					Swarm Settings
+					<Gear className="size-4 text-muted-foreground" />
+					Swarm Gear
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-6xl max-h-[85vh]">
 				<DialogHeader>
-					<DialogTitle>Swarm Settings</DialogTitle>
+					<DialogTitle>Swarm Gear</DialogTitle>
 					<DialogDescription>
 						Configure swarm settings for your service.
 					</DialogDescription>

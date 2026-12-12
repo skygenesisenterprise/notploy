@@ -1,10 +1,10 @@
 import { createMetricUsage } from "@notploy/server/monitoring/status";
 import { formatMb } from "@notploy/server/monitoring/units";
-import { Cpu, HardDrive, MemoryStick } from "lucide-react";
+import { Cpu, HardDrive, Memory as MemoryStick } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MetricUsage } from "@/components/dashboard/monitoring/metric-usage";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/utils/api";
 import { DockerBlockChart } from "./docker-block-chart";
 import { DockerCpuChart } from "./docker-cpu-chart";
@@ -282,23 +282,24 @@ export const ContainerFreeMonitoring = ({
 						</MetricUsage>
 					</CardContent>
 				</Card>
-				{appName === "notploy" && (					<Card className="bg-background">
+				{appName === "notploy" && (
+					<Card className="bg-background">
 						<CardContent className="pt-6">
 							<MetricUsage
 								label="Disk Space"
-							icon={HardDrive}
-							used={diskUsage.used}
-							total={diskUsage.total}
-							unit="GB"
-							percentage={diskUsage.percentage}
-							status={diskUsage.status}
-						>
-							<DockerDiskChart
-								accumulativeData={accumulativeData.disk}
-								diskTotal={currentData.disk.value.diskTotal}
-							/>
-						</MetricUsage>
-					</CardContent>
+								icon={HardDrive}
+								used={diskUsage.used}
+								total={diskUsage.total}
+								unit="GB"
+								percentage={diskUsage.percentage}
+								status={diskUsage.status}
+							>
+								<DockerDiskChart
+									accumulativeData={accumulativeData.disk}
+									diskTotal={currentData.disk.value.diskTotal}
+								/>
+							</MetricUsage>
+						</CardContent>
 					</Card>
 				)}
 				{appName === "notploy" && (

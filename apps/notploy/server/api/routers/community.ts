@@ -49,10 +49,7 @@ const eventTypeInput = z.enum([
 	"other",
 ]);
 
-const repositoryScope = z
-	.array(z.string().min(1))
-	.max(50)
-	.optional();
+const repositoryScope = z.array(z.string().min(1)).max(50).optional();
 
 const readProcedure = withPermission("community", "read");
 const writeProcedure = withPermission("community", "write");

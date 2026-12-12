@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { TrashIcon } from "lucide-react";
+import { Trash } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -115,7 +115,7 @@ export const SaveDragNDrop = ({ applicationId }: Props) => {
 													field.onChange(null);
 												}}
 											>
-												<TrashIcon className="w-4 h-4 text-muted-foreground" />
+												<Trash className="w-4 h-4 text-muted-foreground" />
 											</Button>
 										</div>
 									)}

@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PlusIcon } from "lucide-react";
+import { Plus } from "@phosphor-icons/react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -83,7 +83,7 @@ export const AddVolumes = ({
 	serviceId,
 	serviceType,
 	refetch,
-	children = <PlusIcon className="h-4 w-4" />,
+	children = <Plus className="h-4 w-4" />,
 }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const { mutateAsync } = api.mounts.create.useMutation();

@@ -1,7 +1,6 @@
-import { IS_CLOUD, isAdminPresent, validateRequest } from "@notploy/server";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { generateServerSideHelper } from "@/utils/create-server-helpers";
-import { AlertTriangle } from "lucide-react";
+import { IS_CLOUD, isAdminPresent, validateRequest } from "@notploy/server";
+import { Warning } from "@phosphor-icons/react";
 import type { GetServerSidePropsContext } from "next";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -28,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { pushToDataLayer } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 import { appRouter } from "@/server/api/root";
+import { generateServerSideHelper } from "@/utils/create-server-helpers";
 import { useWhitelabelingPublic } from "@/utils/hooks/use-whitelabeling";
 
 const registerSchema = z
@@ -148,7 +148,7 @@ const Register = ({ isCloud }: Props) => {
 					<div className="mx-auto w-full max-w-lg bg-transparent">
 						{isError && (
 							<div className="my-2 flex flex-row items-center gap-2 rounded-lg bg-red-50 p-2 dark:bg-red-950">
-								<AlertTriangle className="text-red-600 dark:text-red-400" />
+								<Warning className="text-red-600 dark:text-red-400" />
 								<span className="text-sm text-red-600 dark:text-red-400">
 									{error}
 								</span>

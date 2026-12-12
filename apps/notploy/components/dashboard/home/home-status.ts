@@ -93,9 +93,10 @@ export const workloadStatusGroup = ({
 		id: "workloads",
 		title,
 		description,
-		state: detailState === "loading" || aggregateState === "loading"
-			? "loading"
-			: "unavailable",
+		state:
+			detailState === "loading" || aggregateState === "loading"
+				? "loading"
+				: "unavailable",
 		segments: WORKLOAD_SEGMENTS.map((segment) => ({ ...segment, value: 0 })),
 		message: "The workload state could not be loaded.",
 	};

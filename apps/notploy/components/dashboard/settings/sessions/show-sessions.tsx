@@ -1,18 +1,18 @@
-import { format } from "date-fns";
 import {
-	Activity,
-	CalendarClock,
-	Clock3,
+	ArrowsClockwise,
+	CalendarDots,
+	Clock,
+	DeviceMobile,
 	Eye,
-	Globe2,
-	LogOut,
+	GlobeHemisphereWest,
+	MagnifyingGlass,
 	Monitor,
-	RefreshCw,
-	Search,
+	Pulse,
 	ShieldCheck,
-	Smartphone,
-	UserRound,
-} from "lucide-react";
+	SignOut,
+	User as UserRound,
+} from "@phosphor-icons/react";
+import { format } from "date-fns";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "@/components/shared/dialog-action";
@@ -138,14 +138,14 @@ function SessionDetails({
 							<Detail label="Operating system" value={client.operatingSystem} />
 						</SessionDetailSection>
 
-						<SessionDetailSection title="Network" icon={Globe2}>
+						<SessionDetailSection title="Network" icon={GlobeHemisphereWest}>
 							<Detail
 								label="IP address"
 								value={session.ipAddress || "Not reported"}
 							/>
 						</SessionDetailSection>
 
-						<SessionDetailSection title="Activity" icon={Activity}>
+						<SessionDetailSection title="Pulse" icon={Pulse}>
 							<Detail label="Created" value={formatDate(session.createdAt)} />
 							<Detail
 								label="Last activity"
@@ -269,7 +269,7 @@ function SessionTable({
 													aria-label={`Revoke session for ${session.email}`}
 													disabled={isRevoking}
 												>
-													<LogOut className="size-4 text-destructive" />
+													<SignOut className="size-4 text-destructive" />
 												</Button>
 											</DialogAction>
 										)}
@@ -389,7 +389,7 @@ export const ShowSessions = () => {
 							onClick={() => void refetch()}
 							disabled={isFetching}
 						>
-							<RefreshCw
+							<ArrowsClockwise
 								className={`mr-2 size-4 ${isFetching ? "animate-spin" : ""}`}
 							/>
 							Refresh
@@ -427,7 +427,7 @@ export const ShowSessions = () => {
 							<CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
 								<div className="space-y-1">
 									<CardTitle className="flex items-center gap-2 text-xl">
-										<Smartphone
+										<DeviceMobile
 											className="size-5 text-muted-foreground"
 											aria-hidden
 										/>
@@ -441,15 +441,15 @@ export const ShowSessions = () => {
 								</div>
 								<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
 									<div className="relative min-w-0 sm:w-64">
-										<Search
+										<MagnifyingGlass
 											className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
 											aria-hidden
 										/>
 										<Input
 											value={search}
 											onChange={(event) => setSearch(event.target.value)}
-											placeholder="Search user, IP, client, date..."
-											aria-label="Search sessions"
+											placeholder="MagnifyingGlass user, IP, client, date..."
+											aria-label="MagnifyingGlass sessions"
 											className="pl-9"
 										/>
 									</div>
@@ -516,7 +516,7 @@ export const ShowSessions = () => {
 								{expiredSessions.length > 0 && (
 									<section className="border-t">
 										<div className="flex items-center gap-2 px-5 py-3">
-											<Clock3
+											<Clock
 												className="size-4 text-muted-foreground"
 												aria-hidden
 											/>
@@ -614,22 +614,22 @@ function CurrentSession({ session }: { session: Session | null }) {
 					value={`${client.browser} · ${client.operatingSystem}`}
 				/>
 				<CurrentSessionFact
-					icon={Globe2}
+					icon={GlobeHemisphereWest}
 					label="IP address"
 					value={session.ipAddress || "Not reported"}
 				/>
 				<CurrentSessionFact
-					icon={CalendarClock}
+					icon={CalendarDots}
 					label="Created"
 					value={formatDate(session.createdAt)}
 				/>
 				<CurrentSessionFact
-					icon={Activity}
+					icon={Pulse}
 					label="Last activity"
 					value={formatDate(session.updatedAt)}
 				/>
 				<CurrentSessionFact
-					icon={Clock3}
+					icon={Clock}
 					label="Expires"
 					value={formatDate(session.expiresAt)}
 				/>

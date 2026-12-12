@@ -1,11 +1,5 @@
+import { Check, Database, GitMerge, Globe, Users } from "@phosphor-icons/react";
 import { defineStepper } from "@stepperize/react";
-import {
-	CheckIcon,
-	DatabaseIcon,
-	GitMergeIcon,
-	GlobeIcon,
-	UsersIcon,
-} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { Fragment, useEffect, useState } from "react";
@@ -28,22 +22,22 @@ const { useStepper, steps, Scoped } = defineStepper(
 
 const features = [
 	{
-		icon: DatabaseIcon,
+		icon: Database,
 		title: "Databases",
 		description: "Postgres, MySQL, MongoDB, Redis and more, one click away.",
 	},
 	{
-		icon: GlobeIcon,
+		icon: Globe,
 		title: "Custom domains",
 		description: "Attach your own domains and get automatic HTTPS.",
 	},
 	{
-		icon: GitMergeIcon,
+		icon: GitMerge,
 		title: "CI/CD",
 		description: "Auto-deploy on every push from GitHub, GitLab or Bitbucket.",
 	},
 	{
-		icon: UsersIcon,
+		icon: Users,
 		title: "Team collaboration",
 		description: "Invite teammates with fine-grained permissions.",
 	},
@@ -203,7 +197,7 @@ export const WelcomeSubscription = () => {
 													: "border border-border text-muted-foreground",
 										)}
 									>
-										{isDone ? <CheckIcon className="size-3.5" /> : index + 1}
+										{isDone ? <Check className="size-3.5" /> : index + 1}
 									</button>
 									{index < visibleStepIds.length - 1 && (
 										<span

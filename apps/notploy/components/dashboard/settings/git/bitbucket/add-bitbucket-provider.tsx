@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ExternalLink } from "lucide-react";
+import { ArrowSquareOut } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -120,7 +120,7 @@ export const AddBitbucketProvider = () => {
 										className="inline-flex items-center gap-1 ml-1"
 									>
 										<span>Bitbucket settings</span>
-										<ExternalLink className="w-fit text-primary size-4" />
+										<ArrowSquareOut className="w-fit text-primary size-4" />
 									</Link>
 								</div>
 								<ul className="list-disc list-inside ml-4 text-sm text-muted-foreground">

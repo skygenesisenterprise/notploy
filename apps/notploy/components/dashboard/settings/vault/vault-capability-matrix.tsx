@@ -1,4 +1,4 @@
-import { Check, Minus } from "lucide-react";
+import { Check, Minus } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { vaultCapabilityLabels } from "./vault-provider-meta";
 
@@ -27,11 +27,7 @@ export const VaultCapabilityMatrix = ({
 
 	return (
 		<div
-			className={cn(
-				"flex flex-wrap gap-1.5",
-				compact && "gap-1",
-				className,
-			)}
+			className={cn("flex flex-wrap gap-1.5", compact && "gap-1", className)}
 		>
 			{entries.map((key) => {
 				const supported = capabilities[key];

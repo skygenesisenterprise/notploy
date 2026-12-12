@@ -1,10 +1,10 @@
 import {
-	Boxes,
-	HelpCircle,
-	Loader2,
-	LockIcon,
-	MoreHorizontal,
-} from "lucide-react";
+	CircleNotch,
+	Cube,
+	DotsThree,
+	Lock,
+	Question,
+} from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { DateTooltip } from "@/components/shared/date-tooltip";
 import { DialogAction } from "@/components/shared/dialog-action";
@@ -64,7 +64,7 @@ export const ShowNodes = ({ serverId }: Props) => {
 					<CardHeader className="flex flex-row gap-2 justify-between w-full items-center flex-wrap">
 						<div className="flex flex-col gap-2">
 							<CardTitle className="text-xl flex flex-row gap-2">
-								<Boxes className="size-6 text-muted-foreground self-center" />
+								<Cube className="size-6 text-muted-foreground self-center" />
 								Cluster
 							</CardTitle>
 							<CardDescription>Add nodes to your cluster</CardDescription>
@@ -78,7 +78,7 @@ export const ShowNodes = ({ serverId }: Props) => {
 					<CardContent className="space-y-2 py-8 border-t min-h-[35vh]">
 						{isPending ? (
 							<div className="flex items-center justify-center w-full h-[40vh]">
-								<Loader2 className="size-8 animate-spin text-muted-foreground" />
+								<CircleNotch className="size-8 animate-spin text-muted-foreground" />
 							</div>
 						) : haveAtLeastOneRegistry ? (
 							<div className="grid md:grid-cols-1 gap-4">
@@ -139,7 +139,7 @@ export const ShowNodes = ({ serverId }: Props) => {
 															<DropdownMenuTrigger asChild>
 																<Button variant="ghost" className="h-8 w-8 p-0">
 																	<span className="sr-only">Open menu</span>
-																	<MoreHorizontal className="h-4 w-4" />
+																	<DotsThree className="h-4 w-4" />
 																</Button>
 															</DropdownMenuTrigger>
 															<DropdownMenuContent align="end">
@@ -185,7 +185,7 @@ export const ShowNodes = ({ serverId }: Props) => {
 							</div>
 						) : (
 							<div className="flex flex-col items-center gap-3">
-								<LockIcon className="size-8 text-muted-foreground" />
+								<Lock className="size-8 text-muted-foreground" />
 								<div className="flex flex-row gap-2">
 									<span className="text-base text-muted-foreground ">
 										To add nodes to your cluster, you need to configure at least
@@ -194,7 +194,7 @@ export const ShowNodes = ({ serverId }: Props) => {
 									<TooltipProvider delayDuration={0}>
 										<Tooltip>
 											<TooltipTrigger className="self-center">
-												<HelpCircle className="size-5 text-muted-foreground " />
+												<Question className="size-5 text-muted-foreground " />
 											</TooltipTrigger>
 											<TooltipContent>
 												Nodes need a registry to pull images from.

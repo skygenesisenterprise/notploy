@@ -1,7 +1,7 @@
 "use client";
 
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBoxIcon, PlusIcon } from "lucide-react";
+import { NotePencil, Plus } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -1190,7 +1190,7 @@ export const HandleIdentityProvider = ({
 								size="icon"
 								className="text-muted-foreground"
 							>
-								<PenBoxIcon className="size-4" />
+								<NotePencil className="size-4" />
 								<span className="sr-only">Edit provider</span>
 							</Button>
 						</DialogTrigger>
@@ -1200,7 +1200,7 @@ export const HandleIdentityProvider = ({
 			) : (
 				<DialogTrigger asChild>
 					<Button>
-						<PlusIcon className="size-4" />
+						<Plus className="size-4" />
 						Add Provider
 					</Button>
 				</DialogTrigger>

@@ -1,4 +1,4 @@
-import { Trash2 } from "lucide-react";
+import { Trash } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -59,7 +59,7 @@ export const DeleteOnionService = ({
 						isLoading={isPending}
 						title="Delete the Onion Service"
 					>
-						<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+						<Trash className="size-4 text-primary group-hover:text-red-500" />
 					</Button>
 				) : (
 					<Button variant="destructive" size="sm">
@@ -72,8 +72,8 @@ export const DeleteOnionService = ({
 					<AlertDialogTitle>Delete this Onion Service?</AlertDialogTitle>
 					<AlertDialogDescription>
 						The managed Tor container and the generated configuration are
-						removed. The onion identity is kept by default, which makes the
-						same address recoverable.
+						removed. The onion identity is kept by default, which makes the same
+						address recoverable.
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 

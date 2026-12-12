@@ -1,13 +1,13 @@
 import {
-	ChevronRight,
-	Download,
+	ArrowsClockwise,
+	CaretRight,
+	CircleNotch,
+	DownloadSimple,
 	File,
 	Folder,
 	FolderOpen,
-	Loader2,
-	RefreshCw,
-	Trash2,
-} from "lucide-react";
+	Trash,
+} from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "@/components/shared/alert-block";
@@ -246,7 +246,7 @@ export const FilesExplorerModal = ({
 								{segment}
 							</button>
 							{index < breadcrumbs.length - 1 && (
-								<ChevronRight className="size-3 text-muted-foreground" />
+								<CaretRight className="size-3 text-muted-foreground" />
 							)}
 						</span>
 					))}
@@ -256,7 +256,7 @@ export const FilesExplorerModal = ({
 						className="ml-auto size-7"
 						onClick={() => refetchEntries()}
 					>
-						<RefreshCw
+						<ArrowsClockwise
 							className={`size-4 ${isRefetching ? "animate-spin" : ""}`}
 						/>
 					</Button>
@@ -267,7 +267,7 @@ export const FilesExplorerModal = ({
 						{isLoadingEntries ? (
 							<div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground p-4">
 								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
+								<CircleNotch className="animate-spin size-4" />
 							</div>
 						) : entriesError ? (
 							<div className="p-3">
@@ -328,7 +328,7 @@ export const FilesExplorerModal = ({
 													className="size-7 opacity-0 group-hover:opacity-100 shrink-0"
 													isLoading={isDeleting}
 												>
-													<Trash2 className="size-3.5 text-destructive" />
+													<Trash className="size-3.5 text-destructive" />
 												</Button>
 											</DialogAction>
 										</div>
@@ -346,7 +346,7 @@ export const FilesExplorerModal = ({
 						) : isLoadingFile ? (
 							<div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground rounded-lg border">
 								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
+								<CircleNotch className="animate-spin size-4" />
 							</div>
 						) : fileError ? (
 							<AlertBlock type="error">{fileError.message}</AlertBlock>
@@ -358,8 +358,8 @@ export const FilesExplorerModal = ({
 									</span>
 									<div className="ml-auto flex items-center gap-2">
 										<Button variant="outline" size="sm" onClick={downloadFile}>
-											<Download className="size-4" />
-											Download
+											<DownloadSimple className="size-4" />
+											DownloadSimple
 										</Button>
 										<Button
 											size="sm"
@@ -374,12 +374,12 @@ export const FilesExplorerModal = ({
 								{file?.truncated ? (
 									<AlertBlock type="warning">
 										This file is larger than 512KB. Showing a truncated preview;
-										editing is disabled. Use Download to get the truncated
+										editing is disabled. Use DownloadSimple to get the truncated
 										content or the terminal for full access.
 									</AlertBlock>
 								) : isBinary ? (
 									<div className="flex flex-1 items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
-										Binary file — use Download instead
+										Binary file — use DownloadSimple instead
 									</div>
 								) : (
 									<div className="flex-1 overflow-auto rounded-lg border">

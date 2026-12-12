@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Upload } from "lucide-react";
+import { UploadSimple } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -92,11 +92,11 @@ export const UploadFileModal = ({ children, containerId, serverId }: Props) => {
 			<DialogContent className="sm:max-w-2xl">
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
-						<Upload className="h-5 w-5" />
-						Upload File to Container
+						<UploadSimple className="h-5 w-5" />
+						UploadSimple File to Container
 					</DialogTitle>
 					<DialogDescription>
-						Upload a file directly into the container's filesystem
+						UploadSimple a file directly into the container's filesystem
 					</DialogDescription>
 				</DialogHeader>
 
@@ -176,7 +176,7 @@ export const UploadFileModal = ({ children, containerId, serverId }: Props) => {
 								isLoading={isLoading}
 								disabled={!file || isLoading}
 							>
-								Upload File
+								UploadSimple File
 							</Button>
 						</DialogFooter>
 					</form>

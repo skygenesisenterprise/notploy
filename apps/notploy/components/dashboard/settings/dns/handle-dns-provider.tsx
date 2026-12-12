@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBoxIcon, PlusIcon } from "lucide-react";
+import { NotePencil, Plus } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -388,7 +388,9 @@ export const HandleDnsProvider = ({
 
 	const updateMutation = api.dnsProvider.update.useMutation();
 	const createMutation = api.dnsProvider.create.useMutation();
-	const { mutateAsync, isPending, error, isError } = dnsProviderId ? updateMutation : createMutation;
+	const { mutateAsync, isPending, error, isError } = dnsProviderId
+		? updateMutation
+		: createMutation;
 
 	const { mutateAsync: testConnection, isPending: isTesting } =
 		api.dnsProvider.testConnection.useMutation();
@@ -396,9 +398,7 @@ export const HandleDnsProvider = ({
 	const form = useForm<DnsProviderForm>({
 		defaultValues: {
 			...defaultValues,
-			...(defaultProviderType
-				? { providerType: defaultProviderType }
-				: {}),
+			...(defaultProviderType ? { providerType: defaultProviderType } : {}),
 		},
 		resolver: zodResolver(DnsProviderSchema),
 	});
@@ -468,9 +468,7 @@ export const HandleDnsProvider = ({
 		} else if (!dnsProviderId) {
 			form.reset({
 				...defaultValues,
-				...(defaultProviderType
-					? { providerType: defaultProviderType }
-					: {}),
+				...(defaultProviderType ? { providerType: defaultProviderType } : {}),
 			});
 		}
 	}, [provider, dnsProviderId, form, defaultProviderType]);
@@ -595,7 +593,10 @@ export const HandleDnsProvider = ({
 		/>
 	);
 
-	const zonesField = (description: string, placeholder = "example.com\nsge.lan") => (
+	const zonesField = (
+		description: string,
+		placeholder = "example.com\nsge.lan",
+	) => (
 		<FormField
 			control={form.control}
 			name="zones"
@@ -833,9 +834,7 @@ export const HandleDnsProvider = ({
 						{textField("configPath", "unbound.conf path", {
 							placeholder: "/etc/unbound/unbound.conf",
 						})}
-						{zonesField(
-							"Local zones served by this resolver (e.g. sge.lan).",
-						)}
+						{zonesField("Local zones served by this resolver (e.g. sge.lan).")}
 					</>
 				);
 			case "custom":
@@ -859,9 +858,9 @@ export const HandleDnsProvider = ({
 				return (
 					<>
 						<AlertBlock type="info">
-							Notploy stores these zones and records itself, so no external
-							DNS dependency is required. Ideal for private networks and
-							internal domains such as <code>sge.lan</code>.
+							Notploy stores these zones and records itself, so no external DNS
+							dependency is required. Ideal for private networks and internal
+							domains such as <code>sge.lan</code>.
 						</AlertBlock>
 						{textField("defaultTtl", "Default TTL", {
 							type: "number",
@@ -887,7 +886,7 @@ export const HandleDnsProvider = ({
 								size="icon"
 								className="text-muted-foreground"
 							>
-								<PenBoxIcon className="size-4" />
+								<NotePencil className="size-4" />
 								<span className="sr-only">Edit provider</span>
 							</Button>
 						</DialogTrigger>
@@ -897,7 +896,7 @@ export const HandleDnsProvider = ({
 			) : (
 				<DialogTrigger asChild>
 					<Button>
-						<PlusIcon className="size-4" />
+						<Plus className="size-4" />
 						Add Provider
 					</Button>
 				</DialogTrigger>

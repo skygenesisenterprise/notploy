@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { DownloadIcon, PenBoxIcon, PlusIcon } from "lucide-react";
+import { DownloadSimple, NotePencil, Plus } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -50,7 +50,9 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 
 	const updateMutation = api.sshKey.update.useMutation();
 	const createMutation = api.sshKey.create.useMutation();
-	const { mutateAsync, isError, error, isPending } = sshKeyId ? updateMutation : createMutation;
+	const { mutateAsync, isError, error, isPending } = sshKeyId
+		? updateMutation
+		: createMutation;
 
 	const generateMutation = api.sshKey.generate.useMutation();
 
@@ -143,11 +145,11 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 						size="icon"
 						className="group hover:bg-blue-500/10 "
 					>
-						<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
+						<NotePencil className="size-3.5  text-primary group-hover:text-blue-500" />
 					</Button>
 				) : (
 					<Button className="cursor-pointer space-x-3">
-						<PlusIcon className="h-4 w-4" />
+						<Plus className="h-4 w-4" />
 						Add SSH Key
 					</Button>
 				)}
@@ -279,7 +281,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 										}
 										className="flex items-center gap-2"
 									>
-										<DownloadIcon className="h-4 w-4" />
+										<DownloadSimple className="h-4 w-4" />
 										Private Key
 									</Button>
 								)}
@@ -293,7 +295,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 										}
 										className="flex items-center gap-2"
 									>
-										<DownloadIcon className="h-4 w-4" />
+										<DownloadSimple className="h-4 w-4" />
 										Public Key
 									</Button>
 								)}

@@ -30,6 +30,14 @@ const generateToken = () => {
 	);
 };
 
+/**
+ * Terminal markers consumed by the Setup Server drawer (see setup-server.tsx).
+ * The drawer keeps listening until one of these is emitted because the
+ * provisioning subscription stays open for the duration of the run.
+ */
+export const SERVER_SETUP_SUCCESS_MARKER = "Deployment completed successfully!";
+export const SERVER_SETUP_FAILURE_MARKER = "Deployment failed!";
+
 export const slugify = (text: string | undefined) => {
 	if (!text) {
 		return "";
@@ -101,12 +109,17 @@ export const serverSetup = async (
 		onData?.("\nSetup Server: ✅\n");
 		// Canonical completion marker consumed by the setup drawer to stop the
 		// loading state (see setup-server.tsx).
-		onData?.("Deployment completed successfully!");
+		onData?.(SERVER_SETUP_SUCCESS_MARKER);
 	} catch (err) {
-		console.log(err);
+		console.error("Server setup failed", err);
 
 		await updateDeploymentStatus(deployment.deploymentId, "error");
-		onData?.(`${err} ❌\n`);
+		const message = err instanceof Error ? err.message : String(err);
+		onData?.(`\n${message}\n`);
+		onData?.("Setup Server failed ❌\n");
+		// Stop the drawer's loading state. Without this marker the provisioning
+		// subscription stays open forever and the failure looks like a hang.
+		onData?.(SERVER_SETUP_FAILURE_MARKER);
 	}
 };
 
@@ -300,10 +313,24 @@ const installRequirements = async (
 		onData?.("❌ No SSH Key found, please assign one to this server");
 		throw new Error("No SSH Key found");
 	}
+	if (!server.sshKey?.privateKey) {
+		onData?.(
+			"❌ The SSH key assigned to this server has no private key. Reconnect the server from Settings → Servers.",
+		);
+		throw new Error("SSH key has no private key");
+	}
 
 	const isBuildServer = server.serverType === "build";
 
 	return new Promise<void>((resolve, reject) => {
+		// Keep the tail of the script output so a failed run can explain itself
+		// without forcing the user to scroll through the whole transcript.
+		let outputTail = "";
+		const captureOutput = (chunk: string) => {
+			onData?.(chunk);
+			outputTail = `${outputTail}${chunk}`.slice(-4_000);
+		};
+
 		client
 			.once("ready", () => {
 				const command = server.command || defaultCommand(isBuildServer);
@@ -314,15 +341,36 @@ const installRequirements = async (
 						return;
 					}
 					stream
-						.on("close", () => {
+						.on("close", (code: number | null, signal?: string) => {
 							client.end();
-							resolve();
+							// ssh2 reports a null exit code when the server closes the
+							// channel without reporting a status; treat that as success,
+							// but never report a non-zero exit as a completed setup.
+							if (code === 0 || code === null || code === undefined) {
+								resolve();
+								return;
+							}
+							const reason = signal
+								? `terminated by signal ${signal}`
+								: `exited with code ${code}`;
+							const detail = outputTail.trim()
+								? `\n\nLast output:\n${outputTail.trim()}`
+								: "";
+							reject(
+								new Error(
+									`The provisioning script ${reason} before finishing, so the server is only partially set up. Review the log above for the exact command that failed (a locked package manager, a busy port, or an unsupported OS are common causes), then run Setup Server again.${detail}`,
+								),
+							);
 						})
-						.on("data", (data: string) => {
-							onData?.(data.toString());
+						.on("error", (streamError: Error) => {
+							client.end();
+							reject(streamError);
 						})
-						.stderr.on("data", (data) => {
-							onData?.(data.toString());
+						.on("data", (data: Buffer | string) => {
+							captureOutput(data.toString());
+						})
+						.stderr.on("data", (data: Buffer | string) => {
+							captureOutput(data.toString());
 						});
 				});
 			})

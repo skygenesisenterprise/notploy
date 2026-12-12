@@ -1,4 +1,4 @@
-import { Check, Minus } from "lucide-react";
+import { Check, Minus } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { capabilityLabel, identityCapabilityOrder } from "./sso-provider-meta";
 

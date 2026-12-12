@@ -121,9 +121,9 @@ export const dnsProviderRouter = createTRPCRouter({
 			}
 
 			let config = input.config;
-			let provider: Awaited<
-				ReturnType<typeof findDnsProviderInOrganization>
-			> | undefined;
+			let provider:
+				| Awaited<ReturnType<typeof findDnsProviderInOrganization>>
+				| undefined;
 			if (input.dnsProviderId) {
 				provider = await findDnsProviderInOrganization(
 					input.dnsProviderId,
@@ -193,7 +193,7 @@ export const dnsProviderRouter = createTRPCRouter({
 					zoneId: input.zoneId,
 					type: input.type,
 					name: input.name,
-				content: input.content,
+					content: input.content,
 					ttl: input.ttl,
 					proxied: input.proxied,
 				},

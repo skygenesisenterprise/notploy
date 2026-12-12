@@ -1,4 +1,4 @@
-import { KeyRound, Loader2, RefreshCw } from "lucide-react";
+import { ArrowsClockwise, CircleNotch, Key } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { vaultProviderLabel } from "@/components/dashboard/settings/vault/vault-provider-meta";
@@ -185,7 +185,10 @@ export const VaultImportDialog = ({
 	// While the provider list is loading we stay hidden; once loaded, a
 	// connected-but-unassigned provider still gets a guidance dialog so the
 	// settings -> environment flow is discoverable.
-	if (!projectId || (!providersQuery.isPending && (allProviders ?? []).length === 0)) {
+	if (
+		!projectId ||
+		(!providersQuery.isPending && (allProviders ?? []).length === 0)
+	) {
 		return null;
 	}
 
@@ -195,7 +198,7 @@ export const VaultImportDialog = ({
 		<Dialog open={isOpen} onOpenChange={handleOpenChange}>
 			<DialogTrigger asChild>
 				<Button type="button" variant="outline" size="sm">
-					<KeyRound className="mr-2 size-4" />
+					<Key className="mr-2 size-4" />
 					Import secrets
 				</Button>
 			</DialogTrigger>
@@ -232,116 +235,117 @@ export const VaultImportDialog = ({
 
 				{hasAssignedProvider ? (
 					<div className="flex flex-col gap-4">
-					<div className="flex flex-col gap-2">
-						<Label>Vault provider</Label>
-						<Select
-							value={activeProviderId}
-							onValueChange={(value) => {
-								setVaultProviderId(value);
-								resetState();
-							}}
-						>
-							<SelectTrigger>
-								<SelectValue placeholder="Select a provider" />
-							</SelectTrigger>
-							<SelectContent>										{providers.map((provider) => (
-											<SelectItem
-												key={provider.vaultProviderId}
-												value={provider.vaultProviderId}
-											>
-												{provider.name} (
-												{vaultProviderLabel(provider.providerType)})
-											</SelectItem>
-										))}
-							</SelectContent>
-						</Select>
-					</div>
-
-					{isListError ? (
-						<div className="flex flex-col items-center gap-3 py-8 text-center text-sm">
-							<span className="text-red-500">
-								{listError?.message ??
-									"Could not list the secrets of this provider"}
-							</span>
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								onClick={() => void refetchSecrets()}
+						<div className="flex flex-col gap-2">
+							<Label>Vault provider</Label>
+							<Select
+								value={activeProviderId}
+								onValueChange={(value) => {
+									setVaultProviderId(value);
+									resetState();
+								}}
 							>
-								<RefreshCw className="mr-2 size-4" />
-								Retry
-							</Button>
-						</div>
-					) : isLoading ? (
-						<div className="flex items-center justify-center gap-2 py-8 text-muted-foreground text-sm">
-							<Loader2 className="size-4 animate-spin" />
-							Loading secrets...
-						</div>
-					) : rows.length === 0 ? (
-						<div className="py-8 text-center text-muted-foreground text-sm">
-							No secrets discovered for this provider.
-						</div>
-					) : (
-						<>
-							<div className="flex items-center justify-between">
-								<Label className="flex items-center gap-2">
-									<Checkbox
-										checked={
-											rows.some((r) => !r.conflict) &&
-											rows
-												.filter((r) => !r.conflict)
-												.every((r) => selected.has(r.secretName))
-										}
-										onCheckedChange={toggleAll}
-									/>
-									Select all
-								</Label>
-								<span className="text-muted-foreground text-sm">
-									{selected.size} selected
-								</span>
-							</div>
-							<ScrollArea className="h-80 rounded-md border">
-								<div className="flex flex-col divide-y">
-									{rows.map((row) => (
-										<div
-											key={row.secretName}
-											className="flex items-center gap-3 p-3"
+								<SelectTrigger>
+									<SelectValue placeholder="Select a provider" />
+								</SelectTrigger>
+								<SelectContent>
+									{" "}
+									{providers.map((provider) => (
+										<SelectItem
+											key={provider.vaultProviderId}
+											value={provider.vaultProviderId}
 										>
-											<Checkbox
-												checked={selected.has(row.secretName)}
-												onCheckedChange={(checked) =>
-													toggleRow(row.secretName, checked === true)
-												}
-											/>
-											<div className="flex min-w-0 flex-1 flex-col gap-1">
-												<span className="truncate font-mono text-muted-foreground text-xs">
-													{row.secretName}
-												</span>
-												<Input
-													value={row.key}
-													onChange={(e) =>
-														setKeyOverrides((prev) => ({
-															...prev,
-															[row.secretName]: e.target.value
-																.toUpperCase()
-																.replace(/[^A-Z0-9_]/g, "_"),
-														}))
-													}
-													className="h-8 font-mono text-sm"
-												/>
-											</div>
-											{row.conflict && (
-												<Badge variant="secondary">already exists</Badge>
-											)}
-										</div>
+											{provider.name} (
+											{vaultProviderLabel(provider.providerType)})
+										</SelectItem>
 									))}
-								</div>
-							</ScrollArea>
-						</>
-					)}
+								</SelectContent>
+							</Select>
+						</div>
 
-				</div>
+						{isListError ? (
+							<div className="flex flex-col items-center gap-3 py-8 text-center text-sm">
+								<span className="text-red-500">
+									{listError?.message ??
+										"Could not list the secrets of this provider"}
+								</span>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onClick={() => void refetchSecrets()}
+								>
+									<ArrowsClockwise className="mr-2 size-4" />
+									Retry
+								</Button>
+							</div>
+						) : isLoading ? (
+							<div className="flex items-center justify-center gap-2 py-8 text-muted-foreground text-sm">
+								<CircleNotch className="size-4 animate-spin" />
+								Loading secrets...
+							</div>
+						) : rows.length === 0 ? (
+							<div className="py-8 text-center text-muted-foreground text-sm">
+								No secrets discovered for this provider.
+							</div>
+						) : (
+							<>
+								<div className="flex items-center justify-between">
+									<Label className="flex items-center gap-2">
+										<Checkbox
+											checked={
+												rows.some((r) => !r.conflict) &&
+												rows
+													.filter((r) => !r.conflict)
+													.every((r) => selected.has(r.secretName))
+											}
+											onCheckedChange={toggleAll}
+										/>
+										Select all
+									</Label>
+									<span className="text-muted-foreground text-sm">
+										{selected.size} selected
+									</span>
+								</div>
+								<ScrollArea className="h-80 rounded-md border">
+									<div className="flex flex-col divide-y">
+										{rows.map((row) => (
+											<div
+												key={row.secretName}
+												className="flex items-center gap-3 p-3"
+											>
+												<Checkbox
+													checked={selected.has(row.secretName)}
+													onCheckedChange={(checked) =>
+														toggleRow(row.secretName, checked === true)
+													}
+												/>
+												<div className="flex min-w-0 flex-1 flex-col gap-1">
+													<span className="truncate font-mono text-muted-foreground text-xs">
+														{row.secretName}
+													</span>
+													<Input
+														value={row.key}
+														onChange={(e) =>
+															setKeyOverrides((prev) => ({
+																...prev,
+																[row.secretName]: e.target.value
+																	.toUpperCase()
+																	.replace(/[^A-Z0-9_]/g, "_"),
+															}))
+														}
+														className="h-8 font-mono text-sm"
+													/>
+												</div>
+												{row.conflict && (
+													<Badge variant="secondary">already exists</Badge>
+												)}
+											</div>
+										))}
+									</div>
+								</ScrollArea>
+							</>
+						)}
+					</div>
 				) : null}
 
 				{hasAssignedProvider ? (

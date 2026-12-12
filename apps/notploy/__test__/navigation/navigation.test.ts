@@ -1,4 +1,4 @@
-import { House } from "lucide-react";
+import { House } from "@phosphor-icons/react";
 import { describe, expect, it } from "vitest";
 import {
 	createNavigation,

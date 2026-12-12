@@ -1,10 +1,10 @@
 import {
-	ClipboardList,
+	ClipboardText,
 	Database,
-	DatabaseBackup,
+	Database as DatabaseBackup,
 	Play,
-	Trash2,
-} from "lucide-react";
+	Trash,
+} from "@phosphor-icons/react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -318,7 +318,7 @@ export const ShowBackups = ({
 																size="icon"
 																className="size-8"
 															>
-																<ClipboardList className="size-4  transition-colors " />
+																<ClipboardText className="size-4  transition-colors " />
 															</Button>
 														</ShowDeploymentsModal>
 														<TooltipProvider delayDuration={0}>
@@ -391,7 +391,7 @@ export const ShowBackups = ({
 																className="group hover:bg-red-500/10 size-8"
 																isLoading={isRemoving}
 															>
-																<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+																<Trash className="size-4 text-primary group-hover:text-red-500" />
 															</Button>
 														</DialogAction>
 													</div>

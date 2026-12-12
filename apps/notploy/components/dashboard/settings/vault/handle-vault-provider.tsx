@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBoxIcon, PlusIcon } from "lucide-react";
+import { NotePencil, Plus } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -614,7 +614,9 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 
 	const updateMutation = api.vaultProvider.update.useMutation();
 	const createMutation = api.vaultProvider.create.useMutation();
-	const { mutateAsync, isPending, error, isError } = vaultProviderId ? updateMutation : createMutation;
+	const { mutateAsync, isPending, error, isError } = vaultProviderId
+		? updateMutation
+		: createMutation;
 
 	const { mutateAsync: testConnection, isPending: isTesting } =
 		api.vaultProvider.testConnection.useMutation();
@@ -781,10 +783,10 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 				toast.success(
 					vaultProviderId ? "Vault provider updated" : "Vault provider created",
 				);
-			utils.vaultProvider.all.invalidate();
-			utils.vaultProvider.health.invalidate();
-			utils.vaultProvider.listSecrets.invalidate();
-			setIsOpen(false);
+				utils.vaultProvider.all.invalidate();
+				utils.vaultProvider.health.invalidate();
+				utils.vaultProvider.listSecrets.invalidate();
+				setIsOpen(false);
 			})
 			.catch(() => {});
 	};
@@ -818,11 +820,11 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 						size="icon"
 						className="group hover:bg-blue-500/10"
 					>
-						<PenBoxIcon className="size-4 text-primary group-hover:text-blue-500" />
+						<NotePencil className="size-4 text-primary group-hover:text-blue-500" />
 					</Button>
 				) : (
 					<Button className="cursor-pointer space-x-3">
-						<PlusIcon className="h-4 w-4" />
+						<Plus className="h-4 w-4" />
 						Add Provider
 					</Button>
 				)}
@@ -1487,31 +1489,140 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 							</>
 						)}
 
-					{providerType === "gcp" && (
-						<>
-							<div className="grid grid-cols-2 gap-4">
+						{providerType === "gcp" && (
+							<>
+								<div className="grid grid-cols-2 gap-4">
+									<FormField
+										control={form.control}
+										name="gcpProjectId"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Project ID</FormLabel>
+												<FormControl>
+													<Input placeholder="my-project" {...field} />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<FormField
+										control={form.control}
+										name="gcpClientEmail"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Service account</FormLabel>
+												<FormControl>
+													<Input
+														placeholder="notploy@my-project.iam.gserviceaccount.com"
+														{...field}
+													/>
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								</div>
 								<FormField
 									control={form.control}
-									name="gcpProjectId"
+									name="gcpPrivateKey"
 									render={({ field }) => (
 										<FormItem>
-											<FormLabel>Project ID</FormLabel>
+											<FormLabel>Private key (PEM)</FormLabel>
 											<FormControl>
-												<Input placeholder="my-project" {...field} />
+												<Textarea
+													rows={4}
+													placeholder="-----BEGIN PRIVATE KEY-----"
+													{...field}
+												/>
 											</FormControl>
+											<FormDescription>
+												The <code>private_key</code> field of the service
+												account JSON key. Grant the account{" "}
+												<code>roles/secretmanager.secretAccessor</code>
+												on the project.
+											</FormDescription>
 											<FormMessage />
 										</FormItem>
 									)}
 								/>
+								<FormDescription>
+									{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
+									Reference format: <code>{"${{vault.<name>.secret-id}}"}</code>{" "}
+									or{" "}
+									{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
+									<code>{"${{vault.<name>.secret-id:field}}"}</code> for JSON
+									payloads.
+								</FormDescription>
+							</>
+						)}
+
+						{providerType === "oci" && (
+							<>
+								<div className="grid grid-cols-2 gap-4">
+									<FormField
+										control={form.control}
+										name="ociRegion"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Region</FormLabel>
+												<FormControl>
+													<Input placeholder="us-ashburn-1" {...field} />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<FormField
+										control={form.control}
+										name="ociFingerprint"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Key fingerprint</FormLabel>
+												<FormControl>
+													<Input placeholder="3b:42:...:c9" {...field} />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								</div>
+								<div className="grid grid-cols-2 gap-4">
+									<FormField
+										control={form.control}
+										name="ociTenancyId"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Tenancy OCID</FormLabel>
+												<FormControl>
+													<Input placeholder="ocid1.tenancy.oc1.." {...field} />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<FormField
+										control={form.control}
+										name="ociUserId"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>User OCID</FormLabel>
+												<FormControl>
+													<Input placeholder="ocid1.user.oc1.." {...field} />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								</div>
 								<FormField
 									control={form.control}
-									name="gcpClientEmail"
+									name="ociCompartmentId"
 									render={({ field }) => (
 										<FormItem>
-											<FormLabel>Service account</FormLabel>
+											<FormLabel>Compartment OCID</FormLabel>
 											<FormControl>
 												<Input
-													placeholder="notploy@my-project.iam.gserviceaccount.com"
+													placeholder="ocid1.compartment.oc1.."
 													{...field}
 												/>
 											</FormControl>
@@ -1519,153 +1630,285 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 										</FormItem>
 									)}
 								/>
-							</div>
-							<FormField
-								control={form.control}
-								name="gcpPrivateKey"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Private key (PEM)</FormLabel>
-										<FormControl>
-											<Textarea
-												rows={4}
-												placeholder="-----BEGIN PRIVATE KEY-----"
-												{...field}
-											/>
-										</FormControl>
-										<FormDescription>
-											The <code>private_key</code> field of the service account JSON
-											key. Grant the account <code>roles/secretmanager.secretAccessor</code>
-											on the project.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormDescription>
-								{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
-								Reference format: <code>{"${{vault.<name>.secret-id}}"}</code> or{" "}
-								{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
-								<code>{"${{vault.<name>.secret-id:field}}"}</code> for JSON
-								payloads.
-							</FormDescription>
-						</>
-					)}
+								<FormField
+									control={form.control}
+									name="ociPrivateKey"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>API signing key (PEM)</FormLabel>
+											<FormControl>
+												<Textarea
+													rows={4}
+													placeholder="-----BEGIN PRIVATE KEY-----"
+													{...field}
+												/>
+											</FormControl>
+											<FormDescription>
+												The API signing key of a user with
+												<code> describe </code> and <code>use secret</code>{" "}
+												rights on the vault.
+											</FormDescription>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+								<FormDescription>
+									{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
+									Reference format:{" "}
+									<code>{"${{vault.<name>.display-name}}"}</code>,
+									{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
+									the secret OCID, or{" "}
+									<code>{"${{vault.<name>.name:field}}"}</code> for JSON
+									payloads.
+								</FormDescription>
+							</>
+						)}
 
-					{providerType === "oci" && (
-						<>
-							<div className="grid grid-cols-2 gap-4">
-								<FormField
-									control={form.control}
-									name="ociRegion"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Region</FormLabel>
-											<FormControl>
-												<Input placeholder="us-ashburn-1" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="ociFingerprint"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Key fingerprint</FormLabel>
-											<FormControl>
-												<Input placeholder="3b:42:...:c9" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							</div>
-							<div className="grid grid-cols-2 gap-4">
-								<FormField
-									control={form.control}
-									name="ociTenancyId"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Tenancy OCID</FormLabel>
-											<FormControl>
-												<Input placeholder="ocid1.tenancy.oc1.." {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="ociUserId"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>User OCID</FormLabel>
-											<FormControl>
-												<Input placeholder="ocid1.user.oc1.." {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							</div>
-							<FormField
-								control={form.control}
-								name="ociCompartmentId"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Compartment OCID</FormLabel>
-										<FormControl>
-											<Input placeholder="ocid1.compartment.oc1.." {...field} />
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormField
-								control={form.control}
-								name="ociPrivateKey"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>API signing key (PEM)</FormLabel>
-										<FormControl>
-											<Textarea
-												rows={4}
-												placeholder="-----BEGIN PRIVATE KEY-----"
-												{...field}
-											/>
-										</FormControl>
-										<FormDescription>
-											The API signing key of a user with
-											<code> describe </code> and <code>use secret</code> rights on
-											the vault.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormDescription>
-								{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
-								Reference format: <code>{"${{vault.<name>.display-name}}"}</code>,
-								{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
-								the secret OCID, or <code>{"${{vault.<name>.name:field}}"}</code> for
-								JSON payloads.
-							</FormDescription>
-						</>
-					)}
+						{providerType === "onepassword" && (
+							<>
+								<div className="grid grid-cols-2 gap-4">
+									<FormField
+										control={form.control}
+										name="opConnectUrl"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Connect URL</FormLabel>
+												<FormControl>
+													<Input
+														placeholder="http://op-connect:8080"
+														{...field}
+													/>
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<FormField
+										control={form.control}
+										name="opToken"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Access token</FormLabel>
+												<FormControl>
+													<Input type="password" {...field} />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								</div>
+								<FormDescription>
+									1Password Secrets Automation Connect server. Reference format:{" "}
+									{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
+									<code>{"${{vault.<name>.vaultId/itemId}}"}</code> for the
+									password
+									{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
+									field, or{" "}
+									<code>{"${{vault.<name>.vaultId/itemId/field}}"}</code>.
+								</FormDescription>
+							</>
+						)}
 
-					{providerType === "onepassword" && (
-						<>
-							<div className="grid grid-cols-2 gap-4">
+						{providerType === "vaultwarden" && (
+							<>
+								<div className="grid grid-cols-2 gap-4">
+									<FormField
+										control={form.control}
+										name="vwIdentityUrl"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Identity URL</FormLabel>
+												<FormControl>
+													<Input
+														placeholder="https://identity.bitwarden.com"
+														{...field}
+													/>
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<FormField
+										control={form.control}
+										name="vwApiUrl"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>API URL</FormLabel>
+												<FormControl>
+													<Input
+														placeholder="https://api.bitwarden.com"
+														{...field}
+													/>
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								</div>
+								<div className="grid grid-cols-2 gap-4">
+									<FormField
+										control={form.control}
+										name="vwClientId"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Machine account client ID</FormLabel>
+												<FormControl>
+													<Input placeholder="connector.example" {...field} />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<FormField
+										control={form.control}
+										name="vwClientSecret"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Client secret</FormLabel>
+												<FormControl>
+													<Input type="password" {...field} />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								</div>
 								<FormField
 									control={form.control}
-									name="opConnectUrl"
+									name="vwOrganizationId"
 									render={({ field }) => (
 										<FormItem>
-											<FormLabel>Connect URL</FormLabel>
+											<FormLabel>Organization ID</FormLabel>
 											<FormControl>
-												<Input placeholder="http://op-connect:8080" {...field} />
+												<Input
+													placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+													{...field}
+												/>
+											</FormControl>
+											<FormDescription>
+												Machine account with the Secrets Manager "Read All" role
+												on the organization. Self-hosted Vaultwarden works by
+												pointing both URLs at your instance.
+											</FormDescription>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+								<FormDescription>
+									{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
+									Reference format:{" "}
+									<code>{"${{vault.<name>.SECRET_KEY}}"}</code>.
+								</FormDescription>
+							</>
+						)}
+
+						{providerType === "kubernetes" && (
+							<>
+								<div className="grid grid-cols-2 gap-4">
+									<FormField
+										control={form.control}
+										name="kubeApiUrl"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>API URL</FormLabel>
+												<FormControl>
+													<Input
+														placeholder="https://kubernetes.default.svc"
+														{...field}
+													/>
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<FormField
+										control={form.control}
+										name="kubeNamespace"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Namespace</FormLabel>
+												<FormControl>
+													<Input placeholder="default" {...field} />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								</div>
+								<FormField
+									control={form.control}
+									name="kubeToken"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Service account token</FormLabel>
+											<FormControl>
+												<Input type="password" {...field} />
+											</FormControl>
+											<FormDescription>
+												A token with <code>get</code>, <code>list</code> on
+												<code> secrets </code>in the namespace.
+											</FormDescription>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+								<FormDescription>
+									{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
+									Reference format:{" "}
+									<code>{"${{vault.<name>.secret-name}}"}</code> for
+									{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
+									single-key secrets or{" "}
+									<code>{"${{vault.<name>.secret-name:key}}"}</code>
+									for multi-key ones.
+								</FormDescription>
+							</>
+						)}
+
+						{providerType === "docker" && (
+							<>
+								<FormField
+									control={form.control}
+									name="dockerMountPath"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Mount path</FormLabel>
+											<FormControl>
+												<Input placeholder="/run/secrets" {...field} />
+											</FormControl>
+											<FormDescription>
+												Directory holding Docker/Swarm secrets (or any folder of
+												secret files) mounted into the Notploy service. Values
+												are read from these files — Docker never exposes Swarm
+												secret values through its API. The connection test uses
+												the Docker socket, so mount /var/run/docker.sock into
+												Notploy too.
+											</FormDescription>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+								<FormDescription>
+									{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
+									Reference format: <code>{"${{vault.<name>.file-name}}"}</code>
+									. Discovery lists the files in the mount path plus the Swarm
+									secrets and configs reachable through the Docker socket.
+								</FormDescription>
+							</>
+						)}
+
+						{providerType === "generic" && (
+							<>
+								<FormField
+									control={form.control}
+									name="genericBaseUrl"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Base URL</FormLabel>
+											<FormControl>
+												<Input
+													placeholder="https://secrets.internal/api"
+													{...field}
+												/>
 											</FormControl>
 											<FormMessage />
 										</FormItem>
@@ -1673,10 +1916,10 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 								/>
 								<FormField
 									control={form.control}
-									name="opToken"
+									name="genericToken"
 									render={({ field }) => (
 										<FormItem>
-											<FormLabel>Access token</FormLabel>
+											<FormLabel>Bearer token (optional)</FormLabel>
 											<FormControl>
 												<Input type="password" {...field} />
 											</FormControl>
@@ -1684,238 +1927,22 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 										</FormItem>
 									)}
 								/>
-							</div>
-							<FormDescription>
-								1Password Secrets Automation Connect server. Reference format:{" "}
-								{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
-								<code>{"${{vault.<name>.vaultId/itemId}}"}</code> for the password
-								{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
-								field, or <code>{"${{vault.<name>.vaultId/itemId/field}}"}</code>.
-							</FormDescription>
-						</>
-					)}
+								<FormDescription>
+									Any JSON or text endpoint. Reference format:{" "}
+									{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
+									<code>{"${{vault.<name>.path/to/document}}"}</code>, or{" "}
+									{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
+									<code>{"${{vault.<name>.path/to/document:field}}"}</code> to
+									pick a value inside a JSON document. Notploy issues{" "}
+									<code>GET</code> requests with the token as
+									<code> Authorization: Bearer</code>.
+								</FormDescription>
+							</>
+						)}
 
-					{providerType === "vaultwarden" && (
-						<>
-							<div className="grid grid-cols-2 gap-4">
-								<FormField
-									control={form.control}
-									name="vwIdentityUrl"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Identity URL</FormLabel>
-											<FormControl>
-												<Input
-													placeholder="https://identity.bitwarden.com"
-													{...field}
-												/>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="vwApiUrl"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>API URL</FormLabel>
-											<FormControl>
-												<Input placeholder="https://api.bitwarden.com" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							</div>
-							<div className="grid grid-cols-2 gap-4">
-								<FormField
-									control={form.control}
-									name="vwClientId"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Machine account client ID</FormLabel>
-											<FormControl>
-												<Input placeholder="connector.example" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="vwClientSecret"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Client secret</FormLabel>
-											<FormControl>
-												<Input type="password" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							</div>
-							<FormField
-								control={form.control}
-								name="vwOrganizationId"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Organization ID</FormLabel>
-										<FormControl>
-											<Input placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" {...field} />
-										</FormControl>
-										<FormDescription>
-											Machine account with the Secrets Manager "Read All"
-											role on the organization. Self-hosted Vaultwarden works by
-											pointing both URLs at your instance.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormDescription>
-								{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
-								Reference format: <code>{"${{vault.<name>.SECRET_KEY}}"}</code>.
-							</FormDescription>
-						</>
-					)}
-
-					{providerType === "kubernetes" && (
-						<>
-							<div className="grid grid-cols-2 gap-4">
-								<FormField
-									control={form.control}
-									name="kubeApiUrl"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>API URL</FormLabel>
-											<FormControl>
-												<Input
-													placeholder="https://kubernetes.default.svc"
-													{...field}
-												/>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="kubeNamespace"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Namespace</FormLabel>
-											<FormControl>
-												<Input placeholder="default" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							</div>
-							<FormField
-								control={form.control}
-								name="kubeToken"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Service account token</FormLabel>
-										<FormControl>
-											<Input type="password" {...field} />
-										</FormControl>
-										<FormDescription>
-											A token with <code>get</code>, <code>list</code> on
-											<code> secrets </code>in the namespace.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormDescription>
-								{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
-								Reference format: <code>{"${{vault.<name>.secret-name}}"}</code> for
-								{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
-								single-key secrets or <code>{"${{vault.<name>.secret-name:key}}"}</code>
-								for multi-key ones.
-							</FormDescription>
-						</>
-					)}
-
-					{providerType === "docker" && (
-						<>
-							<FormField
-								control={form.control}
-								name="dockerMountPath"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Mount path</FormLabel>
-										<FormControl>
-											<Input placeholder="/run/secrets" {...field} />
-										</FormControl>
-										<FormDescription>
-											Directory holding Docker/Swarm secrets (or any folder of
-											secret files) mounted into the Notploy service. Values are
-											read from these files — Docker never exposes Swarm secret
-											values through its API. The connection test uses the Docker
-											socket, so mount /var/run/docker.sock into Notploy too.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormDescription>
-								{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
-								Reference format: <code>{"${{vault.<name>.file-name}}"}</code>.
-								Discovery lists the files in the mount path plus the Swarm
-								secrets and configs reachable through the Docker socket.
-							</FormDescription>
-						</>
-					)}
-
-					{providerType === "generic" && (
-						<>
-							<FormField
-								control={form.control}
-								name="genericBaseUrl"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Base URL</FormLabel>
-										<FormControl>
-											<Input placeholder="https://secrets.internal/api" {...field} />
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormField
-								control={form.control}
-								name="genericToken"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Bearer token (optional)</FormLabel>
-										<FormControl>
-											<Input type="password" {...field} />
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormDescription>
-								Any JSON or text endpoint. Reference format:{" "}
-								{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
-								<code>{"${{vault.<name>.path/to/document}}"}</code>, or{" "}
-								{/* biome-ignore lint/suspicious/noTemplateCurlyInString: vault ${{...}} reference syntax shown as documentation, not a JS template */}
-								<code>{"${{vault.<name>.path/to/document:field}}"}</code> to pick a
-								value inside a JSON document. Notploy issues{" "}
-								<code>GET</code> requests with the token as
-								<code> Authorization: Bearer</code>.
-							</FormDescription>
-						</>
-					)}
-
-					<div className="flex flex-col gap-2 rounded-lg border p-3">
-						<div className="flex flex-row items-center justify-between">
-							<FormLabel>Access</FormLabel>
+						<div className="flex flex-col gap-2 rounded-lg border p-3">
+							<div className="flex flex-row items-center justify-between">
+								<FormLabel>Access</FormLabel>
 								<Button
 									type="button"
 									variant="ghost"
@@ -1951,9 +1978,11 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 										<div
 											key={project.projectId}
 											className="flex flex-col gap-1.5"
-										>											{/* biome-ignore lint/a11y/noLabelWithoutControl: label wraps the Radix Checkbox button (a labelable element), so they are associated */}
+										>
+											{" "}
+											{/* biome-ignore lint/a11y/noLabelWithoutControl: label wraps the Radix Checkbox button (a labelable element), so they are associated */}
 											<label className="flex flex-row items-center gap-2 text-sm cursor-pointer">
-											<Checkbox
+												<Checkbox
 													checked={!!assignment}
 													onCheckedChange={() =>
 														toggleProject(project.projectId)
@@ -1962,7 +1991,9 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 												{project.name}
 											</label>
 											{assignment && (
-												<div className="flex flex-row flex-wrap gap-3 pl-6">													{project.environments?.map((environment) => (
+												<div className="flex flex-row flex-wrap gap-3 pl-6">
+													{" "}
+													{project.environments?.map((environment) => (
 														<label
 															key={environment.environmentId}
 															htmlFor={`vault-env-${project.projectId}-${environment.environmentId}`}

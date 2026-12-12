@@ -168,8 +168,9 @@ export const vaultProviderRouter = createTRPCRouter({
 					message:
 						"This vault provider is not enabled for the given project/environment",
 				});
-			}	return await listVaultProviderSecretNames(provider.config);
-	}),
+			}
+			return await listVaultProviderSecretNames(provider.config);
+		}),
 
 	/**
 	 * Capability matrix for every provider type, so the Console can show what a
@@ -286,7 +287,10 @@ export const vaultProviderRouter = createTRPCRouter({
 	removeSecret: withPermission("vaultProvider", "delete")
 		.input(apiRemoveVaultSecret)
 		.mutation(async ({ ctx, input }) => {
-			await removeVaultSecret(input.vaultSecretId, ctx.session.activeOrganizationId);
+			await removeVaultSecret(
+				input.vaultSecretId,
+				ctx.session.activeOrganizationId,
+			);
 			await audit(ctx, {
 				action: "delete",
 				resourceType: "vaultProvider",

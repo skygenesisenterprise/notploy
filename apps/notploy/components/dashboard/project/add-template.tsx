@@ -1,16 +1,16 @@
 import {
 	Bookmark,
-	BookText,
-	CheckIcon,
-	ChevronsUpDown,
+	BookOpenText,
+	CaretUpDown,
+	Check,
+	CircleNotch,
 	Globe,
-	HelpCircle,
-	LayoutGrid,
 	List,
-	Loader2,
-	PuzzleIcon,
-	SearchIcon,
-} from "lucide-react";
+	MagnifyingGlass,
+	PuzzlePiece,
+	Question,
+	SquaresFour,
+} from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -269,7 +269,7 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 					className="w-full cursor-pointer space-x-3"
 					onSelect={(e) => e.preventDefault()}
 				>
-					<PuzzleIcon className="size-4 text-muted-foreground" />
+					<PuzzlePiece className="size-4 text-muted-foreground" />
 					<span>Template</span>
 				</DropdownMenuItem>
 			</DialogTrigger>
@@ -312,7 +312,7 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 													? `Selected ${selectedTags.length} tags`
 													: "Select tag"}
 
-											<ChevronsUpDown className="ml-2 h-4 w-4 opacity-50" />
+											<CaretUpDown className="ml-2 h-4 w-4 opacity-50" />
 										</Button>
 									</PopoverTrigger>
 									<PopoverContent className="p-0" align="start">
@@ -344,7 +344,7 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 															}}
 														>
 															{tag}
-															<CheckIcon
+															<Check
 																className={cn(
 																	"ml-auto h-4 w-4",
 																	selectedTags.includes(tag)
@@ -381,7 +381,7 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 									className="h-9 w-9 shrink-0"
 								>
 									{viewMode === "detailed" ? (
-										<LayoutGrid className="size-4" />
+										<SquaresFour className="size-4" />
 									) : (
 										<List className="size-4" />
 									)}
@@ -423,14 +423,14 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 
 						{isLoadingTemplates ? (
 							<div className="flex justify-center items-center w-full h-full flex-row gap-4">
-								<Loader2 className="size-8 text-muted-foreground animate-spin min-h-[60vh]" />
+								<CircleNotch className="size-8 text-muted-foreground animate-spin min-h-[60vh]" />
 								<div className="text-lg font-medium text-muted-foreground">
 									Loading templates...
 								</div>
 							</div>
 						) : templates.length === 0 ? (
 							<div className="flex flex-col justify-center items-center w-full gap-2 min-h-[50vh]">
-								<SearchIcon className="text-muted-foreground size-6" />
+								<MagnifyingGlass className="text-muted-foreground size-6" />
 								<div className="text-xl font-medium text-muted-foreground">
 									{showBookmarksOnly
 										? "No bookmarked templates found"
@@ -563,7 +563,7 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 															target="_blank"
 															className="text-muted-foreground hover:text-foreground transition-colors"
 														>
-															<BookText className="size-5" />
+															<BookOpenText className="size-5" />
 														</Link>
 													)}
 												</div>
@@ -603,7 +603,7 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 																					{showLocalOption
 																						? "(Optional)"
 																						: "(Required)"}
-																					<HelpCircle className="size-4 text-muted-foreground" />
+																					<Question className="size-4 text-muted-foreground" />
 																				</Label>
 																			</TooltipTrigger>
 																			<TooltipContent

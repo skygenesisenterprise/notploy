@@ -1,4 +1,8 @@
-import { HistoryIcon, Loader2, Trash2Icon } from "lucide-react";
+import {
+	CircleNotch,
+	ClockCounterClockwise,
+	Trash,
+} from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import * as React from "react";
 import { toast } from "sonner";
@@ -33,12 +37,12 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { api } from "@/utils/api";
 import type {
-	AdminIncidentDto,
 	AdminComponentDto,
+	AdminIncidentDto,
 	IncidentState,
 } from "@/lib/status";
+import { api } from "@/utils/api";
 import {
 	IncidentStateBadge,
 	PublicationBadge,
@@ -59,11 +63,7 @@ const formatDateTime = (value: string): string =>
 	});
 
 /** Full timeline of an incident, internal entries included. */
-const IncidentTimelineDialog = ({
-	incidentId,
-}: {
-	incidentId: string;
-}) => {
+const IncidentTimelineDialog = ({ incidentId }: { incidentId: string }) => {
 	const [open, setOpen] = React.useState(false);
 	const { data, isLoading, error, refetch } = api.status.timeline.useQuery(
 		{ incidentId },
@@ -74,7 +74,7 @@ const IncidentTimelineDialog = ({
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
 				<Button variant="outline" size="sm">
-					<HistoryIcon className="h-4 w-4" />
+					<ClockCounterClockwise className="h-4 w-4" />
 					Timeline
 				</Button>
 			</DialogTrigger>
@@ -82,14 +82,14 @@ const IncidentTimelineDialog = ({
 				<DialogHeader>
 					<DialogTitle>Incident timeline</DialogTitle>
 					<DialogDescription>
-						Every entry recorded on the status platform, wherever it came
-						from — console, status page or monitoring.
+						Every entry recorded on the status platform, wherever it came from —
+						console, status page or monitoring.
 					</DialogDescription>
 				</DialogHeader>
 				{isLoading ? (
 					<div className="flex min-h-[20vh] items-center justify-center gap-2 text-sm text-muted-foreground">
 						<span>Loading...</span>
-						<Loader2 className="size-4 animate-spin" />
+						<CircleNotch className="size-4 animate-spin" />
 					</div>
 				) : error ? (
 					<Alert variant="destructive">
@@ -105,9 +105,7 @@ const IncidentTimelineDialog = ({
 						{data.items.map((entry) => (
 							<div key={entry.id} className="rounded-lg border p-3">
 								<div className="flex flex-wrap items-center gap-2">
-									<Badge variant="blank">
-										{entry.type.replace(/_/g, " ")}
-									</Badge>
+									<Badge variant="blank">{entry.type.replace(/_/g, " ")}</Badge>
 									<Badge
 										variant={entry.visibility === "public" ? "green" : "blank"}
 									>
@@ -191,8 +189,8 @@ const AddUpdateDialog = ({
 				<DialogHeader>
 					<DialogTitle>Add an update</DialogTitle>
 					<DialogDescription>
-						Appended to the incident timeline; public updates are shown on
-						the status page.
+						Appended to the incident timeline; public updates are shown on the
+						status page.
 					</DialogDescription>
 				</DialogHeader>
 				<Textarea
@@ -234,10 +232,7 @@ const AddUpdateDialog = ({
 					<Button variant="outline" onClick={() => setOpen(false)}>
 						Cancel
 					</Button>
-					<Button
-						onClick={submit}
-						disabled={!canSubmit || addUpdate.isPending}
-					>
+					<Button onClick={submit} disabled={!canSubmit || addUpdate.isPending}>
 						{addUpdate.isPending ? "Adding..." : "Add update"}
 					</Button>
 				</DialogFooter>
@@ -294,8 +289,7 @@ const ChangeStateDialog = ({
 				<DialogHeader>
 					<DialogTitle>Change the state</DialogTitle>
 					<DialogDescription>
-						Resolving is final: reopening an incident means declaring a new
-						one.
+						Resolving is final: reopening an incident means declaring a new one.
 					</DialogDescription>
 				</DialogHeader>
 				<Select
@@ -322,10 +316,7 @@ const ChangeStateDialog = ({
 					<Button variant="outline" onClick={() => setOpen(false)}>
 						Cancel
 					</Button>
-					<Button
-						onClick={submit}
-						disabled={setStateMutation.isPending}
-					>
+					<Button onClick={submit} disabled={setStateMutation.isPending}>
 						{setStateMutation.isPending ? "Saving..." : "Save"}
 					</Button>
 				</DialogFooter>
@@ -408,14 +399,8 @@ export const IncidentCard = ({
 				</div>
 				<div className="flex flex-wrap items-center gap-2">
 					<IncidentTimelineDialog incidentId={incident.id} />
-					<AddUpdateDialog
-						incidentId={incident.id}
-						disabled={isResolved}
-					/>
-					<ChangeStateDialog
-						incidentId={incident.id}
-						disabled={isResolved}
-					/>
+					<AddUpdateDialog incidentId={incident.id} disabled={isResolved} />
+					<ChangeStateDialog incidentId={incident.id} disabled={isResolved} />
 					<Button
 						variant={incident.published ? "outline" : "default"}
 						size="sm"
@@ -432,15 +417,15 @@ export const IncidentCard = ({
 									size="sm"
 									disabled={deleteIncident.isPending}
 								>
-									<Trash2Icon className="h-4 w-4" />
+									<Trash className="h-4 w-4" />
 								</Button>
 							</AlertDialogTrigger>
 							<AlertDialogContent>
 								<AlertDialogHeader>
 									<AlertDialogTitle>Delete this incident?</AlertDialogTitle>
 									<AlertDialogDescription>
-										This draft has never been published; deleting it removes
-										its timeline for good.
+										This draft has never been published; deleting it removes its
+										timeline for good.
 									</AlertDialogDescription>
 								</AlertDialogHeader>
 								<AlertDialogFooter>

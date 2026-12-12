@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { CircleNotch, Warning } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -156,7 +156,7 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 						>
 							{isError && (
 								<div className="flex flex-row gap-4 rounded-lg items-center bg-red-50 p-2 dark:bg-red-950">
-									<AlertTriangle className="text-red-600 dark:text-red-400" />
+									<Warning className="text-red-600 dark:text-red-400" />
 									<span className="text-sm text-red-600 dark:text-red-400">
 										{error?.message}
 									</span>
@@ -222,7 +222,7 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 										<div className="flex flex-col gap-4 overflow-auto">
 											{isPreviewLoading ? (
 												<div className="flex flex-col items-center justify-center py-12 gap-4">
-													<Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+													<CircleNotch className="w-8 h-8 animate-spin text-muted-foreground" />
 													<p className="text-muted-foreground">
 														Generating compose preview...
 													</p>

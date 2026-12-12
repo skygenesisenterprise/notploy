@@ -1,6 +1,11 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import {
+	Copy as CopyIcon,
+	DownloadSimple,
+	Fingerprint,
+	QrCode,
+} from "@phosphor-icons/react";
 import copy from "copy-to-clipboard";
-import { CopyIcon, DownloadIcon, Fingerprint, QrCode } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -442,7 +447,7 @@ export const Enable2FA = ({ label = "Enable 2FA" }: { label?: string }) => {
 																		size="icon"
 																		onClick={handleDownloadBackupCodes}
 																	>
-																		<DownloadIcon className="size-4" />
+																		<DownloadSimple className="size-4" />
 																	</Button>
 																</TooltipTrigger>
 																<TooltipContent>

@@ -1,7 +1,7 @@
 "use client";
 
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PlusIcon, ServerIcon, Trash2 } from "lucide-react";
+import { HardDrives, Plus, Trash } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -79,7 +79,7 @@ export const HandleAiProviders = () => {
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
 				<Button variant="outline">
-					<ServerIcon className="size-4" />
+					<HardDrives className="size-4" />
 					Custom Presets
 				</Button>
 			</DialogTrigger>
@@ -139,7 +139,7 @@ export const HandleAiProviders = () => {
 									className="group text-muted-foreground hover:bg-red-500/10"
 									onClick={() => remove(index)}
 								>
-									<Trash2 className="size-4 group-hover:text-red-500" />
+									<Trash className="size-4 group-hover:text-red-500" />
 									<span className="sr-only">Remove provider</span>
 								</Button>
 							</div>
@@ -151,7 +151,7 @@ export const HandleAiProviders = () => {
 								variant="outline"
 								onClick={() => append({ name: "", apiUrl: "" })}
 							>
-								<PlusIcon className="size-4" />
+								<Plus className="size-4" />
 								Add Provider
 							</Button>
 							<Button type="submit" isLoading={isPending}>

@@ -1,6 +1,6 @@
 import type { OverviewDomainSortBy } from "@notploy/server/services/overview-shared";
 import { sortOverviewDomains } from "@notploy/server/services/overview-shared";
-import { ExternalLink, Loader2 } from "lucide-react";
+import { ArrowSquareOut, CircleNotch } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -205,7 +205,7 @@ export const ShowOverviewDomains = () => {
 
 				{isLoading && (
 					<div className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
-						<Loader2 className="size-4 animate-spin" />
+						<CircleNotch className="size-4 animate-spin" />
 						Loading domains...
 					</div>
 				)}
@@ -254,7 +254,7 @@ export const ShowOverviewDomains = () => {
 													href={`${domain.https ? "https" : "http"}://${domain.host}${domain.path}`}
 												>
 													{domain.host}
-													<ExternalLink className="size-3" />
+													<ArrowSquareOut className="size-3" />
 												</Link>
 											</TableCell>
 											<TableCell>

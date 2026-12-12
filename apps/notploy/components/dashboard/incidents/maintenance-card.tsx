@@ -1,4 +1,4 @@
-import { Trash2Icon } from "lucide-react";
+import { Trash } from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import * as React from "react";
 import { toast } from "sonner";
@@ -30,12 +30,12 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { api } from "@/utils/api";
 import type {
 	AdminComponentDto,
 	AdminMaintenanceDto,
 	MaintenanceState,
 } from "@/lib/status";
+import { api } from "@/utils/api";
 import { MaintenanceStateBadge, PublicationBadge } from "./status-badges";
 
 const OPEN_STATES: Array<{ value: MaintenanceState; label: string }> = [
@@ -85,9 +85,7 @@ export const MaintenanceCard = ({
 	const publishMaintenance = api.status.publishMaintenance.useMutation({
 		onSuccess: (updated) => {
 			toast.success(
-				updated.published
-					? "Maintenance published"
-					: "Maintenance withdrawn",
+				updated.published ? "Maintenance published" : "Maintenance withdrawn",
 			);
 		},
 		onError: (error) => {
@@ -177,9 +175,7 @@ export const MaintenanceCard = ({
 								</DialogDescription>
 							</DialogHeader>
 							<Select
-								onValueChange={(value) =>
-									setState(value as MaintenanceState)
-								}
+								onValueChange={(value) => setState(value as MaintenanceState)}
 								value={state}
 							>
 								<SelectTrigger className="w-full">
@@ -194,10 +190,7 @@ export const MaintenanceCard = ({
 								</SelectContent>
 							</Select>
 							<DialogFooter>
-								<Button
-									variant="outline"
-									onClick={() => setStateOpen(false)}
-								>
+								<Button variant="outline" onClick={() => setStateOpen(false)}>
 									Cancel
 								</Button>
 								<Button onClick={changeState}>
@@ -222,15 +215,15 @@ export const MaintenanceCard = ({
 									size="sm"
 									disabled={deleteMaintenance.isPending}
 								>
-									<Trash2Icon className="h-4 w-4" />
+									<Trash className="h-4 w-4" />
 								</Button>
 							</AlertDialogTrigger>
 							<AlertDialogContent>
 								<AlertDialogHeader>
 									<AlertDialogTitle>Delete this maintenance?</AlertDialogTitle>
 									<AlertDialogDescription>
-										This window has never been published; deleting it removes
-										it for good.
+										This window has never been published; deleting it removes it
+										for good.
 									</AlertDialogDescription>
 								</AlertDialogHeader>
 								<AlertDialogFooter>

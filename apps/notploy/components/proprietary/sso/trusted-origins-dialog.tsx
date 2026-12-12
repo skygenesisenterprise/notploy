@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Plus, Shield, Trash2 } from "lucide-react";
+import { PencilSimple, Plus, Shield, Trash } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "@/components/shared/dialog-action";
@@ -157,7 +157,7 @@ export const TrustedOriginsDialog = ({ children }: Props) => {
 														setEditingValue(origin);
 													}}
 												>
-													<Pencil className="size-3.5" />
+													<PencilSimple className="size-3.5" />
 												</Button>
 												<DialogAction
 													title="Remove trusted origin"
@@ -171,7 +171,7 @@ export const TrustedOriginsDialog = ({ children }: Props) => {
 														className="size-8 shrink-0 text-destructive hover:text-destructive"
 														disabled={isRemovingOrigin}
 													>
-														<Trash2 className="size-3.5" />
+														<Trash className="size-3.5" />
 													</Button>
 												</DialogAction>
 											</>

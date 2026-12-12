@@ -1,6 +1,11 @@
 "use client";
+import {
+	ArrowSquareOut,
+	Check,
+	Code as CodeIcon,
+	Copy as CopyIcon,
+} from "@phosphor-icons/react";
 import copy from "copy-to-clipboard";
-import { CheckIcon, CodeIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -83,7 +88,7 @@ export const ShowConnectEditor = () => {
 				<Button variant="outline" asChild>
 					<a href={MARKETPLACE_URL} target="_blank" rel="noreferrer">
 						View on Marketplace
-						<ExternalLinkIcon className="size-4" />
+						<ArrowSquareOut className="size-4" />
 					</a>
 				</Button>
 			</CardHeader>
@@ -135,7 +140,7 @@ export const ShowConnectEditor = () => {
 				</ol>
 
 				<div className="flex items-start gap-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-					<CheckIcon className="size-4 mt-0.5 shrink-0" />
+					<Check className="size-4 mt-0.5 shrink-0" />
 					<span>
 						Generate a dedicated key for the editor — for example{" "}
 						<code className="font-mono">vscode-laptop</code> — so it can be

@@ -5,7 +5,7 @@ import {
 	isLocalIpScope,
 	isValidIpAddress,
 } from "@notploy/server/utils/ip-address";
-import { ChevronsUpDown } from "lucide-react";
+import { CaretUpDown } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -152,7 +152,7 @@ export const UpdateServerIp = ({ children }: Props) => {
 														type="button"
 														isLoading={isCandidatesPending}
 													>
-														<ChevronsUpDown className="size-4" />
+														<CaretUpDown className="size-4" />
 														Detected
 													</Button>
 												</DropdownMenuTrigger>
