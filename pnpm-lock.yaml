@@ -637,6 +637,9 @@ importers:
       shell-quote:
         specifier: ^1.8.4
         version: 1.12.0
+      simple-icons:
+        specifier: ^16.14.0
+        version: 16.38.1
       slugify:
         specifier: ^1.6.6
         version: 1.6.9
@@ -773,9 +776,6 @@ importers:
       memfs:
         specifier: ^4.17.2
         version: 4.80.1
-      simple-icons:
-        specifier: ^16.14.0
-        version: 16.38.1
       tailwindcss:
         specifier: ^4.3.1
         version: 4.3.5
