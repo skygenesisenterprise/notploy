@@ -1,7 +1,7 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { NotePencil, Plus } from "@phosphor-icons/react";
 import { format } from "date-fns";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -29,9 +29,7 @@ import { Input } from "@/components/ui/input";
 import {
 	Select,
 	SelectContent,
-	SelectGroup,
 	SelectItem,
-	SelectLabel,
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
@@ -51,8 +49,6 @@ import {
 	type GitProviderType,
 	gitProviderCategoryByType,
 	gitProviderCategoryDescriptions,
-	gitProviderCategoryLabels,
-	gitProviderCategoryOrder,
 	gitProviderDefaultEndpoint,
 	gitProviderEndpointLabel,
 	gitProviderIcon,
@@ -111,6 +107,24 @@ const gitProviderSchema = z.object({
 });
 
 type GitProviderForm = z.infer<typeof gitProviderSchema>;
+
+/** Readable connection label used when the form does not ask for a name. */
+const suggestedConnectionName = (data: GitProviderForm): string => {
+	let host = data.endpoint.trim();
+	try {
+		host = new URL(data.endpoint).host;
+	} catch {
+		// Keep the raw value for hosts written without a scheme.
+	}
+	const detail =
+		data.organizationName.trim() ||
+		data.groupName.trim() ||
+		data.workspaceName.trim() ||
+		data.namespace.trim() ||
+		host;
+	const label = gitProviderLabel(data.providerType);
+	return detail ? `${label} · ${detail}` : label;
+};
 
 /**
  * Minimum credentials each normalized forge needs.
@@ -267,7 +281,11 @@ export const HandleGitProvider = ({
 	const bitbucketUpdate = api.bitbucket.update.useMutation();
 	const forgeCreate = api.gitProvider.createForge.useMutation();
 	const forgeUpdate = api.gitProvider.updateForge.useMutation();
-	const officialStart = api.github.startOfficialInstallation.useMutation();
+	const startDeviceFlow = api.github.startDeviceFlow.useMutation();
+	const pollDeviceFlow = api.github.pollDeviceFlow.useMutation();
+	const completeDeviceFlow = api.github.completeDeviceFlow.useMutation();
+	const cancelDeviceFlow = api.github.cancelDeviceFlow.useMutation();
+	const reauthorizeDeviceFlow = api.github.reauthorizeDeviceFlow.useMutation();
 
 	const githubTest = api.github.testConnection.useMutation();
 	const gitlabTest = api.gitlab.testConnection.useMutation();
@@ -275,11 +293,45 @@ export const HandleGitProvider = ({
 	const bitbucketTest = api.bitbucket.testConnection.useMutation();
 	const forgeTest = api.gitProvider.testForge.useMutation();
 
-	// Public identifiers only: the App private key and client secret stay in
-	// the integration service and are never sent to the browser.
+	// Public identifiers only: the official App private key and client secret
+	// do not exist on this instance, so they can never reach the browser.
 	const { data: officialApp } = api.github.officialApp.useQuery(undefined, {
-		enabled: !isEdit && isOpen,
+		enabled: isOpen,
 	});
+
+	// Native device flow state: the server polls github.com, the dialog shows
+	// the code GitHub issued and then the installations it may bind.
+	const [deviceSession, setDeviceSession] = useState<{
+		sessionId: string;
+		userCode: string;
+		verificationUri: string;
+		expiresAt: string;
+		intervalSeconds: number;
+		installUrl: string;
+	} | null>(null);
+	const [deviceStatus, setDeviceStatus] = useState<
+		| "idle"
+		| "pending"
+		| "authorized"
+		| "denied"
+		| "expired"
+		| "cancelled"
+		| "error"
+	>("idle");
+	const [installations, setInstallations] = useState<
+		Array<{
+			installationId: string;
+			accountLogin: string;
+			accountType: string;
+			repositorySelection: string;
+			suspended: boolean;
+		}>
+	>([]);
+	const [selectedInstallation, setSelectedInstallation] = useState("");
+
+	// The polling loop must not restart when the mutation object is re-created.
+	const pollRef = useRef(pollDeviceFlow.mutateAsync);
+	pollRef.current = pollDeviceFlow.mutateAsync;
 
 	const form = useForm<GitProviderForm>({
 		defaultValues: {
@@ -300,20 +352,6 @@ export const HandleGitProvider = ({
 	const providerType = form.watch("providerType");
 	const isOrganization = form.watch("isOrganization");
 	const customGithubApp = form.watch("customGithubApp");
-	const officialAvailable = !!officialApp?.available;
-
-	const providerGroups = useMemo(
-		() =>
-			gitProviderCategoryOrder
-				.map((category) => ({
-					category,
-					types: gitProviderTypeOrder.filter(
-						(type) => gitProviderCategoryByType[type] === category,
-					),
-				}))
-				.filter((group) => group.types.length > 0),
-		[],
-	);
 
 	const selectedDescriptor = descriptors?.find(
 		(d) => d.providerType === providerType,
@@ -323,6 +361,12 @@ export const HandleGitProvider = ({
 	const githubBase = resolveGithubBaseUrl(
 		form.watch("endpoint") || DEFAULT_GITHUB_URL,
 	);
+	// The official App only exists on github.com: a GitHub Enterprise host in
+	// the URL field switches the form to the custom App mode.
+	const officialAvailable =
+		!!officialApp?.available &&
+		(githubBase.baseUrl === "https://github.com" ||
+			githubBase.baseUrl === "https://www.github.com");
 	const origin = typeof window === "undefined" ? "" : document.location.origin;
 	const randomString = () => Math.random().toString(36).slice(2, 8);
 	const githubManifest = useMemo(() => {
@@ -359,9 +403,11 @@ export const HandleGitProvider = ({
 		if (!isOpen) return;
 
 		if (!isEdit) {
+			const initialType = defaultProviderType ?? "github";
 			form.reset({
 				...defaultValues,
-				...(defaultProviderType ? { providerType: defaultProviderType } : {}),
+				providerType: initialType,
+				endpoint: initialType === "github" ? DEFAULT_GITHUB_URL : "",
 			});
 			return;
 		}
@@ -479,7 +525,11 @@ export const HandleGitProvider = ({
 			if (!isEdit) {
 				// The manifest flow navigates away before submitting.
 				if (customGithubApp || !officialAvailable) return null;
-				if (!data.name.trim()) return "Connection name is required";
+				// No local name: the connection is named after the GitHub account
+				// it ends up linked to.
+				if (data.isOrganization && !data.organizationName.trim()) {
+					return "Organization name is required";
+				}
 				return null;
 			}
 			if (!data.name.trim()) return "Name is required";
@@ -517,33 +567,234 @@ export const HandleGitProvider = ({
 		setIsOpen(false);
 	};
 
+	const applyDeviceSession = (session: {
+		sessionId: string;
+		userCode: string;
+		verificationUri: string;
+		expiresAt: string;
+		intervalSeconds: number;
+		installUrl: string;
+	}) => {
+		setDeviceSession(session);
+		setDeviceStatus("pending");
+		setInstallations([]);
+		setSelectedInstallation("");
+	};
+
+	const resetDeviceSession = () => {
+		setDeviceSession(null);
+		setDeviceStatus("idle");
+		setInstallations([]);
+		setSelectedInstallation("");
+	};
+
 	/**
-	 * Starts the official App installation.
-	 *
-	 * The URL is built by the server, which also records the single-use
-	 * connection request that the callback verifies.
+	 * Starts the official flow: open the installation page, then ask GitHub for
+	 * a device code. The instance polls github.com directly; nothing comes back
+	 * through a public URL.
 	 */
 	const onStartOfficial = async () => {
-		const name = form.getValues("name").trim();
-		if (!name) {
-			toast.error("Connection name is required");
-			return;
-		}
-
-		await officialStart
-			.mutateAsync({ name })
-			.then((result) => {
-				window.open(result.installUrl, "_blank", "noopener,noreferrer");
-				afterSuccess("Approve the installation on GitHub to finish");
-			})
-			.catch((error) =>
-				toast.error(
-					`Error starting the installation: ${
-						extractErrorMessage(error) ?? ""
-					}`,
-				),
+		try {
+			const session = await startDeviceFlow.mutateAsync({});
+			applyDeviceSession(session);
+			window.open(session.installUrl, "_blank", "noopener,noreferrer");
+		} catch (error) {
+			toast.error(
+				`Error starting the installation: ${extractErrorMessage(error) ?? ""}`,
 			);
+		}
 	};
+
+	const onReauthorize = async () => {
+		if (!providerId) return;
+		try {
+			const session = await reauthorizeDeviceFlow.mutateAsync({
+				githubId: providerId,
+			});
+			applyDeviceSession(session);
+			window.open(session.installUrl, "_blank", "noopener,noreferrer");
+		} catch (error) {
+			toast.error(
+				`Error starting the authorization: ${extractErrorMessage(error) ?? ""}`,
+			);
+		}
+	};
+
+	const onFinishDevice = async () => {
+		if (!deviceSession || !selectedInstallation) return;
+		try {
+			await completeDeviceFlow.mutateAsync({
+				sessionId: deviceSession.sessionId,
+				installationId: selectedInstallation,
+				targetAccount: form.getValues("isOrganization")
+					? form.getValues("organizationName").trim() || undefined
+					: undefined,
+			});
+			resetDeviceSession();
+			if (isEdit) {
+				await githubQuery.refetch();
+				utils.gitProvider.getAll.invalidate();
+				toast.success("GitHub connection reauthorized");
+				setIsOpen(false);
+			} else {
+				afterSuccess("GitHub connection created");
+			}
+		} catch (error) {
+			toast.error(
+				`Error saving the installation: ${extractErrorMessage(error) ?? ""}`,
+			);
+		}
+	};
+
+	// Poll while a device authorization is pending. Each answer carries the
+	// interval GitHub asked for, so `slow_down` is honoured automatically.
+	useEffect(() => {
+		if (!deviceSession || deviceStatus !== "pending") return;
+
+		let stopped = false;
+		let timer: ReturnType<typeof setTimeout>;
+
+		const tick = async () => {
+			try {
+				const result = await pollRef.current({
+					sessionId: deviceSession.sessionId,
+				});
+				if (stopped) return;
+
+				if (result.status === "pending") {
+					timer = setTimeout(tick, Math.max(result.intervalSeconds, 1) * 1000);
+					return;
+				}
+
+				if (result.status === "authorized") {
+					setInstallations(result.installations);
+					// Prefer the organization typed in the form, then any usable
+					// installation. The server checks the choice again before saving.
+					const wanted = form.getValues("isOrganization")
+						? form.getValues("organizationName").trim().toLowerCase()
+						: "";
+					setSelectedInstallation(
+						result.installations.find(
+							(item) =>
+								!item.suspended &&
+								wanted &&
+								item.accountLogin.toLowerCase() === wanted,
+						)?.installationId ??
+							result.installations.find((item) => !item.suspended)
+								?.installationId ??
+							"",
+					);
+					setDeviceStatus("authorized");
+					return;
+				}
+
+				setDeviceStatus(result.status);
+			} catch (error) {
+				if (stopped) return;
+				setDeviceStatus("error");
+				toast.error(
+					`GitHub authorization failed: ${extractErrorMessage(error) ?? ""}`,
+				);
+			}
+		};
+
+		timer = setTimeout(tick, Math.max(deviceSession.intervalSeconds, 1) * 1000);
+
+		return () => {
+			stopped = true;
+			clearTimeout(timer);
+		};
+	}, [deviceSession, deviceStatus]);
+
+	const deviceFlowPanel = () => (
+		<div className="flex flex-col gap-3 rounded-lg border p-3">
+			<div className="flex items-center justify-between gap-2">
+				<div className="flex flex-col">
+					<span className="text-muted-foreground text-xs">
+						Verification code
+					</span>
+					<p className="font-mono text-2xl tracking-[0.3em]">
+						{deviceSession?.userCode}
+					</p>
+				</div>
+				<Button
+					type="button"
+					size="sm"
+					variant="secondary"
+					onClick={() => {
+						if (!deviceSession) return;
+						navigator.clipboard
+							.writeText(deviceSession.userCode)
+							.then(() => toast.success("Code copied"))
+							.catch(() => toast.error("Could not copy the code"));
+					}}
+				>
+					Copy
+				</Button>
+			</div>
+			<p className="text-muted-foreground text-sm">
+				Open{" "}
+				<a
+					className="underline"
+					href={deviceSession?.verificationUri}
+					target="_blank"
+					rel="noreferrer"
+				>
+					{deviceSession?.verificationUri}
+				</a>{" "}
+				and enter this code. This window continues on its own.
+			</p>
+			{deviceStatus === "pending" && (
+				<p className="text-sm">Waiting for authorization on GitHub…</p>
+			)}
+			{deviceStatus === "denied" && (
+				<AlertBlock type="error">
+					Authorization was refused on GitHub. Start again if this was a
+					mistake.
+				</AlertBlock>
+			)}
+			{deviceStatus === "expired" && (
+				<AlertBlock type="error">
+					The code expired before it was used. Start again to get a new one.
+				</AlertBlock>
+			)}
+			{deviceStatus === "error" && (
+				<AlertBlock type="error">
+					GitHub could not confirm the authorization. Start again.
+				</AlertBlock>
+			)}
+			{deviceStatus === "authorized" &&
+				(installations.length > 0 ? (
+					<div className="flex flex-col gap-2">
+						<span className="text-sm font-medium">Installation</span>
+						<Select
+							value={selectedInstallation}
+							onValueChange={setSelectedInstallation}
+						>
+							<SelectTrigger>
+								<SelectValue placeholder="Choose an account" />
+							</SelectTrigger>
+							<SelectContent>
+								{installations.map((installation) => (
+									<SelectItem
+										key={installation.installationId}
+										value={installation.installationId}
+										disabled={installation.suspended}
+									>
+										{installation.accountLogin} ({installation.accountType})
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
+				) : (
+					<AlertBlock type="info">
+						The App is not installed on any account yet. Install it on GitHub,
+						then start again.
+					</AlertBlock>
+				))}
+		</div>
+	);
 
 	const onSubmit = async (data: GitProviderForm) => {
 		const invalid = validate(data);
@@ -883,11 +1134,6 @@ export const HandleGitProvider = ({
 							description:
 								"SaaS (https://gitlab.com) or your self-hosted instance.",
 						})}
-						{textField("internalUrl", "Internal URL (optional)", {
-							placeholder: "http://gitlab:80",
-							description:
-								"Used for the OAuth token exchange when GitLab runs next to Notploy (e.g. a Docker service name).",
-						})}
 						{textField("applicationId", "Application ID")}
 						{textField("applicationSecret", "Application Secret", {
 							type: "password",
@@ -906,11 +1152,6 @@ export const HandleGitProvider = ({
 							placeholder: "https://gitea.com",
 							description:
 								"SaaS (https://gitea.com) or your self-hosted instance.",
-						})}
-						{textField("internalUrl", "Internal URL (optional)", {
-							placeholder: "http://gitea:3000",
-							description:
-								"Used for the OAuth token exchange when Gitea runs next to Notploy.",
 						})}
 						{textField("clientId", "Client ID")}
 						{textField("clientSecret", "Client Secret", {
@@ -950,11 +1191,6 @@ export const HandleGitProvider = ({
 								gitProviderDefaultEndpoint[providerType] ??
 								"https://forge.example.com",
 							description: "SaaS endpoint or your self-hosted instance.",
-						})}
-						{textField("internalUrl", "Internal URL (optional)", {
-							placeholder: "http://forge:3000",
-							description:
-								"Used when the forge runs next to Notploy (Docker service name, LAN).",
 						})}
 						{(providerType === "forgejo" ||
 							providerType === "codeberg" ||
@@ -1002,8 +1238,26 @@ export const HandleGitProvider = ({
 		}
 	};
 
+	const onOpenChange = (open: boolean) => {
+		if (!open) {
+			// Closing the dialog abandons the authorization: cancel the session so
+			// the pending device code cannot be completed later, and drop a
+			// half-created connection.
+			if (deviceSession && deviceStatus !== "authorized") {
+				cancelDeviceFlow
+					.mutateAsync({
+						sessionId: deviceSession.sessionId,
+						removeProvider: !isEdit,
+					})
+					.catch(() => undefined);
+			}
+			if (deviceSession) resetDeviceSession();
+		}
+		setIsOpen(open);
+	};
+
 	return (
-		<Dialog open={isOpen} onOpenChange={setIsOpen}>
+		<Dialog open={isOpen} onOpenChange={onOpenChange}>
 			{trigger ? (
 				<DialogTrigger asChild>{trigger}</DialogTrigger>
 			) : isEdit ? (
@@ -1048,7 +1302,13 @@ export const HandleGitProvider = ({
 
 				<Form {...form}>
 					<form
-						onSubmit={form.handleSubmit(onSubmit)}
+						onSubmit={form.handleSubmit((data) =>
+							onSubmit({
+								...data,
+								// No name field any more: derive a readable label from the type.
+								name: data.name.trim() || suggestedConnectionName(data),
+							}),
+						)}
 						className="grid w-full gap-4"
 					>
 						{!isEdit && (
@@ -1061,7 +1321,10 @@ export const HandleGitProvider = ({
 										<Select
 											onValueChange={(value) => {
 												field.onChange(value);
-												form.setValue("endpoint", "");
+												form.setValue(
+													"endpoint",
+													value === "github" ? DEFAULT_GITHUB_URL : "",
+												);
 											}}
 											value={field.value}
 										>
@@ -1071,24 +1334,17 @@ export const HandleGitProvider = ({
 												</SelectTrigger>
 											</FormControl>
 											<SelectContent>
-												{providerGroups.map((group) => (
-													<SelectGroup key={group.category}>
-														<SelectLabel>
-															{gitProviderCategoryLabels[group.category]}
-														</SelectLabel>
-														{group.types.map((value) => {
-															const Icon = gitProviderIcon(value);
-															return (
-																<SelectItem key={value} value={value}>
-																	<div className="flex flex-row items-center gap-2">
-																		<Icon className="size-4 shrink-0" />
-																		{gitProviderLabel(value)}
-																	</div>
-																</SelectItem>
-															);
-														})}
-													</SelectGroup>
-												))}
+												{gitProviderTypeOrder.map((value) => {
+													const Icon = gitProviderIcon(value);
+													return (
+														<SelectItem key={value} value={value}>
+															<div className="flex flex-row items-center gap-2">
+																<Icon className="size-4 shrink-0" />
+																{gitProviderLabel(value)}
+															</div>
+														</SelectItem>
+													);
+												})}
 											</SelectContent>
 										</Select>
 										<FormDescription>
@@ -1104,14 +1360,22 @@ export const HandleGitProvider = ({
 							/>
 						)}
 
-						{(providerType !== "github" || (!isEdit && !customGithubApp)) &&
-							textField("name", "Connection name", {
-								placeholder: "production-acme",
-							})}
+						{isEdit &&
+							initialProviderType === "github" &&
+							githubQuery.data?.githubAppMode === "official" && (
+								<>
+									{githubQuery.data.githubReauthorizationRequiredAt && (
+										<AlertBlock type="error">
+											GitHub authorization expired or was revoked. Reauthorize
+											to deploy from this connection again.
+										</AlertBlock>
+									)}
+									{deviceSession && deviceFlowPanel()}
+								</>
+							)}
 
 						{isEdit && providerType === "github" && (
 							<>
-								{textField("name", "Connection name")}
 								{textField("appName", "App name")}
 								<div className="flex flex-col gap-1">
 									<span className="text-sm font-medium">GitHub URL</span>
@@ -1126,69 +1390,52 @@ export const HandleGitProvider = ({
 
 						{!isEdit && providerType === "github" && (
 							<>
-								{officialAvailable && (
-									<FormField
-										control={form.control}
-										name="customGithubApp"
-										render={({ field }) => (
-											<FormItem className="flex flex-row items-center justify-between gap-3 rounded-lg border p-3">
-												<div className="flex flex-col gap-0.5">
-													<FormLabel className="text-sm">
-														Use my own GitHub App
-													</FormLabel>
-													<FormDescription>
-														Create a private App on your account instead of
-														installing the public Notploy App.
-													</FormDescription>
-												</div>
-												<FormControl>
-													<Switch
-														checked={field.value}
-														onCheckedChange={field.onChange}
-													/>
-												</FormControl>
-											</FormItem>
-										)}
-									/>
+								{textField("endpoint", "GitHub URL", {
+									placeholder: DEFAULT_GITHUB_URL,
+									description:
+										"Use https://github.com, or a GitHub Enterprise host such as https://acme.ghe.com.",
+								})}
+								{githubBase.error && (
+									<AlertBlock type="error">{githubBase.error}</AlertBlock>
 								)}
 
-								{(customGithubApp || !officialAvailable) && (
+								<FormField
+									control={form.control}
+									name="isOrganization"
+									render={({ field }) => (
+										<FormItem className="flex flex-row items-center justify-between gap-3 rounded-lg border p-3">
+											<div className="flex flex-col gap-0.5">
+												<FormLabel className="text-sm">Organization</FormLabel>
+												<FormDescription>
+													Link the App on an organization instead of your
+													personal account.
+												</FormDescription>
+											</div>
+											<FormControl>
+												<Switch
+													checked={field.value}
+													onCheckedChange={field.onChange}
+												/>
+											</FormControl>
+										</FormItem>
+									)}
+								/>
+								{isOrganization &&
+									textField("organizationName", "Organization name", {
+										placeholder: "acme",
+										description:
+											"The GitHub organization this connection is for.",
+									})}
+
+								{!officialAvailable && (
+									<AlertBlock type="info">
+										The official Notploy App is available on github.com only. A
+										custom GitHub App will be created for this host.
+									</AlertBlock>
+								)}
+
+								{customGithubApp || !officialAvailable ? (
 									<>
-										{textField("endpoint", "GitHub URL", {
-											placeholder: DEFAULT_GITHUB_URL,
-											description:
-												"Leave as github.com, or use your GitHub Enterprise URL (e.g. https://acme.ghe.com).",
-										})}
-										{githubBase.error && (
-											<AlertBlock type="error">{githubBase.error}</AlertBlock>
-										)}
-										<FormField
-											control={form.control}
-											name="isOrganization"
-											render={({ field }) => (
-												<FormItem className="flex flex-row items-center justify-between gap-3 rounded-lg border p-3">
-													<div className="flex flex-col gap-0.5">
-														<FormLabel className="text-sm">
-															Organization
-														</FormLabel>
-														<FormDescription>
-															Install the app on an organization instead of your
-															personal account.
-														</FormDescription>
-													</div>
-													<FormControl>
-														<Switch
-															checked={field.value}
-															onCheckedChange={field.onChange}
-														/>
-													</FormControl>
-												</FormItem>
-											)}
-										/>
-										{isOrganization &&
-											textField("organizationName", "Organization name", {
-												placeholder: "acme",
-											})}
 										<AlertBlock type="info">
 											Creating the app opens GitHub to install it; Notploy then
 											registers the connection automatically.
@@ -1200,23 +1447,19 @@ export const HandleGitProvider = ({
 											className="invisible"
 										/>
 									</>
-								)}
-
-								{!customGithubApp && officialAvailable && (
-									<AlertBlock type="info">
-										This installs the official Notploy App on GitHub. The
-										installation is verified server-side before the connection
-										is recorded. Your code is cloned directly from GitHub, and
-										no Notploy Cloud account is needed.
-									</AlertBlock>
-								)}
-
-								{!officialAvailable && (
-									<AlertBlock type="info">
-										The official Notploy App is not available on this instance,
-										because it needs the Notploy integration service. A custom
-										GitHub App will be created instead.
-									</AlertBlock>
+								) : (
+									<>
+										<AlertBlock type="info">
+											This installs the official Notploy App on{" "}
+											{isOrganization && form.watch("organizationName").trim()
+												? form.watch("organizationName").trim()
+												: "your account"}
+											. GitHub shows a short code to approve. The installation
+											is checked before it is saved. No public URL and no
+											Notploy Cloud account are needed.
+										</AlertBlock>
+										{deviceSession && deviceFlowPanel()}
+									</>
 								)}
 							</>
 						)}
@@ -1236,14 +1479,27 @@ export const HandleGitProvider = ({
 
 						<DialogFooter className="flex w-full flex-row justify-between gap-2 sm:justify-between">
 							{isEdit ? (
-								<Button
-									type="button"
-									variant="secondary"
-									isLoading={test?.isPending}
-									onClick={onTestConnection}
-								>
-									Test Connection
-								</Button>
+								<div className="flex flex-row gap-2">
+									<Button
+										type="button"
+										variant="secondary"
+										isLoading={test?.isPending}
+										onClick={onTestConnection}
+									>
+										Test Connection
+									</Button>
+									{initialProviderType === "github" &&
+										githubQuery.data?.githubAppMode === "official" && (
+											<Button
+												type="button"
+												variant="secondary"
+												isLoading={reauthorizeDeviceFlow.isPending}
+												onClick={onReauthorize}
+											>
+												Reauthorize
+											</Button>
+										)}
+								</div>
 							) : (
 								<span />
 							)}
@@ -1273,10 +1529,23 @@ export const HandleGitProvider = ({
 									>
 										Create GitHub App
 									</Button>
+								) : deviceStatus === "authorized" ? (
+									<Button
+										type="button"
+										disabled={!selectedInstallation}
+										isLoading={completeDeviceFlow.isPending}
+										onClick={onFinishDevice}
+									>
+										Finish
+									</Button>
 								) : (
 									<Button
 										type="button"
-										isLoading={officialStart.isPending}
+										disabled={
+											!!githubBase.error ||
+											(isOrganization && !form.watch("organizationName"))
+										}
+										isLoading={startDeviceFlow.isPending}
 										onClick={onStartOfficial}
 									>
 										Install App

@@ -40,6 +40,13 @@ export const gitProvider = pgTable("git_provider", {
 	sharedWithOrganization: boolean("sharedWithOrganization")
 		.notNull()
 		.default(false),
+	/**
+	 * Visible to every Notploy organization on this instance.
+	 *
+	 * One Git App installation can then serve all the organizations without a
+	 * second install; access is still limited to this instance.
+	 */
+	sharedWithInstance: boolean("sharedWithInstance").notNull().default(false),
 });
 
 export const gitProviderRelations = relations(gitProvider, ({ one }) => ({
@@ -79,7 +86,8 @@ export const apiRemoveGitProvider = z.object({
 
 export const apiToggleShareGitProvider = z.object({
 	gitProviderId: z.string().min(1),
-	sharedWithOrganization: z.boolean(),
+	sharedWithOrganization: z.boolean().optional(),
+	sharedWithInstance: z.boolean().optional(),
 });
 
 export const apiFindOneGitProvider = z.object({
@@ -104,8 +112,8 @@ export const apiListGitProviderRepositories = z.object({
 	limit: z.coerce.number().int().min(1).max(500).optional(),
 });
 
-export const apiSearchGitProviderRepositories = apiListGitProviderRepositories
-	.extend({
+export const apiSearchGitProviderRepositories =
+	apiListGitProviderRepositories.extend({
 		q: z.string().trim().min(1),
 	});
 

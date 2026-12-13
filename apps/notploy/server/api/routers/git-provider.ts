@@ -17,6 +17,7 @@ import {
 	listGitProviderTags,
 	removeGitProvider,
 	searchGitProviderRepositories,
+	syncGithubOfficialConnection,
 	updateGitForgeConnection,
 	updateGitProvider,
 } from "@notploy/server";
@@ -92,6 +93,26 @@ export const gitProviderRouter = createTRPCRouter({
 			where: inArray(gitProvider.gitProviderId, [...accessibleIds]),
 		});
 
+		// Backfill the linked account label and type of official connections
+		// created before they were stored, so the list and the “open” link are
+		// right without a reauthorization.
+		for (const row of results) {
+			const github = row.github;
+			if (
+				github?.githubAppMode === "official" &&
+				github.githubInstallationId &&
+				(!github.githubOfficialAccountType || !github.githubOfficialAccountName)
+			) {
+				const synced = await syncGithubOfficialConnection(
+					github as never,
+				).catch(() => null);
+				if (synced) {
+					github.githubOfficialAccountType = synced.accountType;
+					if (synced.name) github.githubOfficialAccountName = synced.name;
+				}
+			}
+		}
+
 		return results.map((r) => ({
 			...r,
 			isOwner: r.userId === ctx.session.userId,
@@ -102,11 +123,26 @@ export const gitProviderRouter = createTRPCRouter({
 						githubAppId: r.github.githubAppId,
 						githubInstallationId: r.github.githubInstallationId,
 						githubUrl: r.github.githubUrl,
-						isConfigured: !!(
-							r.github.githubPrivateKey &&
-							r.github.githubAppId &&
-							r.github.githubInstallationId
-						),
+						githubAppMode: r.github.githubAppMode,
+						githubOfficialAccountLogin: r.github.githubOfficialAccountLogin,
+						githubOfficialAccountType: r.github.githubOfficialAccountType,
+						githubOfficialAccountName: r.github.githubOfficialAccountName,
+						githubReauthorizationRequiredAt:
+							r.github.githubReauthorizationRequiredAt,
+						// An official connection has no private key: its credential is the
+						// user token, which is never exposed, so the stored tokens and the
+						// installation are what decide.
+						isConfigured:
+							r.github.githubAppMode === "official"
+								? !!(
+										r.github.githubInstallationId &&
+										r.github.githubUserAccessToken
+									)
+								: !!(
+										r.github.githubPrivateKey &&
+										r.github.githubAppId &&
+										r.github.githubInstallationId
+									),
 					}
 				: null,
 			gitlab: r.gitlab
@@ -396,7 +432,12 @@ export const gitProviderRouter = createTRPCRouter({
 			});
 
 			return await updateGitProvider(input.gitProviderId, {
-				sharedWithOrganization: input.sharedWithOrganization,
+				...(input.sharedWithOrganization !== undefined
+					? { sharedWithOrganization: input.sharedWithOrganization }
+					: {}),
+				...(input.sharedWithInstance !== undefined
+					? { sharedWithInstance: input.sharedWithInstance }
+					: {}),
 			});
 		}),
 

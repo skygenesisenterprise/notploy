@@ -1,11 +1,8 @@
 import {
 	createGithub,
 	deriveGithubApiUrl,
-	forgetOfficialInstallationToken,
 	parseGithubBaseUrl,
-	updateGithub,
 	validateRequest,
-	verifyOfficialInstallation,
 } from "@notploy/server";
 import { db } from "@notploy/server/db";
 import { hasPermission } from "@notploy/server/services/permission";
@@ -18,31 +15,28 @@ type Query = {
 	code?: string;
 	state?: string;
 	installation_id?: string;
-	setup_action?: string;
 	githubUrl?: string;
-	receipt?: string;
 };
 
 const SETTINGS_PATH = "/dashboard/settings/git-providers";
 
 /**
- * GitHub App callback.
+ * Custom GitHub App callback.
  *
- * Three flows end here, and they must not be confused:
+ * Two flows end here, and they must not be confused:
  *
  * - `gh_init`: a custom app was just created from a manifest. The code is
  *   exchanged for the app credentials, which belong to this instance.
  * - `gh_setup`: the custom app was installed, so the installation id is stored.
- * - `gh_official`: the public Notploy App was installed. This instance holds no
- *   private key, so the receipt is verified with the integration service and
- *   the installation is bound only after that check succeeds.
+ *
+ * The official Notploy App no longer comes back here: it uses the device flow,
+ * which needs no callback URL at all and works on a private instance.
  */
 export default async function handler(
 	req: NextApiRequest,
 	res: NextApiResponse,
 ) {
-	const { code, state, installation_id, setup_action, githubUrl, receipt } =
-		req.query as Query;
+	const { code, state, installation_id, githubUrl } = req.query as Query;
 
 	const { user, session } = await validateRequest(req);
 	if (!user || !session?.activeOrganizationId) {
@@ -54,7 +48,7 @@ export default async function handler(
 		session: { activeOrganizationId: session.activeOrganizationId },
 	};
 
-	const [action, first, second, third] = state?.split(":") ?? [];
+	const [action, first, second] = state?.split(":") ?? [];
 
 	if (!(await hasPermission(ctx, { gitProviders: ["create"] }))) {
 		return res.status(403).json({ error: "Forbidden" });
@@ -146,70 +140,6 @@ export default async function handler(
 			})
 			.where(eq(github.githubId, first))
 			.returning();
-
-		return res.redirect(307, SETTINGS_PATH);
-	}
-
-	if (action === "gh_official") {
-		// `first` is the local provider id, `second` the initiating user and
-		// `third` the single-use request id issued by the integration service.
-		if (!first || !third) {
-			return res.status(400).json({ error: "Invalid state parameter" });
-		}
-		if (second !== user.id) {
-			return res.status(403).json({ error: "Forbidden" });
-		}
-		if (!receipt) {
-			return res.status(400).json({ error: "Missing receipt parameter" });
-		}
-		// GitHub reports an organization install as `request` until an owner
-		// approves it. Binding it as connected would offer a source that cannot
-		// clone yet.
-		if (setup_action === "request") {
-			return res.redirect(
-				307,
-				`${SETTINGS_PATH}?error=${encodeURIComponent(
-					"Installation pending organization approval",
-				)}`,
-			);
-		}
-
-		const provider = await db.query.github.findFirst({
-			where: eq(github.gitProviderId, first),
-			with: { gitProvider: true },
-		});
-		if (
-			!provider ||
-			provider.gitProvider.organizationId !== session.activeOrganizationId
-		) {
-			return res.status(404).json({ error: "Github provider not found" });
-		}
-
-		// The state is only a pointer: the provider row must still hold the same
-		// request, unexpired, or this callback is a replay from another session.
-		if (provider.githubConnectionRequestId !== third) {
-			return res.status(400).json({ error: "Unknown connection request" });
-		}
-		const expiresAt = provider.githubConnectionRequestExpiresAt;
-		if (expiresAt && expiresAt * 1000 < Date.now()) {
-			return res.status(410).json({ error: "Connection request expired" });
-		}
-
-		const verified = await verifyOfficialInstallation(third, receipt);
-
-		await updateGithub(provider.githubId, {
-			githubAppMode: "official",
-			githubInstallationId: verified.installationId,
-			githubOfficialAccountLogin: verified.accountLogin,
-			githubWebhookSecret:
-				verified.webhookSecret ?? provider.githubWebhookSecret,
-			githubInstallationSuspendedAt: verified.suspendedAt ?? null,
-			githubConnectionRequestId: null,
-			githubConnectionRequestExpiresAt: null,
-		});
-
-		// A binding change invalidates any token minted for the previous one.
-		forgetOfficialInstallationToken(verified.installationId);
 
 		return res.redirect(307, SETTINGS_PATH);
 	}

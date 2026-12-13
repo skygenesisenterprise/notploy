@@ -3,9 +3,16 @@ import {
 	BitbucketIcon,
 	GiteaIcon,
 	GithubIcon,
-	GitIcon,
 	GitlabIcon,
 } from "@/components/icons/data-tools-icons";
+import {
+	CodebergIcon,
+	ForgejoIcon,
+	GerritIcon,
+	GoogleCloudIcon,
+} from "@/components/icons/git-forge-brand-icons";
+import { AwsIcon } from "@/components/icons/object-storage-provider-icons";
+import { AzureIcon } from "@/components/icons/vault-provider-icons";
 
 /**
  * Client-side metadata for the normalized Git provider UI.
@@ -76,13 +83,13 @@ export const gitProviderIcons: Record<
 	gitlab: GitlabIcon,
 	bitbucket: BitbucketIcon,
 	gitea: GiteaIcon,
-	forgejo: GiteaIcon,
-	codeberg: GiteaIcon,
-	azuredevops: GitIcon,
+	forgejo: ForgejoIcon,
+	codeberg: CodebergIcon,
+	azuredevops: AzureIcon,
 	bitbucketdatacenter: BitbucketIcon,
-	gerrit: GitIcon,
-	codecommit: GitIcon,
-	securesourcemanager: GitIcon,
+	gerrit: GerritIcon,
+	codecommit: AwsIcon,
+	securesourcemanager: GoogleCloudIcon,
 };
 
 export const gitProviderLabel = (providerType: string) =>
@@ -231,7 +238,14 @@ export const gitProviderEndpoint = (provider: {
  */
 export const gitProviderAppUrl = (provider: {
 	providerType: string;
-	github?: { githubAppName?: string | null; githubUrl?: string | null } | null;
+	github?: {
+		githubAppName?: string | null;
+		githubUrl?: string | null;
+		githubAppMode?: string | null;
+		githubOfficialAccountLogin?: string | null;
+		githubOfficialAccountType?: string | null;
+		githubInstallationId?: string | null;
+	} | null;
 }): string | null => {
 	if (provider.providerType !== "github") return null;
 	const name = provider.github?.githubAppName?.trim();
@@ -251,6 +265,44 @@ export const gitProviderExternalUrl = (
 		Parameters<typeof gitProviderEndpoint>[0],
 	options?: { installState?: string },
 ): string | null => {
+	const github = provider.github;
+
+	// The official Notploy App has no per-connection App URL to open. Link to
+	// the GitHub account the connection is bound to, not to github.com.
+	if (
+		provider.providerType === "github" &&
+		github?.githubAppMode === "official"
+	) {
+		const origin = (() => {
+			try {
+				return new URL(github.githubUrl ?? "https://github.com").origin;
+			} catch {
+				return "https://github.com";
+			}
+		})();
+
+		const login = github.githubOfficialAccountLogin?.trim();
+		if (login && github.githubInstallationId) {
+			const account = encodeURIComponent(login);
+			const installation = encodeURIComponent(github.githubInstallationId);
+			// Installation settings of the App on that account: this is the page
+			// that shows the Notploy App linked to the organization.
+			if (github.githubOfficialAccountType === "Organization") {
+				return `${origin}/organizations/${account}/settings/installations/${installation}`;
+			}
+			if (github.githubOfficialAccountType === "User") {
+				return `${origin}/settings/installations/${installation}`;
+			}
+			// Older rows do not store the account type: use the App page rather
+			// than a settings page that may 404.
+			return `${origin}/apps/notploy`;
+		}
+
+		// Not installed yet: the install page is the only useful destination.
+		// The device flow completes in Notploy, so no `gh_setup` state here.
+		return `${origin}/apps/notploy/installations/new`;
+	}
+
 	const appUrl = gitProviderAppUrl(provider);
 	if (!appUrl) return gitProviderEndpoint(provider);
 	if (!options?.installState) return appUrl;

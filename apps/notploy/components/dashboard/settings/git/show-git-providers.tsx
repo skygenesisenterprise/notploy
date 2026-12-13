@@ -44,6 +44,9 @@ import { HandleGitProvider } from "./handle-git-provider";
 type GitProvider = RouterOutputs["gitProvider"]["getAll"][number];
 type GitProviderHealth = RouterOutputs["gitProvider"]["health"];
 
+/** Who may use a connection: the owner only, its organization, or any. */
+type ShareScope = "private" | "organization" | "instance";
+
 /** Host of a connection endpoint, shown next to its provider type. */
 const endpointHost = (endpoint: string | null): string | null => {
 	if (!endpoint) return null;
@@ -88,6 +91,8 @@ interface HealthBadgeProps {
 	isError: boolean;
 	isFetching: boolean;
 	onRefetch: () => void;
+	/** Linked account (organization) for an official GitHub connection. */
+	accountLabel?: string | null;
 }
 
 const GitHealthBadge = ({
@@ -96,6 +101,7 @@ const GitHealthBadge = ({
 	isError,
 	isFetching,
 	onRefetch,
+	accountLabel,
 }: HealthBadgeProps) => {
 	const status = isPending
 		? "checking"
@@ -135,10 +141,8 @@ const GitHealthBadge = ({
 					{health?.remediation && (
 						<span className="text-xs opacity-80">{health.remediation}</span>
 					)}
-					{health?.identity?.login && (
-						<span className="text-xs opacity-80">
-							Acting as {health.identity.login}
-						</span>
+					{accountLabel && (
+						<span className="text-xs opacity-80">Linked to {accountLabel}</span>
 					)}
 					{health?.latencyMs != null && (
 						<span className="text-xs opacity-80">
@@ -164,7 +168,7 @@ interface RowProps {
 	isOrgAdmin: boolean;
 	isToggling: boolean;
 	isRemoving: boolean;
-	onToggleShare: (shared: boolean) => void;
+	onToggleShare: (scope: ShareScope) => void;
 	onRemove: () => void;
 	currentUserId?: string;
 }
@@ -192,6 +196,19 @@ const GitProviderRow = ({
 	);
 
 	const ProviderIcon = gitProviderIcon(provider.providerType);
+	// An official GitHub connection is named after the account it is linked to,
+	// not after the forge or the user who authorized it.
+	const officialAccount =
+		provider.providerType === "github" &&
+		provider.github?.githubAppMode === "official"
+			? (provider.github.githubOfficialAccountName ??
+				provider.github.githubOfficialAccountLogin)
+			: null;
+	const shareScope: ShareScope = provider.sharedWithInstance
+		? "instance"
+		: provider.sharedWithOrganization
+			? "organization"
+			: "private";
 	const endpoint = gitProviderEndpoint(provider);
 	const selfHosted = gitProviderIsSelfHosted(provider);
 	const host = endpointHost(endpoint);
@@ -219,7 +236,11 @@ const GitProviderRow = ({
 
 			<div className="flex min-w-0 flex-1 flex-col gap-1">
 				<div className="flex min-w-0 flex-wrap items-center gap-2">
-					<span className="truncate text-sm font-medium">{provider.name}</span>
+					<span className="truncate text-sm font-medium">
+						{officialAccount
+							? `${gitProviderLabel(provider.providerType)} · ${officialAccount}`
+							: provider.name}
+					</span>
 					{!provider.isOwner && (
 						<Badge variant="secondary" className="text-xs">
 							<Users className="mr-1 size-3" />
@@ -230,19 +251,15 @@ const GitProviderRow = ({
 						provider.bitbucket?.isDeprecated && (
 							<Badge variant="yellow">Deprecated</Badge>
 						)}
-					<span className="text-xs text-muted-foreground">
-						{gitProviderLabel(provider.providerType)}
-						{" · "}
-						{selfHosted ? "self-hosted" : "SaaS"}
-						{host ? ` · ${host}` : ""}
-					</span>
+					{!officialAccount && (
+						<span className="text-xs text-muted-foreground">
+							{gitProviderLabel(provider.providerType)}
+							{" · "}
+							{selfHosted ? "self-hosted" : "SaaS"}
+							{host ? ` · ${host}` : ""}
+						</span>
+					)}
 				</div>
-
-				{health?.identity?.login && (
-					<span className="truncate text-xs text-muted-foreground">
-						Connected as {health.identity.login}
-					</span>
-				)}
 
 				{health?.capabilities && (
 					<GitCapabilityMatrix
@@ -261,12 +278,24 @@ const GitProviderRow = ({
 								<Users className="size-4 text-muted-foreground" />
 								<Switch
 									disabled={isToggling}
-									checked={provider.sharedWithOrganization}
-									onCheckedChange={(checked) => onToggleShare(checked)}
+									checked={provider.sharedWithInstance}
+									onCheckedChange={(checked) =>
+										onToggleShare(
+											checked
+												? "instance"
+												: provider.sharedWithOrganization
+													? "organization"
+													: "private",
+										)
+									}
 								/>
 							</div>
 						</TooltipTrigger>
-						<TooltipContent>Share with entire organization</TooltipContent>
+						<TooltipContent>
+							{provider.sharedWithInstance
+								? "Shared with all organizations"
+								: "Share with all organizations"}
+						</TooltipContent>
 					</Tooltip>
 				)}
 
@@ -275,6 +304,7 @@ const GitProviderRow = ({
 					isPending={isPending}
 					isError={isError}
 					isFetching={isFetching}
+					accountLabel={officialAccount}
 					onRefetch={() => void refetch()}
 				/>
 
@@ -321,9 +351,11 @@ const GitProviderRow = ({
 						<DialogAction
 							title="Delete Git Provider"
 							description={
-								provider.sharedWithOrganization
-									? "This provider is shared with the organization. Deleting it will remove access for all members. Are you sure?"
-									: "Applications and services deploying from this provider will lose access. Are you sure?"
+								provider.sharedWithInstance
+									? "This provider is shared with every organization on this instance. Deleting it will remove access for all of them. Are you sure?"
+									: provider.sharedWithOrganization
+										? "This provider is shared with the organization. Deleting it will remove access for all members. Are you sure?"
+										: "Applications and services deploying from this provider will lose access. Are you sure?"
 							}
 							type="destructive"
 							onClick={onRemove}
@@ -416,16 +448,19 @@ export const ShowGitProviders = () => {
 											isToggling={isToggling}
 											isRemoving={removingId === provider.gitProviderId}
 											currentUserId={currentMember?.userId}
-											onToggleShare={(checked) => {
+											onToggleShare={(scope) => {
 												void toggleShare({
 													gitProviderId: provider.gitProviderId,
-													sharedWithOrganization: checked,
+													sharedWithOrganization: scope === "organization",
+													sharedWithInstance: scope === "instance",
 												})
 													.then(() => {
 														toast.success(
-															checked
-																? "Provider shared with organization"
-																: "Provider unshared",
+															scope === "instance"
+																? "Provider shared with all organizations"
+																: scope === "organization"
+																	? "Provider shared with organization"
+																	: "Provider is now private",
 														);
 														refetch();
 													})

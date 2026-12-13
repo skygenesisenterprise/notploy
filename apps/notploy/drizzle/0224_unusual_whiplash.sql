@@ -1,0 +1,1 @@
+ALTER TABLE "github" ADD COLUMN "githubOfficialAccountType" text;

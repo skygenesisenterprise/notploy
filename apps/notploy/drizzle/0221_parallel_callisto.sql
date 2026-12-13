@@ -24,7 +24,4 @@ CREATE TABLE "git_forge_connection" (
 	"lastAuthenticatedAt" integer
 );
 --> statement-breakpoint
-ALTER TABLE "game_server" ALTER COLUMN "memoryLimit" SET DEFAULT '2147483648';--> statement-breakpoint
-ALTER TABLE "game_server" ALTER COLUMN "memoryReservation" SET DEFAULT '1073741824';--> statement-breakpoint
-ALTER TABLE "game_server" ADD COLUMN "rconPort" integer DEFAULT 25575 NOT NULL;--> statement-breakpoint
 ALTER TABLE "git_forge_connection" ADD CONSTRAINT "git_forge_connection_gitProviderId_git_provider_gitProviderId_fk" FOREIGN KEY ("gitProviderId") REFERENCES "public"."git_provider"("gitProviderId") ON DELETE cascade ON UPDATE no action;

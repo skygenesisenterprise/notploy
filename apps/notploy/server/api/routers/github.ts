@@ -1,25 +1,27 @@
 import {
 	assertGitProviderAccess,
-	buildOfficialGithubState,
+	cancelGithubDeviceFlow,
 	canViewGitProviderSecrets,
+	completeGithubDeviceFlow,
 	createGithub,
 	findGithubById,
 	getAccessibleGitProviderIds,
 	getGithubBranches,
 	getGithubRepositories,
-	getNotployUrl,
 	getOfficialGithubAppSlug,
 	getOfficialGithubInstallUrl,
 	haveGithubRequirements,
-	isOfficialGithubIntegrationAvailable,
-	isOfficialIntegrationConfigured,
+	isOfficialGithubAppAvailable,
+	pollGithubDeviceFlow,
 	removeGitProvider,
-	requestOfficialInstallation,
+	startGithubDeviceFlow,
 	updateGithub,
 	updateGitProvider,
 } from "@notploy/server";
 import { db } from "@notploy/server/db";
+import { github } from "@notploy/server/db/schema";
 import { TRPCError } from "@trpc/server";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import {
 	createTRPCRouter,
@@ -33,6 +35,20 @@ import {
 	apiUpdateGithub,
 } from "@/server/db/schema";
 
+/**
+ * Fields that must never reach a browser, even to an owner.
+ *
+ * The official credential is a user token: it acts as the person who
+ * authorized it, so it is write-only from the UI's point of view.
+ */
+const REDACTED_GITHUB_FIELDS = {
+	githubPrivateKey: null,
+	githubClientSecret: null,
+	githubWebhookSecret: null,
+	githubUserAccessToken: null,
+	githubUserRefreshToken: null,
+} as const;
+
 export const githubRouter = createTRPCRouter({
 	one: protectedProcedure
 		.input(apiFindOneGithub)
@@ -41,15 +57,18 @@ export const githubRouter = createTRPCRouter({
 			await assertGitProviderAccess(ctx.session, github.gitProvider);
 
 			if (!(await canViewGitProviderSecrets(ctx.session, github.gitProvider))) {
-				return {
-					...github,
-					githubClientSecret: null,
-					githubPrivateKey: null,
-					githubWebhookSecret: null,
-				};
+				return { ...github, ...REDACTED_GITHUB_FIELDS };
 			}
 
-			return github;
+			// Tokens stay hidden from every client: revoking and re-authorizing
+			// is the supported way to rotate them.
+			return {
+				...github,
+				...REDACTED_GITHUB_FIELDS,
+				githubPrivateKey: github.githubPrivateKey,
+				githubClientSecret: github.githubClientSecret,
+				githubWebhookSecret: github.githubWebhookSecret,
+			};
 		}),
 	getGithubRepositories: protectedProcedure
 		.input(apiFindOneGithub)
@@ -68,49 +87,48 @@ export const githubRouter = createTRPCRouter({
 			return await getGithubBranches(input);
 		}),
 	/**
-	 * Public identifiers of the official Notploy App and whether this instance
-	 * can use it. The private key and client secret are never exposed here.
+	 * Public identifiers of the official Notploy App. The private key and client
+	 * secret are not part of this app on any instance, and the device flow uses
+	 * only the public client id.
 	 */
 	officialApp: protectedProcedure.query(() => ({
-		available: isOfficialGithubIntegrationAvailable(),
-		configured: isOfficialIntegrationConfigured(),
+		available: isOfficialGithubAppAvailable(),
 		slug: getOfficialGithubAppSlug(),
 		installationUrl: getOfficialGithubInstallUrl(),
 	})),
 
 	/**
-	 * Starts the official installation on github.com.
+	 * Creates the local connection, then starts a native device authorization.
 	 *
-	 * The local provider row is created first so the callback has something to
-	 * bind to. If the integration service refuses to create the request, the row
-	 * is removed: a connection without an installation must not stay behind.
+	 * The browser shows the code GitHub returns and the user approves it on
+	 * github.com. No callback URL, no Notploy service and no client secret take
+	 * part: the instance polls github.com itself.
 	 */
-	startOfficialInstallation: withPermission("gitProviders", "create")
+	startDeviceFlow: withPermission("gitProviders", "create")
 		.input(
 			z.object({
-				name: z.string().trim().min(1),
-				targetAccount: z.string().trim().optional(),
+				/** Optional local label; the linked GitHub account names the row. */
+				name: z.string().trim().min(1).optional(),
 			}),
 		)
 		.meta({
 			openapi: { enabled: false, method: "GET", path: "/internal/hidden" },
 		})
 		.mutation(async ({ ctx, input }) => {
-			if (!isOfficialGithubIntegrationAvailable()) {
+			if (!isOfficialGithubAppAvailable()) {
 				throw new TRPCError({
 					code: "PRECONDITION_FAILED",
 					message:
-						"The official Notploy GitHub App needs the integration service. Set NOTPLOY_INTEGRATIONS_TOKEN, or create a custom GitHub App.",
+						"The official Notploy GitHub App is only available on github.com. Create a custom GitHub App for this host.",
 				});
 			}
 
 			const created = await createGithub(
 				{
-					name: input.name,
+					// Renamed to the GitHub account once the installation is chosen.
+					name: input.name ?? "GitHub",
 					githubAppMode: "official",
 					githubUrl: "https://github.com",
-					// The webhook secret is issued by the integration service and
-					// stored by the callback, never generated locally.
 					githubWebhookSecret: null,
 				},
 				ctx.session.activeOrganizationId,
@@ -125,39 +143,142 @@ export const githubRouter = createTRPCRouter({
 			}
 
 			try {
-				const baseUrl = await getNotployUrl();
-				const request = await requestOfficialInstallation({
+				const session = await startGithubDeviceFlow({
 					gitProviderId: created.gitProviderId,
 					organizationId: ctx.session.activeOrganizationId,
 					userId: ctx.session.userId,
-					setupUrl: `${baseUrl}/api/providers/github/setup`,
-					targetAccount: input.targetAccount,
-				});
-
-				const expiresAt = Date.parse(request.expiresAt);
-				await updateGithub(created.githubId, {
-					githubConnectionRequestId: request.requestId,
-					// Fall back to ten minutes when the service sends no usable date.
-					githubConnectionRequestExpiresAt: Number.isNaN(expiresAt)
-						? Math.floor(Date.now() / 1000) + 600
-						: Math.floor(expiresAt / 1000),
 				});
 
 				return {
+					...session,
 					githubId: created.githubId,
 					gitProviderId: created.gitProviderId,
-					installUrl: getOfficialGithubInstallUrl({
-						state: buildOfficialGithubState({
-							gitProviderId: created.gitProviderId,
-							userId: ctx.session.userId,
-							requestId: request.requestId,
-						}),
-					}),
+					installUrl: getOfficialGithubInstallUrl(),
 				};
 			} catch (error) {
+				// A connection without a credential must not stay behind.
 				await removeGitProvider(created.gitProviderId).catch(() => undefined);
 				throw error;
 			}
+		}),
+
+	/** One poll. The client waits `intervalSeconds` between calls. */
+	pollDeviceFlow: withPermission("gitProviders", "create")
+		.input(z.object({ sessionId: z.string().min(1) }))
+		.meta({
+			openapi: { enabled: false, method: "GET", path: "/internal/hidden" },
+		})
+		.mutation(async ({ ctx, input }) =>
+			pollGithubDeviceFlow({
+				sessionId: input.sessionId,
+				organizationId: ctx.session.activeOrganizationId,
+				userId: ctx.session.userId,
+			}),
+		),
+
+	/**
+	 * Binds the chosen installation. The id comes from the browser, so it is
+	 * checked against the installations the authorizing user can really reach.
+	 */
+	completeDeviceFlow: withPermission("gitProviders", "create")
+		.input(
+			z.object({
+				sessionId: z.string().min(1),
+				installationId: z.string().trim().min(1),
+				/** Organization typed in the form, checked against GitHub. */
+				targetAccount: z.string().trim().optional(),
+			}),
+		)
+		.meta({
+			openapi: { enabled: false, method: "GET", path: "/internal/hidden" },
+		})
+		.mutation(async ({ ctx, input }) => {
+			const result = await completeGithubDeviceFlow({
+				sessionId: input.sessionId,
+				organizationId: ctx.session.activeOrganizationId,
+				userId: ctx.session.userId,
+				installationId: input.installationId,
+				expectedAccount: input.targetAccount,
+			});
+
+			await audit(ctx, {
+				action: "create",
+				resourceType: "gitProvider",
+				resourceId: result.gitProviderId,
+				resourceName: result.accountLogin,
+			});
+
+			return result;
+		}),
+
+	cancelDeviceFlow: withPermission("gitProviders", "create")
+		.input(
+			z.object({
+				sessionId: z.string().min(1),
+				/** Drop the half-created connection when the user gives up. */
+				removeProvider: z.boolean().default(false),
+			}),
+		)
+		.meta({
+			openapi: { enabled: false, method: "GET", path: "/internal/hidden" },
+		})
+		.mutation(async ({ ctx, input }) => {
+			const { gitProviderId } = await cancelGithubDeviceFlow({
+				sessionId: input.sessionId,
+				organizationId: ctx.session.activeOrganizationId,
+				userId: ctx.session.userId,
+			});
+
+			if (input.removeProvider) {
+				const provider = await db.query.github.findFirst({
+					where: eq(github.gitProviderId, gitProviderId),
+				});
+				// Only an unconfigured row is removed: an existing connection
+				// being re-authorized keeps its repositories and services.
+				if (
+					provider &&
+					!provider.githubInstallationId &&
+					!provider.githubUserAccessToken
+				) {
+					await removeGitProvider(gitProviderId);
+				}
+			}
+
+			return { gitProviderId };
+		}),
+
+	/**
+	 * Starts a new device authorization for an existing connection, typically
+	 * after the user left the organization or revoked the grant.
+	 */
+	reauthorizeDeviceFlow: withPermission("gitProviders", "create")
+		.input(z.object({ githubId: z.string().min(1) }))
+		.meta({
+			openapi: { enabled: false, method: "GET", path: "/internal/hidden" },
+		})
+		.mutation(async ({ ctx, input }) => {
+			const provider = await findGithubById(input.githubId);
+			await assertGitProviderAccess(ctx.session, provider.gitProvider);
+
+			if (provider.githubAppMode !== "official") {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Only the official Notploy App uses the device flow",
+				});
+			}
+
+			const session = await startGithubDeviceFlow({
+				gitProviderId: provider.gitProviderId,
+				organizationId: ctx.session.activeOrganizationId,
+				userId: ctx.session.userId,
+			});
+
+			return {
+				...session,
+				githubId: provider.githubId,
+				gitProviderId: provider.gitProviderId,
+				installUrl: getOfficialGithubInstallUrl(),
+			};
 		}),
 
 	githubProviders: protectedProcedure.query(async ({ ctx }) => {

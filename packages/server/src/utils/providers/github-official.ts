@@ -1,16 +1,16 @@
 import { TRPCError } from "@trpc/server";
 
 /**
- * Official public Notploy GitHub App (#165 §3).
+ * Official public Notploy GitHub App (#165).
  *
  * The app is registered once, under `skygenesisenterprise`. Its slug, app id and
  * client id are public identifiers: they appear in the installation URL and in
- * browser redirects. The private key and the client secret are **not** here and
- * must never ship with a Self image — they stay in the integration service
- * (`integrations.notploy.com`), which mints installation tokens per binding.
+ * the device flow. The private key, client secret and global webhook secret are
+ * **not** here and never ship with a Self image.
  *
- * The slug stays overridable until registration is stable, as the issue asks:
- * a fork or a test deployment can point at its own app without a code change.
+ * Each instance authenticates directly against github.com with the device
+ * flow, using the public client id only. No shared secret, no callback URL and
+ * no centralized Notploy service take part in the flow.
  */
 export const OFFICIAL_GITHUB_APP = {
 	slug: "notploy",
@@ -65,35 +65,32 @@ export const isGithubDotCom = (value?: string | null): boolean => {
 };
 
 /**
- * True when the integration service is configured for this instance.
+ * True when the official App can be used for this endpoint.
  *
- * Official mode requires it: the instance has no app private key, so it cannot
- * mint an installation token on its own. Without a broker the UI must fall back
- * to custom mode instead of sending the user into an installation that cannot
- * be completed.
+ * The device flow needs no local secret and no reachable callback, so the only
+ * condition is the public github.com host. A private instance with outbound
+ * Internet access qualifies; a GitHub Enterprise host keeps the custom mode.
  */
-export const isOfficialGithubIntegrationAvailable = (env: Env = process.env) =>
-	!!env.NOTPLOY_INTEGRATIONS_TOKEN?.trim();
+export const isOfficialGithubAppAvailable = (
+	endpoint?: string | null,
+): boolean => isGithubDotCom(endpoint);
 
 /**
  * Effective mode for a new connection.
  *
- * Official is limited to github.com and to an instance that can reach the
- * integration service; every other case keeps the custom (bring-your-own-app)
- * flow, which is what Self and Enterprise deployments already use.
+ * Official is the default on github.com; every other host keeps the custom
+ * (bring-your-own-app) flow, which is the only one GHES supports.
  */
 export const resolveGithubAppMode = (options: {
 	requested?: GithubAppMode | null;
 	endpoint?: string | null;
-	officialAvailable?: boolean;
 }): GithubAppMode => {
 	if (options.requested === "custom") return "custom";
-	if (options.officialAvailable === false) return "custom";
 	if (!isGithubDotCom(options.endpoint)) return "custom";
 	return "official";
 };
 
-/** Install URL of the official app. A state is required in practice. */
+/** Install URL of the official app. */
 export const getOfficialGithubInstallUrl = (options?: {
 	slug?: string;
 	state?: string;
@@ -109,35 +106,166 @@ export const getOfficialGithubInstallUrl = (options?: {
 };
 
 /**
- * State carried through the official installation redirect.
- *
- * It only holds identifiers, never a secret. `requestId` is the unpredictable
- * single-use value issued by the integration service; it is what proves the
- * callback belongs to the request this instance created.
+ * Device flow endpoints. Each instance calls them directly: only the public
+ * client id is sent, and GitHub answers on the same outbound connection.
  */
-export interface OfficialGithubState {
-	gitProviderId: string;
-	userId: string;
-	requestId: string;
+export const GITHUB_DEVICE_FLOW_ENDPOINTS = {
+	deviceCode: "https://github.com/login/device/code",
+	token: "https://github.com/login/oauth/access_token",
+	api: "https://api.github.com",
+} as const;
+
+/**
+ * `offline_access` is the only scope a GitHub App accepts. It asks GitHub for
+ * an expiring user access token plus a refresh token, even when the app does
+ * not enable expiring tokens by default.
+ */
+export const GITHUB_DEVICE_FLOW_SCOPE = "offline_access";
+export const GITHUB_DEVICE_GRANT_TYPE =
+	"urn:ietf:params:oauth:grant-type:device_code";
+export const GITHUB_REFRESH_GRANT_TYPE = "refresh_token";
+
+/** Polling cadence, per RFC 8628 and the answer GitHub sends. */
+export const DEVICE_FLOW_DEFAULT_INTERVAL_SECONDS = 5;
+export const DEVICE_FLOW_MAX_POLL_INTERVAL_SECONDS = 60;
+/** RFC 8628: add five seconds to the interval on `slow_down`. */
+export const DEVICE_FLOW_SLOW_DOWN_STEP_SECONDS = 5;
+
+export interface GithubDeviceCode {
+	deviceCode: string;
+	userCode: string;
+	verificationUri: string;
+	expiresIn: number;
+	intervalSeconds: number;
 }
 
-export const buildOfficialGithubState = (state: OfficialGithubState) =>
-	`gh_official:${state.gitProviderId}:${state.userId}:${state.requestId}`;
+const asRecord = (value: unknown): Record<string, unknown> =>
+	typeof value === "object" && value !== null
+		? (value as Record<string, unknown>)
+		: {};
 
-export const parseOfficialGithubState = (
-	state?: string | null,
-): OfficialGithubState | null => {
-	if (!state) return null;
-	const parts = state.split(":");
-	if (parts.length !== 4 || parts[0] !== "gh_official") return null;
+const asString = (value: unknown): string | null =>
+	typeof value === "string" && value.length > 0 ? value : null;
 
-	const [, gitProviderId, userId, requestId] = parts;
-	if (!gitProviderId || !userId || !requestId) return null;
-	// The provider id and user id are nanoid-style tokens; reject anything that
-	// could be a path or a header when the value is echoed back.
-	if (!/^[A-Za-z0-9_-]+$/.test(requestId)) return null;
+const asPositiveInt = (value: unknown, fallback: number): number => {
+	const parsed =
+		typeof value === "number" ? value : Number.parseInt(String(value), 10);
+	return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+};
 
-	return { gitProviderId, userId, requestId };
+/**
+ * Reads `POST /login/device/code`.
+ *
+ * The verification URL comes from GitHub and is passed to the browser as-is:
+ * it is shown to the user, never fetched by the server.
+ */
+export const parseGithubDeviceCode = (payload: unknown): GithubDeviceCode => {
+	const data = asRecord(payload);
+	const deviceCode = asString(data.device_code);
+	const userCode = asString(data.user_code);
+	const verificationUri = asString(data.verification_uri);
+
+	if (!deviceCode || !userCode || !verificationUri) {
+		throw new TRPCError({
+			code: "BAD_GATEWAY",
+			message: "GitHub returned an incomplete device code",
+		});
+	}
+
+	return {
+		deviceCode,
+		userCode,
+		verificationUri,
+		expiresIn: asPositiveInt(data.expires_in, 900),
+		intervalSeconds: Math.min(
+			asPositiveInt(data.interval, DEVICE_FLOW_DEFAULT_INTERVAL_SECONDS),
+			DEVICE_FLOW_MAX_POLL_INTERVAL_SECONDS,
+		),
+	};
+};
+
+/** Outcome of one token poll. */
+export type GithubDeviceTokenOutcome =
+	| {
+			kind: "authorized";
+			accessToken: string;
+			refreshToken: string | null;
+			expiresIn: number | null;
+			scope: string | null;
+			tokenType: string | null;
+	  }
+	| { kind: "pending" }
+	| { kind: "slowDown" }
+	| { kind: "expired" }
+	| { kind: "denied" }
+	| { kind: "error"; error: string; description: string | null };
+
+/**
+ * Reads one answer of `POST /login/oauth/access_token`.
+ *
+ * GitHub answers 200 even for a pending authorization, so the body decides.
+ * Unknown errors are surfaced instead of being retried forever.
+ */
+export const parseGithubDeviceTokenResponse = (
+	payload: unknown,
+): GithubDeviceTokenOutcome => {
+	const data = asRecord(payload);
+
+	const accessToken = asString(data.access_token);
+	if (accessToken) {
+		const expiresIn = asPositiveInt(data.expires_in, 0);
+		return {
+			kind: "authorized",
+			accessToken,
+			refreshToken: asString(data.refresh_token),
+			expiresIn: expiresIn > 0 ? expiresIn : null,
+			scope: asString(data.scope),
+			tokenType: asString(data.token_type),
+		};
+	}
+
+	const error = asString(data.error);
+	switch (error) {
+		case "authorization_pending":
+			return { kind: "pending" };
+		case "slow_down":
+			return { kind: "slowDown" };
+		case "expired_token":
+			return { kind: "expired" };
+		case "access_denied":
+			return { kind: "denied" };
+		default:
+			return {
+				kind: "error",
+				error: error ?? "unknown_error",
+				description: asString(data.error_description),
+			};
+	}
+};
+
+/** Next interval after `slow_down`, capped so a session still finishes. */
+export const nextPollIntervalSeconds = (current: number): number =>
+	Math.min(
+		Math.max(current, DEVICE_FLOW_DEFAULT_INTERVAL_SECONDS) +
+			DEVICE_FLOW_SLOW_DOWN_STEP_SECONDS,
+		DEVICE_FLOW_MAX_POLL_INTERVAL_SECONDS,
+	);
+
+/**
+ * True when a user access token must be refreshed before use.
+ *
+ * The skew keeps a refresh ahead of an expiry that would otherwise hit in the
+ * middle of a clone.
+ */
+export const isGithubAccessTokenExpiring = (
+	expiresAt: string | null | undefined,
+	now: number = Date.now(),
+	skewMs = 120_000,
+): boolean => {
+	if (!expiresAt) return false;
+	const at = Date.parse(expiresAt);
+	if (Number.isNaN(at)) return true;
+	return at - skewMs <= now;
 };
 
 /**
@@ -161,4 +289,43 @@ export const classifyOfficialInstallation = (installation: {
 	if (installation.suspendedAt) return "suspended";
 	if (installation.organizationApprovalPending) return "pendingApproval";
 	return "connected";
+};
+
+/** Installation of the official app, as returned to the browser. */
+export interface GithubInstallationSummary {
+	installationId: string;
+	accountLogin: string;
+	accountType: string;
+	repositorySelection: string;
+	suspended: boolean;
+}
+
+/** Reads `GET /user/installations`. */
+export const parseGithubInstallations = (
+	payload: unknown,
+): GithubInstallationSummary[] => {
+	const data = asRecord(payload);
+	const installations = Array.isArray(data.installations)
+		? data.installations
+		: [];
+
+	return installations.flatMap((entry) => {
+		const row = asRecord(entry);
+		const id = row.id;
+		if (typeof id !== "number" && typeof id !== "string") return [];
+		const account = asRecord(row.account);
+		const accountLogin = asString(account.login);
+		if (!accountLogin) return [];
+
+		return [
+			{
+				installationId: String(id),
+				accountLogin,
+				accountType: asString(account.type) ?? "User",
+				repositorySelection:
+					asString(row.repository_selection) === "all" ? "all" : "selected",
+				suspended: !!row.suspended_at,
+			},
+		];
+	});
 };

@@ -7,6 +7,28 @@ import {
 	db,
 	github,
 } from "@notploy/server/db";
+import { findGitProviderById } from "@notploy/server/services/git-provider";
+import type { Github } from "@notploy/server/services/github";
+import {
+	classifyCommunityEvent,
+	classifyGithubFailure,
+	type DEFAULT_ATTENTION_THRESHOLDS,
+	describeCommunityEvent,
+	describeGithubFailure,
+	EMPTY_COMMUNITY_HEALTH,
+	eventActorOf,
+	eventUrlOf,
+	mapGithubIssue,
+	mapGithubPullRequest,
+	mapGithubRelease,
+	mapGithubRepository,
+	resolveAttentionThresholds,
+	summarizeCommunityHealth,
+} from "@notploy/server/utils/community/mappers";
+import {
+	authGithub,
+	haveGithubRequirements,
+} from "@notploy/server/utils/providers/github";
 import {
 	and,
 	count,
@@ -19,28 +41,6 @@ import {
 	or,
 	sql,
 } from "drizzle-orm";
-import { findGitProviderById } from "@notploy/server/services/git-provider";
-import {
-	classifyGithubFailure,
-	describeGithubFailure,
-	DEFAULT_ATTENTION_THRESHOLDS,
-	EMPTY_COMMUNITY_HEALTH,
-	eventActorOf,
-	eventUrlOf,
-	classifyCommunityEvent,
-	describeCommunityEvent,
-	mapGithubIssue,
-	mapGithubPullRequest,
-	mapGithubRelease,
-	mapGithubRepository,
-	resolveAttentionThresholds,
-	summarizeCommunityHealth,
-} from "@notploy/server/utils/community/mappers";
-import type { Github } from "@notploy/server/services/github";
-import {
-	authGithub,
-	haveGithubRequirements,
-} from "@notploy/server/utils/providers/github";
 import type { Octokit } from "octokit";
 
 /**
@@ -350,8 +350,7 @@ const createGithubClient = async (gitProviderId: string): Promise<Octokit> => {
 		);
 	}
 	// `haveGithubRequirements` covers both modes: a custom App signs its own
-	// JWT, an official connection only has an installation id and uses the
-	// integration service for its token.
+	// JWT, an official connection holds a user token from the device flow.
 	if (!haveGithubRequirements(credentials)) {
 		throw new CommunityServiceError(
 			"GITHUB_UNAUTHORIZED",
@@ -525,7 +524,10 @@ const fetchRepositoryData = async (
 ) => {
 	let apiCalls = 0;
 
-	const repositoryResponse = await octokit.rest.repos.get({ owner, repo: name });
+	const repositoryResponse = await octokit.rest.repos.get({
+		owner,
+		repo: name,
+	});
 	apiCalls += 1;
 	const mapped = mapGithubRepository(repositoryResponse.data);
 	if (!mapped) {
@@ -606,7 +608,9 @@ const fetchRepositoryData = async (
 		})
 		.filter((value): value is NonNullable<typeof value> => value !== null);
 
-	const openIssues = contributions.filter((item) => item.kind === "issue").length;
+	const openIssues = contributions.filter(
+		(item) => item.kind === "issue",
+	).length;
 	const openPulls = contributions.length - openIssues;
 	const latestRelease = releases
 		.filter((release) => !release.isDraft)
@@ -742,7 +746,10 @@ export const syncCommunitySource = async (input: {
 							})),
 						)
 						.onConflictDoNothing({
-							target: [communityEvents.repositoryId, communityEvents.externalId],
+							target: [
+								communityEvents.repositoryId,
+								communityEvents.externalId,
+							],
 						});
 				}
 			});
@@ -959,10 +966,7 @@ export const getCommunityOverview = async (input: {
 					eq(communityRepositories.sourceId, communitySources.id),
 				)
 				.where(
-					and(
-						eventScoped,
-						eq(communityEvents.type, "pull-request-merged"),
-					),
+					and(eventScoped, eq(communityEvents.type, "pull-request-merged")),
 				),
 			db
 				.select({ value: countDistinct(communityEvents.actor) })
@@ -1082,7 +1086,9 @@ export const listCommunityRepositories = async (input: {
 }): Promise<CommunityRepositoryView[]> => {
 	const conditions = [
 		eq(communitySources.organizationId, input.organizationId),
-		input.sourceId ? eq(communityRepositories.sourceId, input.sourceId) : undefined,
+		input.sourceId
+			? eq(communityRepositories.sourceId, input.sourceId)
+			: undefined,
 		input.search
 			? or(
 					sql`${communityRepositories.fullName} ilike ${`%${input.search}%`}`,
