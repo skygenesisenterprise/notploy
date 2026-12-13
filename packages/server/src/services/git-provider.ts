@@ -219,6 +219,7 @@ export const loadConnectedGitProvider = async (
 			gitlab: true,
 			bitbucket: true,
 			gitea: true,
+			forge: true,
 		},
 	});
 
@@ -234,6 +235,7 @@ export const loadConnectedGitProvider = async (
 		provider.gitlab ??
 		provider.bitbucket ??
 		provider.gitea ??
+		provider.forge ??
 		null;
 
 	if (!config) {
@@ -374,6 +376,27 @@ export const listGitProviderBranches = async (
 	assertGitProviderAuthorized(connected, adapter);
 
 	return adapter.getBranches(connected.config, repository);
+};
+
+/**
+ * Tags of a repository, in the normalized shape.
+ *
+ * A provider that cannot list tags reports an empty list instead of an error:
+ * the ref selector then shows branches only, which is the behaviour that
+ * existed before tags were part of the contract.
+ */
+export const listGitProviderTags = async (
+	gitProviderId: string,
+	repository: GitProviderRepositoryRef,
+) => {
+	const connected = await loadConnectedGitProvider(gitProviderId);
+	const adapter = getGitProviderAdapterFor(connected);
+
+	assertGitProviderAuthorized(connected, adapter);
+
+	if (!adapter.getTags) return [];
+
+	return adapter.getTags(connected.config, repository);
 };
 
 /** Identity the connection acts as. */

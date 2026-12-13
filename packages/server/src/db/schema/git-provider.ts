@@ -5,6 +5,7 @@ import { z } from "zod";
 import { gitProviderTypes } from "../../utils/providers/types";
 import { organization } from "./account";
 import { bitbucket } from "./bitbucket";
+import { gitForgeConnection } from "./git-forge";
 import { gitea } from "./gitea";
 import { github } from "./github";
 import { gitlab } from "./gitlab";
@@ -57,6 +58,10 @@ export const gitProviderRelations = relations(gitProvider, ({ one }) => ({
 	gitea: one(gitea, {
 		fields: [gitProvider.gitProviderId],
 		references: [gitea.gitProviderId],
+	}),
+	forge: one(gitForgeConnection, {
+		fields: [gitProvider.gitProviderId],
+		references: [gitForgeConnection.gitProviderId],
 	}),
 	organization: one(organization, {
 		fields: [gitProvider.organizationId],
@@ -112,3 +117,11 @@ export const apiListGitProviderBranches = z.object({
 export const apiGetGitProviderCommit = apiListGitProviderBranches.extend({
 	ref: z.string().trim().min(1),
 });
+
+/**
+ * Tags of a repository.
+ *
+ * The input is identical to the branches one (provider + repository), so the
+ * two queries stay interchangeable for the ref selector.
+ */
+export const apiListGitProviderTags = apiListGitProviderBranches;

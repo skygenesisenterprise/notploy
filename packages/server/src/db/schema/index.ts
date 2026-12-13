@@ -16,6 +16,7 @@ export * from "./domain";
 export * from "./environment";
 export * from "./forward-auth";
 export * from "./game-server";
+export * from "./git-forge";
 export * from "./git-provider";
 export * from "./gitea";
 export * from "./github";

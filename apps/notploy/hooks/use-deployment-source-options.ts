@@ -1,10 +1,8 @@
 import { CloudArrowUp, Code } from "@phosphor-icons/react";
 import type { ComponentType } from "react";
 import {
-	type GitProviderType,
 	gitProviderIcon,
 	gitProviderLabel,
-	gitProviderTypeOrder,
 	isGitProviderType,
 } from "@/components/dashboard/settings/git/git-provider-meta";
 import { DockerIcon, GitIcon } from "@/components/icons/data-tools-icons";
@@ -28,6 +26,21 @@ export type ApplicationSourceType =
 	| "bitbucket"
 	| "gitea"
 	| "drop";
+
+/**
+ * Forges a service can currently deploy from.
+ *
+ * Forgejo, Codeberg, Azure DevOps, Bitbucket Data Center, Gerrit, CodeCommit
+ * and Secure Source Manager are connected, browsable and mint clone URLs, but
+ * the service `sourceType` columns and their per-provider source forms are not
+ * extended yet. Listing them here would offer a source that cannot save.
+ */
+const deployableSourceTypes = [
+	"github",
+	"gitlab",
+	"bitbucket",
+	"gitea",
+] as const satisfies readonly DeploymentSourceValue[];
 
 export type DeploymentSourceValue = ComposeSourceType | ApplicationSourceType;
 
@@ -59,7 +72,9 @@ const providerIsConfigured = (provider: GitProvider): boolean => {
 		case "gitea":
 			return !!provider.gitea?.isConfigured;
 		default:
-			return false;
+			// Forgejo, Codeberg, Azure DevOps, Bitbucket Data Center, Gerrit,
+			// CodeCommit and Secure Source Manager share one credential row.
+			return !!provider.forge?.isConfigured;
 	}
 };
 
@@ -79,17 +94,18 @@ export const useDeploymentSourceOptions = <
 	const { data, isPending } = api.gitProvider.getAll.useQuery();
 
 	const configuredProviders = (data ?? []).filter(providerIsConfigured);
-	const availableTypes = gitProviderTypeOrder.filter((type) =>
+	const availableTypes = deployableSourceTypes.filter((type) =>
 		configuredProviders.some((provider) => provider.providerType === type),
 	);
 
-	const providerOptions: DeploymentSourceOption<GitProviderType>[] =
-		availableTypes.map((type) => ({
+	const providerOptions: DeploymentSourceOption[] = availableTypes.map(
+		(type) => ({
 			value: type,
 			label: gitProviderLabel(type),
 			description: `Deploy from a ${gitProviderLabel(type)} connection.`,
 			icon: gitProviderIcon(type),
-		}));
+		}),
+	);
 
 	const credentiallessOptions: DeploymentSourceOption[] =
 		kind === "compose"

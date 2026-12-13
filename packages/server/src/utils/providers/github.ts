@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { paths } from "@notploy/server/constants";
 import type { apiFindGithubBranches } from "@notploy/server/db/schema";
+import { getOfficialInstallationToken } from "@notploy/server/services/github-broker";
 import { findGithubById, type Github } from "@notploy/server/services/github";
 import type { InferResultType } from "@notploy/server/types/with";
 import { createAppAuth } from "@octokit/auth-app";
@@ -11,7 +12,7 @@ import type { z } from "zod";
 import {
 	type GitProviderAdapter,
 	type GitProviderRepositoryRef,
-	fullGitCapabilities,
+	noGitCapabilities,
 } from "./types";
 
 export const DEFAULT_GITHUB_URL = "https://github.com";
@@ -76,7 +77,23 @@ export const deriveGithubApiUrl = (githubUrl?: string | null): string => {
 	return `${protocol}//${host}/api/v3`;
 };
 
-export const authGithub = (githubProvider: Github): Octokit => {
+/**
+ * True for a connection of the official public Notploy App.
+ *
+ * Such a connection has no app id, private key or client secret of its own:
+ * the integration service holds them and issues installation tokens.
+ */
+export const isOfficialGithubConnection = (githubProvider: Github) =>
+	githubProvider?.githubAppMode === "official";
+
+/**
+ * Octokit for a connection, in either mode.
+ *
+ * Asynchronous because an official connection has to obtain its installation
+ * token from the integration service; a custom connection still signs a JWT
+ * with its own app private key.
+ */
+export const authGithub = async (githubProvider: Github): Promise<Octokit> => {
 	if (!haveGithubRequirements(githubProvider)) {
 		throw new TRPCError({
 			code: "NOT_FOUND",
@@ -84,21 +101,29 @@ export const authGithub = (githubProvider: Github): Octokit => {
 		});
 	}
 
-	const octokit: Octokit = new Octokit({
+	const baseUrl = deriveGithubApiUrl(githubProvider?.githubUrl);
+
+	if (isOfficialGithubConnection(githubProvider)) {
+		const token = await getOfficialInstallationToken(
+			String(githubProvider.githubInstallationId),
+		);
+
+		return new Octokit({ auth: token, baseUrl });
+	}
+
+	return new Octokit({
 		authStrategy: createAppAuth,
 		auth: {
 			appId: githubProvider?.githubAppId || 0,
 			privateKey: githubProvider?.githubPrivateKey || "",
 			installationId: githubProvider?.githubInstallationId,
 		},
-		baseUrl: deriveGithubApiUrl(githubProvider?.githubUrl),
+		baseUrl,
 	});
-
-	return octokit;
 };
 
 export const getGithubToken = async (
-	octokit: ReturnType<typeof authGithub>,
+	octokit: Awaited<ReturnType<typeof authGithub>>,
 ) => {
 	const installation = (await octokit.auth({
 		type: "installation",
@@ -120,7 +145,7 @@ export const checkUserRepositoryPermissions = async (
 	username: string,
 ): Promise<{ hasWriteAccess: boolean; permission: string | null }> => {
 	try {
-		const octokit = authGithub(githubProvider);
+		const octokit = await authGithub(githubProvider);
 
 		// Check if user is a collaborator with write permissions
 		const { data: permission } =
@@ -153,11 +178,13 @@ export const checkUserRepositoryPermissions = async (
 };
 
 export const haveGithubRequirements = (githubProvider: Github) => {
-	return !!(
-		githubProvider?.githubAppId &&
-		githubProvider?.githubPrivateKey &&
-		githubProvider?.githubInstallationId
-	);
+	if (!githubProvider?.githubInstallationId) return false;
+
+	// An official connection has no local app credentials by design: the
+	// installation id plus a configured integration service is the requirement.
+	if (isOfficialGithubConnection(githubProvider)) return true;
+
+	return !!(githubProvider.githubAppId && githubProvider.githubPrivateKey);
 };
 
 const getErrorCloneRequirements = (entity: {
@@ -237,8 +264,13 @@ export const cloneGithubRepository = async ({
 	const githubProvider = await findGithubById(githubId);
 	const basePath = isCompose ? COMPOSE_PATH : APPLICATIONS_PATH;
 	const outputPath = outputPathOverride ?? join(basePath, appName, "code");
-	const octokit = authGithub(githubProvider);
-	const token = await getGithubToken(octokit);
+	// Official connections have no app private key, so the token comes from the
+	// integration service instead of a local installation token exchange.
+	const token = isOfficialGithubConnection(githubProvider)
+		? await getOfficialInstallationToken(
+				String(githubProvider.githubInstallationId),
+			)
+		: await getGithubToken(await authGithub(githubProvider));
 	const cloneBase = new URL(normalizeGithubUrl(githubProvider.githubUrl));
 	const repoclone = `${cloneBase.host}/${owner}/${repository}.git`;
 	command += `rm -rf ${outputPath};`;
@@ -267,15 +299,7 @@ export const getGithubRepositories = async (githubId?: string) => {
 
 	const githubProvider = await findGithubById(githubId);
 
-	const octokit = new Octokit({
-		authStrategy: createAppAuth,
-		auth: {
-			appId: githubProvider.githubAppId,
-			privateKey: githubProvider.githubPrivateKey,
-			installationId: githubProvider.githubInstallationId,
-		},
-		baseUrl: deriveGithubApiUrl(githubProvider.githubUrl),
-	});
+	const octokit = await authGithub(githubProvider);
 
 	const repositories = (await octokit.paginate(
 		octokit.rest.apps.listReposAccessibleToInstallation,
@@ -294,15 +318,7 @@ export const getGithubBranches = async (
 	}
 	const githubProvider = await findGithubById(input.githubId);
 
-	const octokit = new Octokit({
-		authStrategy: createAppAuth,
-		auth: {
-			appId: githubProvider.githubAppId,
-			privateKey: githubProvider.githubPrivateKey,
-			installationId: githubProvider.githubInstallationId,
-		},
-		baseUrl: deriveGithubApiUrl(githubProvider.githubUrl),
-	});
+	const octokit = await authGithub(githubProvider);
 
 	const branches = (await octokit.paginate(octokit.rest.repos.listBranches, {
 		owner: input.owner,
@@ -328,7 +344,20 @@ export const githubGitProviderAdapter: GitProviderAdapter<Github> = {
 	hasRequirements: haveGithubRequirements,
 
 	getCapabilities: () => ({
-		...fullGitCapabilities,
+		// Declared explicitly on purpose: a capability added to the contract must
+		// be granted here after the adapter implements it, never inherited.
+		...noGitCapabilities,
+		repositories: true,
+		repositorySearch: true,
+		branches: true,
+		tags: true,
+		commits: true,
+		repositoryPermissions: true,
+		organizations: true,
+		organizationRepositories: true,
+		privateRepositories: true,
+		webhooks: true,
+		appAuthorization: true,
 	}),
 
 	getUrl: (githubProvider) => normalizeGithubUrl(githubProvider.githubUrl),
@@ -339,6 +368,20 @@ export const githubGitProviderAdapter: GitProviderAdapter<Github> = {
 				code: "BAD_REQUEST",
 				message: "The GitHub App is not installed yet",
 			});
+		}
+
+		if (isOfficialGithubConnection(githubProvider)) {
+			// The stored account is the only identity an installation token can
+			// name: it cannot read `/app/installations`.
+			return {
+				login:
+					githubProvider.githubOfficialAccountLogin ??
+					`installation-${githubProvider.githubInstallationId}`,
+				name: null,
+				email: null,
+				avatarUrl: null,
+				url: normalizeGithubUrl(githubProvider.githubUrl),
+			};
 		}
 
 		const baseUrl = deriveGithubApiUrl(githubProvider.githubUrl);
@@ -371,7 +414,7 @@ export const githubGitProviderAdapter: GitProviderAdapter<Github> = {
 	},
 
 	getRepositories: async (githubProvider, options) => {
-		const octokit = authGithub(githubProvider);
+		const octokit = await authGithub(githubProvider);
 		const repositories = (await octokit.paginate(
 			octokit.rest.apps.listReposAccessibleToInstallation,
 			options?.limit ? { per_page: Math.min(options.limit, 100) } : undefined,
@@ -395,7 +438,7 @@ export const githubGitProviderAdapter: GitProviderAdapter<Github> = {
 	},
 
 	searchRepositories: async (githubProvider, query, options) => {
-		const octokit = authGithub(githubProvider);
+		const octokit = await authGithub(githubProvider);
 		const { data } = await octokit.rest.search.repos({
 			q: query,
 			per_page: Math.min(options?.limit ?? 30, 100),
@@ -417,7 +460,7 @@ export const githubGitProviderAdapter: GitProviderAdapter<Github> = {
 	},
 
 	getOrganizations: async (githubProvider) => {
-		const octokit = authGithub(githubProvider);
+		const octokit = await authGithub(githubProvider);
 		const { data } = await octokit.rest.orgs.listForAuthenticatedUser();
 
 		return data.map((organization) => ({
@@ -431,7 +474,7 @@ export const githubGitProviderAdapter: GitProviderAdapter<Github> = {
 
 	getBranches: async (githubProvider, repository) => {
 		const { owner, repo } = resolveRepositoryCoordinates(repository);
-		const octokit = authGithub(githubProvider);
+		const octokit = await authGithub(githubProvider);
 		const branches = (await octokit.paginate(
 			octokit.rest.repos.listBranches,
 			{ owner, repo },
@@ -446,9 +489,26 @@ export const githubGitProviderAdapter: GitProviderAdapter<Github> = {
 		}));
 	},
 
+	getTags: async (githubProvider, repository) => {
+		const { owner, repo } = resolveRepositoryCoordinates(repository);
+		const octokit = await authGithub(githubProvider);
+		const tags = (await octokit.paginate(octokit.rest.repos.listTags, {
+			owner,
+			repo,
+			per_page: 100,
+		})) as unknown as Awaited<
+			ReturnType<typeof octokit.rest.repos.listTags>
+		>["data"];
+
+		return tags.map((tag) => ({
+			name: tag.name,
+			commitSha: tag.commit?.sha ?? null,
+		}));
+	},
+
 	getCommit: async (githubProvider, repository, ref) => {
 		const { owner, repo } = resolveRepositoryCoordinates(repository);
-		const octokit = authGithub(githubProvider);
+		const octokit = await authGithub(githubProvider);
 
 		try {
 			const { data } = await octokit.rest.repos.getBranch({
@@ -475,7 +535,7 @@ export const githubGitProviderAdapter: GitProviderAdapter<Github> = {
 
 	getRepositoryPermissions: async (githubProvider, repository) => {
 		const { owner, repo } = resolveRepositoryCoordinates(repository);
-		const octokit = authGithub(githubProvider);
+		const octokit = await authGithub(githubProvider);
 
 		try {
 			const { data } = await octokit.rest.repos.get({ owner, repo });
@@ -497,7 +557,7 @@ export const githubGitProviderAdapter: GitProviderAdapter<Github> = {
 			});
 		}
 
-		const octokit = authGithub(githubProvider);
+		const octokit = await authGithub(githubProvider);
 		// `listReposAccessibleToInstallation` is the check that matters: HTTP 200
 		// on an empty installation would still be useless for a deployment.
 		const repositories = (await octokit.paginate(

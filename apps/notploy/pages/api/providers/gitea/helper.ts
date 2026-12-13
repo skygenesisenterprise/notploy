@@ -16,7 +16,8 @@ export interface Gitea {
 	gitProvider: {
 		name: string;
 		gitProviderId: string;
-		providerType: "github" | "gitlab" | "bitbucket" | "gitea";
+		// Widened with the forges added in #165; this helper never switches on it.
+		providerType: string;
 		createdAt: string;
 		organizationId: string;
 	};

@@ -3,6 +3,7 @@ import {
 	BitbucketIcon,
 	GiteaIcon,
 	GithubIcon,
+	GitIcon,
 	GitlabIcon,
 } from "@/components/icons/data-tools-icons";
 
@@ -24,15 +25,47 @@ export const gitProviderTypeOrder = [
 	"gitlab",
 	"bitbucket",
 	"gitea",
+	"forgejo",
+	"codeberg",
+	"azuredevops",
+	"bitbucketdatacenter",
+	"gerrit",
+	"codecommit",
+	"securesourcemanager",
 ] as const;
 
 export type GitProviderType = (typeof gitProviderTypeOrder)[number];
+
+/** Forges stored in the shared `git_forge_connection` table (#165). */
+export const gitForgeProviderTypes = [
+	"forgejo",
+	"codeberg",
+	"azuredevops",
+	"bitbucketdatacenter",
+	"gerrit",
+	"codecommit",
+	"securesourcemanager",
+] as const;
+
+export type GitForgeProviderType = (typeof gitForgeProviderTypes)[number];
+
+export const isGitForgeProviderType = (
+	value: string,
+): value is GitForgeProviderType =>
+	(gitForgeProviderTypes as readonly string[]).includes(value);
 
 export const gitProviderLabels: Record<GitProviderType, string> = {
 	github: "GitHub",
 	gitlab: "GitLab",
 	bitbucket: "Bitbucket",
 	gitea: "Gitea",
+	forgejo: "Forgejo",
+	codeberg: "Codeberg",
+	azuredevops: "Azure DevOps",
+	bitbucketdatacenter: "Bitbucket Data Center",
+	gerrit: "Gerrit",
+	codecommit: "AWS CodeCommit",
+	securesourcemanager: "Secure Source Manager",
 };
 
 export const gitProviderIcons: Record<
@@ -43,6 +76,13 @@ export const gitProviderIcons: Record<
 	gitlab: GitlabIcon,
 	bitbucket: BitbucketIcon,
 	gitea: GiteaIcon,
+	forgejo: GiteaIcon,
+	codeberg: GiteaIcon,
+	azuredevops: GitIcon,
+	bitbucketdatacenter: BitbucketIcon,
+	gerrit: GitIcon,
+	codecommit: GitIcon,
+	securesourcemanager: GitIcon,
 };
 
 export const gitProviderLabel = (providerType: string) =>
@@ -58,12 +98,21 @@ const valueOrGithub = (providerType: string): GitProviderType =>
 	isGitProviderType(providerType) ? providerType : "github";
 
 /**
- * Grouping for the provider selector. Grouping by *authorization model* is the
- * only split that is both meaningful and non-duplicating: every one of these
- * forges can be reached at its SaaS endpoint or at a self-hosted one, so
- * grouping by deployment target would list each provider twice.
+ * Grouping for the provider selector, by authorization model:
+ *
+ * - `app`: an application install or an OAuth grant.
+ * - `token`: a scoped API token against a SaaS endpoint.
+ * - `self-hosted`: an operator-managed host and its own credentials.
+ * - `cloud`: a cloud identity provider (AWS IAM, Google Cloud IAM).
+ *
+ * Grouping by deployment target instead would list every forge twice.
  */
-export const gitProviderCategoryOrder = ["app", "token"] as const;
+export const gitProviderCategoryOrder = [
+	"app",
+	"token",
+	"self-hosted",
+	"cloud",
+] as const;
 export type GitProviderCategory = (typeof gitProviderCategoryOrder)[number];
 
 export const gitProviderCategoryByType: Record<
@@ -74,11 +123,20 @@ export const gitProviderCategoryByType: Record<
 	gitlab: "app",
 	gitea: "app",
 	bitbucket: "token",
+	forgejo: "self-hosted",
+	codeberg: "token",
+	azuredevops: "cloud",
+	bitbucketdatacenter: "self-hosted",
+	gerrit: "self-hosted",
+	codecommit: "cloud",
+	securesourcemanager: "cloud",
 };
 
 export const gitProviderCategoryLabels: Record<GitProviderCategory, string> = {
 	app: "Apps & OAuth",
 	token: "API tokens",
+	"self-hosted": "Self-hosted forges",
+	cloud: "Cloud identity",
 };
 
 export const gitProviderCategoryDescriptions: Record<
@@ -87,6 +145,10 @@ export const gitProviderCategoryDescriptions: Record<
 > = {
 	app: "Authorize Notploy through a provider app or an OAuth grant.",
 	token: "Authenticate with an API token belonging to the connection.",
+	"self-hosted":
+		"Point Notploy at your own instance and supply its credentials.",
+	cloud:
+		"Use a cloud identity (AWS keys, Google Cloud token) for a managed forge.",
 };
 
 /** SaaS endpoint each type defaults to; `null` when the forge has no SaaS mode. */
@@ -98,6 +160,45 @@ export const gitProviderDefaultEndpoint: Record<
 	gitlab: "https://gitlab.com",
 	bitbucket: null,
 	gitea: "https://gitea.com",
+	forgejo: null,
+	codeberg: "https://codeberg.org",
+	azuredevops: "https://dev.azure.com",
+	bitbucketdatacenter: null,
+	gerrit: null,
+	codecommit: null,
+	securesourcemanager: null,
+};
+
+/**
+ * Label of the endpoint field, per forge.
+ *
+ * The endpoint is not always the same thing: a collection for Azure DevOps, an
+ * instance URL for a self-hosted forge, an instance host for Secure Source
+ * Manager. The form shows the right name instead of a generic "URL".
+ */
+export const gitProviderEndpointLabel: Record<GitProviderType, string> = {
+	github: "GitHub URL",
+	gitlab: "GitLab URL",
+	bitbucket: "Bitbucket URL",
+	gitea: "Gitea URL",
+	forgejo: "Forgejo URL",
+	codeberg: "Codeberg URL",
+	azuredevops: "Azure DevOps URL",
+	bitbucketdatacenter: "Bitbucket Data Center URL",
+	gerrit: "Gerrit URL",
+	codecommit: "Endpoint (optional)",
+	securesourcemanager: "Instance host",
+};
+
+/** Label of the namespace field, per forge. */
+export const gitProviderNamespaceLabel: Record<string, string> = {
+	forgejo: "Organization (optional)",
+	codeberg: "Organization (optional)",
+	azuredevops: "Organization / collection",
+	bitbucketdatacenter: "Project key",
+	gerrit: "—",
+	codecommit: "—",
+	securesourcemanager: "—",
 };
 
 /** Endpoint a connection points at, when the type stores one. */
@@ -106,6 +207,7 @@ export const gitProviderEndpoint = (provider: {
 	github?: { githubUrl?: string | null } | null;
 	gitlab?: { gitlabUrl?: string | null } | null;
 	gitea?: { giteaUrl?: string | null } | null;
+	forge?: { baseUrl?: string | null } | null;
 }): string | null => {
 	switch (provider.providerType) {
 		case "github":
@@ -115,7 +217,7 @@ export const gitProviderEndpoint = (provider: {
 		case "gitea":
 			return provider.gitea?.giteaUrl ?? null;
 		default:
-			return null;
+			return provider.forge?.baseUrl ?? null;
 	}
 };
 
@@ -168,12 +270,15 @@ export const gitProviderIsSelfHosted = (provider: {
 	github?: { githubUrl?: string | null } | null;
 	gitlab?: { gitlabUrl?: string | null } | null;
 	gitea?: { giteaUrl?: string | null } | null;
+	forge?: { baseUrl?: string | null } | null;
 }): boolean => {
 	const endpoint = gitProviderEndpoint(provider);
 	const defaultEndpoint =
 		gitProviderDefaultEndpoint[provider.providerType as GitProviderType];
 	if (!endpoint) return false;
-	return !!defaultEndpoint && endpoint !== defaultEndpoint;
+	// Forges with no SaaS mode are self-hosted by definition.
+	if (!defaultEndpoint) return true;
+	return endpoint !== defaultEndpoint;
 };
 
 export const gitHealthLabels: Record<string, string> = {
@@ -187,6 +292,7 @@ export const gitCapabilityLabels: Record<string, string> = {
 	repositories: "Repositories",
 	repositorySearch: "Repository search",
 	branches: "Branches",
+	tags: "Tags",
 	commits: "Commits",
 	repositoryPermissions: "Repository permissions",
 	organizations: "Organizations",
@@ -194,12 +300,14 @@ export const gitCapabilityLabels: Record<string, string> = {
 	privateRepositories: "Private repositories",
 	webhooks: "Webhooks",
 	appAuthorization: "App authorization",
+	cloneCredentials: "Clone credentials",
 };
 
 export const gitCapabilityOrder = [
 	"repositories",
 	"repositorySearch",
 	"branches",
+	"tags",
 	"commits",
 	"repositoryPermissions",
 	"organizations",
@@ -207,4 +315,5 @@ export const gitCapabilityOrder = [
 	"privateRepositories",
 	"webhooks",
 	"appAuthorization",
+	"cloneCredentials",
 ] as const;

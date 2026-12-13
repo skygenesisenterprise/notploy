@@ -47,14 +47,19 @@ import { DEFAULT_GITHUB_URL, resolveGithubBaseUrl } from "@/utils/github-utils";
 import { useUrl } from "@/utils/hooks/use-url";
 import { GitCapabilityMatrix } from "./git-capability-matrix";
 import {
+	type GitForgeProviderType,
 	type GitProviderType,
 	gitProviderCategoryByType,
 	gitProviderCategoryDescriptions,
 	gitProviderCategoryLabels,
 	gitProviderCategoryOrder,
+	gitProviderDefaultEndpoint,
+	gitProviderEndpointLabel,
 	gitProviderIcon,
 	gitProviderLabel,
+	gitProviderNamespaceLabel,
 	gitProviderTypeOrder,
+	isGitForgeProviderType,
 } from "./git-provider-meta";
 
 /**
@@ -96,9 +101,69 @@ const gitProviderSchema = z.object({
 	appName: z.string(),
 	isOrganization: z.boolean(),
 	organizationName: z.string(),
+	/** Opt out of the official App and create a private one instead. */
+	customGithubApp: z.boolean(),
+	// Normalized forges (#165): namespace, cloud coordinates
+	namespace: z.string(),
+	region: z.string(),
+	project: z.string(),
+	location: z.string(),
 });
 
 type GitProviderForm = z.infer<typeof gitProviderSchema>;
+
+/**
+ * Minimum credentials each normalized forge needs.
+ *
+ * Returned as a message so the submit handler stays flat; the values are the
+ * same fields every forge uses (token, secret, namespace, region).
+ */
+const validateForge = (
+	providerType: GitForgeProviderType,
+	data: GitProviderForm,
+): string | null => {
+	switch (providerType) {
+		case "forgejo":
+			if (!data.endpoint.trim()) return "Forgejo URL is required";
+			if (!data.apiToken.trim()) return "Access token is required";
+			return null;
+		case "codeberg":
+			if (!data.apiToken.trim()) return "Access token is required";
+			return null;
+		case "azuredevops":
+			if (!data.namespace.trim()) return "Organization is required";
+			if (!data.apiToken.trim()) return "Personal access token is required";
+			return null;
+		case "bitbucketdatacenter":
+			if (!data.endpoint.trim()) return "Bitbucket Data Center URL is required";
+			if (!data.namespace.trim()) return "Project key is required";
+			if (
+				!data.apiToken.trim() &&
+				!(data.username.trim() && data.appPassword.trim())
+			) {
+				return "A token or HTTP credentials are required";
+			}
+			return null;
+		case "gerrit":
+			if (!data.endpoint.trim()) return "Gerrit URL is required";
+			if (!data.username.trim()) return "Username is required";
+			if (!data.appPassword.trim()) return "HTTP password is required";
+			return null;
+		case "codecommit":
+			if (!data.region.trim()) return "AWS region is required";
+			if (!data.username.trim()) return "Access key id is required";
+			if (!data.appPassword.trim()) return "Secret access key is required";
+			return null;
+		case "securesourcemanager":
+			if (!data.endpoint.trim()) return "Instance host is required";
+			if (!data.project.trim()) return "Google Cloud project is required";
+			if (!data.location.trim()) return "Location is required";
+			if (!data.apiToken.trim()) return "Access token is required";
+			return null;
+		default:
+			return null;
+	}
+};
 
 const defaultValues: GitProviderForm = {
 	providerType: "github",
@@ -118,6 +183,11 @@ const defaultValues: GitProviderForm = {
 	appName: "",
 	isOrganization: false,
 	organizationName: "",
+	customGithubApp: false,
+	namespace: "",
+	region: "",
+	project: "",
+	location: "",
 };
 
 const baseUrlOf = (value: string | { url?: string }): string =>
@@ -177,6 +247,16 @@ export const HandleGitProvider = ({
 		{ bitbucketId: providerId ?? "" },
 		{ enabled: isEdit && initialProviderType === "bitbucket" && isOpen },
 	);
+	const forgeQuery = api.gitProvider.forge.useQuery(
+		{ gitForgeConnectionId: providerId ?? "" },
+		{
+			enabled:
+				isEdit &&
+				!!initialProviderType &&
+				isGitForgeProviderType(initialProviderType) &&
+				isOpen,
+		},
+	);
 
 	const githubCreate = api.github.update.useMutation();
 	const gitlabCreate = api.gitlab.create.useMutation();
@@ -185,11 +265,21 @@ export const HandleGitProvider = ({
 	const giteaUpdate = api.gitea.update.useMutation();
 	const bitbucketCreate = api.bitbucket.create.useMutation();
 	const bitbucketUpdate = api.bitbucket.update.useMutation();
+	const forgeCreate = api.gitProvider.createForge.useMutation();
+	const forgeUpdate = api.gitProvider.updateForge.useMutation();
+	const officialStart = api.github.startOfficialInstallation.useMutation();
 
 	const githubTest = api.github.testConnection.useMutation();
 	const gitlabTest = api.gitlab.testConnection.useMutation();
 	const giteaTest = api.gitea.testConnection.useMutation();
 	const bitbucketTest = api.bitbucket.testConnection.useMutation();
+	const forgeTest = api.gitProvider.testForge.useMutation();
+
+	// Public identifiers only: the App private key and client secret stay in
+	// the integration service and are never sent to the browser.
+	const { data: officialApp } = api.github.officialApp.useQuery(undefined, {
+		enabled: !isEdit && isOpen,
+	});
 
 	const form = useForm<GitProviderForm>({
 		defaultValues: {
@@ -209,6 +299,8 @@ export const HandleGitProvider = ({
 
 	const providerType = form.watch("providerType");
 	const isOrganization = form.watch("isOrganization");
+	const customGithubApp = form.watch("customGithubApp");
+	const officialAvailable = !!officialApp?.available;
 
 	const providerGroups = useMemo(
 		() =>
@@ -333,6 +425,32 @@ export const HandleGitProvider = ({
 				}
 				break;
 			}
+			default: {
+				// Every forge added in #165 shares one credential shape.
+				const forge = forgeQuery.data;
+				if (
+					forge &&
+					initialProviderType &&
+					isGitForgeProviderType(initialProviderType)
+				) {
+					form.reset({
+						...defaultValues,
+						providerType: initialProviderType,
+						name: forge.gitProvider?.name ?? "",
+						endpoint: forge.baseUrl ?? "",
+						internalUrl: forge.internalUrl ?? "",
+						namespace: forge.namespace ?? "",
+						region: forge.region ?? "",
+						project: forge.project ?? "",
+						location: forge.location ?? "",
+						username: forge.username ?? "",
+						email: forge.email ?? "",
+						apiToken: forge.accessToken ?? "",
+						appPassword: forge.clientSecret ?? "",
+					});
+				}
+				break;
+			}
 		}
 	}, [
 		isOpen,
@@ -344,6 +462,7 @@ export const HandleGitProvider = ({
 		gitlabQuery.data,
 		giteaQuery.data,
 		bitbucketQuery.data,
+		forgeQuery.data,
 	]);
 
 	const editGitProviderId = () =>
@@ -351,17 +470,26 @@ export const HandleGitProvider = ({
 		gitlabQuery.data?.gitProviderId ??
 		giteaQuery.data?.gitProviderId ??
 		bitbucketQuery.data?.gitProviderId ??
+		forgeQuery.data?.gitProviderId ??
 		gitProviderId ??
 		"";
 
 	const validate = (data: GitProviderForm): string | null => {
 		if (providerType === "github") {
-			if (!isEdit) return null; // manifest flow navigates away
+			if (!isEdit) {
+				// The manifest flow navigates away before submitting.
+				if (customGithubApp || !officialAvailable) return null;
+				if (!data.name.trim()) return "Connection name is required";
+				return null;
+			}
 			if (!data.name.trim()) return "Name is required";
 			if (!data.appName.trim()) return "App name is required";
 			return null;
 		}
 		if (!data.name.trim()) return "Name is required";
+		if (isGitForgeProviderType(providerType)) {
+			return validateForge(providerType, data);
+		}
 		switch (providerType) {
 			case "gitlab":
 				if (!data.endpoint.trim()) return "GitLab URL is required";
@@ -387,6 +515,34 @@ export const HandleGitProvider = ({
 		toast.success(message);
 		utils.gitProvider.getAll.invalidate();
 		setIsOpen(false);
+	};
+
+	/**
+	 * Starts the official App installation.
+	 *
+	 * The URL is built by the server, which also records the single-use
+	 * connection request that the callback verifies.
+	 */
+	const onStartOfficial = async () => {
+		const name = form.getValues("name").trim();
+		if (!name) {
+			toast.error("Connection name is required");
+			return;
+		}
+
+		await officialStart
+			.mutateAsync({ name })
+			.then((result) => {
+				window.open(result.installUrl, "_blank", "noopener,noreferrer");
+				afterSuccess("Approve the installation on GitHub to finish");
+			})
+			.catch((error) =>
+				toast.error(
+					`Error starting the installation: ${
+						extractErrorMessage(error) ?? ""
+					}`,
+				),
+			);
 	};
 
 	const onSubmit = async (data: GitProviderForm) => {
@@ -452,6 +608,42 @@ export const HandleGitProvider = ({
 						.then(() => afterSuccess("Bitbucket connection updated"))
 						.catch(() => toast.error("Error updating Bitbucket"));
 					return;
+				default: {
+					if (
+						!initialProviderType ||
+						!isGitForgeProviderType(initialProviderType)
+					) {
+						return;
+					}
+					await forgeUpdate
+						.mutateAsync({
+							gitForgeConnectionId: providerId ?? "",
+							name: data.name,
+							baseUrl: data.endpoint,
+							internalUrl: data.internalUrl,
+							namespace: data.namespace,
+							region: data.region,
+							project: data.project,
+							location: data.location,
+							username: data.username,
+							email: data.email,
+							accessToken: data.apiToken,
+							clientSecret: data.appPassword,
+						})
+						.then(() =>
+							afterSuccess(
+								`${gitProviderLabel(initialProviderType)} connection updated`,
+							),
+						)
+						.catch((error) =>
+							toast.error(
+								`Error updating ${gitProviderLabel(initialProviderType)}: ${
+									extractErrorMessage(error) ?? ""
+								}`,
+							),
+						);
+					return;
+				}
 			}
 		}
 
@@ -513,8 +705,37 @@ export const HandleGitProvider = ({
 					.then(() => afterSuccess("Bitbucket connection created"))
 					.catch(() => toast.error("Error configuring Bitbucket"));
 				return;
-			default:
+			default: {
+				if (!isGitForgeProviderType(providerType)) return;
+				await forgeCreate
+					.mutateAsync({
+						providerType,
+						name: data.name,
+						baseUrl: data.endpoint,
+						internalUrl: data.internalUrl,
+						namespace: data.namespace,
+						region: data.region,
+						project: data.project,
+						location: data.location,
+						username: data.username,
+						email: data.email,
+						accessToken: data.apiToken,
+						clientSecret: data.appPassword,
+					})
+					.then(() =>
+						afterSuccess(
+							`${gitProviderLabel(providerType)} connection created`,
+						),
+					)
+					.catch((error) =>
+						toast.error(
+							`Error configuring ${gitProviderLabel(providerType)}: ${
+								extractErrorMessage(error) ?? ""
+							}`,
+						),
+					);
 				return;
+			}
 		}
 	};
 
@@ -584,15 +805,40 @@ export const HandleGitProvider = ({
 					);
 				return;
 			}
+			default: {
+				await forgeTest
+					.mutateAsync({ gitForgeConnectionId: providerId ?? "" })
+					.then((health) =>
+						toast.success(
+							`${gitProviderLabel(initialProviderType ?? "")} connection checked`,
+							{
+								description:
+									health?.message ?? `Status: ${health?.status ?? "unknown"}`,
+							},
+						),
+					)
+					.catch((error) =>
+						toast.error(`Error: ${extractErrorMessage(error)}`),
+					);
+				return;
+			}
 		}
 	};
 
-	const test = {
-		github: githubTest,
-		gitlab: gitlabTest,
-		gitea: giteaTest,
-		bitbucket: bitbucketTest,
-	}[initialProviderType ?? "github"];
+	const test = (() => {
+		switch (initialProviderType) {
+			case "github":
+				return githubTest;
+			case "gitlab":
+				return gitlabTest;
+			case "gitea":
+				return giteaTest;
+			case "bitbucket":
+				return bitbucketTest;
+			default:
+				return forgeTest;
+		}
+	})();
 
 	const TypeIcon = gitProviderIcon(providerType);
 
@@ -687,8 +933,72 @@ export const HandleGitProvider = ({
 						})}
 					</>
 				);
-			default:
-				return null;
+			default: {
+				if (!isGitForgeProviderType(providerType)) return null;
+
+				const tokenLabel =
+					providerType === "azuredevops"
+						? "Personal access token"
+						: providerType === "bitbucketdatacenter"
+							? "HTTP access token (optional)"
+							: "Access token";
+
+				return (
+					<>
+						{textField("endpoint", gitProviderEndpointLabel[providerType], {
+							placeholder:
+								gitProviderDefaultEndpoint[providerType] ??
+								"https://forge.example.com",
+							description: "SaaS endpoint or your self-hosted instance.",
+						})}
+						{textField("internalUrl", "Internal URL (optional)", {
+							placeholder: "http://forge:3000",
+							description:
+								"Used when the forge runs next to Notploy (Docker service name, LAN).",
+						})}
+						{(providerType === "forgejo" ||
+							providerType === "codeberg" ||
+							providerType === "azuredevops" ||
+							providerType === "bitbucketdatacenter") &&
+							textField(
+								"namespace",
+								gitProviderNamespaceLabel[providerType] ?? "Namespace",
+							)}
+						{providerType === "codecommit" &&
+							textField("region", "AWS region", { placeholder: "eu-west-3" })}
+						{providerType === "azuredevops" &&
+							textField("project", "Project filter (optional)")}
+						{providerType === "securesourcemanager" && (
+							<>
+								{textField("project", "Google Cloud project")}
+								{textField("location", "Location", {
+									placeholder: "europe-west1",
+								})}
+							</>
+						)}
+						{(providerType === "bitbucketdatacenter" ||
+							providerType === "gerrit" ||
+							providerType === "codecommit") &&
+							textField(
+								"username",
+								providerType === "codecommit" ? "Access key id" : "Username",
+							)}
+						{providerType !== "gerrit" &&
+							providerType !== "codecommit" &&
+							textField("apiToken", tokenLabel, { type: "password" })}
+						{providerType === "gerrit" &&
+							textField("appPassword", "HTTP password", { type: "password" })}
+						{providerType === "codecommit" &&
+							textField("appPassword", "Secret access key", {
+								type: "password",
+							})}
+						{providerType === "bitbucketdatacenter" &&
+							textField("appPassword", "HTTP password (with username)", {
+								type: "password",
+							})}
+					</>
+				);
+			}
 		}
 	};
 
@@ -794,7 +1104,7 @@ export const HandleGitProvider = ({
 							/>
 						)}
 
-						{providerType !== "github" &&
+						{(providerType !== "github" || (!isEdit && !customGithubApp)) &&
 							textField("name", "Connection name", {
 								placeholder: "production-acme",
 							})}
@@ -816,49 +1126,98 @@ export const HandleGitProvider = ({
 
 						{!isEdit && providerType === "github" && (
 							<>
-								{textField("endpoint", "GitHub URL", {
-									placeholder: DEFAULT_GITHUB_URL,
-									description:
-										"Leave as github.com, or use your GitHub Enterprise URL (e.g. https://acme.ghe.com).",
-								})}
-								{githubBase.error && (
-									<AlertBlock type="error">{githubBase.error}</AlertBlock>
+								{officialAvailable && (
+									<FormField
+										control={form.control}
+										name="customGithubApp"
+										render={({ field }) => (
+											<FormItem className="flex flex-row items-center justify-between gap-3 rounded-lg border p-3">
+												<div className="flex flex-col gap-0.5">
+													<FormLabel className="text-sm">
+														Use my own GitHub App
+													</FormLabel>
+													<FormDescription>
+														Create a private App on your account instead of
+														installing the public Notploy App.
+													</FormDescription>
+												</div>
+												<FormControl>
+													<Switch
+														checked={field.value}
+														onCheckedChange={field.onChange}
+													/>
+												</FormControl>
+											</FormItem>
+										)}
+									/>
 								)}
-								<FormField
-									control={form.control}
-									name="isOrganization"
-									render={({ field }) => (
-										<FormItem className="flex flex-row items-center justify-between gap-3 rounded-lg border p-3">
-											<div className="flex flex-col gap-0.5">
-												<FormLabel className="text-sm">Organization</FormLabel>
-												<FormDescription>
-													Install the app on an organization instead of your
-													personal account.
-												</FormDescription>
-											</div>
-											<FormControl>
-												<Switch
-													checked={field.value}
-													onCheckedChange={field.onChange}
-												/>
-											</FormControl>
-										</FormItem>
-									)}
-								/>
-								{isOrganization &&
-									textField("organizationName", "Organization name", {
-										placeholder: "acme",
-									})}
-								<AlertBlock type="info">
-									Creating the app opens GitHub to install it; Notploy then
-									registers the connection automatically.
-								</AlertBlock>
-								<input
-									type="text"
-									name="manifest"
-									defaultValue={githubManifest}
-									className="invisible"
-								/>
+
+								{(customGithubApp || !officialAvailable) && (
+									<>
+										{textField("endpoint", "GitHub URL", {
+											placeholder: DEFAULT_GITHUB_URL,
+											description:
+												"Leave as github.com, or use your GitHub Enterprise URL (e.g. https://acme.ghe.com).",
+										})}
+										{githubBase.error && (
+											<AlertBlock type="error">{githubBase.error}</AlertBlock>
+										)}
+										<FormField
+											control={form.control}
+											name="isOrganization"
+											render={({ field }) => (
+												<FormItem className="flex flex-row items-center justify-between gap-3 rounded-lg border p-3">
+													<div className="flex flex-col gap-0.5">
+														<FormLabel className="text-sm">
+															Organization
+														</FormLabel>
+														<FormDescription>
+															Install the app on an organization instead of your
+															personal account.
+														</FormDescription>
+													</div>
+													<FormControl>
+														<Switch
+															checked={field.value}
+															onCheckedChange={field.onChange}
+														/>
+													</FormControl>
+												</FormItem>
+											)}
+										/>
+										{isOrganization &&
+											textField("organizationName", "Organization name", {
+												placeholder: "acme",
+											})}
+										<AlertBlock type="info">
+											Creating the app opens GitHub to install it; Notploy then
+											registers the connection automatically.
+										</AlertBlock>
+										<input
+											type="text"
+											name="manifest"
+											defaultValue={githubManifest}
+											className="invisible"
+										/>
+									</>
+								)}
+
+								{!customGithubApp && officialAvailable && (
+									<AlertBlock type="info">
+										This installs the official Notploy App on GitHub. The
+										installation is verified server-side before the connection
+										is recorded. Your code is cloned directly from GitHub, and
+										no Notploy Cloud account is needed.
+									</AlertBlock>
+								)}
+
+								{!officialAvailable && (
+									<AlertBlock type="info">
+										The official Notploy App is not available on this instance,
+										because it needs the Notploy integration service. A custom
+										GitHub App will be created instead.
+									</AlertBlock>
+								)}
 							</>
 						)}
 
@@ -889,30 +1248,40 @@ export const HandleGitProvider = ({
 								<span />
 							)}
 							{!isEdit && providerType === "github" ? (
-								<Button
-									type="button"
-									disabled={
-										!!githubBase.error ||
-										(isOrganization && !form.watch("organizationName"))
-									}
-									onClick={() => {
-										const state = `gh_init:${activeOrganization?.id ?? ""}:${session?.user?.id ?? ""}`;
-										const formEl = document.createElement("form");
-										formEl.method = "post";
-										formEl.action = isOrganization
-											? `${githubBase.baseUrl}/organizations/${form.getValues("organizationName")}/settings/apps/new?state=${state}`
-											: `${githubBase.baseUrl}/settings/apps/new?state=${state}`;
-										const manifestInput = document.createElement("input");
-										manifestInput.type = "hidden";
-										manifestInput.name = "manifest";
-										manifestInput.value = githubManifest;
-										formEl.appendChild(manifestInput);
-										document.body.appendChild(formEl);
-										formEl.submit();
-									}}
-								>
-									Create GitHub App
-								</Button>
+								customGithubApp || !officialAvailable ? (
+									<Button
+										type="button"
+										disabled={
+											!!githubBase.error ||
+											(isOrganization && !form.watch("organizationName"))
+										}
+										onClick={() => {
+											const state = `gh_init:${activeOrganization?.id ?? ""}:${session?.user?.id ?? ""}`;
+											const formEl = document.createElement("form");
+											formEl.method = "post";
+											formEl.action = isOrganization
+												? `${githubBase.baseUrl}/organizations/${form.getValues("organizationName")}/settings/apps/new?state=${state}`
+												: `${githubBase.baseUrl}/settings/apps/new?state=${state}`;
+											const manifestInput = document.createElement("input");
+											manifestInput.type = "hidden";
+											manifestInput.name = "manifest";
+											manifestInput.value = githubManifest;
+											formEl.appendChild(manifestInput);
+											document.body.appendChild(formEl);
+											formEl.submit();
+										}}
+									>
+										Create GitHub App
+									</Button>
+								) : (
+									<Button
+										type="button"
+										isLoading={officialStart.isPending}
+										onClick={onStartOfficial}
+									>
+										Install App
+									</Button>
+								)
 							) : (
 								<Button type="submit" isLoading={form.formState.isSubmitting}>
 									{isEdit ? "Update" : "Create"}

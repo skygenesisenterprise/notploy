@@ -114,7 +114,7 @@ export const issueCommentExists = async ({
 	githubId,
 }: CommentExists) => {
 	const github = await findGithubById(githubId);
-	const octokit = authGithub(github);
+	const octokit = await authGithub(github);
 	try {
 		await octokit.rest.issues.getComment({
 			owner: owner || "",
@@ -143,7 +143,7 @@ export const updateIssueComment = async ({
 	githubId,
 }: Comment) => {
 	const github = await findGithubById(githubId);
-	const octokit = authGithub(github);
+	const octokit = await authGithub(github);
 
 	await octokit.rest.issues.updateComment({
 		owner: owner || "",
@@ -174,7 +174,7 @@ export const createPreviewDeploymentComment = async ({
 	previewDeploymentId,
 }: CommentCreate) => {
 	const github = await findGithubById(githubId);
-	const octokit = authGithub(github);
+	const octokit = await authGithub(github);
 
 	const runningComment = getIssueComment(
 		appName,
@@ -256,7 +256,7 @@ export const hasExistingSecurityComment = async ({
 }): Promise<boolean> => {
 	try {
 		const github = await findGithubById(githubId);
-		const octokit = authGithub(github);
+		const octokit = await authGithub(github);
 
 		// Get all comments for this PR
 		const { data: comments } = await octokit.rest.issues.listComments({
@@ -318,7 +318,7 @@ export const createSecurityBlockedComment = async ({
 		}
 
 		const github = await findGithubById(githubId);
-		const octokit = authGithub(github);
+		const octokit = await authGithub(github);
 
 		const securityMessage = getSecurityBlockedMessage(
 			prAuthor,

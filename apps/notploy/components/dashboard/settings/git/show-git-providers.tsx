@@ -66,7 +66,8 @@ const providerChildId = (provider: GitProvider): string | null => {
 		case "bitbucket":
 			return provider.bitbucket?.bitbucketId ?? null;
 		default:
-			return null;
+			// Every forge added in #165 shares one credential row.
+			return provider.forge?.gitForgeConnectionId ?? null;
 	}
 };
 

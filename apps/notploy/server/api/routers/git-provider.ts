@@ -1,22 +1,30 @@
 import {
 	assertGitProviderAccess,
+	canViewGitProviderSecrets,
+	createGitForgeConnection,
+	findGitForgeConnectionById,
 	findGitProviderById,
 	getAccessibleGitProviderIds,
+	getGitProviderAdapter,
 	getGitProviderCommit,
 	getGitProviderHealth,
 	getGitProviderIdentity,
 	getGitProviderRepositoryPermissions,
+	gitForgeProviderTypes,
 	listGitProviderBranches,
 	listGitProviderDescriptors,
 	listGitProviderRepositories,
+	listGitProviderTags,
 	removeGitProvider,
 	searchGitProviderRepositories,
+	updateGitForgeConnection,
 	updateGitProvider,
 } from "@notploy/server";
 import { db } from "@notploy/server/db";
 import { findMemberByUserId } from "@notploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { desc, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
 import {
 	createTRPCRouter,
 	protectedProcedure,
@@ -24,15 +32,29 @@ import {
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
 import {
+	apiCreateGitForgeConnection,
+	apiFindOneGitForgeConnection,
 	apiFindOneGitProvider,
 	apiGetGitProviderCommit,
 	apiListGitProviderBranches,
 	apiListGitProviderRepositories,
+	apiListGitProviderTags,
 	apiRemoveGitProvider,
 	apiSearchGitProviderRepositories,
 	apiToggleShareGitProvider,
+	apiUpdateGitForgeConnection,
 	gitProvider,
 } from "@/server/db/schema";
+
+/**
+ * Credentials of a normalized forge connection (#165).
+ *
+ * `providerType` is validated against the forge list, so a request cannot store
+ * a GitHub connection in the shared table and bypass the App flow.
+ */
+const apiCreateForge = apiCreateGitForgeConnection.extend({
+	providerType: z.enum(gitForgeProviderTypes),
+});
 
 /**
  * Loads a provider the caller is allowed to use, from the active organization.
@@ -64,6 +86,7 @@ export const gitProviderRouter = createTRPCRouter({
 				bitbucket: true,
 				github: true,
 				gitea: true,
+				forge: true,
 			},
 			orderBy: desc(gitProvider.createdAt),
 			where: inArray(gitProvider.gitProviderId, [...accessibleIds]),
@@ -113,6 +136,16 @@ export const gitProviderRouter = createTRPCRouter({
 						giteaUrl: r.gitea.giteaUrl,
 						clientId: r.gitea.clientId,
 						isConfigured: !!(r.gitea.accessToken && r.gitea.refreshToken),
+					}
+				: null,
+			forge: r.forge
+				? {
+						gitForgeConnectionId: r.forge.gitForgeConnectionId,
+						baseUrl: r.forge.baseUrl,
+						namespace: r.forge.namespace,
+						isConfigured: getGitProviderAdapter(r.providerType).hasRequirements(
+							r.forge as never,
+						),
 					}
 				: null,
 		}));
@@ -186,6 +219,17 @@ export const gitProviderRouter = createTRPCRouter({
 			);
 		}),
 
+	/** Tags of a repository, so a release ref can be picked and deployed. */
+	tags: withPermission("gitProviders", "read")
+		.input(apiListGitProviderTags)
+		.meta({
+			openapi: { enabled: false, method: "GET", path: "/internal/hidden" },
+		})
+		.query(async ({ ctx, input }) => {
+			await requireUsableGitProvider(ctx, input.gitProviderId);
+			return await listGitProviderTags(input.gitProviderId, input.repository);
+		}),
+
 	/** Resolves a branch, tag or short sha to the commit that would be built. */
 	commit: withPermission("gitProviders", "read")
 		.input(apiGetGitProviderCommit)
@@ -224,6 +268,109 @@ export const gitProviderRouter = createTRPCRouter({
 				input.gitProviderId,
 				input.repository,
 			);
+		}),
+
+	/** Credentials of a normalized forge connection, for the edit form. */
+	forge: protectedProcedure
+		.input(apiFindOneGitForgeConnection)
+		.meta({
+			openapi: { enabled: false, method: "GET", path: "/internal/hidden" },
+		})
+		.query(async ({ ctx, input }) => {
+			const forge = await findGitForgeConnectionById(
+				input.gitForgeConnectionId,
+			);
+			await assertGitProviderAccess(ctx.session, forge.gitProvider);
+
+			// Secrets follow the same rule as the other providers: using a shared
+			// connection is not reading its token.
+			const canViewSecrets = await canViewGitProviderSecrets(
+				ctx.session,
+				forge.gitProvider,
+			);
+
+			return {
+				...forge,
+				accessToken: canViewSecrets ? forge.accessToken : null,
+				clientSecret: canViewSecrets ? forge.clientSecret : null,
+				refreshToken: canViewSecrets ? forge.refreshToken : null,
+				hasAccessToken: !!forge.accessToken,
+				hasClientSecret: !!forge.clientSecret,
+			};
+		}),
+
+	/** Connect a forge stored in the shared credential table. */
+	createForge: withPermission("gitProviders", "create")
+		.input(apiCreateForge)
+		.mutation(async ({ ctx, input }) => {
+			const { providerType, ...values } = input;
+			const created = await createGitForgeConnection(
+				providerType,
+				values,
+				ctx.session.activeOrganizationId,
+				ctx.session.userId,
+			);
+
+			await audit(ctx, {
+				action: "create",
+				resourceType: "gitProvider",
+				resourceId: created.gitProviderId,
+				resourceName: values.name,
+			});
+
+			return created;
+		}),
+
+	/** Update a forge connection: connection name plus credentials. */
+	updateForge: withPermission("gitProviders", "create")
+		.input(apiUpdateGitForgeConnection)
+		.mutation(async ({ ctx, input }) => {
+			const { gitForgeConnectionId, name, ...rest } = input;
+			const forge = await findGitForgeConnectionById(gitForgeConnectionId);
+
+			if (
+				forge.gitProvider.organizationId !== ctx.session.activeOrganizationId
+			) {
+				throw new TRPCError({
+					code: "UNAUTHORIZED",
+					message: "You are not allowed to edit this Git provider",
+				});
+			}
+
+			await updateGitProvider(forge.gitProviderId, { name });
+
+			// Only the fields the form sent are written; an omitted secret stays
+			// as it was instead of being wiped by an empty update.
+			const patch: Record<string, string | null> = {};
+			for (const [key, value] of Object.entries(rest)) {
+				if (value === undefined) continue;
+				patch[key] = typeof value === "string" ? value.trim() || null : value;
+			}
+
+			if (Object.keys(patch).length > 0) {
+				await updateGitForgeConnection(gitForgeConnectionId, patch as never);
+			}
+
+			await audit(ctx, {
+				action: "update",
+				resourceType: "gitProvider",
+				resourceId: forge.gitProviderId,
+				resourceName: name,
+			});
+		}),
+
+	/** Health probe of a forge connection. */
+	testForge: withPermission("gitProviders", "read")
+		.input(apiFindOneGitForgeConnection)
+		.meta({
+			openapi: { enabled: false, method: "GET", path: "/internal/hidden" },
+		})
+		.mutation(async ({ ctx, input }) => {
+			const forge = await findGitForgeConnectionById(
+				input.gitForgeConnectionId,
+			);
+			await assertGitProviderAccess(ctx.session, forge.gitProvider);
+			return await getGitProviderHealth(forge.gitProviderId);
 		}),
 
 	toggleShare: protectedProcedure

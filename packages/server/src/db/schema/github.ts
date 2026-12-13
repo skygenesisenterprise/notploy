@@ -29,6 +29,17 @@ export const github = pgTable("github", {
 	 */
 	githubInstallationSuspendedAt: text("githubInstallationSuspendedAt"),
 	githubUrl: text("githubUrl").default("https://github.com").notNull(),
+	/**
+	 * `official` for the public Notploy App: the private key and client secret
+	 * stay in the integration service, never in this row or a Self image.
+	 * `custom` keeps the bring-your-own-app manifest flow.
+	 */
+	githubAppMode: text("githubAppMode").notNull().default("custom"),
+	/** Account the verified official installation acts as. */
+	githubOfficialAccountLogin: text("githubOfficialAccountLogin"),
+	/** Expiring single-use request that authorised the installation. */
+	githubConnectionRequestId: text("githubConnectionRequestId"),
+	githubConnectionRequestExpiresAt: integer("githubConnectionRequestExpiresAt"),
 	gitProviderId: text("gitProviderId")
 		.notNull()
 		.references(() => gitProvider.gitProviderId, { onDelete: "cascade" }),
@@ -97,6 +108,8 @@ export const apiCreateGithub = z.object({
 		.optional(),
 	gitProviderId: z.string().optional(),
 	name: z.string().min(1),
+	/** `official` installs the public Notploy App; `custom` creates one. */
+	githubAppMode: z.enum(["official", "custom"]).optional(),
 });
 
 export const apiFindGithubBranches = z.object({

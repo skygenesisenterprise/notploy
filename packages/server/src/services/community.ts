@@ -37,7 +37,10 @@ import {
 	summarizeCommunityHealth,
 } from "@notploy/server/utils/community/mappers";
 import type { Github } from "@notploy/server/services/github";
-import { authGithub } from "@notploy/server/utils/providers/github";
+import {
+	authGithub,
+	haveGithubRequirements,
+} from "@notploy/server/utils/providers/github";
 import type { Octokit } from "octokit";
 
 /**
@@ -346,17 +349,16 @@ const createGithubClient = async (gitProviderId: string): Promise<Octokit> => {
 			"This connection is not a GitHub connection",
 		);
 	}
-	if (
-		!credentials.githubAppId ||
-		!credentials.githubPrivateKey ||
-		!credentials.githubInstallationId
-	) {
+	// `haveGithubRequirements` covers both modes: a custom App signs its own
+	// JWT, an official connection only has an installation id and uses the
+	// integration service for its token.
+	if (!haveGithubRequirements(credentials)) {
 		throw new CommunityServiceError(
 			"GITHUB_UNAUTHORIZED",
 			"The GitHub App is not installed for this connection",
 		);
 	}
-	return authGithub(credentials);
+	return await authGithub(credentials);
 };
 
 const splitFullName = (
