@@ -808,7 +808,7 @@ export const composeRouter = createTRPCRouter({
 				customGitUrl: null,
 				customGitSSHKeyId: null,
 
-				sourceType: "github", // Reset to default
+				sourceType: "raw", // Reset to a credential-free source
 				composeStatus: "idle",
 				watchPaths: null,
 				enableSubmodules: false,

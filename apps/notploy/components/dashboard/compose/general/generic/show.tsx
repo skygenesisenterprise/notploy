@@ -1,55 +1,69 @@
-import { CircleNotch, Code, GitBranch } from "@phosphor-icons/react";
-import Link from "next/link";
-import { useState } from "react";
+import { CircleNotch } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { UnauthorizedGitProvider } from "@/components/dashboard/application/general/generic/unauthorized-git-provider";
+import { ProviderNotConfigured } from "@/components/dashboard/shared/provider-not-configured";
 import {
-	BitbucketIcon,
-	GiteaIcon,
-	GithubIcon,
-	GitIcon,
-	GitlabIcon,
-} from "@/components/icons/data-tools-icons";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { api } from "@/utils/api";
-import { ComposeFileEditor } from "../compose-file-editor";
-import { ShowConvertedCompose } from "../show-converted-compose";
+	deploymentSourceIcon,
+	deploymentSourceLabel,
+	useDeploymentSourceOptions,
+} from "@/hooks/use-deployment-source-options";
+import { api, type RouterOutputs } from "@/utils/api";
 import { SaveBitbucketProviderCompose } from "./save-bitbucket-provider-compose";
 import { SaveGitProviderCompose } from "./save-git-provider-compose";
 import { SaveGiteaProviderCompose } from "./save-gitea-provider-compose";
 import { SaveGithubProviderCompose } from "./save-github-provider-compose";
 import { SaveGitlabProviderCompose } from "./save-gitlab-provider-compose";
 
-type TabState = "github" | "git" | "raw" | "gitlab" | "bitbucket" | "gitea";
 interface Props {
 	composeId: string;
 }
 
-export const ShowProviderFormCompose = ({ composeId }: Props) => {
-	const { data: githubProviders, isPending: isLoadingGithub } =
-		api.github.githubProviders.useQuery();
-	const { data: gitlabProviders, isPending: isLoadingGitlab } =
-		api.gitlab.gitlabProviders.useQuery();
-	const { data: bitbucketProviders, isPending: isLoadingBitbucket } =
-		api.bitbucket.bitbucketProviders.useQuery();
-	const { data: giteaProviders, isPending: isLoadingGitea } =
-		api.gitea.giteaProviders.useQuery();
+const sourceDetail = (
+	compose: RouterOutputs["compose"]["one"],
+): string | null => {
+	switch (compose.sourceType) {
+		case "github":
+			return compose.owner && compose.repository
+				? `${compose.owner}/${compose.repository}`
+				: "No repository selected yet";
+		case "gitlab":
+			return compose.gitlabOwner && compose.gitlabRepository
+				? `${compose.gitlabOwner}/${compose.gitlabRepository}`
+				: "No repository selected yet";
+		case "bitbucket":
+			return compose.bitbucketOwner && compose.bitbucketRepository
+				? `${compose.bitbucketOwner}/${compose.bitbucketRepository}`
+				: "No repository selected yet";
+		case "gitea":
+			return compose.giteaOwner && compose.giteaRepository
+				? `${compose.giteaOwner}/${compose.giteaRepository}`
+				: "No repository selected yet";
+		case "git":
+			return compose.customGitUrl || "No repository URL set yet";
+		default:
+			return null;
+	}
+};
 
+/**
+ * Source section of a compose service.
+ *
+ * The source is chosen when the service is created, so this section shows how
+ * the service currently deploys instead of offering every provider as a tab.
+ * A raw compose has no source section at all: its file editor takes that place.
+ */
+export const ShowProviderFormCompose = ({ composeId }: Props) => {
+	const utils = api.useUtils();
+	const { data: compose, isPending } = api.compose.one.useQuery({ composeId });
+	const { configuredProviders } = useDeploymentSourceOptions("compose");
 	const { mutateAsync: disconnectGitProvider } =
 		api.compose.disconnectGitProvider.useMutation();
-
-	const { data: compose, refetch } = api.compose.one.useQuery({ composeId });
-	const [tab, setSab] = useState<TabState>(compose?.sourceType || "github");
-
-	const isLoading =
-		isLoadingGithub || isLoadingGitlab || isLoadingBitbucket || isLoadingGitea;
 
 	const handleDisconnect = async () => {
 		try {
 			await disconnectGitProvider({ composeId });
 			toast.success("Repository disconnected successfully");
-			await refetch();
+			await utils.compose.one.invalidate({ composeId });
 		} catch (error) {
 			toast.error(
 				`Failed to disconnect repository: ${
@@ -59,227 +73,85 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 		}
 	};
 
-	if (isLoading) {
+	if (isPending || !compose) {
 		return (
-			<Card className="group relative w-full bg-transparent">
-				<CardHeader>
-					<CardTitle className="flex items-start justify-between">
-						<div className="flex flex-col gap-2">
-							<span className="flex flex-col space-y-0.5">Provider</span>
-							<p className="flex items-center text-sm font-normal text-muted-foreground">
-								Select the source of your code
-							</p>
-						</div>
-						<div className="hidden space-y-1 text-sm font-normal md:block">
-							<GitBranch className="size-6 text-muted-foreground" />
-						</div>
-					</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<div className="flex min-h-[25vh] items-center justify-center">
-						<div className="flex items-center gap-2 text-muted-foreground">
-							<CircleNotch className="size-4 animate-spin" />
-							<span>Loading providers...</span>
-						</div>
-					</div>
-				</CardContent>
-			</Card>
+			<section className="flex min-h-[20vh] items-center justify-center gap-2 text-sm text-muted-foreground">
+				<CircleNotch className="size-4 animate-spin" />
+				Loading source...
+			</section>
 		);
 	}
 
-	// Check if user doesn't have access to the current git provider
-	if (
-		compose &&
-		!compose.hasGitProviderAccess &&
-		compose.sourceType !== "raw"
-	) {
+	if (!compose.hasGitProviderAccess && compose.sourceType !== "raw") {
 		return (
-			<Card className="group relative w-full bg-transparent">
-				<CardHeader>
-					<CardTitle className="flex items-start justify-between">
-						<div className="flex flex-col gap-2">
-							<span className="flex flex-col space-y-0.5">Provider</span>
-							<p className="flex items-center text-sm font-normal text-muted-foreground">
-								Repository connection through unauthorized provider
-							</p>
-						</div>
-						<div className="hidden space-y-1 text-sm font-normal md:block">
-							<GitBranch className="size-6 text-muted-foreground" />
-						</div>
-					</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<UnauthorizedGitProvider
-						service={compose}
-						onDisconnect={handleDisconnect}
-					/>
-				</CardContent>
-			</Card>
+			<section className="flex flex-col gap-4">
+				<div className="flex flex-col gap-1">
+					<h3 className="text-base font-medium">Source</h3>
+					<p className="text-sm text-muted-foreground">
+						Repository connection through an unauthorized provider
+					</p>
+				</div>
+				<UnauthorizedGitProvider
+					service={compose}
+					onDisconnect={handleDisconnect}
+				/>
+			</section>
 		);
 	}
+
+	const SourceIcon = deploymentSourceIcon(compose.sourceType);
+	const detail = sourceDetail(compose);
+	const hasConfiguredProvider = configuredProviders.some(
+		(provider) => provider.providerType === compose.sourceType,
+	);
+
+	const renderSourceForm = () => {
+		switch (compose.sourceType) {
+			case "github":
+				return hasConfiguredProvider ? (
+					<SaveGithubProviderCompose composeId={composeId} />
+				) : (
+					<ProviderNotConfigured providerType="github" />
+				);
+			case "gitlab":
+				return hasConfiguredProvider ? (
+					<SaveGitlabProviderCompose composeId={composeId} />
+				) : (
+					<ProviderNotConfigured providerType="gitlab" />
+				);
+			case "bitbucket":
+				return hasConfiguredProvider ? (
+					<SaveBitbucketProviderCompose composeId={composeId} />
+				) : (
+					<ProviderNotConfigured providerType="bitbucket" />
+				);
+			case "gitea":
+				return hasConfiguredProvider ? (
+					<SaveGiteaProviderCompose composeId={composeId} />
+				) : (
+					<ProviderNotConfigured providerType="gitea" />
+				);
+			case "git":
+				return <SaveGitProviderCompose composeId={composeId} />;
+			default:
+				return <ProviderNotConfigured providerType={compose.sourceType} />;
+		}
+	};
 
 	return (
-		<Card className="group relative w-full bg-transparent">
-			<CardHeader>
-				<CardTitle className="flex items-start justify-between">
-					<div className="flex flex-col gap-2">
-						<span className="flex flex-col space-y-0.5">Provider</span>
-						<p className="flex items-center text-sm font-normal text-muted-foreground">
-							Select the source of your code
-						</p>
-					</div>
-					<div className="hidden space-y-1 text-sm font-normal md:flex flex-row items-center gap-2">
-						<ShowConvertedCompose composeId={composeId} />
-						<GitBranch className="size-6 text-muted-foreground" />
-					</div>
-				</CardTitle>
-			</CardHeader>
-			<CardContent>
-				<Tabs
-					value={tab}
-					className="w-full"
-					onValueChange={(e) => {
-						setSab(e as TabState);
-					}}
-				>
-					<div className="flex flex-row items-center justify-between w-full overflow-auto">
-						<TabsList
-							variant="line"
-							className="flex gap-4 justify-start bg-transparent"
-						>
-							<TabsTrigger
-								value="github"
-								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
-							>
-								<GithubIcon className="size-4 text-current fill-current" />
-								GitHub
-							</TabsTrigger>
-							<TabsTrigger
-								value="gitlab"
-								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
-							>
-								<GitlabIcon className="size-4 text-current fill-current" />
-								GitLab
-							</TabsTrigger>
-							<TabsTrigger
-								value="bitbucket"
-								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
-							>
-								<BitbucketIcon className="size-4 text-current fill-current" />
-								Bitbucket
-							</TabsTrigger>
-							<TabsTrigger
-								value="gitea"
-								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
-							>
-								<GiteaIcon className="size-4 text-current fill-current" /> Gitea
-							</TabsTrigger>
-							<TabsTrigger
-								value="git"
-								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
-							>
-								<GitIcon />
-								Git
-							</TabsTrigger>
-							<TabsTrigger
-								value="raw"
-								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
-							>
-								<Code className="size-4" />
-								Raw
-							</TabsTrigger>
-						</TabsList>
-					</div>
-
-					<TabsContent value="github" className="w-full p-2">
-						{githubProviders && githubProviders?.length > 0 ? (
-							<SaveGithubProviderCompose composeId={composeId} />
-						) : (
-							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
-								<GithubIcon className="size-8 text-muted-foreground" />
-								<span className="text-base text-muted-foreground">
-									To deploy using GitHub, you need to configure your account
-									first. Please, go to{" "}
-									<Link
-										href="/dashboard/settings/git-providers"
-										className="text-foreground"
-									>
-										Settings
-									</Link>{" "}
-									to do so.
-								</span>
-							</div>
-						)}
-					</TabsContent>
-					<TabsContent value="gitlab" className="w-full p-2">
-						{gitlabProviders && gitlabProviders?.length > 0 ? (
-							<SaveGitlabProviderCompose composeId={composeId} />
-						) : (
-							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
-								<GitlabIcon className="size-8 text-muted-foreground" />
-								<span className="text-base text-muted-foreground">
-									To deploy using GitLab, you need to configure your account
-									first. Please, go to{" "}
-									<Link
-										href="/dashboard/settings/git-providers"
-										className="text-foreground"
-									>
-										Settings
-									</Link>{" "}
-									to do so.
-								</span>
-							</div>
-						)}
-					</TabsContent>
-					<TabsContent value="bitbucket" className="w-full p-2">
-						{bitbucketProviders && bitbucketProviders?.length > 0 ? (
-							<SaveBitbucketProviderCompose composeId={composeId} />
-						) : (
-							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
-								<BitbucketIcon className="size-8 text-muted-foreground" />
-								<span className="text-base text-muted-foreground">
-									To deploy using Bitbucket, you need to configure your account
-									first. Please, go to{" "}
-									<Link
-										href="/dashboard/settings/git-providers"
-										className="text-foreground"
-									>
-										Settings
-									</Link>{" "}
-									to do so.
-								</span>
-							</div>
-						)}
-					</TabsContent>
-					<TabsContent value="gitea" className="w-full p-2">
-						{giteaProviders && giteaProviders?.length > 0 ? (
-							<SaveGiteaProviderCompose composeId={composeId} />
-						) : (
-							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
-								<GiteaIcon className="size-8 text-muted-foreground" />
-								<span className="text-base text-muted-foreground">
-									To deploy using Gitea, you need to configure your account
-									first. Please, go to{" "}
-									<Link
-										href="/dashboard/settings/git-providers"
-										className="text-foreground"
-									>
-										Settings
-									</Link>{" "}
-									to do so.
-								</span>
-							</div>
-						)}
-					</TabsContent>
-					<TabsContent value="git" className="w-full p-2">
-						<SaveGitProviderCompose composeId={composeId} />
-					</TabsContent>
-
-					<TabsContent value="raw" className="w-full p-2 flex flex-col gap-4">
-						<ComposeFileEditor composeId={composeId} />
-					</TabsContent>
-				</Tabs>
-			</CardContent>
-		</Card>
+		<section className="flex flex-col gap-4">
+			<div className="flex items-start gap-3">
+				<div className="rounded-md border bg-muted/40 p-2">
+					<SourceIcon className="size-5 text-muted-foreground" />
+				</div>
+				<div className="flex flex-col gap-1">
+					<h3 className="text-base font-medium">
+						{deploymentSourceLabel(compose.sourceType)}
+					</h3>
+					{detail && <p className="text-sm text-muted-foreground">{detail}</p>}
+				</div>
+			</div>
+			{renderSourceForm()}
+		</section>
 	);
 };

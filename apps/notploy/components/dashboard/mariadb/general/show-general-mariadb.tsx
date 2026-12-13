@@ -10,8 +10,15 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "@/components/shared/dialog-action";
 import { DrawerLogs } from "@/components/shared/drawer-logs";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
 import {
 	Tooltip,
 	TooltipContent,
@@ -76,9 +83,17 @@ export const ShowGeneralMariadb = ({ mariadbId }: Props) => {
 		<div className="flex w-full flex-col gap-5 ">
 			<Card className="bg-background">
 				<CardHeader>
-					<CardTitle className="text-xl">Deploy Settings</CardTitle>
+					<div className="flex flex-row flex-wrap items-start justify-between gap-3">
+						<div className="flex flex-col gap-1">
+							<CardTitle className="text-xl">Deploy Settings</CardTitle>
+							<CardDescription>
+								Deploy and manage this MariaDB database.
+							</CardDescription>
+						</div>
+						<Badge>MariaDB</Badge>
+					</div>
 				</CardHeader>
-				<CardContent className="flex flex-row gap-4 flex-wrap">
+				<CardContent className="flex flex-row flex-wrap items-center gap-2">
 					{canDeploy && (
 						<TooltipProvider delayDuration={0}>
 							<DialogAction

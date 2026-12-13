@@ -16,6 +16,11 @@ import { ShowGameServerConsole } from "@/components/dashboard/game-server/genera
 import { ShowGameServerGeneral } from "@/components/dashboard/game-server/general/show-game-server-general";
 import { ShowGameServerNetworking } from "@/components/dashboard/game-server/general/show-game-server-networking";
 import { ContainerFreeMonitoring } from "@/components/dashboard/monitoring/free/container/show-free-container-monitoring";
+import {
+	type ServiceNavItem,
+	ServiceNavigation,
+	serviceNav,
+} from "@/components/dashboard/services/service-navigation";
 import { MoveService } from "@/components/dashboard/shared/move-service";
 import { TransferService } from "@/components/dashboard/shared/transfer-service";
 import { DashboardLayout } from "@/components/layouts/dashboard-layout";
@@ -28,7 +33,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { appRouter } from "@/server/api/root";
 import { api } from "@/utils/api";
@@ -54,6 +59,20 @@ const GameServer = (
 
 	const canManageServices = auth?.service.create ?? false;
 	const canDeleteServices = auth?.service.delete ?? false;
+
+	const handleTabChange = (nextTab: string) => {
+		setTab(nextTab as TabState);
+		const newPath = `/dashboard/project/${projectId}/environment/${environmentId}/services/game-server/${gameServerId}?tab=${nextTab}`;
+		router.push(newPath, undefined, { shallow: true });
+	};
+
+	const navItems = [
+		serviceNav.general,
+		serviceNav.console,
+		serviceNav.configuration,
+		serviceNav.networking,
+		serviceNav.monitoring,
+	].filter(Boolean) as ServiceNavItem[];
 
 	return (
 		<div className="pb-10">
@@ -105,8 +124,8 @@ const GameServer = (
 									<div className="max-w-3xl mx-auto flex flex-col items-center justify-center self-center gap-3">
 										<GameController className="size-10 text-muted-foreground self-center" />
 										<span className="text-center text-base text-muted-foreground">
-											This game server is hosted on {data.server.name}, but
-											this server has been disabled because your current plan
+											This game server is hosted on {data.server.name}, but this
+											server has been disabled because your current plan
 											doesn&apos;t include enough servers. Please purchase more
 											servers to regain access to it.
 										</span>
@@ -126,24 +145,13 @@ const GameServer = (
 									value={tab}
 									defaultValue="general"
 									className="w-full"
-									onValueChange={(value) => {
-										setTab(value as TabState);
-										router.push(
-											`/dashboard/project/${projectId}/environment/${environmentId}/services/game-server/${gameServerId}?tab=${value}`,
-											undefined,
-											{ shallow: true },
-										);
-									}}
+									onValueChange={handleTabChange}
 								>
-									<div className="flex flex-row items-center justify-between w-full gap-4 overflow-x-auto">
-										<TabsList className="md:grid md:w-fit md:grid-cols-5 max-md:overflow-y-scroll justify-start">
-											<TabsTrigger value="general">General</TabsTrigger>
-											<TabsTrigger value="console">Console</TabsTrigger>
-											<TabsTrigger value="configuration">Configuration</TabsTrigger>
-											<TabsTrigger value="networking">Networking</TabsTrigger>
-											<TabsTrigger value="monitoring">Monitoring</TabsTrigger>
-										</TabsList>
-									</div>
+									<ServiceNavigation
+										items={navItems}
+										value={tab}
+										onValueChange={handleTabChange}
+									/>
 
 									<TabsContent value="general">
 										<div className="flex flex-col gap-4 pt-2.5">
@@ -168,7 +176,11 @@ const GameServer = (
 										</div>
 									</TabsContent>
 									<TabsContent value="monitoring">
-										<div className={cn("flex flex-col gap-4 border rounded-lg p-6")}>
+										<div
+											className={cn(
+												"flex flex-col gap-4 border rounded-lg p-6",
+											)}
+										>
 											<ContainerFreeMonitoring appName={data?.appName || ""} />
 										</div>
 									</TabsContent>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { DeploymentSourceSelect } from "@/components/dashboard/project/deployment-source-select";
 import { useDeploymentSources } from "@/components/dashboard/project/use-deployment-sources";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Button } from "@/components/ui/button";
@@ -42,11 +43,15 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useDeploymentSourceOptions } from "@/hooks/use-deployment-source-options";
 import { slugify } from "@/lib/slug";
 import { api } from "@/utils/api";
 import { APP_NAME_MESSAGE, APP_NAME_REGEX } from "@/utils/schema";
 
 const AddTemplateSchema = z.object({
+	sourceType: z
+		.enum(["docker", "git", "github", "gitlab", "bitbucket", "gitea", "drop"])
+		.optional(),
 	name: z.string().min(1, {
 		message: "Name is required",
 	}),
@@ -72,6 +77,7 @@ interface Props {
 export const AddApplication = ({ environmentId, projectName }: Props) => {
 	const utils = api.useUtils();
 	const { servers, showLocalOption, validate } = useDeploymentSources();
+	const { defaultSource } = useDeploymentSourceOptions("application");
 	const [visible, setVisible] = useState(false);
 	const slug = slugify(projectName);
 
@@ -108,6 +114,7 @@ export const AddApplication = ({ environmentId, projectName }: Props) => {
 			description: data.description,
 			serverId,
 			environmentId,
+			sourceType: data.sourceType ?? defaultSource,
 		})
 			.then(async () => {
 				toast.success("Service Created");
@@ -163,6 +170,23 @@ export const AddApplication = ({ environmentId, projectName }: Props) => {
 												form.setValue("appName", `${slug}-${serviceName}`);
 												field.onChange(val);
 											}}
+										/>
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+						<FormField
+							control={form.control}
+							name="sourceType"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Source</FormLabel>
+									<FormControl>
+										<DeploymentSourceSelect
+											kind="application"
+											value={field.value ?? defaultSource}
+											onChange={field.onChange}
 										/>
 									</FormControl>
 									<FormMessage />

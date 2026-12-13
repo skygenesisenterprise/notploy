@@ -109,25 +109,13 @@ export const ComposeFileEditor = ({ composeId }: Props) => {
 
 	return (
 		<div className="w-full flex flex-col gap-4 ">
-			<div className="flex items-center justify-between">
-				<div>
-					<h3 className="text-lg font-medium">Compose File</h3>
-					<p className="text-sm text-muted-foreground">
-						Configure your Docker Compose file for this service.
-						{hasUnsavedChanges && (
-							<span className="text-yellow-500 ml-2">
-								(You have unsaved changes)
-							</span>
-						)}
-					</p>
-				</div>
-			</div>
 			<Form {...form}>
 				<form
 					id="hook-form-save-compose-file"
 					onSubmit={form.handleSubmit(onSubmit)}
 					className="w-full relative space-y-4"
 				>
+					{" "}
 					<FormField
 						control={form.control}
 						name="composeFile"
@@ -164,7 +152,13 @@ services:
 				</form>
 			</Form>
 			<div className="flex justify-between flex-col lg:flex-row gap-2">
-				<div className="w-full flex flex-col lg:flex-row gap-4 items-end" />
+				<div className="w-full flex flex-col lg:flex-row gap-4 items-end">
+					{hasUnsavedChanges && (
+						<span className="text-sm text-yellow-500">
+							You have unsaved changes
+						</span>
+					)}
+				</div>
 				{canUpdate && (
 					<Button
 						type="submit"

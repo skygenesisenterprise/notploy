@@ -425,7 +425,12 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 											<div className="flex flex-col gap-2 w-full">
 												{errorServices && (
 													<AlertBlock type="warning" className="wrap-anywhere">
-														{errorServices?.message}
+														<p>{errorServices?.message}</p>
+														<p className="mt-1 text-xs text-muted-foreground">
+															Use Fetch to reload the compose from its source,
+															or switch to Manual and type the service name from
+															your compose file.
+														</p>
 													</AlertBlock>
 												)}
 												<FormField

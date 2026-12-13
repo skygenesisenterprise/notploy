@@ -35,6 +35,7 @@ import { redactSecrets } from "@notploy/server/utils/security/redact";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import { quote } from "shell-quote";
+import { parse } from "yaml";
 import type { z } from "zod";
 import { encodeBase64 } from "../utils/docker/utils";
 import { getNotployUrl } from "./admin";
@@ -173,7 +174,16 @@ export const loadServices = async (
 ) => {
 	const compose = await findComposeById(composeId);
 
-	if (type === "fetch") {
+	// A raw compose keeps its YAML in the database. The file is only copied to
+	// the deployment target on the first deploy, so reading it from disk (or
+	// over SSH) makes the domain/schedule/volume forms report "Services not
+	// found" for every raw compose that has not been deployed yet. The database
+	// is authoritative here and is also what domain labels are written back
+	// into, so parse it directly and skip the unnecessary clone.
+	const isRawCompose = compose.sourceType === "raw";
+	const hasInlineCompose = !!compose.composeFile?.trim();
+
+	if (type === "fetch" && !(isRawCompose && hasInlineCompose)) {
 		const command = await cloneCompose(compose);
 		if (compose.serverId) {
 			await execAsyncRemote(compose.serverId, command);
@@ -184,7 +194,11 @@ export const loadServices = async (
 
 	let composeData: ComposeSpecification | null;
 
-	if (compose.serverId) {
+	if (isRawCompose && hasInlineCompose) {
+		composeData = parse(compose.composeFile, {
+			maxAliasCount: 10000,
+		}) as ComposeSpecification;
+	} else if (compose.serverId) {
 		composeData = await loadDockerComposeRemote(compose);
 	} else {
 		composeData = await loadDockerCompose(compose);
@@ -201,7 +215,10 @@ export const loadServices = async (
 	if (!composeData?.services) {
 		throw new TRPCError({
 			code: "NOT_FOUND",
-			message: "Services not found",
+			message:
+				compose.sourceType === "raw"
+					? "No services were found in this compose file. Check its YAML in the Compose tab."
+					: "Services not found. The compose file could not be read from the deployment server yet. Deploy this compose once, or use Fetch to clone it from the repository.",
 		});
 	}
 

@@ -13,21 +13,25 @@ import { type ReactElement, useState } from "react";
 import superjson from "superjson";
 import { ShowEnvironment } from "@/components/dashboard/application/environment/show-environment";
 import { ShowDockerLogs } from "@/components/dashboard/application/logs/show";
+import { ServiceBackups } from "@/components/dashboard/backups/service-backups";
 import { DeleteService } from "@/components/dashboard/compose/delete-service";
-import { ShowBackups } from "@/components/dashboard/database/backups/show-backups";
 import { ShowExternalLibsqlCredentials } from "@/components/dashboard/libsql/general/show-external-libsql-credentials";
 import { ShowGeneralLibsql } from "@/components/dashboard/libsql/general/show-general-libsql";
 import { ShowInternalLibsqlCredentials } from "@/components/dashboard/libsql/general/show-internal-libsql-credentials";
 import { UpdateLibsql } from "@/components/dashboard/libsql/update-libsql";
 import { ContainerFreeMonitoring } from "@/components/dashboard/monitoring/free/container/show-free-container-monitoring";
 import { ContainerPaidMonitoring } from "@/components/dashboard/monitoring/paid/container/show-paid-container-monitoring";
+import {
+	type ServiceNavItem,
+	ServiceNavigation,
+	serviceNav,
+} from "@/components/dashboard/services/service-navigation";
 import { MoveService } from "@/components/dashboard/shared/move-service";
 import { ShowDatabaseAdvancedSettings } from "@/components/dashboard/shared/show-database-advanced-settings";
 import { TransferService } from "@/components/dashboard/shared/transfer-service";
 import { DashboardLayout } from "@/components/layouts/dashboard-layout";
 import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
 import { StatusTooltip } from "@/components/shared/status-tooltip";
-
 import {
 	Card,
 	CardContent,
@@ -35,15 +39,20 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 
 import { UseKeyboardNav } from "@/hooks/use-keyboard-nav";
-import { cn } from "@/lib/utils";
 import { appRouter } from "@/server/api/root";
 import { api } from "@/utils/api";
 import { useAppName } from "@/utils/hooks/use-app-name";
 
-type TabState = "projects" | "monitoring" | "settings" | "backups" | "advanced";
+type TabState =
+	| "general"
+	| "environment"
+	| "logs"
+	| "monitoring"
+	| "backups"
+	| "advanced";
 
 const Libsql = (
 	props: InferGetServerSidePropsType<typeof getServerSideProps>,
@@ -60,6 +69,21 @@ const Libsql = (
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: serverIp } = api.settings.getIp.useQuery();
 	const appName = useAppName();
+
+	const handleTabChange = (nextTab: string) => {
+		setSab(nextTab as TabState);
+		const newPath = `/dashboard/project/${projectId}/environment/${environmentId}/services/libsql/${libsqlId}?tab=${nextTab}`;
+		router.push(newPath, undefined, { shallow: true });
+	};
+
+	const navItems = [
+		serviceNav.general,
+		serviceNav.environment,
+		serviceNav.logs,
+		((data?.serverId && isCloud) || !data?.server) && serviceNav.monitoring,
+		serviceNav.backups,
+		serviceNav.advanced,
+	].filter(Boolean) as ServiceNavItem[];
 
 	return (
 		<div className="pb-10">
@@ -135,34 +159,13 @@ const Libsql = (
 									value={tab}
 									defaultValue="general"
 									className="w-full"
-									onValueChange={(e) => {
-										setSab(e as TabState);
-										const newPath = `/dashboard/project/${projectId}/environment/${environmentId}/services/libsql/${libsqlId}?tab=${e}`;
-
-										router.push(newPath, undefined, { shallow: true });
-									}}
+									onValueChange={handleTabChange}
 								>
-									<div className="flex flex-row items-center justify-between w-full gap-4 overflow-x-auto">
-										<TabsList
-											className={cn(
-												"md:grid md:w-fit max-md:overflow-y-scroll justify-start",
-												isCloud && data?.serverId
-													? "md:grid-cols-6"
-													: data?.serverId
-														? "md:grid-cols-5"
-														: "md:grid-cols-6",
-											)}
-										>
-											<TabsTrigger value="general">General</TabsTrigger>
-											<TabsTrigger value="environment">Environment</TabsTrigger>
-											<TabsTrigger value="logs">Logs</TabsTrigger>
-											{((data?.serverId && isCloud) || !data?.server) && (
-												<TabsTrigger value="monitoring">Monitoring</TabsTrigger>
-											)}
-											<TabsTrigger value="backups">Backups</TabsTrigger>
-											<TabsTrigger value="advanced">Advanced</TabsTrigger>
-										</TabsList>
-									</div>
+									<ServiceNavigation
+										items={navItems}
+										value={tab}
+										onValueChange={handleTabChange}
+									/>
 
 									<TabsContent value="general">
 										<div className="flex flex-col gap-4 pt-2.5">
@@ -232,11 +235,7 @@ const Libsql = (
 									</TabsContent>
 									<TabsContent value="backups">
 										<div className="flex flex-col gap-4 pt-2.5">
-											<ShowBackups
-												id={libsqlId}
-												databaseType="libsql"
-												backupType="database"
-											/>
+											<ServiceBackups id={libsqlId} kind="libsql" />
 										</div>
 									</TabsContent>
 									<TabsContent value="advanced">

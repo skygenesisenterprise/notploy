@@ -13,21 +13,25 @@ import { type ReactElement, useState } from "react";
 import superjson from "superjson";
 import { ShowEnvironment } from "@/components/dashboard/application/environment/show-environment";
 import { ShowDockerLogs } from "@/components/dashboard/application/logs/show";
+import { ServiceBackups } from "@/components/dashboard/backups/service-backups";
 import { DeleteService } from "@/components/dashboard/compose/delete-service";
-import { ShowBackups } from "@/components/dashboard/database/backups/show-backups";
 import { ShowExternalMariadbCredentials } from "@/components/dashboard/mariadb/general/show-external-mariadb-credentials";
 import { ShowGeneralMariadb } from "@/components/dashboard/mariadb/general/show-general-mariadb";
 import { ShowInternalMariadbCredentials } from "@/components/dashboard/mariadb/general/show-internal-mariadb-credentials";
 import { UpdateMariadb } from "@/components/dashboard/mariadb/update-mariadb";
 import { ContainerFreeMonitoring } from "@/components/dashboard/monitoring/free/container/show-free-container-monitoring";
 import { ContainerPaidMonitoring } from "@/components/dashboard/monitoring/paid/container/show-paid-container-monitoring";
+import {
+	type ServiceNavItem,
+	ServiceNavigation,
+	serviceNav,
+} from "@/components/dashboard/services/service-navigation";
 import { MoveService } from "@/components/dashboard/shared/move-service";
 import { ShowDatabaseAdvancedSettings } from "@/components/dashboard/shared/show-database-advanced-settings";
 import { TransferService } from "@/components/dashboard/shared/transfer-service";
 import { DashboardLayout } from "@/components/layouts/dashboard-layout";
 import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
 import { StatusTooltip } from "@/components/shared/status-tooltip";
-
 import {
 	Card,
 	CardContent,
@@ -35,15 +39,20 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 
 import { UseKeyboardNav } from "@/hooks/use-keyboard-nav";
-import { cn } from "@/lib/utils";
 import { appRouter } from "@/server/api/root";
 import { api } from "@/utils/api";
 import { useAppName } from "@/utils/hooks/use-app-name";
 
-type TabState = "projects" | "monitoring" | "settings" | "backups" | "advanced";
+type TabState =
+	| "general"
+	| "environment"
+	| "logs"
+	| "monitoring"
+	| "backups"
+	| "advanced";
 
 const Mariadb = (
 	props: InferGetServerSidePropsType<typeof getServerSideProps>,
@@ -70,6 +79,23 @@ const Mariadb = (
 			name: env.name,
 			href: `/dashboard/project/${projectId}/environment/${env.environmentId}`,
 		})) || [];
+
+	const handleTabChange = (nextTab: string) => {
+		setSab(nextTab as TabState);
+		const newPath = `/dashboard/project/${projectId}/environment/${environmentId}/services/mariadb/${mariadbId}?tab=${nextTab}`;
+		router.push(newPath, undefined, { shallow: true });
+	};
+
+	const navItems = [
+		serviceNav.general,
+		permissions?.envVars.read && serviceNav.environment,
+		permissions?.logs.read && serviceNav.logs,
+		permissions?.monitoring.read &&
+			((data?.serverId && isCloud) || !data?.server) &&
+			serviceNav.monitoring,
+		serviceNav.backups,
+		permissions?.service.create && serviceNav.advanced,
+	].filter(Boolean) as ServiceNavItem[];
 
 	return (
 		<div className="pb-10">
@@ -146,45 +172,13 @@ const Mariadb = (
 									value={tab}
 									defaultValue="general"
 									className="w-full"
-									onValueChange={(e) => {
-										setSab(e as TabState);
-										const newPath = `/dashboard/project/${projectId}/environment/${environmentId}/services/mariadb/${mariadbId}?tab=${e}`;
-
-										router.push(newPath, undefined, { shallow: true });
-									}}
+									onValueChange={handleTabChange}
 								>
-									<div className="flex flex-row items-center justify-between w-full gap-4 overflow-x-auto">
-										<TabsList
-											className={cn(
-												"md:grid md:w-fit max-md:overflow-y-scroll justify-start",
-												isCloud && data?.serverId
-													? "md:grid-cols-6"
-													: data?.serverId
-														? "md:grid-cols-5"
-														: "md:grid-cols-6",
-											)}
-										>
-											<TabsTrigger value="general">General</TabsTrigger>
-											{permissions?.envVars.read && (
-												<TabsTrigger value="environment">
-													Environment
-												</TabsTrigger>
-											)}
-											{permissions?.logs.read && (
-												<TabsTrigger value="logs">Logs</TabsTrigger>
-											)}
-											{permissions?.monitoring.read &&
-												((data?.serverId && isCloud) || !data?.server) && (
-													<TabsTrigger value="monitoring">
-														Monitoring
-													</TabsTrigger>
-												)}
-											<TabsTrigger value="backups">Backups</TabsTrigger>
-											{permissions?.service.create && (
-												<TabsTrigger value="advanced">Advanced</TabsTrigger>
-											)}
-										</TabsList>
-									</div>
+									<ServiceNavigation
+										items={navItems}
+										value={tab}
+										onValueChange={handleTabChange}
+									/>
 
 									<TabsContent value="general">
 										<div className="flex flex-col gap-4 pt-2.5">
@@ -260,7 +254,7 @@ const Mariadb = (
 									)}
 									<TabsContent value="backups">
 										<div className="flex flex-col gap-4 pt-2.5">
-											<ShowBackups id={mariadbId} databaseType="mariadb" />
+											<ServiceBackups id={mariadbId} kind="mariadb" />
 										</div>
 									</TabsContent>
 									{permissions?.service.create && (

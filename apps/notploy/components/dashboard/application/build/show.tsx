@@ -7,7 +7,6 @@ import { z } from "zod";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Form,
@@ -295,22 +294,19 @@ export const ShowBuildChooseForm = ({ applicationId }: Props) => {
 	};
 
 	return (
-		<Card className="group relative w-full bg-transparent">
-			<CardHeader>
-				<CardTitle className="flex items-start justify-between">
-					<div className="flex flex-col gap-2">
-						<span className="flex flex-col space-y-0.5">Build Type</span>
-						<p className="flex items-center text-sm font-normal text-muted-foreground">
-							Select the way of building your code
-						</p>
-					</div>
-					<div className="hidden space-y-1 text-sm font-normal md:block">
-						<Gear className="size-6 text-muted-foreground" />
-					</div>
-				</CardTitle>
-			</CardHeader>
-			<CardContent>
-				<Form {...form}>
+		<section className="flex flex-col gap-4">
+			<div className="flex items-start gap-3">
+				<div className="rounded-md border bg-muted/40 p-2">
+					<Gear className="size-5 text-muted-foreground" />
+				</div>
+				<div className="flex flex-col gap-1">
+					<h3 className="text-base font-medium">Build Type</h3>
+					<p className="text-sm text-muted-foreground">
+						Select the way of building your code
+					</p>
+				</div>
+			</div>
+			<Form {...form}>
 					<AlertBlock>
 						Builders can consume significant memory and CPU resources
 						(recommended: 4+ GB RAM and 2+ CPU cores). For production
@@ -613,7 +609,6 @@ export const ShowBuildChooseForm = ({ applicationId }: Props) => {
 						</div>
 					</form>
 				</Form>
-			</CardContent>
-		</Card>
+		</section>
 	);
 };

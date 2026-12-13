@@ -29,11 +29,16 @@ import { ShowPatches } from "@/components/dashboard/application/patches/show-pat
 import { ShowPreviewDeployments } from "@/components/dashboard/application/preview-deployments/show-preview-deployments";
 import { ShowSchedules } from "@/components/dashboard/application/schedules/show-schedules";
 import { UpdateApplication } from "@/components/dashboard/application/update-application";
-import { ShowVolumeBackups } from "@/components/dashboard/application/volume-backups/show-volume-backups";
+import { ServiceBackups } from "@/components/dashboard/backups/service-backups";
 import { DeleteService } from "@/components/dashboard/compose/delete-service";
 import { ContainerFreeMonitoring } from "@/components/dashboard/monitoring/free/container/show-free-container-monitoring";
 import { ContainerPaidMonitoring } from "@/components/dashboard/monitoring/paid/container/show-paid-container-monitoring";
 import { AssignNetworks } from "@/components/dashboard/networks/assign-networks";
+import {
+	type ServiceNavItem,
+	ServiceNavigation,
+	serviceNav,
+} from "@/components/dashboard/services/service-navigation";
 import { MoveService } from "@/components/dashboard/shared/move-service";
 import { TransferService } from "@/components/dashboard/shared/transfer-service";
 import { DashboardLayout } from "@/components/layouts/dashboard-layout";
@@ -47,7 +52,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 
 import { UseKeyboardNav } from "@/hooks/use-keyboard-nav";
 import { appRouter } from "@/server/api/root";
@@ -55,15 +60,23 @@ import { api } from "@/utils/api";
 import { useAppName } from "@/utils/hooks/use-app-name";
 
 type TabState =
-	| "projects"
-	| "settings"
-	| "advanced"
+	| "general"
 	| "deployments"
-	| "domains"
-	| "monitoring"
 	| "preview-deployments"
-	| "volume-backups"
-	| "icon";
+	| "schedules"
+	| "patches"
+	| "logs"
+	| "monitoring"
+	| "domains"
+	| "backups"
+	| "environment"
+	| "advanced";
+
+/** Keeps old `?tab=` links working after sections were renamed. */
+const normalizeTab = (tab: string): TabState =>
+	tab === "volume-backups" || tab === "volumeBackups"
+		? "backups"
+		: (tab as TabState);
 
 const Service = (
 	props: InferGetServerSidePropsType<typeof getServerSideProps>,
@@ -72,11 +85,11 @@ const Service = (
 	const { applicationId, activeTab } = props;
 	const router = useRouter();
 	const { projectId, environmentId } = router.query;
-	const [tab, setTab] = useState<TabState>(activeTab);
+	const [tab, setTab] = useState<TabState>(normalizeTab(activeTab));
 
 	useEffect(() => {
 		if (router.query.tab) {
-			setTab(router.query.tab as TabState);
+			setTab(normalizeTab(router.query.tab as string));
 		}
 	}, [router.query.tab]);
 
@@ -101,6 +114,28 @@ const Service = (
 			name: env.name,
 			href: `/dashboard/project/${projectId}/environment/${env.environmentId}`,
 		})) || [];
+
+	const handleTabChange = (nextTab: string) => {
+		setTab(nextTab as TabState);
+		const newPath = `/dashboard/project/${projectId}/environment/${environmentId}/services/application/${applicationId}?tab=${nextTab}`;
+		router.push(newPath);
+	};
+
+	const navItems = [
+		serviceNav.general,
+		permissions?.deployment.read && serviceNav.deployments,
+		permissions?.deployment.read && serviceNav.previewDeployments,
+		permissions?.schedule.read && serviceNav.schedules,
+		data?.sourceType !== "docker" && serviceNav.patches,
+		permissions?.logs.read && serviceNav.logs,
+		permissions?.monitoring.read &&
+			((data?.serverId && isCloud) || !data?.server) &&
+			serviceNav.monitoring,
+		permissions?.domain.read && serviceNav.domains,
+		permissions?.volumeBackup.read && serviceNav.backups,
+		permissions?.envVars.read && serviceNav.environment,
+		permissions?.service.create && serviceNav.advanced,
+	].filter(Boolean) as ServiceNavItem[];
 
 	return (
 		<div className="pb-10">
@@ -177,58 +212,13 @@ const Service = (
 									value={tab}
 									defaultValue="general"
 									className="w-full"
-									onValueChange={(e) => {
-										setTab(e as TabState);
-										const newPath = `/dashboard/project/${projectId}/environment/${environmentId}/services/application/${applicationId}?tab=${e}`;
-										router.push(newPath);
-									}}
+									onValueChange={handleTabChange}
 								>
-									<div className="flex flex-row items-center justify-between w-full overflow-auto">
-										<TabsList className="flex gap-8 max-md:gap-4 justify-start">
-											<TabsTrigger value="general">General</TabsTrigger>
-											{permissions?.envVars.read && (
-												<TabsTrigger value="environment">
-													Environment
-												</TabsTrigger>
-											)}
-											{permissions?.domain.read && (
-												<TabsTrigger value="domains">Domains</TabsTrigger>
-											)}
-											{permissions?.deployment.read && (
-												<TabsTrigger value="deployments">
-													Deployments
-												</TabsTrigger>
-											)}
-											{permissions?.deployment.read && (
-												<TabsTrigger value="preview-deployments">
-													Preview Deployments
-												</TabsTrigger>
-											)}
-											{permissions?.schedule.read && (
-												<TabsTrigger value="schedules">Schedules</TabsTrigger>
-											)}
-											{permissions?.volumeBackup.read && (
-												<TabsTrigger value="volume-backups">
-													Volume Backups
-												</TabsTrigger>
-											)}
-											{permissions?.logs.read && (
-												<TabsTrigger value="logs">Logs</TabsTrigger>
-											)}
-											{data?.sourceType !== "docker" && (
-												<TabsTrigger value="patches">Patches</TabsTrigger>
-											)}
-											{permissions?.monitoring.read &&
-												((data?.serverId && isCloud) || !data?.server) && (
-													<TabsTrigger value="monitoring">
-														Monitoring
-													</TabsTrigger>
-												)}
-											{permissions?.service.create && (
-												<TabsTrigger value="advanced">Advanced</TabsTrigger>
-											)}
-										</TabsList>
-									</div>
+									<ServiceNavigation
+										items={navItems}
+										value={tab}
+										onValueChange={handleTabChange}
+									/>
 
 									<TabsContent value="general">
 										<div className="flex flex-col gap-4 pt-2.5">
@@ -327,14 +317,11 @@ const Service = (
 										</TabsContent>
 									)}
 									{permissions?.volumeBackup.read && (
-										<TabsContent
-											value="volume-backups"
-											className="w-full pt-2.5"
-										>
+										<TabsContent value="backups" className="w-full pt-2.5">
 											<div className="flex flex-col gap-4 ">
-												<ShowVolumeBackups
+												<ServiceBackups
 													id={applicationId}
-													type="application"
+													kind="application"
 													serverId={data?.serverId || ""}
 												/>
 											</div>
@@ -438,7 +425,7 @@ export async function getServerSideProps(
 				props: {
 					trpcState: helpers.dehydrate(),
 					applicationId: params?.applicationId,
-					activeTab: (activeTab || "general") as TabState,
+					activeTab: normalizeTab((activeTab as string) || "general"),
 					environmentId: params?.environmentId,
 				},
 			};

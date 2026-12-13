@@ -749,7 +749,7 @@ export const applicationRouter = createTRPCRouter({
 				customGitUrl: null,
 				customGitSSHKeyId: null,
 
-				sourceType: "github", // Reset to default
+				sourceType: "docker", // Reset to a credential-free source
 				applicationStatus: "idle",
 				watchPaths: null,
 				enableSubmodules: false,

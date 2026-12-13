@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { DeploymentSourceSelect } from "@/components/dashboard/project/deployment-source-select";
 import { useDeploymentSources } from "@/components/dashboard/project/use-deployment-sources";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Button } from "@/components/ui/button";
@@ -42,12 +43,16 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useDeploymentSourceOptions } from "@/hooks/use-deployment-source-options";
 import { slugify } from "@/lib/slug";
 import { api } from "@/utils/api";
 import { APP_NAME_MESSAGE, APP_NAME_REGEX } from "@/utils/schema";
 
 const AddComposeSchema = z.object({
 	composeType: z.enum(["docker-compose", "stack"]).optional(),
+	sourceType: z
+		.enum(["git", "github", "gitlab", "bitbucket", "gitea", "raw"])
+		.optional(),
 	name: z.string().min(1, {
 		message: "Name is required",
 	}),
@@ -75,6 +80,7 @@ export const AddCompose = ({ environmentId, projectName }: Props) => {
 	const [visible, setVisible] = useState(false);
 	const slug = slugify(projectName);
 	const { servers, showLocalOption, validate } = useDeploymentSources();
+	const { defaultSource } = useDeploymentSourceOptions("compose");
 	const { mutateAsync, isPending, error, isError } =
 		api.compose.create.useMutation();
 
@@ -112,6 +118,7 @@ export const AddCompose = ({ environmentId, projectName }: Props) => {
 			description: data.description,
 			environmentId,
 			composeType: data.composeType,
+			sourceType: data.sourceType ?? defaultSource,
 			appName: data.appName,
 			serverId,
 		})
@@ -180,6 +187,23 @@ export const AddCompose = ({ environmentId, projectName }: Props) => {
 								)}
 							/>
 						</div>
+						<FormField
+							control={form.control}
+							name="sourceType"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Source</FormLabel>
+									<FormControl>
+										<DeploymentSourceSelect
+											kind="compose"
+											value={field.value ?? defaultSource}
+											onChange={field.onChange}
+										/>
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
 						{shouldShowServerDropdown && (
 							<FormField
 								control={form.control}

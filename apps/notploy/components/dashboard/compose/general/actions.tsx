@@ -42,7 +42,7 @@ export const ComposeActions = ({ composeId }: Props) => {
 	const { mutateAsync: stop, isPending: isStopping } =
 		api.compose.stop.useMutation();
 	return (
-		<div className="flex flex-row gap-4 w-full flex-wrap ">
+		<div className="flex flex-row flex-wrap items-center gap-2">
 			<TooltipProvider delayDuration={0} disableHoverableContent={false}>
 				{canDeploy && (
 					<DialogAction
@@ -229,7 +229,7 @@ export const ComposeActions = ({ composeId }: Props) => {
 				</Button>
 			</DockerTerminalModal>
 			{canUpdateService && (
-				<div className="flex flex-row items-center gap-2 rounded-md px-4 py-2 border">
+				<div className="flex h-9 flex-row items-center gap-2 rounded-md border px-3">
 					<span className="text-sm font-medium">Autodeploy</span>
 					<Switch
 						aria-label="Toggle autodeploy"

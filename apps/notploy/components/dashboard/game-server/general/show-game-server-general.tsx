@@ -1,10 +1,9 @@
 import {
+	ArrowClockwise,
 	ArrowCounterClockwise,
 	Copy,
-	GameController,
-	Play,
 	Pause,
-	ArrowClockwise,
+	Play,
 	Warning,
 } from "@phosphor-icons/react";
 import copy from "copy-to-clipboard";
@@ -109,58 +108,60 @@ export const ShowGameServerGeneral = ({ gameServerId }: Props) => {
 				</AlertBlock>
 			)}
 
-			<Card>
+			<Card className="bg-background">
 				<CardHeader>
-					<div className="flex flex-wrap items-center justify-between gap-4">
-						<div>
-							<CardTitle className="flex items-center gap-2">
-								<GameController className="size-5" />
-								Minecraft {data.variant === "paper" ? "Paper" : data.variant}
-							</CardTitle>
+					<div className="flex flex-row flex-wrap items-start justify-between gap-3">
+						<div className="flex flex-col gap-1">
+							<CardTitle className="text-xl">Deploy Settings</CardTitle>
 							<CardDescription>
-								Version {data.version}
-								{data.resolvedVersion ? ` (resolved ${data.resolvedVersion})` : ""}
+								Minecraft {data.variant === "paper" ? "Paper" : data.variant} —
+								version {data.version}
+								{data.resolvedVersion
+									? ` (resolved ${data.resolvedVersion})`
+									: ""}
 							</CardDescription>
 						</div>
-						{canDeploy && (
-							<div className="flex flex-wrap gap-2">
-								<Button
-									variant="outline"
-									onClick={() => deploy.mutate({ gameServerId })}
-									isLoading={deploy.isPending}
-								>
-									<ArrowCounterClockwise className="size-4" />
-									Deploy
-								</Button>
-								<Button
-									variant="outline"
-									onClick={() => start.mutate({ gameServerId })}
-									isLoading={start.isPending}
-								>
-									<Play className="size-4" />
-									Start
-								</Button>
-								<Button
-									variant="outline"
-									onClick={() => stop.mutate({ gameServerId })}
-									isLoading={stop.isPending}
-								>
-									<Pause className="size-4" />
-									Stop
-								</Button>
-								<Button
-									variant="outline"
-									onClick={() => restart.mutate({ gameServerId })}
-									isLoading={restart.isPending}
-								>
-									<ArrowClockwise className="size-4" />
-									Restart
-								</Button>
-							</div>
-						)}
+						<Badge>Game Server</Badge>
 					</div>
 				</CardHeader>
 				<CardContent className="flex flex-col gap-6">
+					{canDeploy && (
+						<div className="flex flex-row flex-wrap items-center gap-2">
+							<Button
+								variant="outline"
+								onClick={() => deploy.mutate({ gameServerId })}
+								isLoading={deploy.isPending}
+							>
+								<ArrowCounterClockwise className="size-4" />
+								Deploy
+							</Button>
+							<Button
+								variant="outline"
+								onClick={() => start.mutate({ gameServerId })}
+								isLoading={start.isPending}
+							>
+								<Play className="size-4" />
+								Start
+							</Button>
+							<Button
+								variant="outline"
+								onClick={() => stop.mutate({ gameServerId })}
+								isLoading={stop.isPending}
+							>
+								<Pause className="size-4" />
+								Stop
+							</Button>
+							<Button
+								variant="outline"
+								onClick={() => restart.mutate({ gameServerId })}
+								isLoading={restart.isPending}
+							>
+								<ArrowClockwise className="size-4" />
+								Restart
+							</Button>
+						</div>
+					)}
+					<Separator />
 					<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 						<div className="space-y-1">
 							<p className="text-xs text-muted-foreground">Status</p>
@@ -213,8 +214,8 @@ export const ShowGameServerGeneral = ({ gameServerId }: Props) => {
 						)}
 						<p className="text-xs text-muted-foreground">
 							Players connect with this address. It requires the port to be
-							reachable from the player network; Notploy does not configure
-							your router or firewall.
+							reachable from the player network; Notploy does not configure your
+							router or firewall.
 						</p>
 					</div>
 
