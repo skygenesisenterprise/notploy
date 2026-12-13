@@ -77,12 +77,14 @@ class DockerComposeValidator {
 			const content = fs.readFileSync(composePath, "utf8");
 			// Opt-out marker for templates whose protocols require host-published ports
 			// (mail/SMTP, game servers, streaming, VPN, remote-desktop relays...).
-			this.allowHostPorts = /^#\s*notploy:\s*allow-host-ports\b/m.test(content);
+			// Both markers are accepted: imported upstream blueprints keep the
+			// historical `# dokploy:` prefix, new ones use `# notploy:`.
+			this.allowHostPorts = /^#\s*(?:dokploy|notploy):\s*allow-host-ports\b/m.test(content);
 			// Opt-out marker for templates that functionally depend on container_name
 			// (e.g. legacy Supabase: Kong routes Realtime via its container DNS name and
 			// Vector derives log routing from container names). Only use it when the
 			// names are deployment-unique (e.g. include a per-deploy hash/prefix).
-			this.allowContainerNames = /^#\s*notploy:\s*allow-container-names\b/m.test(content);
+			this.allowContainerNames = /^#\s*(?:dokploy|notploy):\s*allow-container-names\b/m.test(content);
 			const compose = yaml.parse(content) as ComposeSpecification;
 
 			if (!compose || typeof compose !== "object") {
@@ -105,6 +107,17 @@ class DockerComposeValidator {
 		// The actual syntax validation happens in the CI/CD workflow with docker compose config
 		const compose = this.parseCompose(composePath);
 		return compose !== null;
+	}
+
+	/**
+	 * Validate that the deprecated top-level Compose version field is absent
+	 */
+	private validateNoDeprecatedVersion(compose: ComposeSpecification): void {
+		if ("version" in compose) {
+			this.error(
+				"Found deprecated top-level 'version' field in docker-compose.yml. Remove it."
+			);
+		}
 	}
 
 	/**
@@ -298,6 +311,7 @@ class DockerComposeValidator {
 		const services = compose.services || {};
 
 		// Run all validations
+		this.validateNoDeprecatedVersion(compose);
 		this.validateNoContainerName(services);
 		this.validateNoExplicitNetworks(compose, services);
 		this.validatePortsFormat(services);
