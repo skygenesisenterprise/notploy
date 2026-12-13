@@ -2,6 +2,7 @@ import {
 	createGithub,
 	deriveGithubApiUrl,
 	parseGithubBaseUrl,
+	resolveGithubAppMode,
 	validateRequest,
 } from "@notploy/server";
 import { db } from "@notploy/server/db";
@@ -66,6 +67,18 @@ export default async function handler(
 		}
 
 		const baseUrl = parsed.url;
+
+		// github.com always uses the official App. A manifest posted there would
+		// create a stray private App instead of the Notploy one, so the mode is
+		// resolved here again before any outbound request.
+		const githubAppMode = resolveGithubAppMode({ endpoint: baseUrl });
+		if (githubAppMode !== "custom") {
+			return res.status(400).json({
+				error:
+					"github.com uses the official Notploy App. A custom App is created on a GitHub Enterprise host only.",
+			});
+		}
+
 		const octokit = new Octokit({ baseUrl: deriveGithubApiUrl(baseUrl) });
 		const { data } = await octokit.request(
 			"POST /app-manifests/{code}/conversions",
@@ -82,7 +95,7 @@ export default async function handler(
 				githubWebhookSecret: data.webhook_secret,
 				githubPrivateKey: data.pem,
 				githubUrl: baseUrl,
-				githubAppMode: "custom",
+				githubAppMode,
 			},
 			session.activeOrganizationId,
 			user.id,

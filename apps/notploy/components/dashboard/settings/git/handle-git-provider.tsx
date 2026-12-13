@@ -41,7 +41,11 @@ import {
 } from "@/components/ui/tooltip";
 import { api } from "@/utils/api";
 import { getGiteaOAuthUrl } from "@/utils/gitea-utils";
-import { DEFAULT_GITHUB_URL, resolveGithubBaseUrl } from "@/utils/github-utils";
+import {
+	DEFAULT_GITHUB_URL,
+	resolveGithubAppAction,
+	resolveGithubBaseUrl,
+} from "@/utils/github-utils";
 import { useUrl } from "@/utils/hooks/use-url";
 import { GitCapabilityMatrix } from "./git-capability-matrix";
 import {
@@ -97,8 +101,6 @@ const gitProviderSchema = z.object({
 	appName: z.string(),
 	isOrganization: z.boolean(),
 	organizationName: z.string(),
-	/** Opt out of the official App and create a private one instead. */
-	customGithubApp: z.boolean(),
 	// Normalized forges (#165): namespace, cloud coordinates
 	namespace: z.string(),
 	region: z.string(),
@@ -197,9 +199,6 @@ const defaultValues: GitProviderForm = {
 	appName: "",
 	isOrganization: false,
 	organizationName: "",
-	// Default to a private App: it needs no device code. The official App stays
-	// one switch away for users who prefer it.
-	customGithubApp: true,
 	namespace: "",
 	region: "",
 	project: "",
@@ -297,9 +296,10 @@ export const HandleGitProvider = ({
 
 	// Public identifiers only: the official App private key and client secret
 	// do not exist on this instance, so they can never reach the browser.
-	const { data: officialApp } = api.github.officialApp.useQuery(undefined, {
-		enabled: isOpen,
-	});
+	const { data: officialApp, status: officialAppStatus } =
+		api.github.officialApp.useQuery(undefined, {
+			enabled: isOpen && !isEdit,
+		});
 
 	// Native device flow state: the server polls github.com, the dialog shows
 	// the code GitHub issued and then the installations it may bind.
@@ -353,22 +353,27 @@ export const HandleGitProvider = ({
 
 	const providerType = form.watch("providerType");
 	const isOrganization = form.watch("isOrganization");
-	const customGithubApp = form.watch("customGithubApp");
+	const endpoint = form.watch("endpoint");
 
 	const selectedDescriptor = descriptors?.find(
 		(d) => d.providerType === providerType,
 	);
 
 	// GitHub App creation needs a manifest built from the current origin.
-	const githubBase = resolveGithubBaseUrl(
-		form.watch("endpoint") || DEFAULT_GITHUB_URL,
-	);
-	// The official App only exists on github.com: a GitHub Enterprise host in
-	// the URL field switches the form to the custom App mode.
-	const officialAvailable =
-		!!officialApp?.available &&
-		(githubBase.baseUrl === "https://github.com" ||
-			githubBase.baseUrl === "https://www.github.com");
+	const githubBase = resolveGithubBaseUrl(endpoint || DEFAULT_GITHUB_URL);
+	// One source of truth for the App mode: github.com always uses the official
+	// App, every other host the custom manifest flow. The user never chooses.
+	// While the official metadata is loading, or when the request failed, the
+	// custom creation action stays hidden.
+	const githubAppAction = resolveGithubAppAction({
+		endpoint,
+		metadata:
+			officialAppStatus === "success"
+				? { status: "success", available: !!officialApp?.available }
+				: officialAppStatus === "error"
+					? { status: "error" }
+					: { status: "loading" },
+	});
 	const origin = typeof window === "undefined" ? "" : document.location.origin;
 	const randomString = () => Math.random().toString(36).slice(2, 8);
 	const githubManifest = useMemo(() => {
@@ -525,13 +530,8 @@ export const HandleGitProvider = ({
 	const validate = (data: GitProviderForm): string | null => {
 		if (providerType === "github") {
 			if (!isEdit) {
-				// The manifest flow navigates away before submitting.
-				if (customGithubApp || !officialAvailable) return null;
-				// No local name: the connection is named after the GitHub account
-				// it ends up linked to.
-				if (data.isOrganization && !data.organizationName.trim()) {
-					return "Organization name is required";
-				}
+				// Nothing is submitted from the form on a new connection: the Install
+				// App and Create GitHub App actions leave the dialog through GitHub.
 				return null;
 			}
 			if (!data.name.trim()) return "Name is required";
@@ -603,6 +603,8 @@ export const HandleGitProvider = ({
 				accountLogin: form.getValues("isOrganization")
 					? form.getValues("organizationName").trim() || undefined
 					: undefined,
+				// Resolved again on the server: the mode follows the endpoint.
+				endpoint: form.getValues("endpoint"),
 			});
 			applyDeviceSession(session);
 			window.open(session.installUrl, "_blank", "noopener,noreferrer");
@@ -1427,9 +1429,6 @@ export const HandleGitProvider = ({
 									description:
 										"Use https://github.com, or a GitHub Enterprise host such as https://acme.ghe.com.",
 								})}
-								{githubBase.error && (
-									<AlertBlock type="error">{githubBase.error}</AlertBlock>
-								)}
 
 								<FormField
 									control={form.control}
@@ -1459,18 +1458,24 @@ export const HandleGitProvider = ({
 											"The GitHub organization this connection is for.",
 									})}
 
-								{!officialAvailable && (
+								{githubAppAction.kind === "loading" && (
 									<AlertBlock type="info">
-										The official Notploy App is available on github.com only. A
-										custom GitHub App will be created for this host.
+										Loading the official Notploy GitHub App…
 									</AlertBlock>
 								)}
 
-								{customGithubApp || !officialAvailable ? (
+								{githubAppAction.kind === "error" && (
+									<AlertBlock type="error">
+										{githubAppAction.message}
+									</AlertBlock>
+								)}
+
+								{githubAppAction.kind === "create" && (
 									<>
 										<AlertBlock type="info">
-											Creating the app opens GitHub to install it; Notploy then
-											registers the connection automatically.
+											This host needs its own GitHub App. Creating it opens
+											GitHub; Notploy then registers the connection
+											automatically.
 										</AlertBlock>
 										<input
 											type="text"
@@ -1479,9 +1484,11 @@ export const HandleGitProvider = ({
 											className="invisible"
 										/>
 									</>
-								) : (
-									deviceSession && deviceFlowPanel()
 								)}
+
+								{githubAppAction.kind === "install" &&
+									deviceSession &&
+									deviceFlowPanel()}
 							</>
 						)}
 
@@ -1525,7 +1532,7 @@ export const HandleGitProvider = ({
 								<span />
 							)}
 							{!isEdit && providerType === "github" ? (
-								customGithubApp || !officialAvailable ? (
+								githubAppAction.kind === "create" ? (
 									<Button
 										type="button"
 										disabled={
@@ -1550,6 +1557,12 @@ export const HandleGitProvider = ({
 									>
 										Create GitHub App
 									</Button>
+								) : githubAppAction.kind === "loading" ? (
+									<Button type="button" disabled isLoading>
+										Install App
+									</Button>
+								) : githubAppAction.kind === "error" ? (
+									<span />
 								) : deviceStatus === "authorized" ? (
 									<Button
 										type="button"

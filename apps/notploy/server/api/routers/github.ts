@@ -16,6 +16,7 @@ import {
 	pollGithubDeviceFlow,
 	removeGitProvider,
 	resolveGithubAccountId,
+	resolveGithubAppMode,
 	resolveGithubConnection,
 	startGithubDeviceFlow,
 	updateGithub,
@@ -185,13 +186,19 @@ export const githubRouter = createTRPCRouter({
 				 * install page opens on that account instead of asking for it again.
 				 */
 				accountLogin: z.string().trim().optional(),
+				/**
+				 * Endpoint typed in the form. The mode is resolved from it on the
+				 * server, so a client cannot ask for the official App on another host
+				 * or for a custom App on github.com.
+				 */
+				endpoint: z.string().trim().optional(),
 			}),
 		)
 		.meta({
 			openapi: { enabled: false, method: "GET", path: "/internal/hidden" },
 		})
 		.mutation(async ({ ctx, input }) => {
-			if (!isOfficialGithubAppAvailable()) {
+			if (resolveGithubAppMode({ endpoint: input.endpoint }) !== "official") {
 				throw new TRPCError({
 					code: "PRECONDITION_FAILED",
 					message:
