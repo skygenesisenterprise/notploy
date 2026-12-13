@@ -1,23 +1,24 @@
 {
-  "name": "@notploy/bot",
-  "version": "2.0.0",
-  "private": true,
-  "type": "module",
-  "description": "Notploy Bot — the generalist Discord bot: server and user information, utilities, help, documentation and general configuration.",
-  "main": "index.js",
-  "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning index.js",
-    "dev": "node --disable-warning=ExperimentalWarning --watch index.js",
-    "deploy:commands": "node deploy-commands.js",
-    "test": "node --disable-warning=ExperimentalWarning --test test/",
-    "typecheck": "node --check index.js"
-  },
-  "dependencies": {
-    "@notploy/discord-framework": "file:../discord-framework",
-    "discord.js": "^14.27.0",
-    "dotenv": "^17.2.3"
-  },
-  "engines": {
-    "node": ">=22.5.0"
-  }
+	"name": "@notploy/bot",
+	"version": "3.0.0",
+	"private": true,
+	"type": "module",
+	"description": "Notploy — the official Discord application: documentation discovery, support tickets, GitHub activity, release and public status announcements.",
+	"main": "index.js",
+	"scripts": {
+		"start": "node --disable-warning=ExperimentalWarning index.js",
+		"dev": "node --disable-warning=ExperimentalWarning --watch index.js",
+		"deploy:commands": "node --disable-warning=ExperimentalWarning deploy-commands.js",
+		"test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
+		"typecheck": "node --check index.js && node --check deploy-commands.js && node --check commands/notploy.js && node --check commands/notploy-admin.js && node --check components.js",
+		"lint": "biome check ."
+	},
+	"dependencies": {
+		"@notploy/discord-framework": "file:../discord-framework",
+		"discord.js": "^14.27.0",
+		"dotenv": "^17.2.3"
+	},
+	"engines": {
+		"node": ">=22.5.0"
+	}
 }

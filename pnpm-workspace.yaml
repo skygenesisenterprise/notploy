@@ -76,3 +76,5 @@ permissions:
     skills: [adapter-aws-lambda, adapter-express, adapter-fastify, adapter-fetch, adapter-standalone, auth, caching, error-handling, middlewares, non-json-content-types, server-setup, server-side-calls, service-oriented-architecture, subscriptions, trpc-router, validators]
   ai:
     skills: true
+  dotenv:
+    skills: [dotenv, dotenvx]

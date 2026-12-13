@@ -1,65 +1,64 @@
-# Console bot — standalone stack.
+# Notploy Discord application — standalone stack.
 # Run from the repository root:
-#   docker compose --env-file bot/.env -f bot/docker-compose.yml up -d --build
-# Or from bot/: docker compose --env-file .env up -d --build
-name: discord-enterprise
+#   docker compose --env-file packages/bot/.env -f packages/bot/docker-compose.yml up -d --build
+name: notploy-discord
 
 services:
-  discord-enterprise:
+  notploy-bot:
     build:
-      context: ..
-      dockerfile: bot/Dockerfile
+      context: ../..
+      dockerfile: packages/bot/Dockerfile
       args:
-        DISCORD_ENTERPRISE_VERSION: ${DISCORD_ENTERPRISE_VERSION:-2.0.0}
-    image: ${DISCORD_ENTERPRISE_BOT_IMAGE:-ghcr.io/skygenesisenterprise/discord-enterprise}:${DISCORD_ENTERPRISE_BOT_VERSION:-latest}
-    container_name: discord-enterprise-bot
+        NOTPLOY_BOT_VERSION: ${NOTPLOY_BOT_VERSION:-3.0.0}
+    image: ${NOTPLOY_BOT_IMAGE:-ghcr.io/skygenesisenterprise/notploy-bot}:${NOTPLOY_BOT_VERSION:-latest}
+    container_name: notploy-bot
     restart: unless-stopped
     env_file:
       - path: .env
         required: false
     environment:
       NODE_ENV: ${NODE_ENV:-production}
-      APP_VERSION: ${DISCORD_ENTERPRISE_VERSION:-2.0.0}
-      DISCORD_TOKEN: ${DISCORD_TOKEN:?Set DISCORD_TOKEN in the selected env file}
-      DISCORD_APPLICATION_ID: ${DISCORD_APPLICATION_ID:?Set DISCORD_APPLICATION_ID in the selected env file}
-      DISCORD_ENTERPRISE_COMMAND_SCOPE: ${DISCORD_ENTERPRISE_COMMAND_SCOPE:-global}
-      DISCORD_ENTERPRISE_COMMAND_GUILD_ID: ${DISCORD_ENTERPRISE_COMMAND_GUILD_ID:-}
-      DISCORD_ENTERPRISE_LOG_LEVEL: ${DISCORD_ENTERPRISE_LOG_LEVEL:-info}
-      DISCORD_ENTERPRISE_DATA_DIR: /app/bot/data
-      DISCORD_ENTERPRISE_DATABASE_PATH: /app/bot/data/discord-enterprise.sqlite3
-      DISCORD_ENTERPRISE_HEALTH_PORT: ${DISCORD_ENTERPRISE_HEALTH_PORT:-3030}
-      DISCORD_ENTERPRISE_DEPLOY_COMMANDS: ${DISCORD_ENTERPRISE_DEPLOY_COMMANDS:-false}
-      DISCORD_ENTERPRISE_EVENT_URL: ${DISCORD_ENTERPRISE_EVENT_URL:-}
-      DISCORD_ENTERPRISE_EVENT_SECRET: ${DISCORD_ENTERPRISE_EVENT_SECRET:-}
-      DISCORD_ENTERPRISE_DOCS_URL: ${DISCORD_ENTERPRISE_DOCS_URL:-https://github.com/skygenesisenterprise/console/tree/master/bot}
-      DISCORD_ENTERPRISE_SUPPORT_URL: ${DISCORD_ENTERPRISE_SUPPORT_URL:-https://github.com/skygenesisenterprise/console/issues}
-    extra_hosts:
-      - host.docker.internal:host-gateway
+      APP_VERSION: ${NOTPLOY_BOT_VERSION:-3.0.0}
+      DISCORD_NOTPLOY_TOKEN: ${DISCORD_NOTPLOY_TOKEN:?Set DISCORD_NOTPLOY_TOKEN in the selected env file}
+      DISCORD_NOTPLOY_CLIENT_ID: ${DISCORD_NOTPLOY_CLIENT_ID:?Set DISCORD_NOTPLOY_CLIENT_ID in the selected env file}
+      DISCORD_NOTPLOY_GUILD_ID: ${DISCORD_NOTPLOY_GUILD_ID:-}
+      DISCORD_NOTPLOY_COMMAND_SCOPE: ${DISCORD_NOTPLOY_COMMAND_SCOPE:-global}
+      DISCORD_NOTPLOY_COMMAND_GUILD_ID: ${DISCORD_NOTPLOY_COMMAND_GUILD_ID:-}
+      DISCORD_NOTPLOY_DEPLOY_COMMANDS: ${DISCORD_NOTPLOY_DEPLOY_COMMANDS:-false}
+      DISCORD_NOTPLOY_LOG_LEVEL: ${DISCORD_NOTPLOY_LOG_LEVEL:-info}
+      DISCORD_NOTPLOY_DATA_DIR: /app/data
+      DISCORD_NOTPLOY_DATABASE_PATH: /app/data/notploy.sqlite3
+      DISCORD_NOTPLOY_HEALTH_PORT: ${DISCORD_NOTPLOY_HEALTH_PORT:-3040}
+      DISCORD_NOTPLOY_WEBSITE_URL: ${DISCORD_NOTPLOY_WEBSITE_URL:-https://notploy.com}
+      DISCORD_NOTPLOY_DOCS_URL: ${DISCORD_NOTPLOY_DOCS_URL:-https://docs.notploy.com}
+      DISCORD_NOTPLOY_STATUS_URL: ${DISCORD_NOTPLOY_STATUS_URL:-https://status.notploy.com}
+      DISCORD_NOTPLOY_TEMPLATES_URL: ${DISCORD_NOTPLOY_TEMPLATES_URL:-https://templates.notploy.com}
+      DISCORD_NOTPLOY_GITHUB_OWNER: ${DISCORD_NOTPLOY_GITHUB_OWNER:-skygenesisenterprise}
+      DISCORD_NOTPLOY_GITHUB_REPOSITORY: ${DISCORD_NOTPLOY_GITHUB_REPOSITORY:-notploy}
+      DISCORD_NOTPLOY_GITHUB_READ_TOKEN: ${DISCORD_NOTPLOY_GITHUB_READ_TOKEN:-}
+      DISCORD_NOTPLOY_GITHUB_WRITE_TOKEN: ${DISCORD_NOTPLOY_GITHUB_WRITE_TOKEN:-}
+      DISCORD_NOTPLOY_SUPPORT_ENABLED: ${DISCORD_NOTPLOY_SUPPORT_ENABLED:-true}
+      DISCORD_NOTPLOY_RELEASE_NOTIFICATIONS_ENABLED: ${DISCORD_NOTPLOY_RELEASE_NOTIFICATIONS_ENABLED:-false}
+      DISCORD_NOTPLOY_STATUS_NOTIFICATIONS_ENABLED: ${DISCORD_NOTPLOY_STATUS_NOTIFICATIONS_ENABLED:-false}
     ports:
-      - "${DISCORD_ENTERPRISE_HEALTH_PORT:-3030}:${DISCORD_ENTERPRISE_HEALTH_PORT:-3030}"
-    develop:
-      watch:
-        - action: sync
-          path: .
-          target: /app/bot
-          ignore:
-            - .env
-            - data/
-            - node_modules/
-        - action: rebuild
-          path: ../packages/discord-framework
+      - "${DISCORD_NOTPLOY_HEALTH_PORT:-3040}:${DISCORD_NOTPLOY_HEALTH_PORT:-3040}"
     volumes:
-      - discord-enterprise-data:/app/bot/data
+      - notploy-data:/app/data
     healthcheck:
       test:
         - CMD
         - node
         - -e
-        - "fetch('http://127.0.0.1:'+(process.env.DISCORD_ENTERPRISE_HEALTH_PORT||3030)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        - "fetch('http://127.0.0.1:'+(process.env.DISCORD_NOTPLOY_HEALTH_PORT||3040)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
 volumes:
-  discord-enterprise-data:
+  notploy-data:

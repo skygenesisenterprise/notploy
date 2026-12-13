@@ -8,6 +8,8 @@
 /auth
 /caching
 /client-setup
+/dotenv
+/dotenvx
 /error-handling
 /links
 /middlewares
