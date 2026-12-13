@@ -49,6 +49,20 @@ describe("official GitHub App identifiers", () => {
 		);
 	});
 
+	it("preselects the account when its numeric id is known", () => {
+		// The organization typed in Notploy is opened directly on GitHub, so the
+		// install page does not ask the user to choose it again.
+		expect(getOfficialGithubInstallUrl({ accountId: 4242 })).toBe(
+			"https://github.com/apps/notploy/installations/new/permissions?suggested_target_id=4242",
+		);
+	});
+
+	it("keeps the plain install page when the account is unknown", () => {
+		expect(getOfficialGithubInstallUrl({ accountId: null })).toBe(
+			"https://github.com/apps/notploy/installations/new",
+		);
+	});
+
 	it("is available on github.com without any environment variable", () => {
 		expect(isOfficialGithubAppAvailable()).toBe(true);
 		expect(isOfficialGithubAppAvailable("https://github.com")).toBe(true);

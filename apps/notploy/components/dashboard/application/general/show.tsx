@@ -11,7 +11,6 @@ import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { toast } from "sonner";
 import { ShowBuildChooseForm } from "@/components/dashboard/application/build/show";
 import { ShowProviderForm } from "@/components/dashboard/application/general/generic/show";
-import { ChangeDeploymentSource } from "@/components/dashboard/shared/change-deployment-source";
 import { DialogAction } from "@/components/shared/dialog-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -73,15 +72,6 @@ export const ShowGeneralApplication = ({ applicationId }: Props) => {
 						</CardDescription>
 					</div>
 					<div className="flex flex-wrap items-center gap-2">
-						{canUpdateService &&
-							data?.sourceType !== "docker" &&
-							data?.sourceType !== "drop" && (
-								<ChangeDeploymentSource
-									kind="application"
-									serviceId={applicationId}
-									currentSource={data?.sourceType ?? "docker"}
-								/>
-							)}
 						<Badge>Application</Badge>
 					</div>
 				</div>

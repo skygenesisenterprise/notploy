@@ -90,13 +90,31 @@ export const resolveGithubAppMode = (options: {
 	return "official";
 };
 
-/** Install URL of the official app. */
+/**
+ * Install URL of the official app.
+ *
+ * `accountId` is the numeric id of a GitHub user or organization. When it is
+ * known, the install page opens on that account instead of asking which one to
+ * use, so a user who already typed the organization in Notploy does not pick it
+ * twice. GitHub reads `suggested_target_id` on the `/permissions` variant of the
+ * page; that page still lets the user choose the repositories.
+ */
 export const getOfficialGithubInstallUrl = (options?: {
 	slug?: string;
 	state?: string;
+	accountId?: number | string | null;
 }): string => {
 	const slug = options?.slug ?? getOfficialGithubAppSlug();
-	const url = new URL(`https://github.com/apps/${slug}/installations/new`);
+	const accountId = options?.accountId;
+	const url = new URL(
+		accountId
+			? `https://github.com/apps/${slug}/installations/new/permissions`
+			: `https://github.com/apps/${slug}/installations/new`,
+	);
+
+	if (accountId) {
+		url.searchParams.set("suggested_target_id", String(accountId));
+	}
 
 	if (options?.state) {
 		url.searchParams.set("state", options.state);

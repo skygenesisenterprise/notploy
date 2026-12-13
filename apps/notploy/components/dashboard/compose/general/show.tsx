@@ -1,4 +1,3 @@
-import { ChangeDeploymentSource } from "@/components/dashboard/shared/change-deployment-source";
 import { Badge } from "@/components/ui/badge";
 import {
 	Card,
@@ -12,7 +11,6 @@ import { api } from "@/utils/api";
 import { ComposeActions } from "./actions";
 import { ComposeFileEditor } from "./compose-file-editor";
 import { ShowProviderFormCompose } from "./generic/show";
-import { ShowConvertedCompose } from "./show-converted-compose";
 
 interface Props {
 	composeId: string;
@@ -32,8 +30,6 @@ export const ShowGeneralCompose = ({ composeId }: Props) => {
 			enabled: !!composeId,
 		},
 	);
-	const { data: permissions } = api.user.getPermissions.useQuery();
-	const canUpdate = permissions?.service.create ?? false;
 	const isRaw = data?.sourceType === "raw";
 
 	return (
@@ -47,18 +43,6 @@ export const ShowGeneralCompose = ({ composeId }: Props) => {
 						</CardDescription>
 					</div>
 					<div className="flex flex-wrap items-center gap-2">
-						{!isRaw && (
-							<>
-								<ShowConvertedCompose composeId={composeId} />
-								{canUpdate && (
-									<ChangeDeploymentSource
-										kind="compose"
-										serviceId={composeId}
-										currentSource={data?.sourceType ?? "raw"}
-									/>
-								)}
-							</>
-						)}
 						<Badge>
 							{data?.composeType === "docker-compose" ? "Compose" : "Stack"}
 						</Badge>

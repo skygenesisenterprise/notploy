@@ -2,12 +2,14 @@ import type { IUpdateStatusData } from "@notploy/server/index";
 import {
 	ArrowsCounterClockwise,
 	Bug,
+	CheckCircle,
 	DownloadSimple,
 	HardDrives,
 	Hourglass,
 	Info,
 	Sparkle,
 	StarFour,
+	WarningCircle,
 	X,
 } from "@phosphor-icons/react";
 import Link from "next/link";
@@ -67,6 +69,13 @@ export const UpdateServer = ({
 	const latestVersion = updateData?.latestNormalizedVersion ?? null;
 	const isReady = status === "ready" && !!updateData?.latestVersion;
 	const isWaitingForAssets = status === "waiting_for_assets";
+	// A newer release exists, its package is still being checked.
+	const isPreparing = status === "release_detected";
+	// The update is running: the panel restarts, so no action is possible.
+	const isInstalling = status === "downloading" || status === "installing";
+	const isFailed = status === "failed";
+	const isCompleted = status === "completed";
+	const isUpToDate = status === "up_to_date";
 
 	const handleCheckUpdates = async () => {
 		setIsChecking(true);
@@ -235,8 +244,73 @@ export const UpdateServer = ({
 					</div>
 				)}
 
+				{/* A newer release exists, its package is still being checked */}
+				{isPreparing && (
+					<div className="mb-8">
+						<div className="inline-flex items-center gap-2 rounded-lg px-3 py-2 border border-amber-500/40 bg-amber-500/10 mb-4 w-full">
+							<Hourglass className="h-4 w-4 text-amber-500" />
+							<span className="text font-medium text-amber-600 dark:text-amber-400">
+								Checking the release package
+							</span>
+						</div>
+						<p className="text text-muted-foreground">
+							A newer release was found. We check that its package is complete
+							before we offer the update.
+						</p>
+					</div>
+				)}
+
+				{/* The update is running */}
+				{isInstalling && (
+					<div className="mb-8">
+						<div className="flex flex-col items-center gap-6 mb-6">
+							<div className="rounded-full p-4 bg-[#5B9DFF]/40 text-foreground">
+								<ArrowsCounterClockwise className="h-8 w-8 animate-spin" />
+							</div>
+							<div className="text-center space-y-2">
+								<h3 className="text-lg font-medium">Update in progress</h3>
+								<p className="text text-muted-foreground">
+									The server downloads and installs the new version. The page
+									reloads when it is ready.
+								</p>
+							</div>
+						</div>
+					</div>
+				)}
+
+				{/* The last update failed */}
+				{isFailed && (
+					<div className="mb-8">
+						<div className="inline-flex items-center gap-2 rounded-lg px-3 py-2 border border-destructive/40 bg-destructive/10 mb-4 w-full">
+							<WarningCircle className="h-4 w-4 text-destructive" />
+							<span className="text font-medium text-destructive">
+								The last update did not finish
+							</span>
+						</div>
+						<p className="text text-muted-foreground">
+							Check the server logs, then check for updates again. The running
+							version is unchanged.
+						</p>
+					</div>
+				)}
+
+				{/* The update finished */}
+				{isCompleted && (
+					<div className="mb-8">
+						<div className="inline-flex items-center gap-2 rounded-lg px-3 py-2 border border-emerald-900 bg-emerald-900 dark:bg-emerald-900/40 mb-4 w-full">
+							<CheckCircle className="h-4 w-4 text-emerald-400" />
+							<span className="text font-medium text-emerald-400">
+								Update installed
+							</span>
+						</div>
+						<p className="text text-muted-foreground">
+							Reload the page to use the new version.
+						</p>
+					</div>
+				)}
+
 				{/* Up to date state */}
-				{hasCheckedUpdate && !isReady && !isWaitingForAssets && !isChecking && (
+				{hasCheckedUpdate && isUpToDate && !isChecking && (
 					<div className="mb-8">
 						<div className="flex flex-col items-center gap-6 mb-6">
 							<div className="rounded-full p-4 bg-emerald-400/40">
@@ -310,7 +384,7 @@ export const UpdateServer = ({
 							<Button
 								variant="secondary"
 								onClick={handleCheckUpdates}
-								disabled={isChecking}
+								disabled={isChecking || isInstalling}
 							>
 								{isChecking ? (
 									<>

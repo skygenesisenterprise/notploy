@@ -107,6 +107,30 @@ const requestGithub = async <T>(
 
 const apiUrl = (path: string) => `${GITHUB_DEVICE_FLOW_ENDPOINTS.api}${path}`;
 
+/**
+ * Numeric id of a GitHub account (user or organization).
+ *
+ * The install page accepts `suggested_target_id` to preselect the account, so a
+ * user who already typed the organization in Notploy does not have to pick it
+ * again on github.com. Best effort: a private, misspelled or unreachable login
+ * returns `null`, and the caller falls back to the plain install page.
+ */
+export const resolveGithubAccountId = async (
+	login?: string | null,
+): Promise<number | null> => {
+	const account = login?.trim().replace(/^@/, "");
+	if (!account) return null;
+
+	try {
+		const payload = await requestGithub<{ id?: number }>(
+			apiUrl(`/users/${encodeURIComponent(account)}`),
+		);
+		return typeof payload?.id === "number" ? payload.id : null;
+	} catch {
+		return null;
+	}
+};
+
 export interface StartedGithubDeviceFlow {
 	sessionId: string;
 	userCode: string;

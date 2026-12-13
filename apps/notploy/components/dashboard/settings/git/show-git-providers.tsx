@@ -166,6 +166,8 @@ interface RowProps {
 	canEdit: boolean;
 	canDelete: boolean;
 	isOrgAdmin: boolean;
+	/** Organization the dashboard is showing; a shared connection may belong to another one. */
+	activeOrganizationId: string | null;
 	isToggling: boolean;
 	isRemoving: boolean;
 	onToggleShare: (scope: ShareScope) => void;
@@ -178,6 +180,7 @@ const GitProviderRow = ({
 	canEdit,
 	canDelete,
 	isOrgAdmin,
+	activeOrganizationId,
 	isToggling,
 	isRemoving,
 	onToggleShare,
@@ -212,7 +215,13 @@ const GitProviderRow = ({
 	const endpoint = gitProviderEndpoint(provider);
 	const selfHosted = gitProviderIsSelfHosted(provider);
 	const host = endpointHost(endpoint);
-	const canManage = provider.isOwner || isOrgAdmin;
+	// A connection shared with the instance is listed from every organization,
+	// but only its owner's organization can edit, share or delete it. Offering
+	// the action anyway is what made the delete request fail with HTTP 400.
+	const ownsConnection =
+		!!activeOrganizationId && provider.organizationId === activeOrganizationId;
+	const canManage = (provider.isOwner || isOrgAdmin) && ownsConnection;
+	const canRemoveProvider = canManage && canDelete;
 	const childId = providerChildId(provider);
 	const providerType: GitProviderType | null = isGitProviderType(
 		provider.providerType,
@@ -346,7 +355,7 @@ const GitProviderRow = ({
 					/>
 				)}
 
-				{canManage && canDelete && (
+				{canRemoveProvider && (
 					<Tooltip>
 						<DialogAction
 							title="Delete Git Provider"
@@ -388,6 +397,7 @@ export const ShowGitProviders = () => {
 	const { mutateAsync: remove } = api.gitProvider.remove.useMutation();
 	const { data: currentMember } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: activeOrganization } = api.organization.active.useQuery();
 
 	const isOrgAdmin =
 		currentMember?.role === "owner" || currentMember?.role === "admin";
@@ -445,6 +455,9 @@ export const ShowGitProviders = () => {
 											canEdit={!!permissions?.gitProviders.create}
 											canDelete={!!permissions?.gitProviders.delete}
 											isOrgAdmin={isOrgAdmin}
+											activeOrganizationId={
+												activeOrganization?.id ?? null
+											}
 											isToggling={isToggling}
 											isRemoving={removingId === provider.gitProviderId}
 											currentUserId={currentMember?.userId}
@@ -475,8 +488,12 @@ export const ShowGitProviders = () => {
 														toast.success("Git provider deleted");
 														refetch();
 													})
-													.catch(() => {
-														toast.error("Error deleting the Git provider");
+													.catch((error: unknown) => {
+														toast.error(
+															error instanceof Error
+																? error.message
+																: "Error deleting the Git provider",
+														);
 													})
 													.finally(() => setRemovingId(null));
 											}}

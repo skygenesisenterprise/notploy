@@ -197,7 +197,9 @@ const defaultValues: GitProviderForm = {
 	appName: "",
 	isOrganization: false,
 	organizationName: "",
-	customGithubApp: false,
+	// Default to a private App: it needs no device code. The official App stays
+	// one switch away for users who prefer it.
+	customGithubApp: true,
 	namespace: "",
 	region: "",
 	project: "",
@@ -595,7 +597,13 @@ export const HandleGitProvider = ({
 	 */
 	const onStartOfficial = async () => {
 		try {
-			const session = await startDeviceFlow.mutateAsync({});
+			const session = await startDeviceFlow.mutateAsync({
+				// The organization typed in the form is preselected on GitHub, so
+				// the install page does not ask for it a second time.
+				accountLogin: form.getValues("isOrganization")
+					? form.getValues("organizationName").trim() || undefined
+					: undefined,
+			});
 			applyDeviceSession(session);
 			window.open(session.installUrl, "_blank", "noopener,noreferrer");
 		} catch (error) {
@@ -706,95 +714,119 @@ export const HandleGitProvider = ({
 		};
 	}, [deviceSession, deviceStatus]);
 
-	const deviceFlowPanel = () => (
-		<div className="flex flex-col gap-3 rounded-lg border p-3">
-			<div className="flex items-center justify-between gap-2">
-				<div className="flex flex-col">
-					<span className="text-muted-foreground text-xs">
-						Verification code
-					</span>
-					<p className="font-mono text-2xl tracking-[0.3em]">
-						{deviceSession?.userCode}
-					</p>
-				</div>
-				<Button
-					type="button"
-					size="sm"
-					variant="secondary"
-					onClick={() => {
-						if (!deviceSession) return;
-						navigator.clipboard
-							.writeText(deviceSession.userCode)
-							.then(() => toast.success("Code copied"))
-							.catch(() => toast.error("Could not copy the code"));
-					}}
-				>
-					Copy
-				</Button>
-			</div>
-			<p className="text-muted-foreground text-sm">
-				Open{" "}
-				<a
-					className="underline"
-					href={deviceSession?.verificationUri}
-					target="_blank"
-					rel="noreferrer"
-				>
-					{deviceSession?.verificationUri}
-				</a>{" "}
-				and enter this code. This window continues on its own.
-			</p>
-			{deviceStatus === "pending" && (
-				<p className="text-sm">Waiting for authorization on GitHub…</p>
-			)}
-			{deviceStatus === "denied" && (
-				<AlertBlock type="error">
-					Authorization was refused on GitHub. Start again if this was a
-					mistake.
-				</AlertBlock>
-			)}
-			{deviceStatus === "expired" && (
-				<AlertBlock type="error">
-					The code expired before it was used. Start again to get a new one.
-				</AlertBlock>
-			)}
-			{deviceStatus === "error" && (
-				<AlertBlock type="error">
-					GitHub could not confirm the authorization. Start again.
-				</AlertBlock>
-			)}
-			{deviceStatus === "authorized" &&
-				(installations.length > 0 ? (
-					<div className="flex flex-col gap-2">
-						<span className="text-sm font-medium">Installation</span>
-						<Select
-							value={selectedInstallation}
-							onValueChange={setSelectedInstallation}
-						>
-							<SelectTrigger>
-								<SelectValue placeholder="Choose an account" />
-							</SelectTrigger>
-							<SelectContent>
-								{installations.map((installation) => (
-									<SelectItem
-										key={installation.installationId}
-										value={installation.installationId}
-										disabled={installation.suspended}
-									>
-										{installation.accountLogin} ({installation.accountType})
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-				) : (
-					<AlertBlock type="info">
-						The App is not installed on any account yet. Install it on GitHub,
-						then start again.
+	const deviceFlowPanel = () => {
+		// GitHub ignores `user_code` in the URL and still asks for the code on its
+		// page, so the code must stay visible: without it the flow cannot finish.
+		const authorizeUrl = (() => {
+			if (!deviceSession) return "";
+			try {
+				const url = new URL(deviceSession.verificationUri);
+				url.searchParams.set("user_code", deviceSession.userCode);
+				return url.toString();
+			} catch {
+				return deviceSession.verificationUri;
+			}
+		})();
+
+		return (
+			<div className="flex flex-col gap-3 rounded-lg border p-3">
+				{deviceStatus !== "authorized" && (
+					<>
+						<div className="flex items-center justify-between gap-2">
+							<div className="flex flex-col">
+								<span className="text-muted-foreground text-xs">
+									Verification code
+								</span>
+								<p className="font-mono text-2xl tracking-[0.3em]">
+									{deviceSession?.userCode}
+								</p>
+							</div>
+							<Button
+								type="button"
+								size="sm"
+								variant="secondary"
+								onClick={() => {
+									if (!deviceSession) return;
+									navigator.clipboard
+										.writeText(deviceSession.userCode)
+										.then(() => toast.success("Code copied"))
+										.catch(() => toast.error("Could not copy the code"));
+								}}
+							>
+								Copy
+							</Button>
+						</div>
+						<Button type="button" size="sm" variant="secondary" asChild>
+							<a
+								href={authorizeUrl}
+								target="_blank"
+								rel="noreferrer"
+								onClick={() => {
+									if (!deviceSession) return;
+									// GitHub ignores the code in the URL, so it goes to the
+									// clipboard: the user pastes it instead of typing it.
+									navigator.clipboard
+										.writeText(deviceSession.userCode)
+										.catch(() => undefined);
+								}}
+							>
+								Open GitHub and paste the code
+							</a>
+						</Button>
+					</>
+				)}
+				{deviceStatus === "pending" && (
+					<p className="text-sm">Waiting for authorization on GitHub…</p>
+				)}
+				{deviceStatus === "denied" && (
+					<AlertBlock type="error">
+						Authorization was refused on GitHub. Start again if this was a
+						mistake.
 					</AlertBlock>
-				))}
-		</div>
-	);
+				)}
+				{deviceStatus === "expired" && (
+					<AlertBlock type="error">
+						The code expired before it was used. Start again to get a new one.
+					</AlertBlock>
+				)}
+				{deviceStatus === "error" && (
+					<AlertBlock type="error">
+						GitHub could not confirm the authorization. Start again.
+					</AlertBlock>
+				)}
+				{deviceStatus === "authorized" &&
+					(installations.length > 0 ? (
+						<div className="flex flex-col gap-2">
+							<span className="text-sm font-medium">Installation</span>
+							<Select
+								value={selectedInstallation}
+								onValueChange={setSelectedInstallation}
+							>
+								<SelectTrigger>
+									<SelectValue placeholder="Choose an account" />
+								</SelectTrigger>
+								<SelectContent>
+									{installations.map((installation) => (
+										<SelectItem
+											key={installation.installationId}
+											value={installation.installationId}
+											disabled={installation.suspended}
+										>
+											{installation.accountLogin} ({installation.accountType})
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+					) : (
+						<AlertBlock type="info">
+							The App is not installed on any account yet. Install it on GitHub,
+							then start again.
+						</AlertBlock>
+					))}
+			</div>
+		);
+	};
 
 	const onSubmit = async (data: GitProviderForm) => {
 		const invalid = validate(data);
@@ -1448,18 +1480,7 @@ export const HandleGitProvider = ({
 										/>
 									</>
 								) : (
-									<>
-										<AlertBlock type="info">
-											This installs the official Notploy App on{" "}
-											{isOrganization && form.watch("organizationName").trim()
-												? form.watch("organizationName").trim()
-												: "your account"}
-											. GitHub shows a short code to approve. The installation
-											is checked before it is saved. No public URL and no
-											Notploy Cloud account are needed.
-										</AlertBlock>
-										{deviceSession && deviceFlowPanel()}
-									</>
+									deviceSession && deviceFlowPanel()
 								)}
 							</>
 						)}

@@ -74,7 +74,23 @@ interface Props {
 }
 
 export const SaveGithubProvider = ({ applicationId }: Props) => {
-	const { data: githubProviders } = api.github.githubProviders.useQuery();
+	// Connections come from the normalized provider list, the same source the
+	// source picker and the settings page read. Each entry is keyed by the
+	// `githubId` the save mutation stores; the API also accepts the normalized
+	// `gitProviderId`, so neither identifier can be mistaken for the other.
+	const { data: gitProviders } = api.gitProvider.getAll.useQuery();
+	const githubProviders = (gitProviders ?? []).flatMap((provider) => {
+		const github = provider.github;
+		if (provider.providerType !== "github" || !github?.githubId) return [];
+		if (!github.isConfigured) return [];
+		return [
+			{
+				githubId: github.githubId,
+				githubUrl: github.githubUrl ?? DEFAULT_GITHUB_URL,
+				name: provider.name,
+			},
+		];
+	});
 	const { data, refetch } = api.application.one.useQuery({ applicationId });
 
 	const { mutateAsync, isPending: isSavingGithubProvider } =
@@ -104,20 +120,30 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 			?.githubUrl ?? DEFAULT_GITHUB_URL;
 	const triggerType = form.watch("triggerType");
 
-	const { data: repositories, isPending: isLoadingRepositories } =
-		api.github.getGithubRepositories.useQuery(
-			{
-				githubId,
-			},
-			{
-				enabled: !!githubId,
-			},
-		);
+	const {
+		data: repositories,
+		isPending: isLoadingRepositories,
+		isError: repositoriesFailed,
+		error: repositoriesError,
+		refetch: refetchRepositories,
+	} = api.github.getGithubRepositories.useQuery(
+		{
+			githubId,
+		},
+		{
+			enabled: !!githubId,
+			// One retry only: a failing provider must not spin forever.
+			retry: 1,
+		},
+	);
 
 	const {
 		data: branches,
 		fetchStatus,
 		status,
+		isError: branchesFailed,
+		error: branchesError,
+		refetch: refetchBranches,
 	} = api.github.getGithubBranches.useQuery(
 		{
 			owner: repository?.owner,
@@ -126,6 +152,7 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 		},
 		{
 			enabled: !!repository?.owner && !!repository?.repo && !!githubId,
+			retry: 1,
 		},
 	);
 
@@ -199,24 +226,24 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 										<FormControl>
 											<SelectTrigger>
 												<SelectValue placeholder="Select a Github Account">
-													{
-														githubProviders?.find(
-															(githubProvider) =>
-																githubProvider.githubId === field.value,
-														)?.gitProvider.name
-													}
+																															{
+																				githubProviders.find(
+																					(githubProvider) =>
+																						githubProvider.githubId === field.value,
+																				)?.name
+																			}
 												</SelectValue>
 											</SelectTrigger>
 										</FormControl>
 										<SelectContent>
-											{githubProviders?.map((githubProvider) => (
-												<SelectItem
-													key={githubProvider.githubId}
-													value={githubProvider.githubId}
-												>
-													{githubProvider.gitProvider.name}
-												</SelectItem>
-											))}
+																																		{githubProviders.map((githubProvider) => (
+																								<SelectItem
+																									key={githubProvider.githubId}
+																									value={githubProvider.githubId}
+																								>
+																									{githubProvider.name}
+																								</SelectItem>
+																							))}
 										</SelectContent>
 									</Select>
 									<FormMessage />
@@ -283,6 +310,25 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 												) : isLoadingRepositories ? (
 													<span className="py-6 text-center text-sm">
 														Loading Repositories....
+													</span>
+												) : repositoriesFailed ? (
+													<div className="flex flex-col items-center gap-2 py-4 text-center">
+														<span className="px-3 text-sm text-destructive">
+															{repositoriesError?.message ??
+																"The repositories could not be loaded."}
+														</span>
+														<Button
+															type="button"
+															variant="outline"
+															size="sm"
+															onClick={() => void refetchRepositories()}
+														>
+															Retry
+														</Button>
+													</div>
+												) : repositories?.length === 0 ? (
+													<span className="py-6 text-center text-sm text-muted-foreground">
+														No repositories are available for this GitHub account.
 													</span>
 												) : null}
 												<CommandEmpty>No repositories found.</CommandEmpty>
@@ -370,6 +416,22 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 													<span className="py-6 text-center text-sm text-muted-foreground">
 														Loading Branches....
 													</span>
+												)}
+												{branchesFailed && (
+													<div className="flex flex-col items-center gap-2 py-4 text-center">
+														<span className="px-3 text-sm text-destructive">
+															{branchesError?.message ??
+																"The branches could not be loaded."}
+														</span>
+														<Button
+															type="button"
+															variant="outline"
+															size="sm"
+															onClick={() => void refetchBranches()}
+														>
+															Retry
+														</Button>
+													</div>
 												)}
 												{!repository?.owner && (
 													<span className="py-6 text-center text-sm text-muted-foreground">

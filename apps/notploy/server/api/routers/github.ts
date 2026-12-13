@@ -4,16 +4,19 @@ import {
 	canViewGitProviderSecrets,
 	completeGithubDeviceFlow,
 	createGithub,
-	findGithubById,
+	type GitProviderBranch,
+	type GitProviderRepository,
 	getAccessibleGitProviderIds,
-	getGithubBranches,
-	getGithubRepositories,
 	getOfficialGithubAppSlug,
 	getOfficialGithubInstallUrl,
 	haveGithubRequirements,
 	isOfficialGithubAppAvailable,
+	listGitProviderBranches,
+	listGitProviderRepositories,
 	pollGithubDeviceFlow,
 	removeGitProvider,
+	resolveGithubAccountId,
+	resolveGithubConnection,
 	startGithubDeviceFlow,
 	updateGithub,
 	updateGitProvider,
@@ -49,12 +52,61 @@ const REDACTED_GITHUB_FIELDS = {
 	githubUserRefreshToken: null,
 } as const;
 
+/**
+ * Resolves the GitHub connection a Project Services form identifies.
+ *
+ * Project Services holds the normalized `gitProviderId` (it is what the source
+ * picker and `gitProvider.getAll` expose), while the GitHub dialog and services
+ * created before the unified layer hold the `githubId`. Both are accepted, but
+ * they are resolved explicitly instead of being assumed to be the same value —
+ * that assumption is what made the repository selector fail with an HTTP
+ * 400/404 instead of returning a repository list.
+ */
+const resolveAccessibleGithubProvider = async (
+	ctx: { session: { userId: string; activeOrganizationId: string } },
+	identifier: string,
+) => {
+	const { github: provider } = await resolveGithubConnection(identifier);
+	await assertGitProviderAccess(ctx.session, provider.gitProvider);
+	return provider;
+};
+
+/**
+ * Repository shape the legacy `getGithubRepositories` endpoint has always
+ * returned.
+ *
+ * The Project Services repository selector keys on `url` and reads
+ * `owner.login` / `name`, so the unified payload is mapped back instead of
+ * changing a public contract the SDK and the CLI already consume.
+ */
+const toGithubRepository = (repository: GitProviderRepository) => ({
+	id: repository.id,
+	name: repository.name,
+	fullName: repository.fullName,
+	full_name: repository.fullName,
+	url: repository.webUrl,
+	html_url: repository.webUrl,
+	private: repository.private,
+	default_branch: repository.defaultBranch,
+	owner: { login: repository.owner },
+	permissions: repository.canPush === null ? null : { push: repository.canPush },
+});
+
+/** Branch shape the legacy `getGithubBranches` endpoint has always returned. */
+const toGithubBranch = (branch: GitProviderBranch) => ({
+	name: branch.name,
+	protected: branch.protected,
+	commit: { sha: branch.commitSha },
+});
+
 export const githubRouter = createTRPCRouter({
 	one: protectedProcedure
 		.input(apiFindOneGithub)
 		.query(async ({ input, ctx }) => {
-			const github = await findGithubById(input.githubId);
-			await assertGitProviderAccess(ctx.session, github.gitProvider);
+			const github = await resolveAccessibleGithubProvider(
+				ctx,
+				input.githubId,
+			);
 
 			if (!(await canViewGitProviderSecrets(ctx.session, github.gitProvider))) {
 				return { ...github, ...REDACTED_GITHUB_FIELDS };
@@ -70,21 +122,40 @@ export const githubRouter = createTRPCRouter({
 				githubWebhookSecret: github.githubWebhookSecret,
 			};
 		}),
+	/**
+	 * Repositories of a connection, for the Project Services source selector.
+	 *
+	 * Delegates to the normalized provider service, so the repository list, the
+	 * credential refresh and the error messages are the same as everywhere else
+	 * in Notploy instead of a second GitHub-only implementation.
+	 */
 	getGithubRepositories: protectedProcedure
 		.input(apiFindOneGithub)
 		.query(async ({ input, ctx }) => {
-			const github = await findGithubById(input.githubId);
-			await assertGitProviderAccess(ctx.session, github.gitProvider);
-			return await getGithubRepositories(input.githubId);
+			const github = await resolveAccessibleGithubProvider(
+				ctx,
+				input.githubId,
+			);
+			const repositories = await listGitProviderRepositories(
+				github.gitProviderId,
+			);
+			return repositories.map(toGithubRepository);
 		}),
 	getGithubBranches: protectedProcedure
 		.input(apiFindGithubBranches)
 		.query(async ({ input, ctx }) => {
-			if (input.githubId) {
-				const github = await findGithubById(input.githubId);
-				await assertGitProviderAccess(ctx.session, github.gitProvider);
+			if (!input.githubId) {
+				return [];
 			}
-			return await getGithubBranches(input);
+			const github = await resolveAccessibleGithubProvider(
+				ctx,
+				input.githubId,
+			);
+			const branches = await listGitProviderBranches(github.gitProviderId, {
+				owner: input.owner,
+				name: input.repo,
+			});
+			return branches.map(toGithubBranch);
 		}),
 	/**
 	 * Public identifiers of the official Notploy App. The private key and client
@@ -109,6 +180,11 @@ export const githubRouter = createTRPCRouter({
 			z.object({
 				/** Optional local label; the linked GitHub account names the row. */
 				name: z.string().trim().min(1).optional(),
+				/**
+				 * Organization typed in the form. It is resolved to a numeric id so the
+				 * install page opens on that account instead of asking for it again.
+				 */
+				accountLogin: z.string().trim().optional(),
 			}),
 		)
 		.meta({
@@ -122,6 +198,10 @@ export const githubRouter = createTRPCRouter({
 						"The official Notploy GitHub App is only available on github.com. Create a custom GitHub App for this host.",
 				});
 			}
+
+			// Resolve the typed organization before the install page opens: GitHub
+			// then preselects it, and the user does not choose it twice.
+			const accountId = await resolveGithubAccountId(input.accountLogin);
 
 			const created = await createGithub(
 				{
@@ -153,7 +233,7 @@ export const githubRouter = createTRPCRouter({
 					...session,
 					githubId: created.githubId,
 					gitProviderId: created.gitProviderId,
-					installUrl: getOfficialGithubInstallUrl(),
+					installUrl: getOfficialGithubInstallUrl({ accountId }),
 				};
 			} catch (error) {
 				// A connection without a credential must not stay behind.
@@ -256,9 +336,11 @@ export const githubRouter = createTRPCRouter({
 		.meta({
 			openapi: { enabled: false, method: "GET", path: "/internal/hidden" },
 		})
-		.mutation(async ({ ctx, input }) => {
-			const provider = await findGithubById(input.githubId);
-			await assertGitProviderAccess(ctx.session, provider.gitProvider);
+		.		mutation(async ({ ctx, input }) => {
+			const provider = await resolveAccessibleGithubProvider(
+				ctx,
+				input.githubId,
+			);
 
 			if (provider.githubAppMode !== "official") {
 				throw new TRPCError({
@@ -273,11 +355,16 @@ export const githubRouter = createTRPCRouter({
 				userId: ctx.session.userId,
 			});
 
+			// A reauthorization keeps the account the connection already uses.
+			const accountId = await resolveGithubAccountId(
+				provider.githubOfficialAccountLogin,
+			);
+
 			return {
 				...session,
 				githubId: provider.githubId,
 				gitProviderId: provider.gitProviderId,
-				installUrl: getOfficialGithubInstallUrl(),
+				installUrl: getOfficialGithubInstallUrl({ accountId }),
 			};
 		}),
 
@@ -316,9 +403,13 @@ export const githubRouter = createTRPCRouter({
 		.input(apiFindOneGithub)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				const github = await findGithubById(input.githubId);
-				await assertGitProviderAccess(ctx.session, github.gitProvider);
-				const result = await getGithubRepositories(input.githubId);
+				const github = await resolveAccessibleGithubProvider(
+					ctx,
+					input.githubId,
+				);
+				const result = await listGitProviderRepositories(
+					github.gitProviderId,
+				);
 				return `Found ${result.length} repositories`;
 			} catch (err) {
 				throw new TRPCError({

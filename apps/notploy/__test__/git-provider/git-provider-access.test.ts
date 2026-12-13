@@ -28,21 +28,33 @@ const providerOwned = {
 	gitProviderId: "gp-owned",
 	userId: USER_MEMBER,
 	sharedWithOrganization: false,
+	sharedWithInstance: false,
 };
 const providerShared = {
 	gitProviderId: "gp-shared",
 	userId: USER_OWNER,
 	sharedWithOrganization: true,
+	sharedWithInstance: false,
 };
 const providerPrivate = {
 	gitProviderId: "gp-private",
 	userId: USER_OWNER,
 	sharedWithOrganization: false,
+	sharedWithInstance: false,
 };
 const providerOtherMember = {
 	gitProviderId: "gp-other",
 	userId: USER_MEMBER_2,
 	sharedWithOrganization: false,
+	sharedWithInstance: false,
+};
+
+/** A connection another organization shares with the whole instance. */
+const providerInstanceShared = {
+	gitProviderId: "gp-instance",
+	userId: USER_OWNER,
+	sharedWithOrganization: false,
+	sharedWithInstance: true,
 };
 
 const allProviders = [
@@ -56,9 +68,30 @@ function session(userId: string) {
 	return { userId, activeOrganizationId: ORG_ID };
 }
 
+/**
+ * Primes the two provider queries `getAccessibleGitProviderIds` runs.
+ *
+ * It reads the organization scope and the instance-wide scope with two separate
+ * `findMany` calls, so a single `mockResolvedValue` would hand the same rows to
+ * both and make every provider look shared with the instance.
+ */
+function primeFindMany(options?: {
+	organization?: typeof allProviders;
+	instance?: typeof allProviders;
+}) {
+	mockDb.query.gitProvider.findMany.mockReset();
+	mockDb.query.gitProvider.findMany.mockResolvedValueOnce(
+		options?.organization ?? allProviders,
+	);
+	mockDb.query.gitProvider.findMany.mockResolvedValueOnce(
+		options?.instance ?? [],
+	);
+	mockDb.query.gitProvider.findMany.mockResolvedValue([]);
+}
+
 beforeEach(() => {
 	vi.clearAllMocks();
-	mockDb.query.gitProvider.findMany.mockResolvedValue(allProviders);
+	primeFindMany();
 });
 
 describe("getAccessibleGitProviderIds", () => {
@@ -154,9 +187,24 @@ describe("getAccessibleGitProviderIds", () => {
 		});
 	});
 
+	describe("instance-wide sharing", () => {
+		beforeEach(() => {
+			primeFindMany({ instance: [providerInstanceShared] });
+			mockDb.query.member.findFirst.mockResolvedValue({
+				role: "member",
+				accessedGitProviders: [],
+			});
+		});
+
+		it("lets a member of another organization use an instance-shared provider", async () => {
+			const ids = await getAccessibleGitProviderIds(session(USER_MEMBER));
+			expect(ids.has(providerInstanceShared.gitProviderId)).toBe(true);
+		});
+	});
+
 	describe("empty org", () => {
 		beforeEach(() => {
-			mockDb.query.gitProvider.findMany.mockResolvedValue([]);
+			primeFindMany({ organization: [] });
 			mockDb.query.member.findFirst.mockResolvedValue({
 				role: "admin",
 				accessedGitProviders: [],

@@ -78,6 +78,13 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 ENV NODE_ENV=development
 ENV NEXT_TELEMETRY_DISABLED=1
 
+# Browser-facing API origin. WebSockets are served by the API role, not by the
+# client that serves the page, so the browser needs this value. Next inlines
+# NEXT_PUBLIC_* at build time; in development the page is compiled on demand,
+# so the value must be in the image environment as well.
+ARG NEXT_PUBLIC_API_URL=http://localhost:4000
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+
 # All launch logic (identity, wait for DB, migrations, server) lives here.
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/entrypoint.sh
 # install.sh doubles as a library (NOTPLOY_SOURCE_ONLY=1): the entrypoint sources
@@ -101,6 +108,13 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 # round-trip from every CI build without changing the produced artifacts.
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
+
+# The browser bundle needs the API origin: WebSockets connect to the API role,
+# not to the client that serves the page. Next inlines NEXT_PUBLIC_* at build
+# time, so a runtime variable is too late. The URL keeps the page host and takes
+# only its port, so `http://localhost:4000` means "port 4000 on this host".
+ARG NEXT_PUBLIC_API_URL=http://localhost:4000
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 
 # Server bundle (esbuild: dist/server.mjs, dist/migration.mjs, …), the status
 # engine used by the dashboard, then the Next build of the main app. There is no

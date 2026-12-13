@@ -3,7 +3,6 @@ import { gitProvider, member } from "@notploy/server/db/schema";
 import {
 	classifyGitProviderFailure,
 	type GitProviderAdapter,
-	type GitProviderCapabilityMatrix,
 	type GitProviderHealth,
 	type GitProviderIdentity,
 	type GitProviderListOptions,
@@ -89,10 +88,13 @@ export const canEditDeployGitSource = async (
 
 	if (!provider) return false;
 
-	return (
+	// `Boolean` keeps the result a real boolean: a row read without the sharing
+	// columns would otherwise make the expression `undefined`, and a caller that
+	// compares with `=== false` would read that as "allowed".
+	return Boolean(
 		provider.userId === userId ||
-		provider.sharedWithOrganization ||
-		provider.sharedWithInstance
+			provider.sharedWithOrganization ||
+			provider.sharedWithInstance,
 	);
 };
 

@@ -169,7 +169,9 @@ export const ShowDeployment = ({
 						<AnalyzeLogs logs={filteredLogs} context="build" />
 
 						{serverId && (
-							<div className="flex items-center space-x-2">
+							// DialogDescription renders a <p>: only phrasing content is valid
+							// inside it, so this row is a <span>, not a <div>.
+							<span className="flex items-center space-x-2">
 								<Checkbox
 									id="show-extra-logs"
 									checked={showExtraLogs}
@@ -183,7 +185,7 @@ export const ShowDeployment = ({
 								>
 									Show Extra Logs
 								</label>
-							</div>
+							</span>
 						)}
 					</DialogDescription>
 				</DialogHeader>

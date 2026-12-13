@@ -106,7 +106,19 @@ export const UpdateWebServer = ({
 		healthResult.postgres.status === "healthy" &&
 		healthResult.traefik.status === "healthy";
 
-	const checkIsUpdateFinished = async () => {
+	// 2 s between attempts, about two minutes in total. Without a cap, a server
+	// that never comes back leaves the dialog spinning forever.
+	const HEALTH_CHECK_INTERVAL_MS = 2000;
+	const MAX_HEALTH_CHECK_ATTEMPTS = 60;
+
+	const checkIsUpdateFinished = async (attempt = 0) => {
+		if (attempt >= MAX_HEALTH_CHECK_ATTEMPTS) {
+			toast.error(
+				"The server did not answer after the update. Reload the page to check the new version.",
+			);
+			return;
+		}
+
 		try {
 			const response = await fetch("/api/health");
 			if (!response.ok) {
@@ -121,8 +133,10 @@ export const UpdateWebServer = ({
 				window.location.reload();
 			}, 2000);
 		} catch {
-			await new Promise((resolve) => setTimeout(resolve, 2000));
-			void checkIsUpdateFinished();
+			await new Promise((resolve) =>
+				setTimeout(resolve, HEALTH_CHECK_INTERVAL_MS),
+			);
+			void checkIsUpdateFinished(attempt + 1);
 		}
 	};
 
@@ -137,9 +151,14 @@ export const UpdateWebServer = ({
 		} catch (error) {
 			setModalState("results");
 			console.error("Error updating server:", error);
-			toast.error(
-				"An error occurred while updating the server, please try again.",
-			);
+			// The server explains why it refused (no Swarm service, invalid tag,
+			// pull failure). Show that text instead of a generic message.
+			toast.error("The server could not be updated", {
+				description:
+					error instanceof Error && error.message
+						? error.message
+						: "Please try again.",
+			});
 		}
 	};
 

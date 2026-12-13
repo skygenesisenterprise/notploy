@@ -1,6 +1,7 @@
 import type { UpdateStatus } from "@notploy/server/services/update";
 import { DownloadSimple } from "@phosphor-icons/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { useAutoCheckUpdates } from "@/hooks/use-auto-check-updates";
 import { api } from "@/utils/api";
 import UpdateServer from "../dashboard/settings/web-server/update-server";
 import { UpdateWebServer } from "../dashboard/settings/web-server/update-webserver";
@@ -17,20 +18,22 @@ const AUTO_CHECK_UPDATES_INTERVAL_MINUTES = 7;
 // Keep these client-side: importing the values from the server service would
 // pull dockerode (and therefore `fs`) into the browser bundle. The backend
 // remains the source of truth for the status itself, returned by tRPC.
-const UPDATE_PENDING_STATUSES: UpdateStatus[] = [
+//
+// Only these statuses mean "a newer release exists and the user must act".
+// `downloading` and `installing` are the update itself: the panel restarts, so
+// a badge would show a stale state. `failed` and `completed` are terminal and
+// belong to the dialog, not to the sidebar.
+const UPDATE_BADGE_STATUSES: UpdateStatus[] = [
 	"release_detected",
 	"waiting_for_assets",
 	"ready",
-	"downloading",
-	"installing",
 ];
 const UPDATE_INSTALLABLE_STATUS: UpdateStatus = "ready";
 
 export const UpdateServerButton = () => {
 	const [isOpen, setIsOpen] = useState(false);
 	const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
-
-	const checkUpdatesIntervalRef = useRef<null | NodeJS.Timeout>(null);
+	const { enabled: autoCheckEnabled } = useAutoCheckUpdates();
 
 	// The backend owns the GitHub lookup (and its cache): the layout only reads
 	// the computed status instead of calling GitHub from every render. Self and
@@ -45,58 +48,48 @@ export const UpdateServerButton = () => {
 	);
 
 	useEffect(() => {
-		if (!localStorage.getItem("enableAutoCheckUpdates")) {
-			// Enable auto update checking by default if user didn't change it
-			const enableAutoCheck = localStorage.getItem("enableAutoCheckUpdates");
-			if (enableAutoCheck === null) {
-				localStorage.setItem("enableAutoCheckUpdates", "true");
-			}
-		}
+		// Turning the switch off stops the polling; turning it back on restarts
+		// it, because this effect runs again.
+		if (!autoCheckEnabled) return;
 
-		const clearUpdatesInterval = () => {
-			if (checkUpdatesIntervalRef.current) {
-				clearInterval(checkUpdatesIntervalRef.current);
-				checkUpdatesIntervalRef.current = null;
+		let interval: ReturnType<typeof setInterval> | null = null;
+		const stop = () => {
+			if (interval) {
+				clearInterval(interval);
+				interval = null;
 			}
 		};
 
 		const checkUpdates = async () => {
 			try {
-				if (localStorage.getItem("enableAutoCheckUpdates") !== "true") {
-					return;
-				}
-
 				const { data } = await checkUpdateStatus();
 				const status = data?.status ?? null;
-				const pending = !!status && UPDATE_PENDING_STATUSES.includes(status);
-
 				setUpdateStatus(status);
 
-				if (pending) {
-					// Stop polling once a newer release is known, the badge and the
-					// dialog handle the rest.
-					clearUpdatesInterval();
+				// Stop polling once the release is installable: the badge and the
+				// dialog handle the rest. A release whose package is still being
+				// published keeps polling, it becomes installable later.
+				if (status === UPDATE_INSTALLABLE_STATUS) {
+					stop();
 				}
 			} catch (error) {
 				console.error("Error auto-checking for updates:", error);
 			}
 		};
 
-		checkUpdatesIntervalRef.current = setInterval(
+		interval = setInterval(
 			checkUpdates,
 			AUTO_CHECK_UPDATES_INTERVAL_MINUTES * 60000,
 		);
 
 		// Also check for updates on initial page load
-		checkUpdates();
+		void checkUpdates();
 
-		return () => {
-			clearUpdatesInterval();
-		};
-	}, [checkUpdateStatus]);
+		return stop;
+	}, [autoCheckEnabled, checkUpdateStatus]);
 
 	const hasPendingUpdate =
-		!!updateStatus && UPDATE_PENDING_STATUSES.includes(updateStatus);
+		!!updateStatus && UPDATE_BADGE_STATUSES.includes(updateStatus);
 	const isInstallable = updateStatus === UPDATE_INSTALLABLE_STATUS;
 
 	if (!hasPendingUpdate) {

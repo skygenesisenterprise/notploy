@@ -455,46 +455,57 @@ export const gitProviderRouter = createTRPCRouter({
 		},
 	),
 
+	/**
+	 * Deletes a connection.
+	 *
+	 * Every failure used to be caught and re-thrown as `BAD_REQUEST`, so a
+	 * permission problem, a missing row and a database error all reached the
+	 * browser as HTTP 400 with an opaque message. Each case now keeps its own
+	 * status, and only an unexpected failure is a server error.
+	 */
 	remove: withPermission("gitProviders", "delete")
 		.input(apiRemoveGitProvider)
 		.mutation(async ({ input, ctx }) => {
-			try {
-				const gitProvider = await findGitProviderById(input.gitProviderId);
+			const gitProvider = await findGitProviderById(input.gitProviderId);
 
-				if (gitProvider.organizationId !== ctx.session.activeOrganizationId) {
-					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You are not allowed to delete this Git provider",
-					});
-				}
-
-				const memberRecord = await findMemberByUserId(
-					ctx.user.id,
-					ctx.session.activeOrganizationId,
-				);
-				const isPrivileged =
-					memberRecord.role === "owner" || memberRecord.role === "admin";
-				if (!isPrivileged && gitProvider.userId !== ctx.session.userId) {
-					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You can only delete your own Git providers",
-					});
-				}
-				await audit(ctx, {
-					action: "delete",
-					resourceType: "gitProvider",
-					resourceId: gitProvider.gitProviderId,
-					resourceName: gitProvider.name ?? gitProvider.gitProviderId,
+			// A connection shared with the instance is listed in every
+			// organization, but only the organization that owns it may delete it.
+			if (gitProvider.organizationId !== ctx.session.activeOrganizationId) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message:
+						"This Git provider belongs to another organization. Only that organization can delete it.",
 				});
+			}
+
+			const memberRecord = await findMemberByUserId(
+				ctx.user.id,
+				ctx.session.activeOrganizationId,
+			);
+			const isPrivileged =
+				memberRecord.role === "owner" || memberRecord.role === "admin";
+			if (!isPrivileged && gitProvider.userId !== ctx.session.userId) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "You can only delete your own Git providers",
+				});
+			}
+
+			await audit(ctx, {
+				action: "delete",
+				resourceType: "gitProvider",
+				resourceId: gitProvider.gitProviderId,
+				resourceName: gitProvider.name ?? gitProvider.gitProviderId,
+			});
+
+			try {
 				return await removeGitProvider(input.gitProviderId);
 			} catch (error) {
-				const message =
-					error instanceof Error
-						? error.message
-						: "Error deleting this Git provider";
 				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message,
+					code: "INTERNAL_SERVER_ERROR",
+					message:
+						"The Git provider could not be deleted. A service or a background job may still reference it.",
+					cause: error,
 				});
 			}
 		}),

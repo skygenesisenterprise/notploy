@@ -306,13 +306,38 @@ type InstallationRepository = Awaited<
  * of App permissions, installation selection and the user's own access, so it
  * can never be wider than what GitHub allows.
  */
+/**
+ * Installation id GitHub can be asked about.
+ *
+ * `githubInstallationId` is a text column, so a row may hold an empty string or
+ * a value that is not an installation id. Converting such a value with
+ * `Number()` produces `NaN`, and the resulting request to
+ * `/user/installations/NaN/repositories` is answered with HTTP 400 — the
+ * failure that made repository retrieval impossible. Only a positive integer is
+ * a real installation id; anything else falls back to the installations of the
+ * authorizing user.
+ */
+export const normalizeGithubInstallationId = (
+	value?: string | null,
+): number | null => {
+	const raw = value?.trim();
+	if (!raw || !/^\d+$/.test(raw)) return null;
+
+	const parsed = Number(raw);
+	return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+};
+
 export const listOfficialGithubRepositories = async (
 	githubProvider: Github,
 ): Promise<InstallationRepository[]> => {
 	const octokit = await authGithub(githubProvider);
 
-	const installationIds = githubProvider.githubInstallationId
-		? [Number(githubProvider.githubInstallationId)]
+	const storedInstallationId = normalizeGithubInstallationId(
+		githubProvider.githubInstallationId,
+	);
+
+	const installationIds: number[] = storedInstallationId
+		? [storedInstallationId]
 		: (
 				(await octokit.paginate("GET /user/installations", {
 					per_page: 100,
@@ -325,6 +350,8 @@ export const listOfficialGithubRepositories = async (
 	const repositories: InstallationRepository[] = [];
 
 	for (const installationId of installationIds) {
+		if (!Number.isSafeInteger(installationId) || installationId <= 0) continue;
+
 		const rows = (await octokit.paginate(
 			"GET /user/installations/{installation_id}/repositories",
 			{ installation_id: installationId, per_page: 100 },
