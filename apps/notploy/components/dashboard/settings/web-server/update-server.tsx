@@ -5,7 +5,6 @@ import {
 	CheckCircle,
 	DownloadSimple,
 	HardDrives,
-	Hourglass,
 	Info,
 	Sparkle,
 	StarFour,
@@ -48,16 +47,42 @@ interface Props {
 const displayVersion = (version: string) =>
 	version.replace(/-(?:app|cloud)$/, "");
 
+const isExploitableUpdateStatus = (status?: IUpdateStatusData["status"]) =>
+	status === "ready" ||
+	status === "downloading" ||
+	status === "installing" ||
+	status === "failed" ||
+	status === "completed";
+
+const normalizeUpdateStatus = (
+	data: IUpdateStatusData | null | undefined,
+): IUpdateStatusData | null => {
+	if (!data) return null;
+	// Only surface updates that are actually exploitable. Announced releases
+	// whose package is still being prepared are treated as "no update yet".
+	if (
+		data.status === "waiting_for_assets" ||
+		data.status === "release_detected"
+	) {
+		return { ...data, status: "up_to_date", latestVersion: null };
+	}
+	return data;
+};
+
 export const UpdateServer = ({
 	updateData: initialUpdateData,
 	children,
 	isOpen: isOpenProp,
 	onOpenChange: onOpenChangeProp,
 }: Props) => {
+	const normalizedInitial = normalizeUpdateStatus(initialUpdateData ?? null);
 	const [updateData, setUpdateData] = useState<IUpdateStatusData | null>(
-		initialUpdateData ?? null,
+		normalizedInitial?.status === "up_to_date" ? null : normalizedInitial,
 	);
-	const [hasCheckedUpdate, setHasCheckedUpdate] = useState(!!initialUpdateData);
+	const [hasCheckedUpdate, setHasCheckedUpdate] = useState(
+		!!isExploitableUpdateStatus(normalizedInitial?.status) ||
+			normalizedInitial?.status === "up_to_date",
+	);
 	const [isChecking, setIsChecking] = useState(false);
 	const { refetch: refetchUpdateStatus } =
 		api.settings.getUpdateStatus.useQuery(undefined, { enabled: false });
@@ -67,32 +92,33 @@ export const UpdateServer = ({
 
 	const status = updateData?.status ?? "up_to_date";
 	const latestVersion = updateData?.latestNormalizedVersion ?? null;
+	// Only show an update when the release package is actually exploitable.
 	const isReady = status === "ready" && !!updateData?.latestVersion;
-	const isWaitingForAssets = status === "waiting_for_assets";
-	// A newer release exists, its package is still being checked.
-	const isPreparing = status === "release_detected";
 	// The update is running: the panel restarts, so no action is possible.
 	const isInstalling = status === "downloading" || status === "installing";
 	const isFailed = status === "failed";
 	const isCompleted = status === "completed";
-	const isUpToDate = status === "up_to_date";
+	const isUpToDate =
+		status === "up_to_date" ||
+		status === "waiting_for_assets" ||
+		status === "release_detected";
 
 	const handleCheckUpdates = async () => {
 		setIsChecking(true);
 		try {
 			const { data } = await refetchUpdateStatus();
 			if (data) {
-				setUpdateData(data);
-				if (data.status === "ready") {
-					toast.success(displayVersion(data.latestNormalizedVersion ?? ""), {
+				const normalized = normalizeUpdateStatus(data);
+				setUpdateData(
+					normalized?.status === "up_to_date" ? null : (normalized ?? null),
+				);
+				if (normalized?.status === "ready") {
+					toast.success(displayVersion(normalized.latestNormalizedVersion ?? ""), {
 						description: "New version available!",
 					});
-				} else if (data.status === "waiting_for_assets") {
-					toast.info("Update is being prepared", {
-						description:
-							"A new version was released but its package is not ready yet.",
-					});
 				} else {
+					// A release may be announced before its package is exploitable; don't
+					// surface it as an update until the status is "ready".
 					toast.info("No updates available");
 				}
 			}
@@ -123,15 +149,15 @@ export const UpdateServer = ({
 						<Tooltip>
 							<TooltipTrigger asChild>
 								<Button
-									variant={updateData ? "outline" : "secondary"}
+									variant={isReady ? "outline" : "secondary"}
 									size="sm"
 									onClick={() => onOpenChange?.(true)}
 								>
 									<DownloadSimple className="h-4 w-4 shrink-0" />
 									<span className="font-medium truncate group-data-[collapsible=icon]:hidden">
-										{updateData ? "Update Available" : "Check for updates"}
+										{isReady ? "Update Available" : "Check for updates"}
 									</span>
-									{updateData && (
+									{isReady && (
 										<span className="absolute right-2 flex h-2 w-2 group-data-[collapsible=icon]:hidden">
 											<span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
 											<span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
@@ -139,7 +165,7 @@ export const UpdateServer = ({
 									)}
 								</Button>
 							</TooltipTrigger>
-							{updateData && (
+							{isReady && (
 								<TooltipContent side="right" sideOffset={10}>
 									<p>Update Available</p>
 								</TooltipContent>
@@ -223,42 +249,7 @@ export const UpdateServer = ({
 					</div>
 				)}
 
-				{/* A newer release exists but its package is not published yet */}
-				{isWaitingForAssets && (
-					<div className="mb-8">
-						<div className="inline-flex items-center gap-2 rounded-lg px-3 py-2 border border-amber-500/40 bg-amber-500/10 mb-4 w-full">
-							<Hourglass className="h-4 w-4 text-amber-500" />
-							<span className="text font-medium text-amber-600 dark:text-amber-400">
-								Update detected
-							</span>
-							{latestVersion && (
-								<span className="text font-semibold text-amber-600 dark:text-amber-400">
-									{latestVersion}
-								</span>
-							)}
-						</div>
-						<p className="text text-muted-foreground">
-							Version {latestVersion} has been released, but the update package
-							is not ready yet. We&apos;ll check again automatically.
-						</p>
-					</div>
-				)}
 
-				{/* A newer release exists, its package is still being checked */}
-				{isPreparing && (
-					<div className="mb-8">
-						<div className="inline-flex items-center gap-2 rounded-lg px-3 py-2 border border-amber-500/40 bg-amber-500/10 mb-4 w-full">
-							<Hourglass className="h-4 w-4 text-amber-500" />
-							<span className="text font-medium text-amber-600 dark:text-amber-400">
-								Checking the release package
-							</span>
-						</div>
-						<p className="text text-muted-foreground">
-							A newer release was found. We check that its package is complete
-							before we offer the update.
-						</p>
-					</div>
-				)}
 
 				{/* The update is running */}
 				{isInstalling && (
