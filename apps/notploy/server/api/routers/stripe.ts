@@ -98,9 +98,12 @@ export const stripeRouter = createTRPCRouter({
 					);
 					subscriptionStatus = subscription.status;
 					cancelAtPeriodEnd = subscription.cancel_at_period_end;
-					currentPeriodEnd = subscription.current_period_end
-						? new Date(subscription.current_period_end * 1000)
-						: null;
+					const periodEnd = (
+						subscription as Stripe.Subscription & {
+							current_period_end?: number;
+						}
+					).current_period_end;
+					currentPeriodEnd = periodEnd ? new Date(periodEnd * 1000) : null;
 				}
 			}
 
@@ -332,7 +335,7 @@ export const stripeRouter = createTRPCRouter({
 		const stripeCustomerId = user.stripeCustomerId;
 
 		const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-			apiVersion: "2024-09-30.acacia",
+			apiVersion: "2024-09-30.acacia" as Stripe.LatestApiVersion,
 		});
 
 		const products = await stripe.products.list({
@@ -442,7 +445,7 @@ export const stripeRouter = createTRPCRouter({
 		)
 		.mutation(async ({ ctx, input }) => {
 			const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-				apiVersion: "2024-09-30.acacia",
+				apiVersion: "2024-09-30.acacia" as Stripe.LatestApiVersion,
 			});
 
 			const items = getStripeItems(
@@ -501,7 +504,7 @@ export const stripeRouter = createTRPCRouter({
 			const stripeCustomerId = owner.stripeCustomerId;
 
 			const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-				apiVersion: "2024-09-30.acacia",
+				apiVersion: "2024-09-30.acacia" as Stripe.LatestApiVersion,
 			});
 
 			try {
@@ -534,7 +537,7 @@ export const stripeRouter = createTRPCRouter({
 		)
 		.mutation(async ({ ctx, input }) => {
 			const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-				apiVersion: "2024-09-30.acacia",
+				apiVersion: "2024-09-30.acacia" as Stripe.LatestApiVersion,
 			});
 			const owner = await findUserById(ctx.user.ownerId);
 
@@ -641,7 +644,7 @@ export const stripeRouter = createTRPCRouter({
 		}
 
 		const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-			apiVersion: "2024-09-30.acacia",
+			apiVersion: "2024-09-30.acacia" as Stripe.LatestApiVersion,
 		});
 
 		try {

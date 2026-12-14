@@ -78,6 +78,7 @@ const TYPE_LABELS: Record<OverviewServiceType, string> = {
 	redis: "Redis",
 	compose: "Compose",
 	libsql: "Libsql",
+	"game-server": "Game Server",
 };
 
 const ID_KEY_BY_TYPE: Partial<Record<OverviewServiceType, string>> = {

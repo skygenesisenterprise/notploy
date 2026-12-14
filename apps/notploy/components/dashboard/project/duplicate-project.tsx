@@ -35,7 +35,8 @@ export type Services = {
 		| "mongo"
 		| "mysql"
 		| "postgres"
-		| "redis";
+		| "redis"
+		| "game-server";
 	description?: string | null;
 	id: string;
 	createdAt: string;
@@ -138,6 +139,11 @@ export const DuplicateProject = ({
 		}
 
 		// TODO: Update duplicate API to support targetProjectId and targetEnvironmentId
+		if (selectedServices.some((service) => service.type === "game-server")) {
+			toast.error("Duplicating game servers is not supported yet");
+			return;
+		}
+
 		await duplicateProject({
 			sourceEnvironmentId: selectedTargetEnvironment,
 			name,
@@ -145,7 +151,15 @@ export const DuplicateProject = ({
 			includeServices: true,
 			selectedServices: selectedServices.map((service) => ({
 				id: service.id,
-				type: service.type,
+				type: service.type as
+					| "application"
+					| "compose"
+					| "libsql"
+					| "mariadb"
+					| "mongo"
+					| "mysql"
+					| "postgres"
+					| "redis",
 			})),
 			duplicateInSameProject: duplicateType === "existing-environment",
 		});

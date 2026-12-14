@@ -46,7 +46,7 @@ export default async function handler(
 		return res.status(400).send("Webhook Error: Missing Stripe Secret Key");
 	}
 	const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-		apiVersion: "2024-09-30.acacia",
+		apiVersion: "2024-09-30.acacia" as Stripe.LatestApiVersion,
 		maxNetworkRetries: 3,
 	});
 
@@ -369,9 +369,21 @@ const findUserByStripeCustomerId = async (stripeCustomerId: string) => {
 };
 
 const getInvoiceSubscriptionId = (invoice: Stripe.Invoice): string | null => {
-	const subscription = invoice.subscription;
+	const subscription = (
+		invoice as Stripe.Invoice & {
+			subscription?: string | { id?: string } | null;
+		}
+	).subscription;
 	if (typeof subscription === "string") return subscription;
-	return subscription?.id ?? null;
+	if (subscription && typeof subscription === "object") {
+		return subscription.id ?? null;
+	}
+	const parentSubscription = invoice.parent?.subscription_details?.subscription;
+	if (typeof parentSubscription === "string") return parentSubscription;
+	if (parentSubscription && typeof parentSubscription === "object") {
+		return parentSubscription.id ?? null;
+	}
+	return null;
 };
 
 const activateServer = async (serverId: string) => {
