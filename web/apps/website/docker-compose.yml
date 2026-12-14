@@ -1,0 +1,42 @@
+# Notploy marketing website (web/apps/website).
+# Build context is the repository root (the app lives in a pnpm workspace).
+#
+#   docker compose -f web/apps/website/docker-compose.yml up --build
+#   # then open http://localhost:3000
+
+services:
+  website:
+    build:
+      context: ../../..
+      dockerfile: web/apps/website/Dockerfile
+      args:
+        PNPM_VERSION: ${PNPM_VERSION:-12.23.0}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+        NEXT_PUBLIC_OPENPANEL_CLIENT_ID: ${NEXT_PUBLIC_OPENPANEL_CLIENT_ID:-}
+    image: notploy-website:local
+    container_name: notploy-website
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Runtime secrets (optional). The contact form needs RESEND_API_KEY;
+      # HubSpot/Ghost power the sales and careers sections.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      HUBSPOT_PORTAL_ID: ${HUBSPOT_PORTAL_ID:-}
+      HUBSPOT_FORM_GUID: ${HUBSPOT_FORM_GUID:-}
+      GHOST_URL: ${GHOST_URL:-}
+      GHOST_KEY: ${GHOST_KEY:-}
+    ports:
+      - "${WEBSITE_PORT:-3000}:3000"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s

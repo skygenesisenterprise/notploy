@@ -1,18 +1,63 @@
-# Build from the repository root; the root pnpm-workspace.yaml is the
-# single workspace for the whole monorepo.
-FROM node:24.4-alpine AS build
+# syntax=docker/dockerfile:1
+
+# Notploy templates gallery (templates/app) — production image.
+# Static Vite build served by nginx. Build context: repository root.
+#
+#   docker build -f templates/Dockerfile -t notploy-templates .
+#   docker run --rm -p 3002:80 notploy-templates
+
+FROM node:24.4.0-slim AS base
 ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-RUN npm install -g pnpm@10.22.0
+ENV PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH"
+ARG PNPM_VERSION=12.23.0
+RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
+WORKDIR /app
 
-WORKDIR /usr/src/app
-COPY . .
+# ---------------------------------------------------------------------------
+# Dependencies
+# ---------------------------------------------------------------------------
+FROM base AS deps
+# Workspace manifests (needed for a frozen, workspace-aware install).
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+COPY templates/app/package.json ./templates/app/package.json
+# build-scripts is referenced by ../build-scripts from the app; include its
+# manifest so the workspace graph resolves cleanly.
+COPY templates/build-scripts/package.json ./templates/build-scripts/package.json
+
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
-    pnpm install --filter=@notploy/templates-app... --frozen-lockfile
-RUN pnpm --filter=@notploy/templates-app run build
+    pnpm install --frozen-lockfile --filter=@notploy/templates-app...
 
-FROM nginx:1.29-alpine AS runtime
+# ---------------------------------------------------------------------------
+# Build
+# ---------------------------------------------------------------------------
+FROM base AS builder
+WORKDIR /app
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+COPY templates/app ./templates/app
+COPY templates/build-scripts ./templates/build-scripts
+COPY templates/blueprints ./templates/blueprints
+
+ENV NODE_ENV=production
+
+# Generates meta.json, type-checks, builds Vite dist, and verifies dist.
+RUN pnpm --filter=@notploy/templates-app build
+
+# ---------------------------------------------------------------------------
+# Runtime (static nginx)
+# ---------------------------------------------------------------------------
+FROM nginx:1.27-alpine AS runner
+
+# SPA routing (BrowserRouter): serve index.html for unknown paths.
 COPY templates/nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /usr/src/app/templates/app/dist/ /usr/share/nginx/html/
+COPY --from=builder /app/templates/app/dist /usr/share/nginx/html
+COPY --chmod=0755 templates/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 EXPOSE 80
+ENV PORT=80
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:${PORT}/ || exit 1
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

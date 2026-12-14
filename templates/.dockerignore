@@ -1,0 +1,44 @@
+# Build context: repository root
+#   docker build -f templates/Dockerfile -t notploy-templates .
+
+# Dependencies / build outputs (rebuilt inside the image)
+node_modules
+**/node_modules
+**/.next
+**/dist
+**/out
+**/*.tsbuildinfo
+.turbo
+coverage
+
+# Monorepo areas not required to build @notploy/templates-app
+apps
+packages
+docker
+web
+
+# VCS / CI / editor
+.git
+.github
+.gitignore
+.vscode
+.idea
+.DS_Store
+
+# Local env files (never bake secrets into the image)
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Misc
+*.md
+!templates/README.md
