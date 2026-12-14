@@ -8,9 +8,13 @@
 
 FROM node:24.4.0-slim AS base
 ENV PNPM_HOME="/pnpm"
+# pnpm 12 puts globally installed binaries in $PNPM_HOME/bin (not $PNPM_HOME).
 ENV PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH"
+# Compile native addons against the headers already shipped in the Node image.
+ENV npm_config_nodedir=/usr/local
+# Matches the `packageManager` field of the root package.json.
 ARG PNPM_VERSION=12.23.0
-RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
+RUN npm install -g pnpm@${PNPM_VERSION}
 WORKDIR /app
 
 # ---------------------------------------------------------------------------
