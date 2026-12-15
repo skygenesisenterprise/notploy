@@ -28,17 +28,14 @@ COPY templates/app/package.json ./templates/app/package.json
 # manifest so the workspace graph resolves cleanly.
 COPY templates/build-scripts/package.json ./templates/build-scripts/package.json
 
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
-    pnpm install --frozen-lockfile --filter=@notploy/templates-app...
+ARG TARGETARCH
+RUN --mount=type=cache,id=notploy-templates-${TARGETARCH},target=/pnpm/store \
+    pnpm install --frozen-lockfile
 
 # ---------------------------------------------------------------------------
 # Build
 # ---------------------------------------------------------------------------
-FROM base AS builder
-WORKDIR /app
-
-COPY --from=deps /app/node_modules ./node_modules
-COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+FROM deps AS builder
 COPY templates/app ./templates/app
 COPY templates/build-scripts ./templates/build-scripts
 COPY templates/blueprints ./templates/blueprints

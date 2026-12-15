@@ -6,6 +6,13 @@ node_modules
 **/*.tsbuildinfo
 .turbo
 coverage
+*.dockerbuild
+
+# Crash dumps and local core files. One untracked 23 GB core dump alone was
+# being sent as part of every build context; .gitignore does not apply here.
+**/core.[0-9]*
+**/*.core
+packages/mcp/build
 
 # Status engine runtime state (SQLite database, snapshot, backups). The
 # container keeps it in a volume, never in the build context.
@@ -30,6 +37,7 @@ apps/notploy/electron/release
 apps/notploy/electron/out
 web/apps/docs/out
 web/apps/website/.next
+web/apps/website/out
 
 # Version control and CI
 .git
@@ -43,6 +51,9 @@ web/apps/website/.next
 .env.development.local
 .env.test.local
 .env.production.local
+**/.env
+**/.env.*
+!**/.env.example
 !.env.example
 
 # Editor / OS noise

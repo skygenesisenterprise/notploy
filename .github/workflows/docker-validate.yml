@@ -1,0 +1,75 @@
+name: Docker Validate
+
+on:
+  pull_request:
+    paths: &inputs
+      - ".github/**/docker-*"
+      - Dockerfile
+      - .dockerignore
+      - .npmrc
+      - "docker/**"
+      - entrypoint.sh
+      - install.sh
+      - install.ps1
+      - package.json
+      - pnpm-workspace.yaml
+      - pnpm-lock.yaml
+      - "apps/notploy/**"
+      - "packages/**"
+      - "templates/**"
+  push:
+    branches: [master]
+    paths: *inputs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: plan
+        run: node .github/scripts/docker-catalog.mjs ${{ github.event_name == 'workflow_dispatch' && 'all' || 'validate' }}
+      - run: |
+          node --test .github/scripts/docker-catalog.test.mjs
+          shellcheck .github/scripts/docker-*.sh
+      - name: Check installer pinning
+        run: RELEASE_TAG=v0.0.0 bash .github/scripts/docker-installers.sh
+
+  build:
+    needs: plan
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          platforms: ${{ matrix.platform }}
+          push: false
+          load: true
+          tags: local/${{ matrix.image }}:validation
+          provenance: false
+          cache-from: type=gha,scope=${{ matrix.scope }},timeout=3m
+          cache-to: type=gha,scope=${{ matrix.scope }},mode=max,timeout=5m,ignore-error=true
+      - name: Native smoke test
+        run: bash .github/scripts/docker-smoke.sh "${{ matrix.image }}" "local/${{ matrix.image }}:validation" "${{ matrix.platform }}"

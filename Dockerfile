@@ -59,21 +59,23 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # production build). Compose bind-mounts apps/notploy and packages over these
 # sources, so the dev servers always run the code from the host.
 # ---------------------------------------------------------------------------
-FROM base AS dev
-COPY . /usr/src/app
+FROM base AS native
 WORKDIR /usr/src/app
+ARG TARGETARCH
 
 # Build toolchain (native modules) plus the deployment tooling, so a dev
 # container drives Docker exactly like the self-hosted one.
 RUN apt-get update && apt-get install -y python3 make g++ git python3-pip pkg-config libsecret-1-dev \
     && rm -rf /var/lib/apt/lists/*
 
+FROM native AS dev
 COPY --chmod=0755 docker/install-deploy-tooling.sh /tmp/install-deploy-tooling.sh
 RUN /tmp/install-deploy-tooling.sh && rm -f /tmp/install-deploy-tooling.sh
 
 COPY --from=buildpacksio/pack:0.39.1 /usr/local/bin/pack /usr/local/bin/pack
 
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+COPY . .
+RUN --mount=type=cache,id=notploy-${TARGETARCH},target=/pnpm/store pnpm install --frozen-lockfile
 
 ENV NODE_ENV=development
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -95,14 +97,15 @@ ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 # ---------------------------------------------------------------------------
 # Builder (production artifacts)
 # ---------------------------------------------------------------------------
-FROM base AS builder
-COPY . /usr/src/app
-WORKDIR /usr/src/app
-
-RUN apt-get update && apt-get install -y python3 make g++ git python3-pip pkg-config libsecret-1-dev \
-    && rm -rf /var/lib/apt/lists/*
-
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+FROM native AS builder
+# Keep the native dependency layer independent of application source edits.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY apps/notploy/package.json apps/notploy/
+COPY packages/server/package.json packages/server/
+COPY packages/status/package.json packages/status/
+COPY packages/sdk/package.json packages/sdk/
+RUN --mount=type=cache,id=notploy-${TARGETARCH},target=/pnpm/store pnpm install --frozen-lockfile
+COPY . .
 
 # Next.js otherwise phones home during the build; disabling it removes a network
 # round-trip from every CI build without changing the produced artifacts.
@@ -121,13 +124,13 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 # standalone status page/image: everything ships in this one platform image.
 RUN pnpm --filter=@notploy/server build
 RUN pnpm --filter=@notploy/status build
-RUN pnpm --filter=./apps/notploy run build
+RUN --mount=type=cache,id=notploy-next-${TARGETARCH},target=/usr/src/app/apps/notploy/.next/cache \
+    pnpm --filter=./apps/notploy run build
 
 # Pruned production deployment: package.json + the node_modules subset needed at
 # runtime, with the workspace packages resolved.
-RUN pnpm --filter=./apps/notploy --prod deploy --legacy /prod/notploy
-RUN cp -R /usr/src/app/apps/notploy/.next /prod/notploy/.next
-RUN cp -R /usr/src/app/apps/notploy/dist /prod/notploy/dist
+RUN --mount=type=cache,id=notploy-${TARGETARCH},target=/pnpm/store \
+    pnpm --filter=./apps/notploy --prod deploy --legacy /prod/notploy
 
 # ---------------------------------------------------------------------------
 # Platform — the single image of an edition, shared by `client` and `api`.
@@ -152,21 +155,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tini curl unzip zip apache2-utils gosu \
     && rm -rf /var/lib/apt/lists/*
 
-# --- Backend artifacts ------------------------------------------------------
-COPY --from=builder /prod/notploy/package.json ./package.json
-COPY --from=builder /prod/notploy/node_modules ./node_modules
-COPY --from=builder /prod/notploy/drizzle ./drizzle
-COPY --from=builder /usr/src/app/apps/notploy/dist ./dist
-
-# --- Frontend artifacts -----------------------------------------------------
-COPY --from=builder /prod/notploy/next.config.mjs ./next.config.mjs
-COPY --from=builder /prod/notploy/public ./public
-COPY --from=builder /usr/src/app/apps/notploy/.next ./.next
-
 # rclone (backup destinations) and tsx (runtime scripts) are shared by both
 # editions. The deployment tooling is too: the SAME image must be able to run
 # as self-hosted or as cloud, depending on the runtime environment.
-RUN curl https://rclone.org/install.sh | bash && pnpm install -g tsx
+RUN curl -fsSL --retry 4 https://rclone.org/install.sh -o /tmp/rclone.sh \
+    && bash /tmp/rclone.sh && rm /tmp/rclone.sh && pnpm install -g tsx@4.22.4
 
 COPY --chmod=0755 docker/install-deploy-tooling.sh /tmp/install-deploy-tooling.sh
 RUN /tmp/install-deploy-tooling.sh && rm -f /tmp/install-deploy-tooling.sh
@@ -175,7 +168,15 @@ COPY --from=buildpacksio/pack:0.39.1 /usr/local/bin/pack /usr/local/bin/pack
 # Unprivileged user used by the client role. The api role needs root.
 RUN groupadd --system --gid 1001 notploy \
     && useradd --system --uid 1001 --gid notploy --home-dir /app notploy \
-    && chown -R notploy:notploy /app
+    && chown notploy:notploy /app
+
+COPY --from=builder --chown=notploy:notploy /prod/notploy/package.json ./package.json
+COPY --from=builder --chown=notploy:notploy /prod/notploy/node_modules ./node_modules
+COPY --from=builder --chown=notploy:notploy /prod/notploy/drizzle ./drizzle
+COPY --from=builder --chown=notploy:notploy /usr/src/app/apps/notploy/dist ./dist
+COPY --from=builder --chown=notploy:notploy /prod/notploy/next.config.mjs ./next.config.mjs
+COPY --from=builder --chown=notploy:notploy /prod/notploy/public ./public
+COPY --from=builder --chown=notploy:notploy /usr/src/app/apps/notploy/.next ./.next
 
 # No edition is baked in: NOTPLOY_FLAVOR / NOTPLOY_PRODUCT / IS_CLOUD come from
 # the runtime environment (Compose, installer or orchestrator).

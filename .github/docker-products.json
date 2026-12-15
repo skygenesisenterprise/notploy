@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "products": [
+    {
+      "image": "notploy",
+      "file": "./Dockerfile",
+      "target": "platform",
+      "tag_suffix": "",
+      "description": "Notploy platform (self-hosted by default, cloud at runtime)",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "release_name": "",
+      "release_assets": true,
+      "release_latest": true
+    },
+    {
+      "image": "notploy-mcp",
+      "file": "./packages/mcp/Dockerfile",
+      "target": "",
+      "tag_suffix": "-mcp",
+      "description": "Notploy MCP server",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "release_name": "MCP",
+      "release_assets": false,
+      "release_latest": false
+    },
+    {
+      "image": "notploy-github",
+      "file": "./packages/github/Dockerfile",
+      "target": "",
+      "tag_suffix": "-github",
+      "description": "Notploy GitHub integration",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "release_name": "GitHub",
+      "release_assets": false,
+      "release_latest": false
+    },
+    {
+      "image": "notploy-templates",
+      "file": "./templates/Dockerfile",
+      "target": "runner",
+      "tag_suffix": "-templates",
+      "description": "Notploy templates gallery",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "release_name": "Templates",
+      "release_assets": false,
+      "release_latest": false
+    }
+  ]
+}

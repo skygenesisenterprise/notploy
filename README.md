@@ -436,15 +436,32 @@ pnpm docs:check
 | Product | Image |
 | --- | --- |
 | Platform (`self` / `cloud`) | `ghcr.io/skygenesisenterprise/notploy` |
-| Status page | Built from the root Dockerfile `status` target |
+| MCP | `ghcr.io/skygenesisenterprise/notploy-mcp` |
+| GitHub integration | `ghcr.io/skygenesisenterprise/notploy-github` |
 | Website / docs | Separate images under `web/` |
-| Template gallery | Deployed to Cloudflare Pages |
+| Template gallery | `ghcr.io/skygenesisenterprise/notploy-templates` |
 
-The root Dockerfile supports `dev`, `status` and `platform` targets; `platform`
+The root Dockerfile supports `dev` and `platform` targets; `platform`
 is the default. One image serves every runtime role, selected with
 `NOTPLOY_ROLE=client`, `api`, `migrate` or `status`. The `self` and `cloud`
 editions share that image and differ only by environment, build args and a
 signed entitlement for cloud — never by service topology.
+
+**Docker Validate** builds and smoke-tests AMD64 on relevant pull requests
+and `master`. Run it manually to check both native architectures for every
+[catalog product](.github/docker-products.json) without publishing.
+Run `node --test .github/scripts/docker-catalog.test.mjs` locally to check tag selection.
+
+**Docker Publish** accepts `vX.Y.Z` for the platform and `-mcp`, `-github`
+or `-templates` suffixes for the other images. Each runner pushes by digest.
+After both smoke tests pass, the workflow checks the candidate OCI index,
+signs and verifies its digest, then promotes version, minor, SHA and
+platform-only `latest` aliases. The GitHub Release follows tag verification.
+If promotion stops partway through, rerun failed jobs to finish from the
+same signed digest. Registry tag updates are separate writes.
+To recover an already published release with an older workflow, run
+**Docker Publish** from `master` with its existing tag. This rebuilds the
+tagged source and pins its installers without moving the Git tag.
 
 ### Configuration
 

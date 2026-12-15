@@ -1,35 +1,32 @@
+# syntax=docker/dockerfile:1
 # Build from the repository root (the root pnpm-workspace.yaml is the single
 # workspace for the whole monorepo):
 #   docker build -f packages/mcp/Dockerfile .
 
 # ----- Build Stage -----
-FROM node:lts-alpine AS builder
+FROM node:24.4.0-alpine AS base
 WORKDIR /usr/src/app
-
-# Install pnpm
-RUN npm install -g pnpm@10.22.0
+ARG TARGETARCH
+ENV PNPM_HOME=/pnpm
+RUN npm install -g pnpm@12.23.0
 
 # Copy the workspace definition + lockfile and the package sources
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
-COPY packages/mcp ./packages/mcp
+COPY packages/mcp/package.json ./packages/mcp/
 
 # Install dependencies and build
-RUN pnpm install --filter=@notploy/mcp... --frozen-lockfile
+FROM base AS builder
+RUN --mount=type=cache,id=notploy-mcp-${TARGETARCH},target=/pnpm/store \
+    pnpm install --filter=@notploy/mcp... --frozen-lockfile
+COPY packages/mcp ./packages/mcp
 RUN pnpm --filter=@notploy/mcp run build
 
 # ----- Production Stage -----
-FROM node:lts-alpine
-WORKDIR /usr/src/app
-
-# Install pnpm
-RUN npm install -g pnpm@10.22.0
-
-# Copy workspace definition + lockfile and the package manifest for production install
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
-COPY packages/mcp/package.json ./packages/mcp/
+FROM base AS runtime
 
 # Install only production dependencies
-RUN pnpm install --filter=@notploy/mcp --prod --frozen-lockfile --ignore-scripts
+RUN --mount=type=cache,id=notploy-mcp-${TARGETARCH},target=/pnpm/store \
+    pnpm install --filter=@notploy/mcp --prod --frozen-lockfile --ignore-scripts
 
 # Copy built artifacts
 COPY --from=builder /usr/src/app/packages/mcp/build ./packages/mcp/build

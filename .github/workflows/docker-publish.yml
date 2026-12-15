@@ -1,193 +1,78 @@
 name: Docker Publish
 
-# Publishes the product container images to the GitHub Container Registry.
-#
-#   GitHub Actions -> Buildx -> GHCR -> cosign (keyless)
-#
-# Publishing is tag-only. The platform image is a SINGLE `notploy` image, built
-# from the `platform` target and published by a bare `vX.Y.Z` tag. The self and
-# cloud editions are runtime decisions (NOTPLOY_PRODUCT / NOTPLOY_FLAVOR /
-# IS_CLOUD), never separate images or build targets; `self` is the default.
-# Every other package keeps its own suffix (`v1.2.3-mcp` publishes only
-# `notploy-mcp`).
-#
-# Each tag also publishes a GitHub Release: `Notploy v1.2.3` for the platform
-# image, `Notploy MCP v1.2.3`, `Notploy GitHub v1.2.3`, and so on. The suffix
-# label and the assets a release carries come from the catalog in `select`,
-# which is the single place to add an image.
-#
-# Only the platform release is published as GitHub's `latest`: a running server
-# discovers its updates through the Releases API, and install.sh selects the
-# newest bare platform tag from that same index. Browser/desktop/editor releases
-# therefore carry `make_latest: false` so they never take that place. The
-# platform release ships install scripts pinned to that exact tag; they choose
-# the self or cloud edition at install time.
-#
-# The `select` job filters the catalog down to the images the pushed tag
-# actually publishes, so `v1.0.2` shows one job instead of the whole catalog
-# (the other entries stay disabled). Adding an image means adding it to the
-# catalog in `select` and adding its suffix to the tag filters above. The
-# build context is always the repository root because the whole monorepo is a
-# single pnpm workspace.
-#
-# Pull requests do not run this workflow at all: ci.yml's `docker` job already
-# builds the images (amd64, no push) so a pull request stays fast and this job
-# can hold `packages: write` without ever being reachable from a fork. That is
-# also why the permissions below are granted to the job rather than to the
-# workflow.
+# Recovery runs use the default branch's workflow and an existing release's source.
 on:
   push:
-    tags:
-      - "v*.*.*"
-      - "v*.*.*-mcp"
-      - "v*.*.*-github"
-      - "v*.*.*-templates"
-
-concurrency:
-  group: docker-publish-${{ github.ref }}
-  cancel-in-progress: false
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to rebuild and publish
+        required: true
+        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: docker-publish-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 env:
-  # ghcr.io/<owner>/<image>. Override with the IMAGE_PREFIX repository variable
-  # to publish under a different owner (or a mirror on forks).
   IMAGE_PREFIX: ${{ vars.IMAGE_PREFIX || format('ghcr.io/{0}', github.repository_owner) }}
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
-  # The pushed tag selects exactly one image (`v1.0.2` publishes only
-  # `notploy`). The matrix is filtered here rather than letting every job
-  # disable itself, so a tag push shows a single job in the run instead of
-  # four, three of them no-ops.
   select:
-    name: Select images for the tag
-    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'push' && !github.event.deleted) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      matrix: ${{ steps.select.outputs.matrix }}
-      any: ${{ steps.select.outputs.any }}
-      version: ${{ steps.select.outputs.version }}
-      release_title: ${{ steps.select.outputs.release_title }}
-      release_assets: ${{ steps.select.outputs.release_assets }}
-      release_latest: ${{ steps.select.outputs.release_latest }}
+      any: ${{ steps.plan.outputs.any }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      product: ${{ steps.plan.outputs.product }}
+      version: ${{ steps.plan.outputs.version }}
+      tags: ${{ steps.plan.outputs.tags }}
+      title: ${{ steps.plan.outputs.title }}
+      revision: ${{ steps.source.outputs.revision }}
     steps:
-      - name: Select the images published by ${{ github.ref_name }}
-        id: select
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Resolve release source
+        id: source
         env:
-          TAG_NAME: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-
-          if [[ ! "$TAG_NAME" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-([a-z-]+))?$ ]]; then
-            echo "::error::Unsupported Docker image tag: $TAG_NAME"
-            exit 1
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-z][a-z0-9-]*)?$ ]]
+          revision=$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            gh release view "$RELEASE_TAG" --json isDraft,tagName |
+              jq -e --arg tag "$RELEASE_TAG" '.tagName == $tag and (.isDraft | not)'
+            git merge-base --is-ancestor "$revision" HEAD
+          else
+            test "$revision" = "$GITHUB_SHA"
           fi
-          version="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          # No suffix selects the single platform image (self by default).
-          variant="${BASH_REMATCH[4]}"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          echo "Source: $RELEASE_TAG at $revision" >> "$GITHUB_STEP_SUMMARY"
+      - id: plan
+        env:
+          REVISION: ${{ steps.source.outputs.revision }}
+        run: node .github/scripts/docker-catalog.mjs publish
 
-          # The desktop, vscode, browser and node release workflows push tags
-          # with their own suffixes. Those must be a clean no-op here: a failure
-          # breaks unrelated releases, and a release job would duplicate theirs.
-          if [[ -n "$variant" && ! "$variant" =~ ^-(mcp|github|templates)$ ]]; then
-            echo "any=false" >> "$GITHUB_OUTPUT"
-            echo "matrix=[]" >> "$GITHUB_OUTPUT"
-            echo "release_title=" >> "$GITHUB_OUTPUT"
-            echo "release_assets=false" >> "$GITHUB_OUTPUT"
-            echo "release_latest=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::$TAG_NAME publishes no Docker image; skipping"
-            exit 0
-          fi
-
-          # Catalog of publishable images. Adding an image means adding it here
-          # and adding its suffix to the tag filters above.
-          #
-          # `release_name` is the label the GitHub Release is titled with
-          # (`Notploy {release_name} {version}`) and `release_assets` says
-          # whether that release carries the install scripts.
-          #
-          # `platforms` defaults to linux/amd64,linux/arm64 when omitted.
-          read -r -d '' CATALOG <<'JSON' || true
-          [
-            {
-              "image": "notploy",
-              "file": "./Dockerfile",
-              "target": "platform",
-              "tag_suffix": "",
-              "description": "Notploy platform (self-hosted by default, cloud at runtime)",
-              "release_name": "",
-              "release_assets": true,
-              "release_latest": true
-            },
-            {
-              "image": "notploy-mcp",
-              "file": "./packages/mcp/Dockerfile",
-              "tag_suffix": "-mcp",
-              "description": "Notploy MCP server",
-              "release_name": "MCP",
-              "release_assets": false
-            },
-            {
-              "image": "notploy-github",
-              "file": "./packages/github/Dockerfile",
-              "tag_suffix": "-github",
-              "description": "Notploy GitHub integration",
-              "release_name": "GitHub",
-              "release_assets": false
-            },
-            {
-              "image": "notploy-templates",
-              "file": "./templates/Dockerfile",
-              "tag_suffix": "-templates",
-              "description": "Notploy templates gallery",
-              "release_name": "Templates",
-              "release_assets": false
-            }
-          ]
-          JSON
-
-          # Bare tag => empty suffix; suffixed tag => "-mcp", "-github", ...
-          suffix="$variant"
-          selected=$(jq -c --arg suffix "$suffix" '[ .[] | select(.tag_suffix == $suffix) ]' <<< "$CATALOG")
-
-          if [ "$(jq 'length' <<< "$selected")" -eq 0 ]; then
-            echo "::error::No image publishes the '$suffix' tag suffix"
-            exit 1
-          fi
-
-          release_name="$(jq -r '.[0].release_name // ""' <<< "$selected")"
-          release_title="Notploy $version"
-          if [ -n "$release_name" ]; then
-            release_title="Notploy $release_name $version"
-          fi
-
-          echo "any=true" >> "$GITHUB_OUTPUT"
-          # The release fields are for the `release` job only: the build matrix
-          # does not need them.
-          echo "matrix=$(jq -c 'map(del(.release_name, .release_assets, .release_latest))' <<< "$selected")" >> "$GITHUB_OUTPUT"
-          echo "release_title=$release_title" >> "$GITHUB_OUTPUT"
-          echo "release_assets=$(jq -r '.[0].release_assets' <<< "$selected")" >> "$GITHUB_OUTPUT"
-
-          # Only the platform release is the one a running server and install.sh
-          # resolve through `/releases/latest`; no other suffix may take it.
-          echo "release_latest=$(jq -r '.[0].release_latest // false' <<< "$selected")" >> "$GITHUB_OUTPUT"
-
-          jq -r '.[] | "::notice::publishing \(.image) from \(.file)"' <<< "$selected"
-
-  publish:
-    name: ${{ matrix.image }}
+  build:
+    name: Build ${{ matrix.image }} (${{ matrix.platform }})
     needs: select
     if: needs.select.outputs.any == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
-      # Keyless cosign signing mints a short-lived OIDC token to Fulcio; without
-      # this the sign step fails with "no OIDC token found".
-      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -195,175 +80,182 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          # cosign (keyless signing) needs the full tag history to resolve the
-          # commit that an image was built from.
-          fetch-depth: 0
-
-      - name: Check the image can be built
-        id: select
-        env:
-          IMAGE: ${{ matrix.image }}
-          DOCKERFILE: ${{ matrix.file }}
-        run: |
-          set -euo pipefail
-
-          # An image can be listed before its Dockerfile lands; it is then
-          # reported and left out instead of failing the whole matrix.
-          if [ ! -f "$DOCKERFILE" ]; then
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::skipping $IMAGE: '$DOCKERFILE' does not exist yet"
-            exit 0
-          fi
-          echo "enabled=true" >> "$GITHUB_OUTPUT"
-
-      - name: Derive tags
-        id: meta
-        if: steps.select.outputs.enabled == 'true'
-        uses: docker/metadata-action@v6
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/checkout@v6
         with:
-          images: ${{ env.IMAGE_PREFIX }}/${{ matrix.image }}
-          tags: |
-            type=semver,pattern={{major}}.{{minor}}.{{patch}},prefix=v,suffix=${{ matrix.tag_suffix }},value=${{ needs.select.outputs.version }}
-            type=semver,pattern={{major}}.{{minor}},prefix=v,suffix=${{ matrix.tag_suffix }},value=${{ needs.select.outputs.version }}
-            type=sha,format=short
-            type=ref,event=branch
-            type=raw,value=latest,enable=${{ needs.select.outputs.release_latest }}
-          flavor: |
-            latest=false
-          labels: |
-            org.opencontainers.image.title=${{ matrix.image }}
-            org.opencontainers.image.description=${{ matrix.description }}
-            org.opencontainers.image.vendor=skygenesisenterprise
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-
+          ref: ${{ needs.select.outputs.revision }}
+          path: source
+          persist-credentials: false
       - uses: docker/setup-buildx-action@v4
-        if: steps.select.outputs.enabled == 'true'
-
-      # IMAGE_PREFIX is a repository/namespace prefix, not a registry host:
-      # `ghcr.io/owner` must not be passed to login-action as `registry`.
-      - name: Log in to GHCR
-        if: steps.select.outputs.enabled == 'true'
-        uses: docker/login-action@v4
+      - name: Check native builder
+        id: native
+        run: |
+          docker buildx inspect --bootstrap
+          df -h /
+          test "linux/$(dpkg --print-architecture)" = "${{ matrix.platform }}"
+          echo "created=$(git -C source show -s --format=%cI HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push ${{ matrix.image }}
+      - name: Push only the platform manifest
         id: build
-        if: steps.select.outputs.enabled == 'true'
         uses: docker/build-push-action@v7
         with:
-          context: .
-          file: ${{ matrix.file }}
+          context: ./source
+          file: ./source/${{ matrix.file }}
           target: ${{ matrix.target }}
-          platforms: ${{ matrix.platforms || 'linux/amd64,linux/arm64' }}
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=${{ env.IMAGE_PREFIX }}/${{ matrix.image }},push-by-digest=true,name-canonical=true,oci-mediatypes=true,push=true
+          build-args: NOTPLOY_VERSION=${{ needs.select.outputs.version }}
+          labels: |
+            org.opencontainers.image.title=${{ matrix.image }}
+            org.opencontainers.image.description=${{ fromJSON(needs.select.outputs.product).description }}
+            org.opencontainers.image.vendor=skygenesisenterprise
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.url=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.select.outputs.revision }}
+            org.opencontainers.image.version=${{ env.RELEASE_TAG }}
+            org.opencontainers.image.created=${{ steps.native.outputs.created }}
+            org.opencontainers.image.licenses=Apache-2.0
+          cache-from: type=gha,scope=${{ matrix.scope }},timeout=3m
+          cache-to: type=gha,scope=${{ matrix.scope }},mode=min,timeout=5m,ignore-error=true
           provenance: false
-
-      - name: Install cosign
-        if: steps.select.outputs.enabled == 'true'
-        uses: sigstore/cosign-installer@v3
-
-      - name: Sign image (keyless)
-        if: steps.select.outputs.enabled == 'true'
+          sbom: false
+      - name: Smoke test by digest
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
-        run: |
-          # Signing every tag would burn a Fulcio/OIDC certificate per tag; the
-          # digest is what consumers actually pin to, so sign that once.
-          cosign sign --yes \
-            "${{ env.IMAGE_PREFIX }}/${{ matrix.image }}@${DIGEST}"
-
-      - name: Write image metadata
-        if: steps.select.outputs.enabled == 'true'
-        env:
-          TAGS: ${{ steps.meta.outputs.tags }}
-          LABELS: ${{ steps.meta.outputs.labels }}
-        run: |
-          {
-            printf '%s\n' '## Tags'
-            printf '%s\n' "$TAGS"
-            printf '%s\n' '' '## Labels'
-            printf '%s\n' "$LABELS"
-          } > image-metadata.md
-
-      - name: Upload image metadata
-        if: steps.select.outputs.enabled == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: image-metadata-${{ matrix.image }}
-          path: image-metadata.md
-          if-no-files-found: error
-          retention-days: 30
-
-  release:
-    name: Publish the ${{ needs.select.outputs.release_title }} release
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    if: needs.select.outputs.any == 'true'
-    # The image must be pullable before the release advertises it, otherwise a
-    # server that already sees the release could be offered a missing tag.
-    needs: [select, publish]
-    permissions:
-      contents: write
-    steps:
-      # Only the releases that ship the install scripts need the sources; the
-      # action resolves the tag through the API.
-      - name: Checkout
-        if: needs.select.outputs.release_assets == 'true'
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      - name: Prepare release assets
-        id: assets
-        env:
-          RELEASE_ASSETS: ${{ needs.select.outputs.release_assets }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          PRODUCT: ${{ matrix.image }}
         run: |
           set -euo pipefail
-
-          # install.sh (Linux) and install.ps1 (Windows Server) install the
-          # single platform image in self or cloud edition, so they ride along
-          # with the platform release only.
-          if [ "$RELEASE_ASSETS" != "true" ]; then
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          cp install.sh install-notploy.sh
-
-          # Pin the assets to the release they are attached to. Without this,
-          # a script downloaded from an old release would still resolve and
-          # install the newest one, despite what the docs promise.
-          sed -i "s|# __NOTPLOY_RELEASE_PIN__|NOTPLOY_VERSION=\"\${NOTPLOY_VERSION:-$RELEASE_TAG}\"|" install.sh install-notploy.sh
-          sed -i "s|# __NOTPLOY_RELEASE_PIN__|if (-not \$env:NOTPLOY_VERSION) { \$env:NOTPLOY_VERSION = '$RELEASE_TAG' }|" install.ps1
-
-          chmod +x install.sh install-notploy.sh install.ps1
-          echo "enabled=true" >> "$GITHUB_OUTPUT"
-
-      # Idempotent: re-running the workflow updates the existing release instead
-      # of failing on a tag that already has one.
-      - name: Publish the ${{ needs.select.outputs.release_title }} release
-        id: create
-        uses: softprops/action-gh-release@v2
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          ref="$IMAGE_PREFIX/$PRODUCT@$DIGEST"
+          docker pull "$ref"
+          bash .github/scripts/docker-smoke.sh "$PRODUCT" "$ref" "${{ matrix.platform }}"
+          echo "$DIGEST" > "${{ matrix.scope }}.txt"
+          echo "Verified \`$ref\` on $RUNNER_ARCH" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
         with:
-          tag_name: ${{ github.ref_name }}
-          name: ${{ needs.select.outputs.release_title }}
+          name: digest-${{ matrix.scope }}
+          path: ${{ matrix.scope }}.txt
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7
+      - if: failure()
+        run: |
+          df -h /
+          docker system df
+
+  assemble:
+    needs: [select, build]
+    if: needs.select.outputs.any == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    outputs:
+      digest: ${{ steps.index.outputs.digest }}
+    env:
+      PRODUCT: ${{ fromJSON(needs.select.outputs.product).image }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: digest-*
+          path: digests
+      - name: Assemble and validate candidate
+        id: index
+        env:
+          MATRIX: ${{ needs.select.outputs.matrix }}
+          REVISION: ${{ needs.select.outputs.revision }}
+        run: bash .github/scripts/docker-index.sh
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign and verify the exact index
+        env:
+          DIGEST: ${{ steps.index.outputs.digest }}
+        run: |
+          set -euo pipefail
+          ref="$IMAGE_PREFIX/$PRODUCT@$DIGEST"
+          cosign sign --yes "$ref"
+          cosign verify --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_WORKFLOW_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "$ref" > verification.json
+          echo "Signed and verified \`$ref\`" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: image-metadata-${{ env.PRODUCT }}
+          path: |
+            candidate.json
+            verification.json
+          overwrite: true
+          retention-days: 30
+
+  # Serialize alias updates and release creation for each product, even on retries.
+  release:
+    name: Promote and release ${{ needs.select.outputs.title }}
+    needs: [select, assemble]
+    if: needs.select.outputs.any == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: docker-release-${{ fromJSON(needs.select.outputs.product).image }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      packages: write
+    env:
+      PRODUCT: ${{ fromJSON(needs.select.outputs.product).image }}
+      DIGEST: ${{ needs.assemble.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Confirm tag and restore original installers
+        env:
+          REVISION: ${{ needs.select.outputs.revision }}
+          ASSETS: ${{ fromJSON(needs.select.outputs.product).release_assets }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")" = "$REVISION"
+          if [[ "$ASSETS" == true ]]; then
+            git restore --source="$REVISION" -- install.sh install.ps1
+          fi
+      - name: Pin platform installers before promotion
+        if: fromJSON(needs.select.outputs.product).release_assets
+        run: bash .github/scripts/docker-installers.sh
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Promote and verify public tags
+        id: promote
+        env:
+          TAGS: ${{ needs.select.outputs.tags }}
+          VERSION: ${{ needs.select.outputs.version }}
+        run: bash .github/scripts/docker-promote.sh
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: ${{ needs.select.outputs.title }}
           generate_release_notes: true
-          # Keeps `/releases/latest` (what install.sh and the running servers
-          # resolve) on the single platform release.
-          make_latest: ${{ needs.select.outputs.release_latest }}
-          fail_on_unmatched_files: ${{ steps.assets.outputs.enabled == 'true' }}
-          # The blank lines collapse to nothing, so a release without assets
-          # publishes no file instead of failing on an unmatched glob.
+          make_latest: ${{ steps.promote.outputs.latest }}
+          fail_on_unmatched_files: ${{ fromJSON(needs.select.outputs.product).release_assets }}
           files: |
-            ${{ steps.assets.outputs.enabled == 'true' && 'install.sh' || '' }}
-            ${{ steps.assets.outputs.enabled == 'true' && 'install-notploy.sh' || '' }}
-            ${{ steps.assets.outputs.enabled == 'true' && 'install.ps1' || '' }}
+            ${{ fromJSON(needs.select.outputs.product).release_assets && 'install.sh' || '' }}
+            ${{ fromJSON(needs.select.outputs.product).release_assets && 'install-notploy.sh' || '' }}
+            ${{ fromJSON(needs.select.outputs.product).release_assets && 'install.ps1' || '' }}

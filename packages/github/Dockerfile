@@ -11,37 +11,30 @@
 # engine logic.
 
 # ----- Build Stage -----
-FROM node:24.4.0-slim AS builder
+FROM node:24.4.0-slim AS base
+ARG TARGETARCH
 WORKDIR /usr/src/app
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN npm install -g pnpm@10.22.0
+RUN npm install -g pnpm@12.23.0
 
 # Copy the workspace definition + lockfile and the package sources
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
-COPY packages/github ./packages/github
+COPY packages/github/package.json ./packages/github/
 
 # Install dependencies and build the package
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+FROM base AS builder
+RUN --mount=type=cache,id=notploy-github-${TARGETARCH},target=/pnpm/store \
 	pnpm install --filter=@notploy/github... --frozen-lockfile
+COPY packages/github ./packages/github
 RUN pnpm --filter=@notploy/github run build
 
 # ----- Production Stage -----
-FROM node:24.4.0-slim
-WORKDIR /usr/src/app
-
-ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-RUN npm install -g pnpm@10.22.0
-
-# Copy workspace definition + lockfile and the package manifest for a
-# production-only install. Only `dist` ships: sources and tests stay out.
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
-COPY packages/github/package.json ./packages/github/
+FROM base AS runtime
 
 # Install only production dependencies
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+RUN --mount=type=cache,id=notploy-github-${TARGETARCH},target=/pnpm/store \
 	pnpm install --filter=@notploy/github --prod --frozen-lockfile --ignore-scripts
 
 # Copy built artifacts
