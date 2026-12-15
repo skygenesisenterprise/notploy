@@ -195,6 +195,45 @@ export const readMonitoringConfig = async (readAll = false) => {
 	return null;
 };
 
+const isSensitiveTraefikConfigPath = (filePath: string) => {
+	const normalized = filePath.replace(/\\/g, "/").toLowerCase();
+	const base = path.posix.basename(normalized);
+	if (base === "acme.json" || base.endsWith(".key") || base.endsWith(".pem") || base.includes("privkey")) return true;
+	return normalized.includes("/acme");
+};
+
+const redactSensitiveTraefikContent = (filePath: string, content: string) => {
+	if (!isSensitiveTraefikConfigPath(filePath)) return content;
+	if (filePath.toLowerCase().endsWith("acme.json")) {
+		try {
+			const json = JSON.parse(content);
+			const redact = (value: any): any => {
+				if (Array.isArray(value)) return value.map(redact);
+				if (!value || typeof value !== "object") return value;
+				const out: Record<string, any> = {};
+				for (const [k, v] of Object.entries(value)) {
+					const lower = k.toLowerCase();
+					if (["key", "privatekey", "account", "registration", "email", "uri", "hmacencoded", "kid", "token"].includes(lower)) {
+						out[k] = "[REDACTED]";
+						continue;
+					}
+					if (lower === "certificate" && typeof v === "string") {
+						out[k] = `[REDACTED_CERTIFICATE base64_len=${v.length}]`;
+						continue;
+					}
+					out[k] = redact(v);
+				}
+				return out;
+			};
+			return JSON.stringify(redact(json), null, 2);
+		} catch {
+			return "[REDACTED: ACME store content]";
+		}
+	}
+	if (content.includes("PRIVATE KEY")) return "[REDACTED: private key material]";
+	return "[REDACTED: sensitive certificate material]";
+};
+
 export const readConfigInPath = async (pathFile: string, serverId?: string) => {
 	const configPath = resolveTraefikConfigPath(pathFile, !!serverId);
 
@@ -204,11 +243,11 @@ export const readConfigInPath = async (pathFile: string, serverId?: string) => {
 			`cat ${quote([configPath])}`,
 		);
 		if (!stdout) return null;
-		return stdout;
+		return redactSensitiveTraefikContent(configPath, stdout);
 	}
 	if (fs.existsSync(configPath)) {
 		const yamlStr = fs.readFileSync(configPath, "utf8");
-		return yamlStr;
+		return redactSensitiveTraefikContent(configPath, yamlStr);
 	}
 	return null;
 };
@@ -290,6 +329,9 @@ export const writeTraefikConfigInPath = async (
 	serverId?: string,
 ) => {
 	const configPath = resolveTraefikConfigPath(pathFile, !!serverId, "write");
+	if (isSensitiveTraefikConfigPath(configPath)) {
+		throw new Error("Sensitive Traefik files cannot be edited through the file editor");
+	}
 	if (serverId) {
 		await writeFileRemote(serverId, configPath, traefikConfig);
 	} else {

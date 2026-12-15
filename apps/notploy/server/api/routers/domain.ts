@@ -17,6 +17,8 @@ import {
 	syncDomainToInternalDns,
 	updateDomainById,
 	validateDomain,
+	getTraefikRuntimeOverview,
+	validateTraefikRoutingConfig,
 } from "@notploy/server";
 import { checkServicePermissionAndAccess } from "@notploy/server/services/permission";
 import { getDomainRequirements } from "@notploy/server/utils/domain-scope";
@@ -101,6 +103,15 @@ export const domainRouter = createTRPCRouter({
 					await checkServicePermissionAndAccess(ctx, input.applicationId, {
 						domain: ["create"],
 					});
+				}
+				const routingValidation = await validateTraefikRoutingConfig({
+					serverId: await resolveDomainServerId(input as any),
+					entrypoint: (input as any).customEntrypoint ?? "websecure",
+					certResolver: (input as any).customCertResolver ?? null,
+					certificateType: (input as any).certificateType ?? "none",
+				});
+				if (!routingValidation.ok) {
+					throw new TRPCError({ code: "BAD_REQUEST", message: routingValidation.issues.join(" ") });
 				}
 				const domain = await createDomain(input);
 				await audit(ctx, {
@@ -196,6 +207,15 @@ export const domainRouter = createTRPCRouter({
 				});
 			}
 
+			const routingValidation = await validateTraefikRoutingConfig({
+				serverId: await resolveDomainServerId(currentDomain),
+				entrypoint: (input as any).customEntrypoint ?? currentDomain.customEntrypoint ?? "websecure",
+				certResolver: (input as any).customCertResolver ?? currentDomain.customCertResolver ?? null,
+				certificateType: (input as any).certificateType ?? currentDomain.certificateType ?? "none",
+				});
+				if (!routingValidation.ok) {
+					throw new TRPCError({ code: "BAD_REQUEST", message: routingValidation.issues.join(" ") });
+				}
 			const result = await updateDomainById(input.domainId, input);
 			const domain = await findDomainById(input.domainId);
 			await audit(ctx, {
@@ -349,5 +369,65 @@ export const domainRouter = createTRPCRouter({
 
 			const expectedIps = await getServerIpCandidates(input.serverId);
 			return validateDomain(input.domain, expectedIps);
+		}),
+
+	diagnoseDomain: protectedProcedure
+		.input(apiFindDomain)
+		.query(async ({ input, ctx }) => {
+			const domain = await findDomainById(input.domainId);
+			const serviceId = domain.applicationId || domain.composeId;
+			if (serviceId) {
+				await checkServicePermissionAndAccess(ctx, serviceId, { domain: ["read"] });
+			} else if (domain.previewDeploymentId) {
+				const preview = await findPreviewDeploymentById(domain.previewDeploymentId);
+				await checkServicePermissionAndAccess(ctx, preview.applicationId, { domain: ["read"] });
+			}
+
+			const serverId = await resolveDomainServerId(domain);
+			const expectedIps = await getServerIpCandidates(serverId ?? undefined);
+			const dns = await validateDomain(domain.host, expectedIps).catch((e) => ({
+				isValid: false,
+				resolvedAddresses: [] as string[],
+				error: e instanceof Error ? e.message : "DNS validation failed",
+				cdnProvider: null,
+			}));
+			const overview = await getTraefikRuntimeOverview(serverId);
+			const hostNorm = domain.host.toLowerCase();
+			const matchingRouters = overview.routers.filter((r) => {
+				const rule = (r.rule || "").toLowerCase();
+				const hostOk = rule.includes(`host(\`${hostNorm}\`)`);
+				const pathOk = !domain.path || domain.path === "/" || rule.includes(`pathprefix(\`${domain.path.toLowerCase()}\`)`);
+				return hostOk && pathOk;
+			});
+			const runtimeRouter = matchingRouters.find((r) => r.status === "enabled") || matchingRouters[0] || null;
+			const issues: string[] = [];
+			if (!domain.enabled) issues.push("Domain is disabled in Notploy.");
+			if (domain.domainType === "compose") issues.push("Compose domain routes are applied on deployment; redeploy after changes.");
+			if (dns && "isValid" in dns && !dns.isValid) issues.push((dns as any).error || "DNS does not point to the expected server IP.");
+			if (!runtimeRouter) issues.push("No matching Traefik router was found in runtime/configuration.");
+			if (runtimeRouter?.status === "disabled") issues.push(runtimeRouter.error || "Traefik router is disabled.");
+			if (domain.https && domain.certificateType === "letsencrypt") {
+				const hasResolver = overview.acmeResolvers.some((r) => r.name === "letsencrypt");
+				if (!hasResolver) issues.push("Let's Encrypt resolver 'letsencrypt' is not configured on the target Traefik instance.");
+				const acmeCert = overview.certificates.find((c) => c.domains.some((d) => d.toLowerCase() === hostNorm) || c.sans.some((d) => d.toLowerCase() === hostNorm));
+				if (!acmeCert) issues.push("No ACME certificate was found for this hostname. Check ACME challenge reachability and Traefik logs.");
+				if (acmeCert && (acmeCert.status === "expired" || acmeCert.status === "expiring")) issues.push(`Certificate for this host is ${acmeCert.status}.`);
+			}
+			if (domain.https && !runtimeRouter?.tls) issues.push("HTTPS is enabled in Notploy but Traefik router TLS is not active.");
+			return {
+				domain,
+				serverId,
+				dns,
+				runtime: {
+					status: overview.status,
+					runtimeAvailable: overview.runtimeAvailable,
+					message: overview.message,
+				},
+				router: runtimeRouter,
+				matchingRouters,
+				certificates: overview.certificates.filter((c) => c.domains.some((d) => d.toLowerCase() === hostNorm) || c.sans.some((d) => d.toLowerCase() === hostNorm)),
+				issues,
+				checkedAt: overview.checkedAt,
+			};
 		}),
 });

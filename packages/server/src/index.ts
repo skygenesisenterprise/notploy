@@ -80,6 +80,7 @@ export * from "./services/service-move";
 export * from "./services/settings";
 export * from "./services/ssh-key";
 export * from "./services/traffic";
+export * from "./services/traefik-runtime";
 export * from "./services/traffic-analytics";
 export * from "./services/transfer";
 export * from "./services/user";

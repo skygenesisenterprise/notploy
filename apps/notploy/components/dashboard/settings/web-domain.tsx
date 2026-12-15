@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { getDomainRequirements } from "@notploy/server/utils/domain-scope";
 import {
 	INVALID_HOSTNAME_MESSAGE,
 	VALID_HOSTNAME_REGEX,
@@ -8,6 +9,7 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { AlertBlock } from "@/components/shared/alert-block";
 import { Button } from "@/components/ui/button";
 import {
 	Form,
@@ -19,19 +21,67 @@ import {
 	FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { api } from "@/utils/api";
 
-const addServerDomain = z.object({
-	domain: z
-		.string()
-		.trim()
-		.toLowerCase()
-		// empty clears the server domain and reverts to IP-only access
-		.refine((val) => val === "" || VALID_HOSTNAME_REGEX.test(val), {
-			message: INVALID_HOSTNAME_MESSAGE,
-		}),
-	letsEncryptEmail: z.string(),
-});
+const addServerDomain = z
+	.object({
+		domain: z
+			.string()
+			.trim()
+			.toLowerCase()
+			.refine((val) => val === "" || VALID_HOSTNAME_REGEX.test(val), {
+				message: INVALID_HOSTNAME_MESSAGE,
+			}),
+		letsEncryptEmail: z
+			.union([z.string().email("Enter a valid email"), z.literal("")]),
+		https: z.boolean(),
+		certificateType: z.enum(["letsencrypt", "none", "custom"]),
+		customCertResolver: z.string().nullable(),
+	})
+	.superRefine((input, ctx) => {
+		if (input.https && input.certificateType === "none") {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				message: "Select a certificate provider when HTTPS is enabled",
+				path: ["certificateType"],
+			});
+		}
+		if (input.certificateType === "custom" && !input.customCertResolver) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				message: "Required",
+				path: ["customCertResolver"],
+			});
+		}
+		if (
+			input.https &&
+			input.certificateType === "letsencrypt" &&
+			input.domain !== "" &&
+			!getDomainRequirements(input.domain).requiresPublicDns
+		) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				message:
+					"Let's Encrypt requires a public DNS name. Use a custom resolver or disable HTTPS for internal/LAN domains.",
+				path: ["certificateType"],
+			});
+		}
+		if (input.https && input.certificateType === "letsencrypt" && !input.letsEncryptEmail) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				message: "Required for Let's Encrypt",
+				path: ["letsEncryptEmail"],
+			});
+		}
+	});
 
 type AddServerDomain = z.infer<typeof addServerDomain>;
 
@@ -44,26 +94,48 @@ export const WebDomain = () => {
 		defaultValues: {
 			domain: "",
 			letsEncryptEmail: "",
+			https: false,
+			certificateType: "none",
+			customCertResolver: "",
 		},
 		resolver: zodResolver(addServerDomain),
 	});
+	const https = form.watch("https");
+	const certificateType = form.watch("certificateType");
+	const host = form.watch("domain") || "";
+	const domainRequirements = getDomainRequirements(host);
+	const isInternalHost = host !== "" && !domainRequirements.requiresPublicDns;
+
 	useEffect(() => {
 		if (data) {
 			form.reset({
 				domain: data?.host || "",
 				letsEncryptEmail: data?.letsEncryptEmail || "",
+				https: data?.https ?? false,
+				certificateType: (data?.certificateType as AddServerDomain["certificateType"]) || "none",
+				customCertResolver: (data as any)?.customCertResolver ?? "",
 			});
 		}
-	}, [form, form.reset, data]);
+	}, [form, data]);
+
+	useEffect(() => {
+		if (certificateType === "letsencrypt" && isInternalHost) {
+			// keep but validation will show message; avoid silent bad config
+		}
+	}, [certificateType, isInternalHost]);
 
 	const onSubmit = async (data: AddServerDomain) => {
 		await mutateAsync({
 			host: data.domain,
-			letsEncryptEmail: data.letsEncryptEmail,
+			letsEncryptEmail: data.letsEncryptEmail || "",
+			https: data.https,
+			certificateType: data.certificateType,
+			customCertResolver:
+				data.certificateType === "custom" ? (data.customCertResolver || null) : null,
 		})
 			.then(async (result) => {
 				await refetch();
-				const internalDns = result === true ? null : result?.internalDns;
+				const internalDns = result === true ? null : (result as any)?.internalDns;
 				if (internalDns?.status === "no-provider") {
 					toast.warning(
 						"Domain saved, but no Notploy Internal DNS provider is configured",
@@ -76,8 +148,8 @@ export const WebDomain = () => {
 					toast.success("Domain Assigned");
 				}
 			})
-			.catch(() => {
-				toast.error("Error assigning the domain");
+			.catch((e) => {
+				toast.error(e?.message || "Error assigning the domain");
 			});
 	};
 
@@ -136,11 +208,116 @@ export const WebDomain = () => {
 											{...field}
 										/>
 									</FormControl>
+									<FormDescription>
+										Used for Let's Encrypt certificate issuance/renewal notifications.
+									</FormDescription>
 									<FormMessage />
 								</FormItem>
 							);
 						}}
 					/>
+
+					<FormField
+						control={form.control}
+						name="https"
+						render={({ field }) => (
+							<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm sm:col-span-2">
+								<div className="space-y-0.5">
+									<FormLabel>HTTPS</FormLabel>
+									<FormDescription>
+										Expose the Notploy dashboard over HTTPS via Traefik.
+									</FormDescription>
+									<FormMessage />
+								</div>
+								<FormControl>
+									<Switch
+										checked={field.value}
+										onCheckedChange={(checked) => {
+											field.onChange(checked);
+											if (checked && form.getValues("certificateType") === "none") {
+												form.setValue(
+													"certificateType",
+													isInternalHost ? "custom" : "letsencrypt",
+													{ shouldValidate: true },
+												);
+											}
+											if (!checked) {
+												form.setValue("certificateType", "none", { shouldValidate: true });
+											}
+										}}
+									/>
+								</FormControl>
+							</FormItem>
+						)}
+					/>
+
+					{https && (
+						<FormField
+							control={form.control}
+							name="certificateType"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Certificate Provider</FormLabel>
+									<Select
+										onValueChange={(value) => {
+											field.onChange(value);
+											if (value !== "custom") {
+												form.setValue("customCertResolver", "");
+											}
+										}}
+										value={field.value}
+									>
+										<FormControl>
+											<SelectTrigger>
+												<SelectValue placeholder="Select a certificate provider" />
+											</SelectTrigger>
+										</FormControl>
+										<SelectContent>
+											<SelectItem value="none">None</SelectItem>
+											<SelectItem value={"letsencrypt"}>Let's Encrypt</SelectItem>
+											<SelectItem value={"custom"}>Custom (Traefik resolver)</SelectItem>
+										</SelectContent>
+									</Select>
+									<FormDescription>
+										Choose how TLS certificates are provided for this domain.
+									</FormDescription>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+					)}
+
+					{https && certificateType === "custom" && (
+						<FormField
+							control={form.control}
+							name="customCertResolver"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Custom Certificate Resolver</FormLabel>
+									<FormControl>
+										<Input
+											className="w-full"
+											placeholder="my-custom-resolver"
+											{...field}
+											value={field.value || ""}
+										/>
+									</FormControl>
+									<FormDescription>
+										Name of the Traefik certificate resolver configured on this server.
+									</FormDescription>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+					)}
+
+					{https && certificateType === "letsencrypt" && isInternalHost && (
+						<div className="sm:col-span-2">
+							<AlertBlock type="warning">
+								Let's Encrypt cannot issue certificates for internal/LAN hostnames (like <code>{host}</code>). Use a custom/internal certificate resolver, or disable HTTPS.
+							</AlertBlock>
+						</div>
+					)}
 
 					<div className="flex w-full justify-end sm:col-span-2">
 						<Button isLoading={isPending} type="submit">

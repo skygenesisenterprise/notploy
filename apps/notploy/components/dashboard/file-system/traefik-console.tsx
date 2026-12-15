@@ -105,6 +105,23 @@ export const TraefikConsole = ({ serverId }: Props) => {
 								Only the first 200 dynamic configuration files were inspected.
 							</AlertBlock>
 						)}
+						{overview.data?.runtimeAvailable === false && overview.data?.status === "running" && (
+							<AlertBlock type="warning">
+								Traefik is running but its runtime API could not be queried. The view below may be based on declared configuration only.
+							</AlertBlock>
+						)}
+						{overview.data?.issues?.length ? (
+							<AlertBlock type="warning">
+								<div className="space-y-1">
+									<div className="font-medium">Ingress issues detected</div>
+									<ul className="list-disc pl-5 text-sm">
+										{overview.data.issues.slice(0, 8).map((issue, i) => (
+											<li key={i}>{issue.message}</li>
+										))}
+									</ul>
+								</div>
+							</AlertBlock>
+						) : null}
 
 						{overview.isLoading ? (
 							<ConsoleLoading label="Loading Traefik configuration…" />
@@ -216,6 +233,69 @@ export const TraefikConsole = ({ serverId }: Props) => {
 										instance only.
 									</p>
 								)}
+
+								<section className="space-y-3">
+									<div>
+										<h2 className="font-medium">Routers (runtime/applied)</h2>
+										<p className="text-sm text-muted-foreground">Reported by Traefik runtime API when available; otherwise declared config.</p>
+									</div>
+									<div className="overflow-x-auto rounded-md border">
+										<Table>
+											<TableHeader>
+												<TableRow>
+													<TableHead>Router</TableHead>
+													<TableHead>Rule</TableHead>
+													<TableHead>TLS</TableHead>
+													<TableHead>Status</TableHead>
+												</TableRow>
+											</TableHeader>
+											<TableBody>
+												{(overview.data.routers ?? []).slice(0, 50).map((router) => (
+													<TableRow key={`${router.provider}-${router.name}`}>
+														<TableCell className="font-mono text-xs">{router.name}</TableCell>
+														<TableCell className="max-w-[420px] truncate font-mono text-xs">{router.rule || "-"}</TableCell>
+														<TableCell>{router.tls ? "TLS" : "-"}</TableCell>
+														<TableCell>
+															<Badge variant={router.status === "enabled" ? "green" : router.status === "disabled" ? "red" : "secondary"}>{router.status || "unknown"}</Badge>
+														</TableCell>
+													</TableRow>
+												))}
+											</TableBody>
+										</Table>
+									</div>
+								</section>
+
+								<section className="space-y-3">
+									<div>
+										<h2 className="font-medium">Certificates (detected)</h2>
+										<p className="text-sm text-muted-foreground">ACME/file certificates detected from Traefik config/storage. Private keys are never shown.</p>
+									</div>
+									<div className="overflow-x-auto rounded-md border">
+										<Table>
+											<TableHeader>
+												<TableRow>
+													<TableHead>Domains</TableHead>
+													<TableHead>Source</TableHead>
+													<TableHead>Expires</TableHead>
+													<TableHead>Status</TableHead>
+												</TableRow>
+											</TableHeader>
+											<TableBody>
+												{(overview.data.certificates ?? []).slice(0, 50).map((cert) => (
+													<TableRow key={cert.id}>
+														<TableCell className="max-w-[420px] truncate font-mono text-xs">{cert.domains?.join(", ") || cert.commonName || "-"}</TableCell>
+														<TableCell>{cert.source}{cert.resolver ? ` (${cert.resolver})` : ""}</TableCell>
+														<TableCell>{cert.notAfter ? new Date(cert.notAfter).toLocaleString() : "-"}</TableCell>
+														<TableCell><Badge variant={cert.status === "valid" ? "green" : cert.status === "expired" ? "red" : "secondary"}>{cert.status}</Badge></TableCell>
+													</TableRow>
+												))}
+												{(overview.data.certificates ?? []).length === 0 && (
+													<TableRow><TableCell colSpan={4} className="text-muted-foreground">No certificates detected. For Let's Encrypt, this usually means no certificate was issued yet.</TableCell></TableRow>
+												)}
+											</TableBody>
+										</Table>
+									</div>
+								</section>
 
 								<ShowTraefikSystem serverId={serverId} />
 							</>
