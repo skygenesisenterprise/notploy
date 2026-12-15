@@ -294,28 +294,24 @@ export const resolveTraefikConfigPath = (
 	isServer = false,
 	mode: "read" | "write" = "read",
 ): string => {
-	const { MAIN_TRAEFIK_PATH, DYNAMIC_TRAEFIK_PATH } = paths(isServer);
-	const staticConfigPath = path.join(path.resolve(MAIN_TRAEFIK_PATH), "traefik.yml");
-
-	const root = path.resolve(
-		mode === "write" ? DYNAMIC_TRAEFIK_PATH : MAIN_TRAEFIK_PATH,
-	);
+	const { MAIN_TRAEFIK_PATH } = paths(isServer);
+	const root = path.resolve(MAIN_TRAEFIK_PATH);
 	const resolved = path.resolve(root, pathFile);
-
-	const isStaticConfig =
-		resolved === staticConfigPath || resolved === `${staticConfigPath.replace(/\.yml$/, ".yaml")}`;
-
-	if (mode === "write" && isStaticConfig) {
-		throw new Error(
-			"The static Traefik configuration can only be edited from the Traefik settings page",
-		);
-	}
 
 	if (resolved !== root && !resolved.startsWith(`${root}${path.sep}`)) {
 		throw new Error(
 			`Path must stay inside the Traefik configuration directory (${root})`,
 		);
 	}
+	// Allow reading common Traefik config/storage files in this directory.
+	// Writes remain limited to YAML config files below.
+	if (mode === "read") {
+		if (!/\.(ya?ml|json|toml)$/i.test(resolved)) {
+			throw new Error("Path must point to a Traefik configuration file");
+		}
+		return resolved;
+	}
+
 	if (!/\.ya?ml$/i.test(resolved)) {
 		throw new Error("Path must point to a YAML configuration file");
 	}

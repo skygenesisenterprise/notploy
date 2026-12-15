@@ -47,10 +47,10 @@ const addServerDomain = z
 		customCertResolver: z.string().nullable(),
 	})
 	.superRefine((input, ctx) => {
-		if (input.https && input.certificateType === "none") {
+		if (input.https && !input.certificateType) {
 			ctx.addIssue({
 				code: z.ZodIssueCode.custom,
-				message: "Select a certificate provider when HTTPS is enabled",
+				message: "Required",
 				path: ["certificateType"],
 			});
 		}
@@ -105,6 +105,26 @@ export const WebDomain = () => {
 	const host = form.watch("domain") || "";
 	const domainRequirements = getDomainRequirements(host);
 	const isInternalHost = host !== "" && !domainRequirements.requiresPublicDns;
+	const normalizedHost = host.trim().toLowerCase().replace(/\.$/, "");
+	const hostLabels = normalizedHost.split(".").filter(Boolean);
+	const tld = hostLabels.at(-1) || "";
+	const isPublicHttpsHost =
+		normalizedHost !== "" &&
+		VALID_HOSTNAME_REGEX.test(normalizedHost) &&
+		hostLabels.length >= 2 &&
+		tld.length >= 2 &&
+		domainRequirements.requiresPublicDns;
+	const canUseHttps = isPublicHttpsHost;
+
+	useEffect(() => {
+		if (!canUseHttps) {
+			if (form.getValues("https")) form.setValue("https", false, { shouldValidate: true });
+			if (form.getValues("certificateType") !== "none")
+				form.setValue("certificateType", "none", { shouldValidate: true });
+			if (form.getValues("customCertResolver"))
+				form.setValue("customCertResolver", "");
+		}
+	}, [canUseHttps, form]);
 
 	useEffect(() => {
 		if (data) {
@@ -129,9 +149,11 @@ export const WebDomain = () => {
 			host: data.domain,
 			letsEncryptEmail: data.letsEncryptEmail || "",
 			https: data.https,
-			certificateType: data.certificateType,
+			certificateType: data.https ? data.certificateType : "none",
 			customCertResolver:
-				data.certificateType === "custom" ? (data.customCertResolver || null) : null,
+				data.https && data.certificateType === "custom"
+					? data.customCertResolver || null
+					: null,
 		})
 			.then(async (result) => {
 				await refetch();
@@ -217,98 +239,100 @@ export const WebDomain = () => {
 						}}
 					/>
 
+					{canUseHttps && (
 					<FormField
 						control={form.control}
 						name="https"
 						render={({ field }) => (
-							<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm sm:col-span-2">
-								<div className="space-y-0.5">
-									<FormLabel>HTTPS</FormLabel>
-									<FormDescription>
-										Expose the Notploy dashboard over HTTPS via Traefik.
-									</FormDescription>
-									<FormMessage />
+							<FormItem className="rounded-lg border p-3 shadow-sm sm:col-span-2">
+								<div className="flex flex-row items-center justify-between gap-4">
+									<div className="space-y-0.5">
+										<FormLabel>HTTPS</FormLabel>
+										<FormDescription>
+											Expose the Notploy dashboard over HTTPS via Traefik.
+										</FormDescription>
+									</div>
+									<FormControl>
+										<Switch
+											checked={!!field.value}
+											onCheckedChange={(checked) => {
+												field.onChange(checked);
+												if (!checked) {
+													form.setValue("certificateType", "none", {
+														shouldValidate: true,
+													});
+													form.setValue("customCertResolver", "");
+												}
+											}}
+										/>
+									</FormControl>
 								</div>
-								<FormControl>
-									<Switch
-										checked={field.value}
-										onCheckedChange={(checked) => {
-											field.onChange(checked);
-											if (checked && form.getValues("certificateType") === "none") {
-												form.setValue(
-													"certificateType",
-													isInternalHost ? "custom" : "letsencrypt",
-													{ shouldValidate: true },
-												);
-											}
-											if (!checked) {
-												form.setValue("certificateType", "none", { shouldValidate: true });
-											}
-										}}
-									/>
-								</FormControl>
+
+								{field.value && (
+									<div className="mt-4 grid gap-4 sm:grid-cols-2">
+										<FormField
+											control={form.control}
+											name="certificateType"
+											render={({ field: certField }) => (
+												<FormItem>
+													<FormLabel>Certificate Provider</FormLabel>
+													<Select
+														onValueChange={(value) => {
+															certField.onChange(value);
+															if (value !== "custom") {
+																form.setValue("customCertResolver", "");
+															}
+														}}
+														value={certField.value}
+													>
+														<FormControl>
+															<SelectTrigger>
+																<SelectValue placeholder="Select a certificate provider" />
+															</SelectTrigger>
+														</FormControl>
+														<SelectContent>
+															<SelectItem value="none">None</SelectItem>
+															<SelectItem value={"letsencrypt"}>Let's Encrypt</SelectItem>
+															<SelectItem value={"custom"}>Custom (Traefik resolver)</SelectItem>
+														</SelectContent>
+													</Select>
+													<FormDescription>
+														Choose how TLS certificates are provided for this domain.
+													</FormDescription>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+
+										{certificateType === "custom" && (
+											<FormField
+												control={form.control}
+												name="customCertResolver"
+												render={({ field: resolverField }) => (
+													<FormItem>
+														<FormLabel>Custom Certificate Resolver</FormLabel>
+														<FormControl>
+															<Input
+																className="w-full"
+																placeholder="my-custom-resolver"
+																{...resolverField}
+																value={resolverField.value || ""}
+															/>
+														</FormControl>
+														<FormDescription>
+															Name of the Traefik certificate resolver configured on this server.
+														</FormDescription>
+														<FormMessage />
+													</FormItem>
+												)}
+											/>
+										)}
+									</div>
+								)}
+								<FormMessage />
 							</FormItem>
 						)}
 					/>
-
-					{https && (
-						<FormField
-							control={form.control}
-							name="certificateType"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Certificate Provider</FormLabel>
-									<Select
-										onValueChange={(value) => {
-											field.onChange(value);
-											if (value !== "custom") {
-												form.setValue("customCertResolver", "");
-											}
-										}}
-										value={field.value}
-									>
-										<FormControl>
-											<SelectTrigger>
-												<SelectValue placeholder="Select a certificate provider" />
-											</SelectTrigger>
-										</FormControl>
-										<SelectContent>
-											<SelectItem value="none">None</SelectItem>
-											<SelectItem value={"letsencrypt"}>Let's Encrypt</SelectItem>
-											<SelectItem value={"custom"}>Custom (Traefik resolver)</SelectItem>
-										</SelectContent>
-									</Select>
-									<FormDescription>
-										Choose how TLS certificates are provided for this domain.
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-					)}
-
-					{https && certificateType === "custom" && (
-						<FormField
-							control={form.control}
-							name="customCertResolver"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Custom Certificate Resolver</FormLabel>
-									<FormControl>
-										<Input
-											className="w-full"
-											placeholder="my-custom-resolver"
-											{...field}
-											value={field.value || ""}
-										/>
-									</FormControl>
-									<FormDescription>
-										Name of the Traefik certificate resolver configured on this server.
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
 					)}
 
 					{https && certificateType === "letsencrypt" && isInternalHost && (

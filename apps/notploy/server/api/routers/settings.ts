@@ -377,16 +377,26 @@ export const settingsRouter = createTRPCRouter({
 				updates.customCertResolver = input.customCertResolver;
 			}
 
-			const effectiveHttps = input.https ?? false;
-			const effectiveCertificateType = input.certificateType ?? "none";
-			const effectiveCustomCertResolver = input.customCertResolver ?? null;
+			const current = await getWebServerSettings();
+			const effectiveHttps = input.https ?? current?.https ?? false;
+			const effectiveCertificateType =
+				input.certificateType ?? current?.certificateType ?? "none";
+			const effectiveCustomCertResolver =
+				input.customCertResolver !== undefined
+					? input.customCertResolver
+					: (current?.customCertResolver ?? null);
+			const effectiveLetsEncryptEmail =
+				input.letsEncryptEmail !== undefined
+					? input.letsEncryptEmail
+					: (current?.letsEncryptEmail ?? null);
+
 			if (effectiveHttps && input.host) {
 				const routingValidation = await validateTraefikRoutingConfig({
 					serverId: null,
 					entrypoint: "websecure",
 					certResolver: effectiveCustomCertResolver,
 					certificateType: effectiveCertificateType,
-					letsEncryptEmail: input.letsEncryptEmail ?? null,
+					letsEncryptEmail: effectiveLetsEncryptEmail,
 				});
 				if (!routingValidation.ok) {
 					throw new TRPCError({
@@ -395,8 +405,16 @@ export const settingsRouter = createTRPCRouter({
 					});
 				}
 			}
-			if (effectiveCertificateType === "letsencrypt" && !input.letsEncryptEmail) {
-				// allow existing stored email; check after merge below
+			if (
+				effectiveHttps &&
+				input.host &&
+				effectiveCertificateType === "letsencrypt" &&
+				(!effectiveLetsEncryptEmail || effectiveLetsEncryptEmail === "test@localhost.com")
+			) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "A valid Let's Encrypt email is required when HTTPS uses Let's Encrypt.",
+				});
 			}
 
 			const settings = await updateWebServerSettings(updates);
@@ -405,13 +423,6 @@ export const settingsRouter = createTRPCRouter({
 				throw new TRPCError({
 					code: "NOT_FOUND",
 					message: "Web server settings not found",
-				});
-			}
-
-			if (settings.https && settings.certificateType === "letsencrypt" && (!settings.letsEncryptEmail || settings.letsEncryptEmail === "test@localhost.com")) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "A valid Let's Encrypt email is required when HTTPS uses Let's Encrypt.",
 				});
 			}
 
