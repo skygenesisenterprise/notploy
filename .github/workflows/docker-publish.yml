@@ -1,32 +1,41 @@
 name: Docker Publish
 
-# Recovery runs use the default branch's workflow and an existing release's source.
+run-name: Docker • ${{ inputs.operation || 'push' }} • ${{ inputs.tag || github.ref_name }}
+
 on:
   push:
     tags: ["v*.*.*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag to rebuild and publish
+        description: "Tag Git : vX.Y.Z (Self + Cloud), vX.Y.Z-mcp (MCP seul), vX.Y.Z-github ou vX.Y.Z-templates"
         required: true
         type: string
+      operation:
+        description: "preview = simuler, create = créer et publier, rebuild = republier le tag existant"
+        type: choice
+        default: rebuild
+        options: [preview, create, rebuild]
+      commit:
+        description: "SHA complet pour un nouveau tag (facultatif, dernier commit de la branche par défaut sinon)"
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: docker-publish-${{ inputs.tag || github.ref_name }}
+  group: docker-${{ inputs.operation == 'preview' && 'preview' || 'publish' }}-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
   IMAGE_PREFIX: ${{ vars.IMAGE_PREFIX || format('ghcr.io/{0}', github.repository_owner) }}
   RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+  OPERATION: ${{ inputs.operation || 'push' }}
 
 jobs:
   select:
-    if: >-
-      (github.event_name == 'push' && !github.event.deleted) ||
-      (github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+    if: github.event_name == 'workflow_dispatch' || !github.event.deleted
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -45,20 +54,9 @@ jobs:
       - name: Resolve release source
         id: source
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-z][a-z0-9-]*)?$ ]]
-          revision=$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")
-          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
-            gh release view "$RELEASE_TAG" --json isDraft,tagName |
-              jq -e --arg tag "$RELEASE_TAG" '.tagName == $tag and (.isDraft | not)'
-            git merge-base --is-ancestor "$revision" HEAD
-          else
-            test "$revision" = "$GITHUB_SHA"
-          fi
-          echo "revision=$revision" >> "$GITHUB_OUTPUT"
-          echo "Source: $RELEASE_TAG at $revision" >> "$GITHUB_STEP_SUMMARY"
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          REQUESTED_COMMIT: ${{ inputs.commit }}
+        run: bash .github/scripts/docker-source.sh
       - id: plan
         env:
           REVISION: ${{ steps.source.outputs.revision }}
@@ -67,7 +65,7 @@ jobs:
   build:
     name: Build ${{ matrix.image }} (${{ matrix.platform }})
     needs: select
-    if: needs.select.outputs.any == 'true'
+    if: needs.select.outputs.any == 'true' && inputs.operation != 'preview'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
@@ -223,16 +221,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Confirm tag and restore original installers
+      - name: Restore original installers
+        if: fromJSON(needs.select.outputs.product).release_assets
         env:
           REVISION: ${{ needs.select.outputs.revision }}
-          ASSETS: ${{ fromJSON(needs.select.outputs.product).release_assets }}
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")" = "$REVISION"
-          if [[ "$ASSETS" == true ]]; then
-            git restore --source="$REVISION" -- install.sh install.ps1
-          fi
+        run: git restore --source="$REVISION" -- install.sh install.ps1
       - name: Pin platform installers before promotion
         if: fromJSON(needs.select.outputs.product).release_assets
         run: bash .github/scripts/docker-installers.sh
@@ -242,6 +235,21 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Create or confirm the Git tag after signature verification
+        env:
+          REVISION: ${{ needs.select.outputs.revision }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ref="refs/tags/$RELEASE_TAG"
+          # A retry may find the tag created by its previous attempt.
+          if [[ "$OPERATION" == create ]] && ! git show-ref --verify --quiet "$ref"; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="$ref" -f sha="$REVISION" --silent
+          fi
+          actual=$(gh api "repos/$GITHUB_REPOSITORY/commits/$ref" --jq .sha)
+          test "$actual" = "$REVISION" || { echo "::error::Tag $RELEASE_TAG changed"; exit 1; }
+          echo "Git: $RELEASE_TAG → $REVISION" >> "$GITHUB_STEP_SUMMARY"
       - name: Promote and verify public tags
         id: promote
         env:

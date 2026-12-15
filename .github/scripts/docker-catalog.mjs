@@ -61,6 +61,11 @@ if (pathToFileURL(process.argv[1]).href === import.meta.url) {
 		assert.match(REVISION, /^[a-f0-9]{40}$/);
 	}
 	const result = select(tag, REVISION, mode !== "validate");
+	if (tag && !result.product && process.env.GITHUB_EVENT_NAME === "workflow_dispatch") {
+		throw new Error(`No Docker product for ${tag}. Supported tags: ${
+			catalog.products.map(p => `vX.Y.Z${p.tag_suffix}`).join(", ")
+		}`);
+	}
 	console.log(JSON.stringify(result, null, 2));
 	if (GITHUB_OUTPUT) {
 		for (const [key, value] of Object.entries(result)) {
@@ -69,6 +74,16 @@ if (pathToFileURL(process.argv[1]).href === import.meta.url) {
 		appendFileSync(GITHUB_OUTPUT, `any=${result.matrix.length > 0}\n`);
 	}
 	if (GITHUB_STEP_SUMMARY) {
+		if (result.product) {
+			const image = `${process.env.IMAGE_PREFIX}/${result.product.image}`;
+			appendFileSync(GITHUB_STEP_SUMMARY, [
+				`Release: ${result.title}`,
+				`Candidate Docker tags: ${result.tags.map(alias => `\`${image}:${alias}\``).join(", ")}`,
+				"Newer minor and latest aliases are kept at promotion time.",
+				`Installers: ${result.product.release_assets ? "yes" : "no"}`,
+				"",
+			].join("\n\n"));
+		}
 		appendFileSync(GITHUB_STEP_SUMMARY, result.matrix.map(m =>
 			`- ${m.image}: ${m.platform} on ${m.runner}, cache \`${m.scope}\`\n`
 		).join("") || "No Docker product for this tag.\n");

@@ -22,7 +22,6 @@ permissions:
 
 env:
   NODE_VERSION: "24.4.0"
-  PNPM_VERSION: "10.22.0"
 
 jobs:
   check:
@@ -33,10 +32,8 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v6
 
-      - name: Set up pnpm
+      - name: Set up pnpm from the root package.json
         uses: pnpm/action-setup@v6
-        with:
-          version: ${{ env.PNPM_VERSION }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7

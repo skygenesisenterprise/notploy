@@ -459,9 +459,26 @@ signs and verifies its digest, then promotes version, minor, SHA and
 platform-only `latest` aliases. The GitHub Release follows tag verification.
 If promotion stops partway through, rerun failed jobs to finish from the
 same signed digest. Registry tag updates are separate writes.
-To recover an already published release with an older workflow, run
-**Docker Publish** from `master` with its existing tag. This rebuilds the
-tagged source and pins its installers without moving the Git tag.
+
+In **Actions → Docker Publish → Run workflow**, select `master` and enter
+the full Git tag. The suffix alone selects the product, independently of
+the other products' versions.
+
+| Example Git tag | Only image published | Platform installers and `latest` eligible |
+| --- | --- | --- |
+| `v1.3.2` | `notploy` (Self and Cloud) | Yes |
+| `v1.3.5-mcp` | `notploy-mcp` | No |
+| `v1.3.0-github` | `notploy-github` | No |
+| `v1.3.1-templates` | `notploy-templates` | No |
+
+| Operation | Source and effect |
+| --- | --- |
+| `preview` | Show the commit, product, proposed Docker tags and installers without building or publishing. |
+| `create` | Create a new Git tag after the signed build passes, then publish the images and release. Defaults to the commit on `master` when dispatched. Optionally supply a full commit SHA from its history. |
+| `rebuild` (default) | Rebuild the existing Git tag at its original commit and create or update its release. Leave `commit` empty. |
+
+`create` rejects existing tags. If a run fails after creating the tag, use
+`rebuild`. Pushing a supported Git tag directly still publishes automatically.
 
 ### Configuration
 
