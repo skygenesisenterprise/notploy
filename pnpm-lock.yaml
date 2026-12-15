@@ -418,6 +418,9 @@ importers:
       '@openpanel/nextjs':
         specifier: ^1.5.1
         version: 1.5.4(next@16.3.4(@babel/core@7.29.13(supports-color@8.1.1))(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      '@peculiar/x509':
+        specifier: ^3.1.0
+        version: 3.1.0(@peculiar/asn1-schema@3.1.0(asn1js@4.1.0))(asn1js@4.1.0)
       '@phosphor-icons/react':
         specifier: 'catalog:'
         version: 2.1.10(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -475,6 +478,9 @@ importers:
       '@xterm/xterm':
         specifier: ^5.5.0
         version: 5.5.0
+      acme-client:
+        specifier: ^5.4.0
+        version: 5.4.0(supports-color@8.1.1)
       adm-zip:
         specifier: ^0.6.1
         version: 0.6.1
@@ -514,6 +520,9 @@ importers:
       date-fns:
         specifier: 3.6.0
         version: 3.6.0
+      dns-packet:
+        specifier: ^5.6.1
+        version: 5.6.1
       dockerode:
         specifier: 4.0.2
         version: 4.0.2(supports-color@8.1.1)
@@ -541,6 +550,9 @@ importers:
       ioredis:
         specifier: 5.9.2
         version: 5.9.2(supports-color@8.1.1)
+      ipaddr.js:
+        specifier: ^2.5.0
+        version: 2.5.0
       js-cookie:
         specifier: ^3.0.5
         version: 3.0.8
@@ -625,6 +637,9 @@ importers:
       recharts:
         specifier: ^3.8.0
         version: 3.11.1(@types/react@18.3.5)(react-dom@19.2.7(react@19.2.7))(react-is@19.3.1)(react@19.2.7)(redux@5.0.1)
+      reflect-metadata:
+        specifier: 0.2.2
+        version: 0.2.2
       resend:
         specifier: ^6.0.2
         version: 6.39.0(@react-email/render@2.0.6(react-dom@19.2.7(react@19.2.7))(react@19.2.7))
@@ -664,6 +679,9 @@ importers:
       tailwindcss-animate:
         specifier: ^1.0.7
         version: 1.0.7(tailwindcss@4.3.5)
+      tldts:
+        specifier: ^7.6.8
+        version: 7.6.8
       toml:
         specifier: 3.0.0
         version: 3.0.0
@@ -1428,6 +1446,9 @@ importers:
       react-dom:
         specifier: 19.2.7
         version: 19.2.7(react@19.2.7)
+      reflect-metadata:
+        specifier: 0.2.2
+        version: 0.2.2
       resend:
         specifier: ^6.0.2
         version: 6.39.0(@react-email/render@2.0.6(react-dom@19.2.7(react@19.2.7))(react@19.2.7))

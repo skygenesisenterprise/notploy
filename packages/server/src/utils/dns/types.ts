@@ -33,6 +33,9 @@ export interface DnsRecord {
 }
 
 export interface DnsClient<C extends DnsProviderConfig = DnsProviderConfig> {
+	/** Append a distinct TXT value. Never emulate this with an RRset upsert. */
+	appendTxt?(config: C, zoneId: string, name: string, value: string): Promise<string>;
+	removeTxtValue?(config:C,zoneId:string,name:string,value:string):Promise<void>;
 	listZones(config: C): Promise<DnsZone[]>;
 	listRecords(config: C, zoneId: string): Promise<DnsRecord[]>;
 	upsertRecord(config: C, record: DnsRecordInput): Promise<{ id: string }>;

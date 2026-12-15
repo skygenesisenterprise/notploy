@@ -1,8 +1,10 @@
+import type { TlsPlan } from "../../utils/tls/strategy";
 import { relations, sql } from "drizzle-orm";
 import {
 	type AnyPgColumn,
 	boolean,
 	integer,
+	jsonb,
 	pgEnum,
 	pgTable,
 	serial,
@@ -30,6 +32,7 @@ export const domains = pgTable("domain", {
 		.primaryKey()
 		.$defaultFn(() => nanoid()),
 	host: text("host").notNull(),
+	tlsPlan: jsonb("tlsPlan").$type<TlsPlan>(),
 	https: boolean("https").notNull().default(false),
 	port: integer("port").default(3000),
 	customEntrypoint: text("customEntrypoint"),
@@ -110,7 +113,7 @@ export const apiCreateDomain = createSchema
 		if (
 			input.https &&
 			input.certificateType &&
-			input.certificateType !== "none" &&
+			input.certificateType === "letsencrypt" &&
 			!getDomainRequirements(input.host).allowsPublicAcme
 		) {
 			ctx.addIssue({
@@ -161,7 +164,7 @@ export const apiUpdateDomain = createSchema
 			input.host &&
 			input.https &&
 			input.certificateType &&
-			input.certificateType !== "none" &&
+			input.certificateType === "letsencrypt" &&
 			!getDomainRequirements(input.host).allowsPublicAcme
 		) {
 			ctx.addIssue({

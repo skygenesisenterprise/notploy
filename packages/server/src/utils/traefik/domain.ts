@@ -1,3 +1,4 @@
+import { hostRule,routerTls } from "../tls/strategy";
 import type { Domain } from "@notploy/server/services/domain";
 import type { ApplicationNested } from "../builders";
 import {
@@ -17,7 +18,7 @@ import {
 } from "./forward-auth";
 import { GATEWAY_ERRORS_MIDDLEWARE_NAME } from "./gateway-errors";
 import { createPathMiddlewares, removePathMiddlewares } from "./middleware";
-import { getDomainRequirements } from "../domain-scope";
+
 
 export const manageDomain = async (app: ApplicationNested, domain: Domain) => {
 	const { appName } = app;
@@ -145,7 +146,7 @@ export const createRouterConfig = async (
 	entryPoint: string,
 ) => {
 	const { appName, redirects, security } = app;
-	const { certificateType } = domain;
+
 
 	const {
 		host,
@@ -158,7 +159,7 @@ export const createRouterConfig = async (
 	} = domain;
 	const punycodeHost = toPunycode(host);
 	const routerConfig: HttpRouter = {
-		rule: `Host(\`${punycodeHost}\`)${path !== null && path !== "/" ? ` && PathPrefix(\`${path}\`)` : ""}`,
+		rule: `${hostRule(punycodeHost)}${path !== null && path !== "/" ? ` && PathPrefix(\`${path}\`)` : ""}`,
 		service: `${appName}-service-${uniqueConfigKey}`,
 		middlewares: [],
 		entryPoints: [entryPoint],
@@ -225,17 +226,8 @@ export const createRouterConfig = async (
 		}
 	}
 
-	if (entryPoint === "websecure" || (customEntrypoint && https)) {
-		const allowsPublicAcme = getDomainRequirements(host).allowsPublicAcme;
-		if (!allowsPublicAcme && https) {
-			routerConfig.tls = {};
-		} else if (certificateType === "letsencrypt") {
-			routerConfig.tls = { certResolver: "letsencrypt" };
-		} else if (certificateType === "custom" && domain.customCertResolver) {
-			routerConfig.tls = { certResolver: domain.customCertResolver };
-		} else if (certificateType === "none") {
-			routerConfig.tls = undefined;
-		}
+	if (https && (entryPoint === "websecure" || customEntrypoint)) {
+		routerConfig.tls = routerTls(domain);
 	}
 
 	return routerConfig;

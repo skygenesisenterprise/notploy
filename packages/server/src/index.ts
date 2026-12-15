@@ -209,3 +209,6 @@ export * from "./utils/volume-backups/index";
 export * from "./utils/watch-paths/should-deploy";
 export * from "./verification/send-verification-email";
 export * from "./wss/utils";
+
+export { planTls } from "./services/tls-plan";
+export { nativeStatus } from "./services/native-acme";

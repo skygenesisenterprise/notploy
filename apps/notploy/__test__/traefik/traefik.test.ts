@@ -356,7 +356,7 @@ test("Web entrypoint with empty middlewares array", async () => {
 test("CertificateType on websecure entrypoint", async () => {
 	const router = await createRouterConfig(
 		baseApp,
-		{ ...baseDomain, certificateType: "letsencrypt" },
+		{ ...baseDomain, host:"example.com", https:true,certificateType: "letsencrypt" },
 		"websecure",
 	);
 
@@ -397,6 +397,7 @@ test("Custom entrypoint on https domain", async () => {
 			...baseDomain,
 			https: true,
 			customEntrypoint: "custom",
+   host:"app.example.com",
 			certificateType: "letsencrypt",
 		},
 		"custom",
@@ -493,6 +494,7 @@ test("Custom entrypoint without https should not have tls", async () => {
 			...baseDomain,
 			https: false,
 			customEntrypoint: "custom",
+   host:"app.example.com",
 			certificateType: "letsencrypt",
 		},
 		"custom",

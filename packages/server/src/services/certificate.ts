@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { paths } from "@notploy/server/constants";
@@ -16,8 +17,8 @@ import { and, eq } from "drizzle-orm";
 import { quote } from "shell-quote";
 import { stringify } from "yaml";
 import type { z } from "zod";
-import { encodeBase64 } from "../utils/docker/utils";
-import { execAsyncRemote } from "../utils/process/execAsync";
+
+import { writeFileRemote,execAsyncRemote } from "../utils/process/execAsync";
 
 export type Certificate = typeof certificates.$inferSelect;
 
@@ -153,7 +154,7 @@ export const findResolverUsage = async (
 };
 
 export const createCertificate = async (
-	certificateData: z.infer<typeof apiCreateCertificate>,
+	certificateData: z.infer<typeof apiCreateCertificate> & {certificatePath?:string},
 	organizationId: string,
 ) => {
 	const certificate = await db
@@ -186,7 +187,7 @@ export const createCertificate = async (
 			.where(eq(certificates.certificateId, cer.certificateId));
 		throw new TRPCError({
 			code: "INTERNAL_SERVER_ERROR",
-			message: `Failed to write the certificate files: ${(error as Error).message}`,
+			message: "Failed to write the certificate files",
 		});
 	}
 
@@ -195,8 +196,8 @@ export const createCertificate = async (
 
 export const removeCertificateById = async (certificateId: string) => {
 	const certificate = await findCertificateById(certificateId);
-	const { CERTIFICATES_PATH } = paths(!!certificate.serverId);
-	const certDir = path.join(CERTIFICATES_PATH, certificate.certificatePath);
+	const certDir = certificateDirectory(certificate.certificatePath,!!certificate.serverId);
+ if (!certificate.serverId && fs.existsSync(certDir) && fs.realpathSync(certDir)!==path.resolve(certDir)) throw new Error("Unsafe certificate directory");
 
 	const uses = await findResolverUsage(certificate.certificatePath);
 	if (uses.length) {
@@ -209,7 +210,7 @@ export const removeCertificateById = async (certificateId: string) => {
 	}
 
 	if (certificate.serverId) {
-		await execAsyncRemote(certificate.serverId, `rm -rf ${quote([certDir])}`);
+		await execAsyncRemote(certificate.serverId, `test "$(realpath ${quote([certDir])})" = ${quote([certDir])} && rm -rf ${quote([certDir])}`);
 	} else {
 		await removeDirectoryIfExistsContent(certDir);
 	}
@@ -229,57 +230,39 @@ export const removeCertificateById = async (certificateId: string) => {
 	return result;
 };
 
-const PRIVATE_KEY_MODE = 0o600;
-const CERTIFICATE_MODE = 0o644;
+export function certificateDirectory(name:string,remote:boolean){
+ if(!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(name)) throw new Error("Unsafe certificate path");
+ return path.join(paths(remote).CERTIFICATES_PATH,name);
+}
 
-const createCertificateFiles = async (certificate: Certificate) => {
-	const { CERTIFICATES_PATH } = paths(!!certificate.serverId);
-	const certDir = path.join(CERTIFICATES_PATH, certificate.certificatePath);
-	const crtPath = path.join(certDir, "chain.crt");
-	const keyPath = path.join(certDir, "privkey.key");
-
-	const traefikConfig = {
-		tls: {
-			certificates: [
-				{
-					certFile: crtPath,
-					keyFile: keyPath,
-				},
-			],
-		},
-	};
-	const yamlConfig = stringify(traefikConfig);
-	const configFile = path.join(certDir, "certificate.yml");
-
-	if (certificate.serverId) {
-		const certificateData = encodeBase64(certificate.certificateData);
-		const privateKey = encodeBase64(certificate.privateKey);
-		const command = `
-			mkdir -p ${quote([certDir])};
-			echo "${certificateData}" | base64 -d > ${quote([crtPath])};
-			chmod ${CERTIFICATE_MODE.toString(8)} ${quote([crtPath])};
-			echo "${privateKey}" | base64 -d > ${quote([keyPath])};
-			chmod ${PRIVATE_KEY_MODE.toString(8)} ${quote([keyPath])};
-			echo "${yamlConfig}" > ${quote([configFile])};
-		`;
-
-		await execAsyncRemote(certificate.serverId, command);
-	} else {
-		if (!fs.existsSync(certDir)) {
-			fs.mkdirSync(certDir, { recursive: true, mode: 0o700 });
-		}
-
-		fs.writeFileSync(crtPath, certificate.certificateData, {
-			mode: CERTIFICATE_MODE,
-		});
-		fs.writeFileSync(keyPath, certificate.privateKey, { mode: PRIVATE_KEY_MODE });
-		// writeFileSync only applies mode when creating the file, and umask can
-		// strip bits, so set it explicitly.
-		fs.chmodSync(keyPath, PRIVATE_KEY_MODE);
-		fs.chmodSync(crtPath, CERTIFICATE_MODE);
-
-		fs.writeFileSync(configFile, yamlConfig, { mode: 0o644 });
-	}
+// Immutable generations: only the YAML pointer is switched, after both files are durable.
+export const createCertificateFiles = async (certificate: Certificate) => {
+ const {serverId,certificatePath,certificateData,privateKey}=certificate;
+ const dir=certificateDirectory(certificatePath,!!serverId);
+ const generation=randomUUID();
+ const certFile=path.join(dir,`${generation}.crt`);
+ const keyFile=path.join(dir,`${generation}.key`);
+ const tmp=path.join(dir,`${generation}.tmp`);
+ const config=path.join(dir,"certificate.yml");
+ const yaml=stringify({tls:{certificates:[{certFile,keyFile}]}});
+ if(serverId){
+  const q=quote([dir]);
+  await execAsyncRemote(serverId,`set -eu
+umask 077
+mkdir -p ${q}
+test "$(realpath ${q})" = ${q}`);
+  await writeFileRemote(serverId,certFile,certificateData,true);
+  await writeFileRemote(serverId,keyFile,privateKey,true);
+  await writeFileRemote(serverId,tmp,yaml,true);
+  await execAsyncRemote(serverId,`mv -fT ${quote([tmp,config])}`);
+ }else{
+  fs.mkdirSync(dir,{recursive:true,mode:0o700});
+  if(fs.realpathSync(dir)!==path.resolve(dir)) throw new Error("Unsafe certificate directory");
+  for(const [file,content] of [[certFile,certificateData],[keyFile,privateKey],[tmp,yaml]] as const){
+   fs.writeFileSync(file,content,{flag:"wx",mode:0o600,flush:true});
+  }
+  fs.renameSync(tmp,config);
+ }
 };
 
 export const updateCertificate = async (
@@ -290,7 +273,8 @@ export const updateCertificate = async (
 		privateKey?: string;
 	},
 ) => {
-	const updated = await db
+	return db.transaction(async tx=>{
+ const updated = await tx
 		.update(certificates)
 		.set({
 			...updates,
@@ -317,6 +301,7 @@ export const updateCertificate = async (
 	}
 
 	return cert;
+ });
 };
 
 /**

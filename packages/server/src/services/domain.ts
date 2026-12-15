@@ -1,7 +1,8 @@
-import dns from "node:dns";
+import { planDomain } from "./tls-plan";
+import { networkContext, type DomainNetworkContext } from "../utils/dns/resolution";
 import { isIP } from "node:net";
 import os from "node:os";
-import { promisify } from "node:util";
+
 import { db } from "@notploy/server/db";
 import { getWebServerSettings } from "@notploy/server/services/web-server-settings";
 import { generateRandomDomain } from "@notploy/server/templates";
@@ -17,14 +18,16 @@ import { findApplicationById } from "./application";
 import { detectCDNProvider } from "./cdn";
 import { findServerById } from "./server";
 
-export type Domain = typeof domains.$inferSelect;
+type StoredDomain = typeof domains.$inferSelect;
+export type Domain = Omit<StoredDomain,"tlsPlan"> & Partial<Pick<StoredDomain,"tlsPlan">>;
 
 export const createDomain = async (input: z.infer<typeof apiCreateDomain>) => {
-	const result = await db.transaction(async (tx) => {
+	const tlsPlan=await planDomain(input);
+ const result = await db.transaction(async (tx) => {
 		const domain = await tx
 			.insert(domains)
 			.values({
-				...input,
+				...input,tlsPlan,
 				host: input.host?.trim(),
 			} as typeof domains.$inferInsert)
 			.returning()
@@ -135,10 +138,13 @@ export const updateDomainById = async (
 	domainId: string,
 	domainData: Partial<Domain>,
 ) => {
-	const domain = await db
-		.update(domains)
+	const current=await findDomainById(domainId);
+ const tlsPlan=Object.keys(domainData).some(k=>["https","certificateType","customCertResolver","customEntrypoint","host"].includes(k)) || (domainData.enabled && !current.tlsPlan)
+  ? await planDomain({...current,...domainData}) : current.tlsPlan;
+ const domain = await db
+  .update(domains)
 		.set({
-			...domainData,
+			...domainData,tlsPlan,
 			...(domainData.host && { host: domainData.host.trim() }),
 		})
 		.where(eq(domains.domainId, domainId))
@@ -161,28 +167,6 @@ export const getDomainHost = (domain: Domain) => {
 	return `${domain.https ? "https" : "http"}://${domain.host}`;
 };
 
-const resolveDns4 = promisify(dns.resolve4);
-const resolveDns6 = promisify(dns.resolve6);
-
-const resolveDns = async (domain: string): Promise<string[]> => {
-	const results = await Promise.allSettled([
-		resolveDns4(domain),
-		resolveDns6(domain),
-	]);
-	const ips = results.flatMap((result) =>
-		result.status === "fulfilled" ? result.value : [],
-	);
-
-	if (ips.length > 0) {
-		return ips;
-	}
-
-	const failure = results.find((result) => result.status === "rejected");
-	throw failure?.reason instanceof Error
-		? failure.reason
-		: new Error("Failed to resolve domain");
-};
-
 /**
  * Explains why public DNS validation is skipped, so the domain table can show a
  * reason that matches how the hostname is meant to resolve.
@@ -203,8 +187,10 @@ const internalSkipReason = (scope: DomainScope) => {
 export const validateDomain = async (
 	domain: string,
 	expectedIps?: string[],
+ serverId?: string|null,
 ): Promise<{
 	isValid: boolean;
+ network?: DomainNetworkContext;
 	skipped?: boolean;
 	reason?: string;
 	resolvedIp?: string;
@@ -225,7 +211,9 @@ export const validateDomain = async (
 	try {
 		// Remove protocol and path if present
 		// Resolve the domain to get its IP
-		const ips = await resolveDns(cleanDomain);
+		const network = await networkContext(cleanDomain,serverId);
+  const ips = [...new Set([...network.privateDns.addresses, ...network.publicDns.addresses])];
+  if (!ips.length) return {network,isValid:false,error:`DNS: public ${network.publicDns.status}, private ${network.privateDns.status}`};
 
 		const resolvedIps = ips.map((ip) => ip.toString());
 
@@ -238,7 +226,7 @@ export const validateDomain = async (
 		if (cdnProvider) {
 			return {
 				isValid: true,
-				resolvedIp: resolvedIps.join(", "),
+				network, resolvedIp: resolvedIps.join(", "),
 				cdnProvider: cdnProvider.displayName,
 				error: cdnProvider.warningMessage,
 			};
@@ -248,7 +236,7 @@ export const validateDomain = async (
 			const isValid = resolvedIps.some((ip) => expectedIps.includes(ip));
 			return {
 				isValid,
-				resolvedIp: resolvedIps.join(", "),
+				network, resolvedIp: resolvedIps.join(", "),
 				error: !isValid
 					? `Domain resolves to ${resolvedIps.join(", ")} but should point to ${expectedIps.join(" or ")}`
 					: undefined,
@@ -258,7 +246,7 @@ export const validateDomain = async (
 		// If no expected IP, just return the resolved IP
 		return {
 			isValid: true,
-			resolvedIp: resolvedIps.join(", "),
+			network, resolvedIp: resolvedIps.join(", "),
 		};
 	} catch (error) {
 		return {

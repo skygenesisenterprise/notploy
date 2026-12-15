@@ -18,7 +18,7 @@ import {
 	updateDomainById,
 	validateDomain,
 	getTraefikRuntimeOverview,
-	validateTraefikRoutingConfig,
+	hostnameMatchesCertificate,nativeStatus,
 } from "@notploy/server";
 import { checkServicePermissionAndAccess } from "@notploy/server/services/permission";
 import { getDomainRequirements } from "@notploy/server/utils/domain-scope";
@@ -95,25 +95,11 @@ export const domainRouter = createTRPCRouter({
 		.input(apiCreateDomain)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				if (input.domainType === "compose" && input.composeId) {
-					await checkServicePermissionAndAccess(ctx, input.composeId, {
-						domain: ["create"],
-					});
-				} else if (input.domainType === "application" && input.applicationId) {
-					await checkServicePermissionAndAccess(ctx, input.applicationId, {
-						domain: ["create"],
-					});
-				}
-				const routingValidation = await validateTraefikRoutingConfig({
-					serverId: await resolveDomainServerId(input as any),
-					entrypoint: (input as any).customEntrypoint ?? "websecure",
-					certResolver: (input as any).customCertResolver ?? null,
-					certificateType: (input as any).certificateType ?? "none",
-				});
-				if (!routingValidation.ok) {
-					throw new TRPCError({ code: "BAD_REQUEST", message: routingValidation.issues.join(" ") });
-				}
-				const domain = await createDomain(input);
+				const targets=[input.applicationId,input.composeId,input.previewDeploymentId].filter(Boolean);
+    if(targets.length!==1) throw new TRPCError({code:"BAD_REQUEST",message:"A single domain target is required"});
+    const serviceId=input.applicationId || input.composeId || (await findPreviewDeploymentById(input.previewDeploymentId!)).applicationId;
+    await checkServicePermissionAndAccess(ctx,serviceId,{domain:["create"]});
+    const domain = await createDomain(input);
 				await audit(ctx, {
 					action: "create",
 					resourceType: "domain",
@@ -143,7 +129,7 @@ export const domainRouter = createTRPCRouter({
 			await checkServicePermissionAndAccess(ctx, input.applicationId, {
 				domain: ["read"],
 			});
-			return await findDomainsByApplicationId(input.applicationId);
+			return (await findDomainsByApplicationId(input.applicationId)).map(({tlsPlan:_,...row})=>row);
 		}),
 	byComposeId: protectedProcedure
 		.input(apiFindCompose)
@@ -151,7 +137,7 @@ export const domainRouter = createTRPCRouter({
 			await checkServicePermissionAndAccess(ctx, input.composeId, {
 				domain: ["read"],
 			});
-			return await findDomainsByComposeId(input.composeId);
+			return (await findDomainsByComposeId(input.composeId)).map(({tlsPlan:_,...row})=>row);
 		}),
 	generateDomain: withPermission("domain", "create")
 		.input(z.object({ appName: z.string(), serverId: z.string().optional() }))
@@ -184,7 +170,7 @@ export const domainRouter = createTRPCRouter({
 				input.certificateType ?? currentDomain.certificateType;
 			if (
 				targetHttps &&
-				targetCertificateType !== "none" &&
+				targetCertificateType === "letsencrypt" &&
 				!getDomainRequirements(targetHost).allowsPublicAcme
 			) {
 				throw new TRPCError({
@@ -207,15 +193,6 @@ export const domainRouter = createTRPCRouter({
 				});
 			}
 
-			const routingValidation = await validateTraefikRoutingConfig({
-				serverId: await resolveDomainServerId(currentDomain),
-				entrypoint: (input as any).customEntrypoint ?? currentDomain.customEntrypoint ?? "websecure",
-				certResolver: (input as any).customCertResolver ?? currentDomain.customCertResolver ?? null,
-				certificateType: (input as any).certificateType ?? currentDomain.certificateType ?? "none",
-				});
-				if (!routingValidation.ok) {
-					throw new TRPCError({ code: "BAD_REQUEST", message: routingValidation.issues.join(" ") });
-				}
 			const result = await updateDomainById(input.domainId, input);
 			const domain = await findDomainById(input.domainId);
 			await audit(ctx, {
@@ -368,7 +345,7 @@ export const domainRouter = createTRPCRouter({
 			}
 
 			const expectedIps = await getServerIpCandidates(input.serverId);
-			return validateDomain(input.domain, expectedIps);
+			return validateDomain(input.domain, expectedIps,input.serverId);
 		}),
 
 	diagnoseDomain: protectedProcedure
@@ -385,7 +362,7 @@ export const domainRouter = createTRPCRouter({
 
 			const serverId = await resolveDomainServerId(domain);
 			const expectedIps = await getServerIpCandidates(serverId ?? undefined);
-			const dns = await validateDomain(domain.host, expectedIps).catch((e) => ({
+			const dns = await validateDomain(domain.host, expectedIps,serverId).catch((e) => ({
 				isValid: false,
 				resolvedAddresses: [] as string[],
 				error: e instanceof Error ? e.message : "DNS validation failed",
@@ -400,7 +377,9 @@ export const domainRouter = createTRPCRouter({
 				return hostOk && pathOk;
 			});
 			const runtimeRouter = matchingRouters.find((r) => r.status === "enabled") || matchingRouters[0] || null;
-			const issues: string[] = [];
+			const lifecycle=domain.tlsPlan?.strategy==="native-dns-01" ? await nativeStatus(domain.tlsPlan) : null;
+   const issues: string[] = [];
+   if(lifecycle?.code) issues.push(lifecycle.code);
 			if (!domain.enabled) issues.push("Domain is disabled in Notploy.");
 			if (domain.domainType === "compose") issues.push("Compose domain routes are applied on deployment; redeploy after changes.");
 			if (dns && "isValid" in dns && !dns.isValid) issues.push((dns as any).error || "DNS does not point to the expected server IP.");
@@ -408,8 +387,8 @@ export const domainRouter = createTRPCRouter({
 			if (runtimeRouter?.status === "disabled") issues.push(runtimeRouter.error || "Traefik router is disabled.");
 			if (domain.https && domain.certificateType === "letsencrypt") {
 				const hasResolver = overview.acmeResolvers.some((r) => r.name === "letsencrypt");
-				if (!hasResolver) issues.push("Let's Encrypt resolver 'letsencrypt' is not configured on the target Traefik instance.");
-				const acmeCert = overview.certificates.find((c) => c.domains.some((d) => d.toLowerCase() === hostNorm) || c.sans.some((d) => d.toLowerCase() === hostNorm));
+				if (!hasResolver && (!domain.tlsPlan || domain.tlsPlan.strategy==="traefik-http-01")) issues.push("Let's Encrypt resolver 'letsencrypt' is not configured on the target Traefik instance.");
+				const acmeCert = overview.certificates.find((c) => c.domains.some((d) => hostnameMatchesCertificate(hostNorm,d)) || c.sans.some((d) => hostnameMatchesCertificate(hostNorm,d)));
 				if (!acmeCert) issues.push("No ACME certificate was found for this hostname. Check ACME challenge reachability and Traefik logs.");
 				if (acmeCert && (acmeCert.status === "expired" || acmeCert.status === "expiring")) issues.push(`Certificate for this host is ${acmeCert.status}.`);
 			}
@@ -425,9 +404,12 @@ export const domainRouter = createTRPCRouter({
 				},
 				router: runtimeRouter,
 				matchingRouters,
-				certificates: overview.certificates.filter((c) => c.domains.some((d) => d.toLowerCase() === hostNorm) || c.sans.some((d) => d.toLowerCase() === hostNorm)),
+				certificates: overview.certificates.filter((c) => c.domains.some((d) => hostnameMatchesCertificate(hostNorm,d)) || c.sans.some((d) => hostnameMatchesCertificate(hostNorm,d))),
 				issues,
 				checkedAt: overview.checkedAt,
+    lifecycle, strategy:domain.tlsPlan?.strategy ?? (domain.https?domain.certificateType:"none"),
+    acmeResolvers:overview.acmeResolvers.map(({name,emailConfigured,challenge})=>({name,emailConfigured,challenge})),
+    backend:overview.services.find(s=>s.name===runtimeRouter?.service),
 			};
 		}),
 });

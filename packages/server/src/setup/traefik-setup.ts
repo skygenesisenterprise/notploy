@@ -228,7 +228,7 @@ export const createDefaultServerTraefikConfig = () => {
 	}
 
 	const appName = "notploy";
-	const serviceURLDefault = `http://${appName}:${process.env.PORT || 3000}`;
+	const serviceURLDefault = `http://${appName}:3000`;
 	const config: FileConfig = {
 		http: {
 			routers: {
@@ -297,11 +297,7 @@ export const getDefaultTraefikConfig = () => {
 					advertisedPort: TRAEFIK_HTTP3_PORT,
 				},
 				...(process.env.NODE_ENV === "production" && {
-					http: {
-						tls: {
-							certResolver: "letsencrypt",
-						},
-					},
+				http: {tls: {}},
 				}),
 			},
 		},
@@ -354,11 +350,7 @@ export const getDefaultServerTraefikConfig = () => {
 				http3: {
 					advertisedPort: TRAEFIK_HTTP3_PORT,
 				},
-				http: {
-					tls: {
-						certResolver: "letsencrypt",
-					},
-				},
+				http: {tls: {}},
 			},
 		},
 		api: {

@@ -1,6 +1,8 @@
+import { encryptValue, decryptValue } from "../../lib/encryption";
 import { relations } from "drizzle-orm";
 import {
 	index,
+	customType,
 	integer,
 	jsonb,
 	pgEnum,
@@ -286,6 +288,16 @@ export const dnsProviderConfigSchema = z.discriminatedUnion("providerType", [
 
 export type DnsProviderConfig = z.infer<typeof dnsProviderConfigSchema>;
 
+// Read legacy JSON objects, but only persist authenticated ciphertext on writes.
+const providerConfig = customType<{data:DnsProviderConfig; driverData:string}>({
+ dataType: () => "jsonb",
+ toDriver: config => JSON.stringify({ encrypted: encryptValue(JSON.stringify(config)) }),
+ fromDriver(raw) {
+  const value = typeof raw === "string" ? JSON.parse(raw) : raw;
+  return value.encrypted ? dnsProviderConfigSchema.parse(JSON.parse(decryptValue(value.encrypted))) : value;
+ },
+});
+
 export const dnsProvider = pgTable(
 	"dns_provider",
 	{
@@ -295,7 +307,7 @@ export const dnsProvider = pgTable(
 			.$defaultFn(() => nanoid()),
 		name: text("name").notNull(),
 		providerType: dnsProviderType("providerType").notNull(),
-		config: jsonb("config").$type<DnsProviderConfig>().notNull(),
+		config: providerConfig("config").notNull(),
 		organizationId: text("organizationId")
 			.notNull()
 			.references(() => organization.id, { onDelete: "cascade" }),

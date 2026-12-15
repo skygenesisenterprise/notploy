@@ -166,6 +166,7 @@ export const execAsyncRemote = async (
 	serverId: string | null,
 	command: string,
 	onData?: (data: string) => void,
+	stdin?:string,
 ): Promise<{ stdout: string; stderr: string }> => {
 	if (!serverId) return { stdout: "", stderr: "" };
 	const server = await findServerById(serverId);
@@ -195,6 +196,7 @@ export const execAsyncRemote = async (
 						);
 						return;
 					}
+					if(stdin!==undefined) stream.end(stdin);
 					stream
 						.on("close", (code: number | null, _signal: string | null) => {
 							conn.end();
@@ -282,6 +284,7 @@ export const writeFileRemote = async (
 	serverId: string,
 	remotePath: string,
 	content: string,
+	exclusive = false,
 ): Promise<void> => {
 	const server = await findServerById(serverId);
 	if (!server.sshKeyId || !server.sshKey?.privateKey) {
@@ -306,7 +309,7 @@ export const writeFileRemote = async (
 						);
 						return;
 					}
-					sftp.writeFile(remotePath, content, (writeErr) => {
+					sftp.writeFile(remotePath, content, exclusive ? {mode:0o600,flag:"wx"} : {}, (writeErr) => {
 						conn.end();
 						if (writeErr) {
 							reject(

@@ -14,11 +14,8 @@ const mocks = vi.hoisted(() => ({
 	resolve6: vi.fn(),
 }));
 
-vi.mock("node:dns", () => ({
-	default: {
-		resolve4: mocks.resolve4,
-		resolve6: mocks.resolve6,
-	},
+vi.mock("node:dns/promises", () => ({
+ Resolver:class { resolve4=mocks.resolve4; resolve6=mocks.resolve6; },
 }));
 
 vi.mock("@notploy/server/utils/process/execAsync", () => ({
@@ -128,18 +125,10 @@ describe("validateDomain", () => {
 		const noIpv4 = Object.assign(new Error("queryA ENODATA example.com"), {
 			code: "ENODATA",
 		});
-		mocks.resolve4.mockImplementation(
-			(_domain: string, callback: (error: Error | null) => void) =>
-				callback(noIpv4),
-		);
-		mocks.resolve6.mockImplementation(
-			(
-				_domain: string,
-				callback: (error: Error | null, addresses?: string[]) => void,
-			) => callback(null, ["2001:db8::10"]),
-		);
+		mocks.resolve4.mockRejectedValue(noIpv4);
+  mocks.resolve6.mockResolvedValue(["2001:db8::10"]);
 
-		await expect(
+  await expect(
 			validateDomain("example.com", ["2001:db8::10"]),
 		).resolves.toMatchObject({
 			isValid: true,

@@ -111,6 +111,12 @@ const cfFetch = async <T>(
 };
 
 export const cloudflareClient: DnsClient<CloudflareConfig> = {
+	async appendTxt(config, zoneId, name, value) {
+		const record = await cfFetch<{id:string}>(config, `/zones/${encodeURIComponent(zoneId)}/dns_records`, {
+			method: "POST", body: JSON.stringify({type:"TXT",name,content:value,ttl:60}),
+		});
+		return record.id;
+	},
 	async listZones(config) {
 		const zones: { id: string; name: string }[] = [];
 		let page = 1;

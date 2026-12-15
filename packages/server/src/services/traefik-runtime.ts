@@ -5,7 +5,7 @@ import { parse } from "yaml";
 import { paths } from "../constants";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
 import { execAsync, execAsyncRemote } from "../utils/process/execAsync";
-import { parseCertificate } from "../utils/tls/certificate";
+import { parseCertificate,hostnameMatchesCertificate } from "../utils/tls/certificate";
 import type { MainTraefikConfig } from "../utils/traefik/types";
 
 export type TraefikRuntimeState = "running" | "stopped" | "unavailable";
@@ -146,6 +146,28 @@ const dockerExecText = async (
 	}
 };
 
+// Only inspect the trusted Traefik process, never an application's logs. An
+// arbitrary hostname appearing somewhere in a log message is not sufficient.
+export function httpAuthorizationFailure(logs:string,host:string){
+	return logs.split("\n").some(line=>{
+		const clean=line.replace(/\x1b\[[0-9;]*m/g,"");
+		return /Unable to obtain ACME certificate/i.test(clean) &&
+			/urn:ietf:params:acme:error:(connection|unauthorized)/i.test(clean) &&
+			clean.includes("/.well-known/acme-challenge/") &&
+			(clean.includes(`domains=["${host}"]`) || clean.includes(`domains=[\\"${host}\\"]`) ||
+			clean.includes(`"domains":["${host}"]`)) &&
+			/letsencrypt\.acme/.test(clean);
+	});
+}
+
+export async function failedHttpAuthorization(host:string,serverId:string|null){
+	const command="(docker logs --since 1h --tail 200 notploy-traefik 2>&1 || docker service logs --since 1h --tail 200 notploy-traefik 2>&1) | tail -c 131072";
+	try{
+		const {stdout}=serverId ? await execAsyncRemote(serverId,command) : await execAsync(command,{timeoutMs:4000});
+		return httpAuthorizationFailure(stdout,host);
+	}catch{return false;}
+}
+
 const fetchTraefikApi = async (serverId: string | null | undefined): Promise<{
 	routers: any[]; services: any[]; middlewares: any[]; overview?: any; version?: any;
 } | null> => {
@@ -186,7 +208,7 @@ const fetchTraefikApi = async (serverId: string | null | undefined): Promise<{
 	};
 };
 
-const getStaticConfig = async (serverId: string | null | undefined): Promise<{ config: MainTraefikConfig | null; raw: string | null; parseError: boolean }> => {
+export const getStaticConfig = async (serverId: string | null | undefined): Promise<{ config: MainTraefikConfig | null; raw: string | null; parseError: boolean }> => {
 	const { MAIN_TRAEFIK_PATH } = paths(!!serverId);
 	const configPath = path.join(MAIN_TRAEFIK_PATH, "traefik.yml");
 	let raw: string | null = null;
@@ -571,7 +593,7 @@ export const getTraefikRuntimeOverview = async (serverId?: string | null): Promi
 		for (const router of routers) {
 			const hostMatches = (router.rule || "").match(/Host\(([^)]+)\)/gi) || [];
 			const hosts = hostMatches.flatMap((m) => m.match(/`([^`]+)`/g)?.map((s) => s.replace(/`/g, "")) || []);
-			if (hosts.some((h) => cert.domains.some((d) => hostnameMatches(h, d)))) {
+			if (hosts.some((h) => cert.domains.some((d) => hostnameMatchesCertificate(h, d)))) {
 				covered.add(router.name);
 			}
 		}
@@ -615,19 +637,6 @@ export const getTraefikRuntimeOverview = async (serverId?: string | null): Promi
 	};
 };
 
-const hostnameMatches = (hostname: string, pattern: string): boolean => {
-	const host = hostname.toLowerCase().replace(/\.$/, "");
-	const p = pattern.toLowerCase().replace(/\.$/, "");
-	if (host === p) return true;
-	if (p.startsWith("*.")) {
-		const suffix = p.slice(2);
-		if (!host.endsWith(`.${suffix}`)) return false;
-		const prefix = host.slice(0, host.length - suffix.length - 1);
-		return prefix.length > 0 && !prefix.includes(".");
-	}
-	return false;
-};
-
 export const findTraefikRuntimeRouterForHost = async (
 	serverId: string | null | undefined,
 	host: string,
@@ -651,6 +660,8 @@ export const validateTraefikRoutingConfig = async (params: {
   certResolver?: string | null;
   certificateType?: string | null;
   letsEncryptEmail?: string | null;
+  https?: boolean;
+  fileCertificate?: boolean;
 }) => {
   const { config } = await getStaticConfig(params.serverId);
   const issues: string[] = [];
@@ -659,14 +670,21 @@ export const validateTraefikRoutingConfig = async (params: {
     issues.push(`Entrypoint '${params.entrypoint}' does not exist on Traefik (available: ${entrypoints.join(", ")}).`);
   }
   const resolvers = config?.certificatesResolvers ? Object.keys(config.certificatesResolvers) : [];
-  if (params.certificateType === "letsencrypt") {
+  if (params.https !== false && !params.fileCertificate && params.certificateType === "letsencrypt") {
     if (!resolvers.includes("letsencrypt")) {
       issues.push("Let's Encrypt resolver 'letsencrypt' is not configured on Traefik.");
     } else {
       const acme = (config?.certificatesResolvers as any)?.letsencrypt?.acme;
       const configuredEmail = acme?.email;
-      const providedEmail = params.letsEncryptEmail?.trim();
-      const effectiveEmail = providedEmail || configuredEmail;
+      const stored = params.serverId ? null : params.letsEncryptEmail ?? (await (await import("./web-server-settings")).getWebServerSettings())?.letsEncryptEmail;
+      const effectiveEmail = stored?.trim() || configuredEmail;
+      if (effectiveEmail && effectiveEmail !== "test@localhost.com" && effectiveEmail !== configuredEmail) {
+        try {
+          const {updateLetsEncryptEmail} = await import("../utils/traefik/web-server");
+          await updateLetsEncryptEmail(effectiveEmail);
+          if ((await getStaticConfig(null)).config?.certificatesResolvers?.letsencrypt?.acme?.email !== effectiveEmail) issues.push("ACME_EMAIL_CONFIGURATION_MISMATCH");
+        } catch { issues.push("ACME_EMAIL_CONFIGURATION_MISMATCH"); }
+      }
       if (!effectiveEmail || effectiveEmail === "test@localhost.com") {
         issues.push("Let's Encrypt ACME email is not configured (placeholder detected). Set a valid email.");
       }
@@ -675,9 +693,9 @@ export const validateTraefikRoutingConfig = async (params: {
       }
     }
   }
-  if (params.certificateType === "custom" && params.certResolver) {
+  if (params.https !== false && !params.fileCertificate && params.certificateType === "custom" && params.certResolver) {
     // For custom resolvers we only fail when we can prove it's missing from static config.
-    if (resolvers.length > 0 && !resolvers.includes(params.certResolver)) {
+    if (config && !resolvers.includes(params.certResolver)) {
       issues.push(`Certificate resolver '${params.certResolver}' is not configured on Traefik static config.`);
     }
   }

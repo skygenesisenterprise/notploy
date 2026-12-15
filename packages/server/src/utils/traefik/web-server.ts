@@ -1,4 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { hostRule,routerTls } from "../tls/strategy";
+import { randomUUID } from "node:crypto";
+import { renameSync, lstatSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { paths } from "@notploy/server/constants";
 import type { webServerSettings } from "@notploy/server/db/schema/web-server-settings";
@@ -15,7 +17,7 @@ export const updateServerTraefik = (
 	settings: typeof webServerSettings.$inferSelect | null,
 	newHost: string | null,
 ) => {
-	const { https, certificateType, customCertResolver } = settings || {};
+	const { https } = settings || {};
 	const appName = "notploy";
 	const config: FileConfig = loadOrCreateConfig(appName);
 
@@ -27,12 +29,12 @@ export const updateServerTraefik = (
 	const currentRouterConfig = config.http.routers[`${appName}-router-app`] || {
 		service: `${appName}-service-app`,
 		entryPoints: ["web"],
-		rule: `Host(\`${newHost}\`)`,
+		rule: hostRule(newHost ?? ""),
 	};
 
 	// Always update the rule with the new host
 	if (newHost) {
-		currentRouterConfig.rule = `Host(\`${newHost}\`)`;
+		currentRouterConfig.rule = hostRule(newHost ?? "");
 	}
 
 	config.http.routers[`${appName}-router-app`] = currentRouterConfig;
@@ -43,7 +45,7 @@ export const updateServerTraefik = (
 			loadBalancer: {
 				servers: [
 					{
-						url: `http://notploy:${process.env.PORT || 3000}`,
+						url: `http://notploy:3000`,
 					},
 				],
 				passHostHeader: true,
@@ -55,24 +57,12 @@ export const updateServerTraefik = (
 		currentRouterConfig.middlewares = ["redirect-to-https"];
 
 		const secureRouter: HttpRouter = {
-			rule: `Host(\`${newHost}\`)`,
+			rule: hostRule(newHost ?? ""),
 			service: `${appName}-service-app`,
 			entryPoints: ["websecure"],
 		};
 
-		// `custom` needs a resolver name; without one Traefik silently falls back
-		// to its default certificate, so surface it instead of pretending HTTPS.
-		if (certificateType === "custom") {
-			if (customCertResolver) {
-				secureRouter.tls = { certResolver: customCertResolver };
-			} else {
-				secureRouter.tls = {};
-			}
-		} else if (certificateType === "letsencrypt") {
-			secureRouter.tls = { certResolver: "letsencrypt" };
-		} else {
-			secureRouter.tls = {};
-		}
+		secureRouter.tls = routerTls({...settings,host:newHost});
 
 		config.http.routers[`${appName}-router-app-secure`] = secureRouter;
 	} else {
@@ -87,23 +77,30 @@ export const updateServerTraefik = (
 	}
 };
 
-export const updateLetsEncryptEmail = (newEmail: string | null) => {
-	try {
-		if (!newEmail) return;
-		const { MAIN_TRAEFIK_PATH } = paths();
-		const configPath = join(MAIN_TRAEFIK_PATH, "traefik.yml");
-		const configContent = readFileSync(configPath, "utf8");
-		const config = parse(configContent) as MainTraefikConfig;
-		if (config?.certificatesResolvers?.letsencrypt?.acme) {
-			config.certificatesResolvers.letsencrypt.acme.email = newEmail;
-		} else {
-			throw new Error("Invalid Let's Encrypt configuration structure.");
-		}
-		const newYamlContent = stringify(config);
-		writeFileSync(configPath, newYamlContent, "utf8");
-	} catch (error) {
-		throw error;
-	}
+export const updateLetsEncryptEmail = async (newEmail: string | null) => {
+ if (!newEmail || newEmail === "test@localhost.com") throw new Error("ACME_EMAIL_CONFIGURATION_MISMATCH");
+ const configPath = join(paths().MAIN_TRAEFIK_PATH,"traefik.yml");
+ const stat = lstatSync(configPath);
+ if (!stat.isFile()) throw new Error("TRAEFIK_CONFIGURATION_FAILED");
+ const old = readFileSync(configPath,"utf8");
+ const config = parse(old) as MainTraefikConfig;
+ const acme = config.certificatesResolvers?.letsencrypt?.acme;
+ if (!acme) throw new Error("TRAEFIK_CONFIGURATION_FAILED");
+ if (acme.email === newEmail) return;
+ const replace = (content:string) => {
+  const tmp = `${configPath}.${randomUUID()}.tmp`;
+  writeFileSync(tmp,content,{flag:"wx",mode:stat.mode & 0o777});
+  renameSync(tmp,configPath);
+ };
+ acme.email = newEmail;
+ const {reloadDockerResource} = await import("../../services/settings");
+ replace(stringify(config));
+ try { await reloadDockerResource("notploy-traefik"); }
+ catch {
+  replace(old);
+  await reloadDockerResource("notploy-traefik").catch(()=>undefined);
+  throw new Error("TRAEFIK_CONFIGURATION_FAILED");
+ }
 };
 
 export const readMainConfig = () => {

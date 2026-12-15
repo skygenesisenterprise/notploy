@@ -19,7 +19,7 @@ import {
 	getNotployImageTag,
 	getRemoteDocker,
 	getTraefikRuntimeOverview,
-	validateTraefikRoutingConfig,
+	planTls,
 	getServerIpCandidates,
 	getUpdateData,
 	getUpdateStatus,
@@ -390,34 +390,10 @@ export const settingsRouter = createTRPCRouter({
 					? input.letsEncryptEmail
 					: (current?.letsEncryptEmail ?? null);
 
-			if (effectiveHttps && input.host) {
-				const routingValidation = await validateTraefikRoutingConfig({
-					serverId: null,
-					entrypoint: "websecure",
-					certResolver: effectiveCustomCertResolver,
-					certificateType: effectiveCertificateType,
-					letsEncryptEmail: effectiveLetsEncryptEmail,
-				});
-				if (!routingValidation.ok) {
-					throw new TRPCError({
-						code: "BAD_REQUEST",
-						message: routingValidation.issues.join(" "),
-					});
-				}
-			}
-			if (
-				effectiveHttps &&
-				input.host &&
-				effectiveCertificateType === "letsencrypt" &&
-				(!effectiveLetsEncryptEmail || effectiveLetsEncryptEmail === "test@localhost.com")
-			) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "A valid Let's Encrypt email is required when HTTPS uses Let's Encrypt.",
-				});
-			}
-
-			const settings = await updateWebServerSettings(updates);
+			updates.tlsPlan = await planTls({host:input.host,https:effectiveHttps,certificateType:effectiveCertificateType,customCertResolver:effectiveCustomCertResolver},
+    {serverId:null,organizationId:ctx.session.activeOrganizationId},effectiveLetsEncryptEmail);
+   if(input.letsEncryptEmail && input.letsEncryptEmail!=="test@localhost.com" && effectiveCertificateType==="letsencrypt" && effectiveHttps && updates.tlsPlan?.strategy==="traefik-http-01") await updateLetsEncryptEmail(input.letsEncryptEmail);
+   const settings = await updateWebServerSettings(updates);
 
 			if (!settings) {
 				throw new TRPCError({
@@ -427,9 +403,7 @@ export const settingsRouter = createTRPCRouter({
 			}
 
 			updateServerTraefik(settings, input.host);
-			if (settings.letsEncryptEmail) {
-				updateLetsEncryptEmail(settings.letsEncryptEmail);
-			}
+			
 
 			// Register the control-plane hostname in the organization's Notploy
 			// Internal DNS so names like `console.notploy.lan` resolve inside the

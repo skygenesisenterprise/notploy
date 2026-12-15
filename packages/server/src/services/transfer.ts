@@ -340,6 +340,11 @@ const moveTraefikConfig = async (
 		}
 	}
 	for (const domain of moved.domains) {
+		if(domain.https){
+			const {updateDomainById}=await import("./domain");
+			const updated=await updateDomainById(domain.domainId,{host:domain.host});
+			domain.tlsPlan=updated?.tlsPlan??null;
+		}
 		await manageDomain(moved, domain);
 	}
 	for (const security of moved.security) {

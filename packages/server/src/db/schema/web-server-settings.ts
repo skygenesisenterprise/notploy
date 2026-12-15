@@ -1,3 +1,4 @@
+import type { TlsPlan } from "../../utils/tls/strategy";
 import { relations } from "drizzle-orm";
 import {
 	boolean,
@@ -20,6 +21,7 @@ export const webServerSettings = pgTable("webServerSettings", {
 	// Web Server Configuration
 	serverIp: text("serverIp"),
 	certificateType: certificateType("certificateType").notNull().default("none"),
+	tlsPlan: jsonb("tlsPlan").$type<TlsPlan>(),
 	https: boolean("https").notNull().default(false),
 	host: text("host"),
 	// Traefik certificatesResolvers name backing a `custom` control plane
@@ -135,7 +137,7 @@ const createSchema = createInsertSchema(webServerSettings, {
 	id: z.string().min(1),
 });
 
-export const apiUpdateWebServerSettings = createSchema.partial().extend({
+export const apiUpdateWebServerSettings = createSchema.omit({ tlsPlan:true }).partial().extend({
 	serverIp: z.string().optional(),
 	certificateType: z.enum(["letsencrypt", "none", "custom"]).optional(),
 	https: z.boolean().optional(),

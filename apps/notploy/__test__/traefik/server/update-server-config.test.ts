@@ -18,6 +18,7 @@ type WebServerSettings = typeof webServerSettings.$inferSelect;
 
 const baseSettings: WebServerSettings = {
 	id: "",
+ tlsPlan:null,
 	https: false,
 	certificateType: "none",
 	customCertResolver: null,

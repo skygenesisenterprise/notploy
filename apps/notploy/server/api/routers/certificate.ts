@@ -5,7 +5,7 @@ import {
 	findCertificatesByOrganization,
 	findPublicCertificateById,
 	getCertificateChainDetails,
-	IS_CLOUD,
+	IS_CLOUD,findServerById,
 	parseCertificate,
 	removeCertificateById,
 	toPublicCertificate,
@@ -69,7 +69,8 @@ export const certificateRouter = createTRPCRouter({
 				});
 			}
 
-			assertValidCertificate(input.certificateData, input.privateKey);
+			if(input.serverId && (await findServerById(input.serverId)).organizationId!==ctx.session.activeOrganizationId) throw new TRPCError({code:"FORBIDDEN"});
+   assertValidCertificate(input.certificateData, input.privateKey);
 
 			const cert = await createCertificate(
 				input,
@@ -106,6 +107,7 @@ export const certificateRouter = createTRPCRouter({
 				ctx.session.activeOrganizationId,
 				"delete",
 			);
+   if(certificate.certificatePath.startsWith("native-")) throw new TRPCError({code:"BAD_REQUEST",message:"Managed by native ACME"});
 			await audit(ctx, {
 				action: "delete",
 				resourceType: "certificate",
@@ -135,6 +137,7 @@ export const certificateRouter = createTRPCRouter({
 				ctx.session.activeOrganizationId,
 				"update",
 			);
+   if(certificate.certificatePath.startsWith("native-")) throw new TRPCError({code:"BAD_REQUEST",message:"Managed by native ACME"});
 
 			if (input.certificateData || input.privateKey) {
 				// Re-validate against the stored material so a partial update
