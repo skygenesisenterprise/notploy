@@ -9,6 +9,16 @@ const mocks = vi.hoisted(() => ({
 	writeFileRemote: vi.fn(),
 }));
 
+vi.mock("@notploy/server/services/traefik-runtime", () => ({
+	getTraefikRuntimeOverview: vi.fn(async () => ({
+		status: "unavailable",
+		runtimeAvailable: false,
+		routers: [],
+		services: [],
+		entryPoints: [],
+	})),
+}));
+
 vi.mock("@notploy/server/utils/process/execAsync", async (importOriginal) => {
 	const actual =
 		await importOriginal<

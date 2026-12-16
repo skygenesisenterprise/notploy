@@ -15,9 +15,17 @@ import {
 } from "./forward-auth";
 import { GATEWAY_ERRORS_MIDDLEWARE_NAME } from "./gateway-errors";
 import { createPathMiddlewares, removePathMiddlewares } from "./middleware";
+import { withTraefikLock } from "./lock";
 
 
 export const manageDomain = async (app: ApplicationNested, domain: Domain) => {
+	const { appName } = app;
+	await withTraefikLock({ serverId: app.serverId, resource: `file:${appName}` }, async () => {
+	await manageDomainUnlocked(app, domain);
+	});
+};
+
+const manageDomainUnlocked = async (app: ApplicationNested, domain: Domain) => {
 	const { appName } = app;
 
 	// A disabled domain keeps its configuration in the database but must never
@@ -72,6 +80,16 @@ export const manageDomain = async (app: ApplicationNested, domain: Domain) => {
 };
 
 export const removeDomain = async (
+	application: ApplicationNested,
+	uniqueKey: number,
+) => {
+	const { appName, serverId } = application;
+	await withTraefikLock({ serverId, resource: `file:${appName}` }, async () => {
+	await removeDomainUnlocked(application, uniqueKey);
+	});
+};
+
+const removeDomainUnlocked = async (
 	application: ApplicationNested,
 	uniqueKey: number,
 ) => {

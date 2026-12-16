@@ -1,30 +1,47 @@
 import { createHash } from "node:crypto";
 import * as acme from "acme-client";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, certificates, domains } from "../db";
 import { hostnameMatchesCertificate, validateCertificate, verifyChain } from "../utils/tls/certificate";
+import {
+	degradedRetryMs,
+	isVerificationDue,
+	nextSchedule,
+	normalizeLifecycle,
+	verificationIntervalMs,
+	type CertificateLifecycle,
+} from "../utils/tls/lifecycle";
 import { probeTlsEndpoint } from "../utils/tls/runtime-probe";
 import { sleep } from "../utils/process/execAsync";
 import { completeOrder, retryPolicy, type PendingOrder } from "../utils/tls/order";
 import type { TlsPlan } from "../utils/tls/strategy";
-import { checkpoint, saveCheckpoint } from "./acme-state";
-import { createCertificate, updateCertificate } from "./certificate";
-import { challengeAdapter, challengeTarget, cleanupReceipt } from "./dns-challenge";
+import { acquireLease, checkpoint, releaseLease, saveCheckpoint } from "./acme-state";
+import { createCertificate, createCertificateFiles, updateCertificate, type Certificate } from "./certificate";
+import { challengeAdapter, challengeTarget, cleanupReceipts } from "./dns-challenge";
+import { buildTlsVerificationContext } from "./tls-verification";
 import { domainTarget, effectiveEmail, nativeRoutes, traefikOwns } from "./tls-plan";
 
 const directory=()=>process.env.NOTPLOY_ACME_STAGING==="true" ? acme.directory.letsencrypt.staging : acme.directory.letsencrypt.production;
 const hash=(...fields:unknown[])=>createHash("sha256").update(JSON.stringify(fields)).digest("hex");
 const key=(p:TlsPlan)=>hash(directory(),p.organizationId,p.serverId,p.hostname);
 interface Account {accountKey:string;accountUrl?:string;email:string}
-interface Lifecycle {
-	next:number;
-	failures:number;
-	code?:string;
-	status:string;
-	verifiedAt?:number;
-	fingerprint?:string;
-}
-export const nativeStatus=(p:TlsPlan)=>checkpoint<Lifecycle>(`status:${key(p)}`);
+type StoredLifecycle=CertificateLifecycle;
+export const nativeStatus=(p:TlsPlan)=>checkpoint<StoredLifecycle>(`status:${key(p)}`);
+
+const toLegacy=(lifecycle:CertificateLifecycle):CertificateLifecycle=>{
+	const scheduled=nextSchedule(lifecycle);
+	return {
+		...scheduled,
+		code:scheduled.failureCode??undefined,
+		verifiedAt:scheduled.lastVerifiedAt??undefined,
+		failures:scheduled.failureCount,
+	};
+};
+const saveLifecycle=async(plan:TlsPlan,lifecycle:CertificateLifecycle)=>{
+	const next=toLegacy(lifecycle);
+	await saveCheckpoint(`status:${key(plan)}`,next);
+	return next;
+};
 
 /**
  * A wildcard certificate has no single endpoint to handshake with. Use an
@@ -46,24 +63,69 @@ async function probeHostname(plan:TlsPlan) {
 
 /**
  * A certificate is not usable until Traefik is observed serving that exact
- * leaf. File writes and DB rows only prove deployment intent. Two bounded
- * attempts cover the file-provider reload; anything else stays retryable.
+ * leaf through an authorized ingress endpoint. File writes and DB rows only
+ * prove deployment intent. The verification context separates private DNS
+ * resolution from certificate trust: a publicly trusted certificate remains
+ * valid over a private ingress address.
  */
-async function verifyDeployment(plan:TlsPlan, certificatePem:string, staging:boolean) {
+async function verifyDeployment(plan:TlsPlan, certificatePem:string, staging:boolean, attempts=3) {
 	const hostname=await probeHostname(plan);
-	if(!hostname) return {status:"VERIFYING",code:"WILDCARD_PROBE_HOST_REQUIRED"};
-	for (let attempt=0;attempt<2;attempt++) {
+	if(!hostname) return {status:"VERIFYING" as const,code:"WILDCARD_PROBE_HOST_REQUIRED"};
+	const context=await buildTlsVerificationContext({
+		hostname,
+		organizationId:plan.organizationId,
+		serverId:plan.serverId,
+		trustPolicy:staging?"acme-staging":undefined,
+	});
+	let lastCode="CERTIFICATE_NOT_SERVED";
+	for (let attempt=0;attempt<attempts;attempt++) {
 		const probe=await probeTlsEndpoint({
 			hostname,
 			serverId:plan.serverId,
+			verificationContext:context,
 			expectedCertificatePem:certificatePem,
-			allowUntrustedChain:staging,
 			timeoutMs:5000,
 		});
-		if(probe.ok && probe.certificate) return {status:"active",verifiedAt:Date.now(),fingerprint:probe.certificate.fingerprint};
-		if(attempt===0) await sleep(1000);
+		if(probe.ok && probe.certificate) {
+			return {
+				status:"active" as const,
+				verifiedAt:Date.now(),
+				fingerprint:probe.certificate.fingerprint,
+				trusted:probe.trust.trusted,
+				stagingAccepted:probe.trust.stagingAccepted,
+				address:probe.address,
+			};
+		}
+		lastCode=probe.issues[0]??"CERTIFICATE_NOT_SERVED";
+		if(attempt<attempts-1) await sleep(1000);
 	}
-	return {status:"VERIFYING",code:"CERTIFICATE_NOT_SERVED"};
+	return {status:"VERIFYING" as const,code:lastCode};
+}
+
+/**
+ * Self-healing: when a valid certificate exists in PostgreSQL but Traefik is
+ * not serving it (missing file, bad permissions, lost after restore, stale
+ * config), redeploy the existing material first. Never reissue a valid
+ * certificate just because it was not loaded.
+ */
+async function recoverDeployment(plan:TlsPlan, certificateId:string, staging:boolean) {
+	try {
+		const cert=await db.query.certificates.findFirst({where:eq(certificates.certificateId,certificateId)});
+		if(!cert || cert.organizationId!==plan.organizationId || cert.serverId!==plan.serverId) {
+			return {status:"VERIFYING" as const,code:"CERTIFICATE_OWNERSHIP_CONFLICT"};
+		}
+		const validation=validateCertificate(cert.certificateData,cert.privateKey,{requiredHostnames:[plan.hostname]});
+		if(!validation.valid || (!staging && !verifyChain(cert.certificateData,true))) {
+			return {status:"VERIFYING" as const,code:"CERTIFICATE_MATERIAL_INVALID"};
+		}
+		// Re-deploy the same leaf/key as a new immutable generation. Traefik
+		// observes the switched certificate.yml without a new ACME order.
+		await createCertificateFiles(cert as Certificate);
+		const verification=await verifyDeployment(plan,cert.certificateData,staging,3);
+		return verification;
+	} catch {
+		return {status:"VERIFYING" as const,code:"CERTIFICATE_REDEPLOY_FAILED"};
+	}
 }
 
 async function account(plan:TlsPlan) {
@@ -90,32 +152,69 @@ export async function revokeNativeCertificate(plan:TlsPlan) {
 	const cert=await db.query.certificates.findFirst({where:eq(certificates.certificatePath,`native-${key(plan)}`)});
 	if(!cert || cert.organizationId!==plan.organizationId || cert.serverId!==plan.serverId) throw new Error("CERTIFICATE_OWNERSHIP_CONFLICT");
 	await (await account(plan)).revokeCertificate(cert.certificateData.split("-----END CERTIFICATE-----")[0]+"-----END CERTIFICATE-----");
-	await saveCheckpoint(`status:${key(plan)}`,{status:"revoked",next:Number.MAX_SAFE_INTEGER,failures:0});
+	await saveCheckpoint(`status:${key(plan)}`,{...normalizeLifecycle(await checkpoint(`status:${key(plan)}`)),status:"FAILED",failureCode:"CERTIFICATE_REVOKED",next:Number.MAX_SAFE_INTEGER,nextVerificationAt:null,nextRenewalAt:null});
 }
 
-async function reconcile(plan:TlsPlan){
+async function reconcile(plan:TlsPlan):Promise<CertificateLifecycle>{
 	const id=key(plan);
 	const path=`native-${id}`;
 	const orderId=`order:${id}`;
 	const {hostname,serverId,organizationId}=plan;
+	const staging=directory()===acme.directory.letsencrypt.staging;
+	const stored=normalizeLifecycle(await checkpoint<StoredLifecycle>(`status:${id}`));
+	const now=Date.now();
 	const rows=await db.query.certificates.findMany({columns:{certificateId:true,serverId:true,organizationId:true,certificatePath:true,certificateData:true,notAfter:true,notBefore:true,subjectAltNames:true}});
 	const existing=rows.find(c=>c.certificatePath===path);
 	const covering=rows.filter(c=>c.serverId===serverId && c.subjectAltNames?.some(n=>hostnameMatchesCertificate(hostname,n)));
 	if(covering.some(c=>c.organizationId!==organizationId)) throw new Error("CERTIFICATE_OWNERSHIP_CONFLICT");
-	const active=existing ?? covering.find(c=>c.notAfter && c.notAfter.getTime()>Date.now() && verifyChain(c.certificateData,true));
+	const active=existing ?? covering.find(c=>c.notAfter && c.notAfter.getTime()>now && verifyChain(c.certificateData,true));
 	if(active?.notAfter && active.notBefore) {
 		const expires=active.notAfter.getTime();
 		const renew=expires-Math.min(30*86400000,(expires-active.notBefore.getTime())/3);
-		if(renew>Date.now() || (!existing && expires>Date.now())) {
+		if(renew>now || (!existing && expires>now)) {
 			await saveCheckpoint(orderId);
-			const lifecycle=await nativeStatus(plan);
-			const staging=directory()===acme.directory.letsencrypt.staging;
-			if(!lifecycle?.verifiedAt || Date.now()-lifecycle.verifiedAt>86400000) {
-				const verification=await verifyDeployment(plan,active.certificateData,staging);
-				if(verification.status!=="active") return {...verification,next:Date.now()+60000};
-				return {...verification,next:existing?renew:Math.min(expires,Date.now()+3600000)};
+			const renewalAt=existing?renew:Math.min(expires,now+3600000);
+			if(!isVerificationDue(stored,now)) {
+				return saveLifecycle(plan,{
+					...stored,
+					status:"OPERATIONAL",
+					certificateId:active.certificateId,
+					nextRenewalAt:renewalAt,
+					nextVerificationAt:stored.nextVerificationAt ?? now+verificationIntervalMs(),
+				});
 			}
-			return {status:"active",next:existing?renew:Math.min(expires,Date.now()+3600000),verifiedAt:lifecycle.verifiedAt};
+			await saveLifecycle(plan,{...stored,status:"VERIFYING",certificateId:active.certificateId,nextRenewalAt:renewalAt});
+			let verification=await verifyDeployment(plan,active.certificateData,staging);
+			let recoveryAttempts=stored.recoveryAttempts??0;
+			if(verification.status!=="active") {
+				recoveryAttempts++;
+				verification=await recoverDeployment(plan,active.certificateId,staging);
+			}
+			if(verification.status==="active") {
+				return saveLifecycle(plan,{
+					...stored,
+					status:"OPERATIONAL",
+					certificateId:active.certificateId,
+					fingerprint:verification.fingerprint??stored.fingerprint,
+					lastDeployedAt:recoveryAttempts>0?Date.now():stored.lastDeployedAt,
+					lastVerifiedAt:verification.verifiedAt,
+					nextVerificationAt:Date.now()+verificationIntervalMs(),
+					nextRenewalAt:renewalAt,
+					failureCode:null,
+					failureCount:0,
+					recoveryAttempts,
+				});
+			}
+			return saveLifecycle(plan,{
+				...stored,
+				status:"DEGRADED",
+				certificateId:active.certificateId,
+				nextVerificationAt:Date.now()+degradedRetryMs(),
+				nextRenewalAt:renewalAt,
+				failureCode:verification.code??"CERTIFICATE_NOT_SERVED",
+				failureCount:stored.failureCount+1,
+				recoveryAttempts,
+			});
 		}
 	}
 	if(await traefikOwns(serverId,hostname)) throw new Error("CERTIFICATE_OWNERSHIP_CONFLICT");
@@ -124,77 +223,126 @@ async function reconcile(plan:TlsPlan){
 	const order=await checkpoint<PendingOrder>(orderId);
 	if(!order) {
 		const quotaId=`quota:${hash(directory(),organizationId)}`;
-		const recent=(await checkpoint<number[]>(quotaId)??[]).filter(t=>t>Date.now()-3600000);
+		const recent=(await checkpoint<number[]>(quotaId)??[]).filter(t=>t>now-3600000);
 		if(recent.length>=20) throw new Error("ACME_RATE_LIMITED");
-		await saveCheckpoint(quotaId,[...recent,Date.now()]);
+		await saveCheckpoint(quotaId,[...recent,now]);
 	}
+	await saveLifecycle(plan,{...stored,status:"ISSUING",nextRenewalAt:stored.nextRenewalAt,nextVerificationAt:stored.nextVerificationAt});
 	const material=await completeOrder(client,[hostname],challengeAdapter(organizationId),order,p=>saveCheckpoint(orderId,p));
 	const validation=validateCertificate(material.certificateData,material.privateKey,{requiredHostnames:[hostname]});
 	if(validation.missingHostnames.length) throw new Error("CERTIFICATE_HOSTNAME_MISMATCH");
-	const staging=directory()===acme.directory.letsencrypt.staging;
 	if(!validation.valid || !verifyChain(material.certificateData,!staging)) throw new Error("CERTIFICATE_NOT_TRUSTED");
-	if(staging) return {status:"staging-validated",next:Date.now()+86400000};
+	if(staging) {
+		await saveLifecycle(plan,{...stored,status:"STAGING_VALIDATED",lastIssuedAt:Date.now(),nextRenewalAt:Date.now()+86400000,nextVerificationAt:Date.now()+86400000,failureCode:null,failureCount:0});
+		await saveCheckpoint(orderId);
+		return toLegacy({...stored,status:"STAGING_VALIDATED",next:Date.now()+86400000,nextRenewalAt:Date.now()+86400000,nextVerificationAt:Date.now()+86400000});
+	}
 	if(!(await nativeRoutes()).some(p=>key(p)===id)) {
 		await saveCheckpoint(orderId);
-		return {status:"cancelled",next:0};
+		await saveLifecycle(plan,{...stored,status:"PENDING",next:0});
+		return toLegacy({...stored,status:"PENDING",next:0});
 	}
+	await saveLifecycle(plan,{...stored,status:"DEPLOYING"});
+	let deployed;
 	try {
-		if(existing) await updateCertificate(existing.certificateId,material);
-		else await createCertificate({...material,name:hostname,serverId:serverId??undefined,autoRenew:true,certificatePath:path},organizationId);
+		if(existing) deployed=await updateCertificate(existing.certificateId,material);
+		else deployed=await createCertificate({...material,name:hostname,serverId:serverId??undefined,autoRenew:true,certificatePath:path},organizationId);
 	} catch { throw new Error("TRAEFIK_CONFIGURATION_FAILED"); }
+	await saveLifecycle(plan,{...stored,status:"DEPLOYED",certificateId:deployed?.certificateId??existing?.certificateId??null,lastIssuedAt:Date.now(),lastDeployedAt:Date.now()});
 	const verification=await verifyDeployment(plan,material.certificateData,staging);
 	await saveCheckpoint(orderId);
-	if(verification.status!=="active") return {...verification,next:Date.now()+60000};
-	return {...verification,next:Date.now()+3600000};
+	if(verification.status!=="active") {
+		return saveLifecycle(plan,{
+			...stored,
+			status:"DEGRADED",
+			certificateId:deployed?.certificateId??existing?.certificateId??null,
+			lastIssuedAt:Date.now(),
+			lastDeployedAt:Date.now(),
+			nextVerificationAt:Date.now()+degradedRetryMs(),
+			nextRenewalAt:Date.now()+86400000,
+			failureCode:verification.code??"CERTIFICATE_NOT_SERVED",
+			failureCount:stored.failureCount+1,
+		});
+	}
+	return saveLifecycle(plan,{
+		...stored,
+		status:"OPERATIONAL",
+		certificateId:deployed?.certificateId??existing?.certificateId??null,
+		fingerprint:verification.fingerprint??null,
+		lastIssuedAt:Date.now(),
+		lastDeployedAt:Date.now(),
+		lastVerifiedAt:verification.verifiedAt,
+		nextVerificationAt:Date.now()+verificationIntervalMs(),
+		nextRenewalAt:Date.now()+30*86400000,
+		failureCode:null,
+		failureCount:0,
+	});
 }
 
-// One transaction lock covers account registration, order submission, DNS
-// receipts and replacement. PostgreSQL releases it on connection loss.
+/**
+ * Per-plan scheduler. Each plan has its own cross-replica lease, so one slow
+ * or unavailable DNS provider cannot block unrelated organizations. Cleanup
+ * receipts are retried independently before the tick.
+ */
 export async function reconcileCertificates(){
-	await db.transaction(async tx=>{
-		const [lock]=await tx.execute(sql`select pg_try_advisory_xact_lock(hashtext('notploy.native-acme')) as acquired`);
-		if(!lock?.acquired) return;
-		await cleanupReceipt();
-		const plans=await nativeRoutes();
-		for(const plan of plans) {
-			const id=`status:${key(plan)}`;
-			let state:Lifecycle|undefined;
-			// acme-client otherwise sleeps inside its transport for Retry-After.
-			// Hand that response to the durable scheduler before losing headers.
-			const request=acme.axios.interceptors.request.use(config=>{
-				Object.assign(config,{retryAttempt:100});
-				config.timeout=15000;
-				return config;
-			});
-			const response=acme.axios.interceptors.response.use(result=>{
-				if(result.status===429 || (result.status===503 && result.headers["retry-after"])) {
-					throw Object.assign(new Error("ACME_RATE_LIMITED"),{response:{status:result.status,headers:{"retry-after":result.headers["retry-after"]}}});
-				}
-				return result;
-			});
-			const cooldown=`cooldown:${hash(directory(),plan.organizationId,plan.serverId)}`;
-			try {
-				state=await nativeStatus(plan);
-				if(state && state.next>Date.now()) continue;
-				const until=await checkpoint<number>(cooldown);
-				if(until && until>Date.now()){
-					await saveCheckpoint(id,{status:"retry",code:"ACME_RATE_LIMITED",failures:0,next:until});
-					continue;
-				}
-				await saveCheckpoint(id,{...await reconcile(plan),failures:0});
-			} catch(error) {
-				const failures=state?.failures??0;
-				const failure=retryPolicy(error,failures);
-				if(failure.code==="ACME_RATE_LIMITED") await saveCheckpoint(cooldown,failure.next);
-				await saveCheckpoint(id,{...failure,status:"retry",failures:failures+1});
-				console.warn("Native ACME",key(plan),failure.code);
-			}finally{
-				acme.axios.interceptors.request.eject(request);
-				acme.axios.interceptors.response.eject(response);
+	try { await cleanupReceipts(); }
+	catch(error) { console.warn("Native ACME cleanup", error instanceof Error?error.message:"failed"); }
+	let plans:TlsPlan[]=[];
+	try { plans=await nativeRoutes(); }
+	catch(error) { console.warn("Native ACME route reconciliation failed", error instanceof Error?error.message:"unknown"); return; }
+	// Renewal priority: due/retrying plans first, then earliest next wake-up.
+	const priorities=await Promise.all(plans.map(async plan=>({plan,state:normalizeLifecycle(await checkpoint<StoredLifecycle>(`status:${key(plan)}`))})));
+	priorities.sort((a,b)=>(a.state.next||0)-(b.state.next||0));
+	for(const {plan} of priorities){
+		const id=key(plan);
+		const leaseId=`plan:${id}`;
+		const acquired=await acquireLease(leaseId,10*60*1000).catch(()=>false);
+		if(!acquired) continue;
+		const statusId=`status:${id}`;
+		let state:StoredLifecycle|undefined;
+		// acme-client otherwise sleeps inside its transport for Retry-After.
+		// Hand that response to the durable scheduler before losing headers.
+		const request=acme.axios.interceptors.request.use(config=>{
+			Object.assign(config,{retryAttempt:100});
+			config.timeout=15000;
+			return config;
+		});
+		const response=acme.axios.interceptors.response.use(result=>{
+			if(result.status===429 || (result.status===503 && result.headers["retry-after"])) {
+				throw Object.assign(new Error("ACME_RATE_LIMITED"),{response:{status:result.status,headers:{"retry-after":result.headers["retry-after"]}}});
 			}
-			// Keep the advisory transaction lock and ACME interceptors scoped
-			// to one plan per tick. Per-plan checkpoints/cooldowns isolate retries.
-			break;
+			return result;
+		});
+		const cooldown=`cooldown:${hash(directory(),plan.organizationId,plan.serverId)}`;
+		try {
+			state=normalizeLifecycle(await checkpoint<StoredLifecycle>(statusId));
+			if(state && state.next>Date.now() && state.status!=="DEGRADED") continue;
+			if(state.status==="DEGRADED" && state.nextVerificationAt && state.nextVerificationAt>Date.now()) continue;
+			const until=await checkpoint<number>(cooldown);
+			if(until && until>Date.now()){
+				await saveCheckpoint(statusId,{...state,status:"DEGRADED",failureCode:"ACME_RATE_LIMITED",next:until,nextVerificationAt:until});
+				continue;
+			}
+			await reconcile(plan);
+		} catch(error) {
+			const failures=state?.failureCount??state?.failures??0;
+			const failure=retryPolicy(error,failures);
+			if(failure.code==="ACME_RATE_LIMITED") await saveCheckpoint(cooldown,failure.next);
+			await saveCheckpoint(statusId,{
+				...state??normalizeLifecycle(undefined),
+				status:"FAILED",
+				failureCode:failure.code,
+				failureCount:failures+1,
+				code:failure.code,
+				failures:failures+1,
+				next:failure.next,
+				nextVerificationAt:failure.next,
+			});
+			console.warn("Native ACME",id,failure.code);
+		}finally{
+			acme.axios.interceptors.request.eject(request);
+			acme.axios.interceptors.response.eject(response);
+			await releaseLease(leaseId).catch(()=>undefined);
 		}
-	});
+	}
 }

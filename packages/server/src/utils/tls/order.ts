@@ -7,11 +7,22 @@ export interface DnsChallengeAdapter {
 	cleanupChallenge(hostname:string,value:string): Promise<void>;
 }
 
-export async function waitForTxt(resolver:Pick<Resolver,"resolveTxt">, name:string,value:string,attempts=24) {
+export async function waitForTxt(
+	resolver:Pick<Resolver,"resolveTxt">,
+	name:string,
+	value:string,
+	attempts=24,
+	additional:Pick<Resolver,"resolveTxt">[]=[],
+) {
+	// Check public recursive view and delegated authoritative nameservers. The
+	// authoritative answer is the strongest signal for the challenge zone.
+	const resolvers=[resolver,...additional];
 	for (let i=0;i<attempts;i++) {
 		if(i) await delay(5000);
-		const records=await resolver.resolveTxt(name).catch(()=>[]);
-		if(records.some(chunks=>chunks.join("")===value)) return;
+		for (const r of resolvers) {
+			const records=await r.resolveTxt(name).catch(()=>[]);
+			if(records.some(chunks=>chunks.join("")===value)) return;
+		}
 	}
 	throw new Error("DNS_CHALLENGE_PROPAGATION_FAILED");
 }
@@ -48,7 +59,11 @@ export async function completeOrder(client:acme.Client,names:string[],adapter:Dn
 				await adapter.presentChallenge(name,value);
 				await client.completeChallenge(challenge);
 				await client.waitForValidStatus(challenge);
-			} finally { await adapter.cleanupChallenge(name,value); }
+			} finally {
+				// A provider cleanup failure leaves its durable receipt for the
+				// isolated scheduler retry and must not block this order.
+				try { await adapter.cleanupChallenge(name,value); } catch { /* receipt retained */ }
+			}
 		}
 		order=await client.getOrder(order);
 	}
@@ -62,6 +77,9 @@ export function retryPolicy(error:unknown,failures:number,now=Date.now()) {
 	const limited=err?.response?.status===429 || /rate.?limit|too many|429/i.test(err?.message??"");
 	const header=err?.response?.headers?.["retry-after"];
 	const retryAt=header ? (/^\d+$/.test(header) ? now+Number(header)*1000 : Date.parse(header)) : 0;
-	const code=limited?"ACME_RATE_LIMITED": /^(DNS_CHALLENGE_(PROPAGATION_FAILED|PROVIDER_REQUIRED|CLEANUP_FAILED)|CERTIFICATE_(NOT_TRUSTED|HOSTNAME_MISMATCH|OWNERSHIP_CONFLICT)|TRAEFIK_CONFIGURATION_FAILED|ACME_EMAIL_CONFIGURATION_MISMATCH)$/.test(err?.message??"") ? err.message! : "ACME_AUTHORIZATION_FAILED";
-	return {code,next:Math.max(retryAt||0,now+Math.min(86400000,(limited?3600000:60000)*2**Math.min(failures,12)))};
+	const code=limited?"ACME_RATE_LIMITED": /^(DNS_CHALLENGE_(PROPAGATION_FAILED|PROVIDER_REQUIRED|CLEANUP_FAILED)|CERTIFICATE_(NOT_TRUSTED|HOSTNAME_MISMATCH|OWNERSHIP_CONFLICT)|TRAEFIK_CONFIGURATION_FAILED|ACME_EMAIL_CONFIGURATION_MISMATCH|DNS_LOOKUP_FAILED|NO_AUTHORIZED_INGRESS_ENDPOINT)$/.test(err?.message??"") ? err.message! : "ACME_AUTHORIZATION_FAILED";
+	const base=Math.min(86400000,(limited?3600000:60000)*2**Math.min(failures,12));
+	// Exponential backoff with bounded jitter so replicas do not retry in lockstep.
+	const jitter=Math.floor(base*0.1*((failures*2654435761)%1000)/1000);
+	return {code,next:Math.max(retryAt||0,now+base+jitter)};
 }

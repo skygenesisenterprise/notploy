@@ -11,9 +11,13 @@ import type { MainTraefikConfig } from "../utils/traefik/types";
 
 export { probeTlsEndpoint } from "../utils/tls/runtime-probe";
 export type {
+	CertificateTrustResult,
+	TlsNetworkContext,
 	TlsOperationalState,
 	TlsProbeOptions,
 	TlsProbeResult,
+	TlsTrustPolicy,
+	TlsVerificationContext,
 } from "../utils/tls/runtime-probe";
 
 /** Active acceptance check used after a certificate is deployed. */
@@ -22,11 +26,15 @@ export async function verifyTraefikTls(params: {
 	serverId?: string | null;
 	certificatePem?: string;
 	allowUntrustedChain?: boolean;
+	verificationContext?: import("../utils/tls/runtime-probe").TlsVerificationContext;
+	expectedFingerprint?: string;
 }): Promise<TlsProbeResult> {
 	return await probeTlsEndpoint({
 		hostname: params.hostname,
 		serverId: params.serverId,
 		expectedCertificatePem: params.certificatePem,
+		expectedFingerprint: params.expectedFingerprint,
+		verificationContext: params.verificationContext,
 		allowUntrustedChain: params.allowUntrustedChain ?? process.env.NOTPLOY_ACME_STAGING === "true",
 	});
 }
@@ -638,6 +646,17 @@ export const getTraefikRuntimeOverview = async (serverId?: string | null): Promi
 	}
 	for (const r of acmeResolvers) {
 		if (!r.emailConfigured) issues.push({ severity: "warning", message: `ACME resolver '${r.name}' uses a placeholder/empty email; Let's Encrypt may reject issuance.`, source: "acme" });
+	}
+	const staticApi = asRecord(asRecord(staticConfig)?.api);
+	if (staticApi?.insecure === true) {
+		issues.push({
+			severity: "warning",
+			message: "Traefik API is enabled insecurely (api.insecure=true). Keep port 8080 unpublished and reachable only from the internal Traefik container network.",
+			source: "security",
+		});
+	}
+	if (!staticConfig && configParseErrors > 0) {
+		issues.push({ severity: "error", message: "Traefik static configuration is invalid.", source: "configuration" });
 	}
 
 	return {

@@ -336,7 +336,7 @@ const moveTraefikConfig = async (
 		if (moved.serverId) {
 			await writeConfigRemote(moved.serverId, moved.appName, config);
 		} else {
-			writeConfig(moved.appName, config);
+			await writeConfig(moved.appName, config);
 		}
 	}
 	for (const domain of moved.domains) {

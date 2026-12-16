@@ -20,9 +20,12 @@ import {
 	getTraefikRuntimeOverview,
 	hostnameMatchesCertificate,nativeStatus,
 	probeTlsEndpoint,
+	buildTlsVerificationContext,
+	diagnoseIngressHealth,
+	normalizeLifecycle,
 } from "@notploy/server";
 import { checkServicePermissionAndAccess } from "@notploy/server/services/permission";
-import { diagnoseDnsResolvers } from "@notploy/server/utils/dns/resolution";
+import { diagnoseDnsResolvers, diagnoseDomainResolution } from "@notploy/server/utils/dns/resolution";
 import { getDomainRequirements } from "@notploy/server/utils/domain-scope";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -371,7 +374,7 @@ export const domainRouter = createTRPCRouter({
 				cdnProvider: null,
 			}));
 			const overview = await getTraefikRuntimeOverview(serverId);
-			const hostNorm = domain.host.toLowerCase();
+			const hostNorm = domain.host.toLowerCase().replace(/\.$/, "");
 			const matchingRouters = overview.routers.filter((r) => {
 				const rule = (r.rule || "").toLowerCase();
 				const hostOk = rule.includes(`host(\`${hostNorm}\`)`);
@@ -379,28 +382,54 @@ export const domainRouter = createTRPCRouter({
 				return hostOk && pathOk;
 			});
 			const runtimeRouter = matchingRouters.find((r) => r.status === "enabled") || matchingRouters[0] || null;
-			const lifecycle=domain.tlsPlan?.strategy==="native-dns-01" ? await nativeStatus(domain.tlsPlan) : null;
+			const lifecycle=domain.tlsPlan?.strategy==="native-dns-01" ? normalizeLifecycle(await nativeStatus(domain.tlsPlan) as any) : null;
 			const dnsResolvers = await diagnoseDnsResolvers();
-			// Only public hosts can be probed from the control plane: probing a
-			// private address here would be an SSRF vector. Wildcards have no
-			// single endpoint to handshake with.
-			const tlsProbe = domain.https && getDomainRequirements(domain.host).allowsPublicAcme &&
-				!hostNorm.startsWith("*.")
+			const organizationId = ctx.session.activeOrganizationId;
+			const wildcard = hostNorm.startsWith("*.");
+			const domainDns = await diagnoseDomainResolution(domain.host, serverId).catch(() => null);
+			let verificationContext = null;
+			if (domain.https && !wildcard) {
+				try {
+					verificationContext = await buildTlsVerificationContext({
+						hostname: domain.host,
+						organizationId,
+						serverId,
+					});
+				} catch { /* no authorized context: diagnostics stay fail-closed */ }
+			}
+			// Probe only through the typed, authorized verification context. A
+			// private address is probed only when the managed server/bindings
+			// authorize it; DNS alone never authorizes private probing.
+			const tlsProbe = verificationContext
 				? await probeTlsEndpoint({
 					hostname: domain.host,
 					serverId,
-					allowUntrustedChain: process.env.NOTPLOY_ACME_STAGING === "true",
+					verificationContext,
+					expectedFingerprint: lifecycle?.fingerprint ?? undefined,
 				})
 				: null;
+			const ingressHealth = verificationContext
+				? await diagnoseIngressHealth({
+					hostname: domain.host,
+					organizationId,
+					serverId,
+					path: domain.path,
+					verificationContext,
+					expectedFingerprint: lifecycle?.fingerprint ?? undefined,
+				}).catch(() => null)
+				: null;
 			const issues: string[] = [];
-			if(lifecycle?.code) issues.push(lifecycle.code);
+			if(lifecycle?.failureCode ?? lifecycle?.code) issues.push((lifecycle?.failureCode ?? lifecycle?.code)!);
 			for (const resolver of dnsResolvers) {
 				if (resolver.status === "invalid") issues.push(`DNS configuration: ${resolver.name} — ${resolver.detail ?? "invalid"}.`);
+				if (resolver.status === "refused") issues.push(`Resolver ${resolver.name} refused the query.`);
 				if (resolver.status === "unreachable") issues.push(`Resolver ${resolver.name} did not answer; certificate strategy may be degraded.`);
 			}
 			for (const issue of tlsProbe?.issues ?? []) issues.push(`TLS runtime: ${issue}`);
+			for (const code of ingressHealth?.codes ?? []) issues.push(`Ingress health: ${code}.`);
 			if (!domain.enabled) issues.push("Domain is disabled in Notploy.");
 			if (domain.domainType === "compose") issues.push("Compose domain routes are applied on deployment; redeploy after changes.");
+			if (domain.tlsPlan?.redeployRequired) issues.push("Compose domain TLS labels changed; redeploy the stack to apply them.");
 			if (dns && "isValid" in dns && !dns.isValid) issues.push((dns as any).error || "DNS does not point to the expected server IP.");
 			if (!runtimeRouter) issues.push("No matching Traefik router was found in runtime/configuration.");
 			if (runtimeRouter?.status === "disabled") issues.push(runtimeRouter.error || "Traefik router is disabled.");
@@ -408,27 +437,62 @@ export const domainRouter = createTRPCRouter({
 				const hasResolver = overview.acmeResolvers.some((r) => r.name === "letsencrypt");
 				if (!hasResolver && (!domain.tlsPlan || domain.tlsPlan.strategy==="traefik-http-01")) issues.push("Let's Encrypt resolver 'letsencrypt' is not configured on the target Traefik instance.");
 				const acmeCert = overview.certificates.find((c) => c.domains.some((d) => hostnameMatchesCertificate(hostNorm,d)) || c.sans.some((d) => hostnameMatchesCertificate(hostNorm,d)));
-				if (!acmeCert) issues.push("No ACME certificate was found for this hostname. Check ACME challenge reachability and Traefik logs.");
+				if (!acmeCert && !domain.tlsPlan?.strategy?.startsWith("native") && !domain.tlsPlan?.strategy?.startsWith("existing")) issues.push("No ACME certificate was found for this hostname. Check ACME challenge reachability and Traefik logs.");
 				if (acmeCert && (acmeCert.status === "expired" || acmeCert.status === "expiring")) issues.push(`Certificate for this host is ${acmeCert.status}.`);
 			}
-			if (domain.https && !runtimeRouter?.tls) issues.push("HTTPS is enabled in Notploy but Traefik router TLS is not active.");
+			if (domain.https && !runtimeRouter?.tls && !wildcard) issues.push("HTTPS is enabled in Notploy but Traefik router TLS is not active.");
+			const strategy = domain.tlsPlan?.strategy ?? (domain.https ? domain.certificateType : "none");
 			return {
 				domain,
 				serverId,
 				dns,
+				network: domainDns,
+				publicDns: domainDns?.public ?? null,
+				privateDns: domainDns?.private ?? null,
 				runtime: {
 					status: overview.status,
 					runtimeAvailable: overview.runtimeAvailable,
 					message: overview.message,
 				},
 				router: runtimeRouter,
+				runtimeRouteStatus: runtimeRouter?.status ?? "missing",
 				matchingRouters,
 				certificates: overview.certificates.filter((c) => c.domains.some((d) => hostnameMatchesCertificate(hostNorm,d)) || c.sans.some((d) => hostnameMatchesCertificate(hostNorm,d))),
 				issues,
 				dnsResolvers,
 				tlsProbe,
 				checkedAt: overview.checkedAt,
-    lifecycle, strategy:domain.tlsPlan?.strategy ?? (domain.https?domain.certificateType:"none"),
+    lifecycle,
+    certificateLifecycle: lifecycle,
+    selectedStrategy: strategy,
+    strategy,
+    certificateIssuanceState: lifecycle?.status ?? null,
+    certificateDeploymentState: lifecycle?.lastDeployedAt ? "DEPLOYED" : null,
+    certificateTrust: tlsProbe?.trust ?? null,
+    expectedFingerprint: lifecycle?.fingerprint ?? null,
+    presentedFingerprint: tlsProbe?.certificate?.fingerprint ?? null,
+    lastSuccessfulVerification: lifecycle?.lastVerifiedAt ?? null,
+    nextRenewal: lifecycle?.nextRenewalAt ?? null,
+    nextVerification: lifecycle?.nextVerificationAt ?? null,
+    recoveryAttempts: lifecycle?.recoveryAttempts ?? 0,
+    authorizedVerificationEndpoint: tlsProbe?.address ?? ingressHealth?.authorizedEndpoint ?? null,
+    verificationContext: verificationContext
+      ? {
+          hostname: verificationContext.hostname,
+          networkContext: verificationContext.networkContext,
+          trustPolicy: verificationContext.trustPolicy,
+          authorizedIngressAddresses: verificationContext.authorizedIngressAddresses,
+        }
+      : null,
+    reconciliation: {
+      status: overview.status,
+      runtimeAvailable: overview.runtimeAvailable,
+      routerStatus: ingressHealth?.routerStatus ?? runtimeRouter?.status ?? "missing",
+    },
+    backendHealth: ingressHealth
+      ? { reachable: ingressHealth.backendReachable, serviceStatus: ingressHealth.serviceStatus, codes: ingressHealth.codes }
+      : null,
+    healthCodes: ingressHealth?.codes ?? [],
     acmeResolvers:overview.acmeResolvers.map(({name,emailConfigured,challenge})=>({name,emailConfigured,challenge})),
     backend:overview.services.find(s=>s.name===runtimeRouter?.service),
 			};

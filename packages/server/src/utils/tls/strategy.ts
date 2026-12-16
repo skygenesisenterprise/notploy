@@ -1,11 +1,19 @@
 import { getDomainRequirements } from "../domain-scope";
 import { isGlobalAddress, temporary, type DomainNetworkContext } from "../dns/resolution";
 
+export type TlsRenewalOwner = "native-acme" | "traefik-acme" | "custom" | "manual";
+
 export interface TlsPlan {
 	strategy: "native-dns-01" | "existing-certificate" | "traefik-http-01";
 	organizationId: string;
 	serverId: string|null;
 	hostname: string;
+	/** Exactly one mechanism owns renewal for this certificate. */
+	renewalOwner?: TlsRenewalOwner;
+	certificateId?: string | null;
+	certificatePath?: string | null;
+	/** Routes whose labels/config changed and need an explicit redeploy. */
+	redeployRequired?: boolean;
 }
 
 export interface RouteTls {
@@ -20,7 +28,9 @@ export function routerTls(route: RouteTls): {certResolver?: string} {
 	if (route.certificateType === "custom" && route.customCertResolver &&
 		route.tlsPlan?.strategy !== "existing-certificate") return {certResolver: route.customCertResolver};
 	if (route.certificateType === "letsencrypt" && getDomainRequirements(route.host ?? "").allowsPublicAcme &&
-		!route.host?.startsWith("*.") && (!route.tlsPlan || route.tlsPlan.strategy === "traefik-http-01")) {
+		!route.host?.startsWith("*.") &&
+		(!route.tlsPlan || route.tlsPlan.strategy === "traefik-http-01") &&
+		route.tlsPlan?.renewalOwner !== "native-acme") {
 		return {certResolver:"letsencrypt"};
 	}
 	return {};

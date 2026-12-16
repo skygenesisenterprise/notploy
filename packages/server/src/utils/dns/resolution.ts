@@ -1,4 +1,4 @@
-import { Resolver } from "node:dns/promises";
+import { Resolver, lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import ipaddr from "ipaddr.js";
 import { analyzeHostname } from "../domain-scope";
@@ -32,22 +32,50 @@ export const dnsStatus = (err: unknown): DnsStatus => {
  * Only IP literals are accepted (the docs promise IPs, and hostnames would
  * require resolving through the very resolver being configured).
  */
+const validPort = (port: string | undefined) => {
+	if (port === undefined) return true;
+	const value = Number(port);
+	return /^\d+$/.test(port) && Number.isInteger(value) && value >= 1 && value <= 65535;
+};
+
+/**
+ * Accepts only IP literals, optionally with a port. IPv6 with a port must stay
+ * bracketed for Node's Resolver.setServers() (`[::1]:8054`), while a bare IPv6
+ * literal stays unbracketed. Invalid syntax returns null so the caller fails
+ * closed instead of falling back to another network resolver.
+ */
 const parseResolverServer = (value: string): string | null => {
 	if (isIP(value)) return value;
-	// IPv6 may be bracketed with a port, e.g. [::1]:8054. IPv4 accepts the
-	// traditional `1.1.1.1:53` form. Ports are passed through to c-ares.
 	const v6 = value.match(/^\[([^\]]+)\](?::(\d+))?$/);
-	if (v6) return isIP(v6[1]!) ? (v6[2] ? `${v6[1]}:${v6[2]}` : v6[1]!) : null;
+	if (v6) {
+		if (!isIP(v6[1]!) || !validPort(v6[2])) return null;
+		return v6[2] ? `[${v6[1]!}]:${v6[2]}` : v6[1]!;
+	}
 	const v4 = value.match(/^([^:]+)(?::(\d+))?$/);
-	if (v4 && isIP(v4[1]!)) return v4[2] ? `${v4[1]}:${v4[2]}` : v4[1]!;
+	if (v4 && isIP(v4[1]!) && !v4[1]!.includes(":")) {
+		if (!validPort(v4[2])) return null;
+		return v4[2] ? `${v4[1]!}:${v4[2]}` : v4[1]!;
+	}
 	return null;
 };
 
 export function parseResolverServers(value: string | undefined): string[] | null {
 	if (!value?.trim()) return null;
-	const servers = value.split(",").map(s => s.trim()).filter(Boolean).map(parseResolverServer);
-	if (!servers.length || servers.some(s => s === null)) return null;
+	const parts = value.split(",").map(s => s.trim());
+	if (!parts.length || parts.some(part => !part)) return null;
+	const servers = parts.map(parseResolverServer);
+	if (servers.some(s => s === null)) return null;
 	return servers as string[];
+}
+
+/** Libc resolver fallback used only when no explicit private resolver is configured. */
+export async function lookupSystemAddresses(name: string): Promise<string[]> {
+	try {
+		const rows = await lookup(name, { all: true, verbatim: true });
+		return [...new Set(rows.map(row => row.address).filter(ip => isIP(ip)))];
+	} catch {
+		return [];
+	}
 }
 
 // c-ares handles truncation by retrying over TCP. Never mutate the process resolver.
@@ -64,7 +92,7 @@ export function publicResolver() {
 }
 
 export type ResolverSettingName = "public" | "private" | "upstream" | "acme" | "http01" | "dns01Hosts";
-export type ResolverDiagnosticStatus = "ok" | "valid" | "unconfigured" | "invalid" | "unreachable";
+export type ResolverDiagnosticStatus = "ok" | "valid" | "unconfigured" | "invalid" | "unreachable" | "refused";
 export interface ResolverDiagnostic {
 	name: ResolverSettingName;
 	configured: boolean;
@@ -126,11 +154,19 @@ export async function diagnoseDnsResolvers(): Promise<ResolverDiagnostic[]> {
 		}
 		try {
 			const found = await resolveAddresses(resolver(values[name]), "example.com");
+			const status: ResolverDiagnosticStatus =
+				found.status === "NOERROR" ? "ok"
+					: found.status === "REFUSED" ? "refused"
+						: found.status === "NXDOMAIN" || found.status === "NODATA" ? "ok"
+							: "unreachable";
 			results.push({
 				name,
 				configured: true,
-				status: found.status === "NOERROR" ? "ok" : "unreachable",
-				detail: found.status === "NOERROR" ? "resolver answered" : `resolver status: ${found.status}`,
+				status,
+				detail:
+					status === "ok" ? `resolver answered (${found.status})`
+						: status === "refused" ? "resolver refused the query"
+							: `resolver status: ${found.status}`,
 			});
 		} catch {
 			results.push({ name, configured: true, status: "unreachable", detail: "resolver did not answer" });
@@ -192,12 +228,55 @@ export async function networkContext(host: string, serverId?: string|null): Prom
 	if (!serverId && process.env.NOTPLOY_PRIVATE_DNS?.trim() && !parseResolverServers(process.env.NOTPLOY_PRIVATE_DNS))
 		throw new Error("PRIVATE_DNS_RESOLVER_INVALID");
 	const name = info.hostname.replace(/^\*\./,"");
+	const localPrivateView = async () => {
+		if (process.env.NOTPLOY_PRIVATE_DNS?.trim()) {
+			return resolveAddresses(resolver(process.env.NOTPLOY_PRIVATE_DNS),name);
+		}
+		// No explicit private resolver: the container resolver is libc
+		// getaddrinfo (honours /etc/hosts and /etc/resolv.conf).
+		const lookedUp = await lookupSystemAddresses(name);
+		if (lookedUp.length) return { status:"NOERROR" as const, addresses:lookedUp };
+		return resolveAddresses(resolver(),name);
+	};
 	const [publicDns,privateDns] = await Promise.all([
 		info.publicCertificateEligible && process.env.NOTPLOY_PUBLIC_DNS?.trim()
 			? resolveAddresses(publicResolver(),name) : { status:"NETWORK_ERROR" as const, addresses:[] },
-		serverId ? remoteView(serverId,name) : resolveAddresses(resolver(process.env.NOTPLOY_PRIVATE_DNS),name),
+		serverId ? remoteView(serverId,name) : localPrivateView(),
 	]);
 	return { ...info, publicDns, privateDns, detectedContext: classifyViews(publicDns,privateDns) };
+}
+
+/**
+ * Per-host diagnostics for the two views. A resolver answering example.com
+ * proves reachability, not that it can resolve the actual private hostname or
+ * that the domain is not filtered (NXDOMAIN vs deliberately refused).
+ */
+export async function diagnoseDomainResolution(host: string, serverId?: string | null) {
+	const context = await networkContext(host, serverId);
+	const view = (result: DnsResolutionResult) => ({
+		status: result.status,
+		addresses: result.addresses,
+		resolverReachable: result.status === "NOERROR" || result.status === "NXDOMAIN" || result.status === "NODATA" || result.status === "REFUSED",
+		refused: result.status === "REFUSED",
+		filtered: result.status === "NODATA" && result.addresses.length === 0,
+	});
+	let caa: string[] = [];
+	try {
+		const publicDns = process.env.NOTPLOY_PUBLIC_DNS?.trim();
+		const r = publicDns ? publicResolver() : resolver();
+		const records = await r.resolveCaa(context.hostname.replace(/^\*\./, ""));
+		caa = records.map((record) => [record.issue, record.issuewild, record.iodef].filter(Boolean).join(" ") || "caa");
+	} catch {
+		caa = [];
+	}
+	return {
+		hostname: context.hostname,
+		detectedContext: context.detectedContext,
+		publicCertificateEligible: context.publicCertificateEligible,
+		public: view(context.publicDns),
+		private: view(context.privateDns),
+		caa,
+	};
 }
 
 export async function discoverChallenge(r: Pick<Resolver,"resolveCname"|"resolveSoa"|"resolveNs">, host: string) {

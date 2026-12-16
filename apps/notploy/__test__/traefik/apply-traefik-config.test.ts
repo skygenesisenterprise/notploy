@@ -9,6 +9,28 @@ import {
 } from "@notploy/server/utils/traefik/application";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@notploy/server/services/traefik-runtime", () => ({
+	getTraefikRuntimeOverview: vi.fn(async () => ({
+		status: "running",
+		runtimeAvailable: true,
+		routers: [
+			{
+				name: "app-router-2@file",
+				provider: "file",
+				rule: "Host(`new.example.com`)",
+				entryPoints: [],
+				service: "app-service@file",
+				middlewares: [],
+				tls: false,
+				status: "enabled",
+				using: [],
+			},
+		],
+		services: [{ name: "app-service@file", provider: "file", type: "loadBalancer", status: "enabled", serverCount: 1 }],
+		entryPoints: [],
+	})),
+}));
+
 const previousConfig: FileConfig = {
 	http: {
 		routers: {

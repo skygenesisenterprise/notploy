@@ -1040,7 +1040,7 @@ export const applicationRouter = createTRPCRouter({
 					input.traefikConfig,
 				);
 			} else {
-				writeConfig(application.appName, input.traefikConfig);
+				await writeConfig(application.appName, input.traefikConfig);
 			}
 			await audit(ctx, {
 				action: "update",

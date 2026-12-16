@@ -9,6 +9,7 @@ import {
 	writeTraefikConfig,
 	writeTraefikConfigRemote,
 } from "./application";
+import { withTraefikLock } from "./lock";
 import type { FileConfig } from "./file-types";
 
 export const addMiddleware = (config: FileConfig, middlewareName: string) => {
@@ -117,6 +118,15 @@ export const createPathMiddlewares = async (
 	app: ApplicationNested,
 	domain: Domain,
 ) => {
+	await withTraefikLock({ serverId: app.serverId, resource: "file:middlewares" }, async () => {
+	await createPathMiddlewaresUnlocked(app, domain);
+	});
+};
+
+const createPathMiddlewaresUnlocked = async (
+	app: ApplicationNested,
+	domain: Domain,
+) => {
 	const { appName } = app;
 	const { uniqueConfigKey, internalPath, stripPath, path } = domain;
 
@@ -182,6 +192,15 @@ export const createPathMiddlewares = async (
 };
 
 export const removePathMiddlewares = async (
+	app: ApplicationNested,
+	uniqueConfigKey: number,
+) => {
+	await withTraefikLock({ serverId: app.serverId, resource: "file:middlewares" }, async () => {
+	await removePathMiddlewaresUnlocked(app, uniqueConfigKey);
+	});
+};
+
+const removePathMiddlewaresUnlocked = async (
 	app: ApplicationNested,
 	uniqueConfigKey: number,
 ) => {

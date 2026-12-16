@@ -194,12 +194,34 @@ export const createCertificate = async (
 	return cer;
 };
 
+/** Routes referencing a certificate through a persisted TLS plan. */
+export const findTlsPlanCertificateUsage = async (certificate: Certificate) => {
+	const pathRef = certificate.certificatePath;
+	const idRef = certificate.certificateId;
+	const matches = (plan: unknown) => {
+		if (!plan || typeof plan !== "object") return false;
+		const value = plan as { certificatePath?: string | null; certificateId?: string | null };
+		return value.certificatePath === pathRef || value.certificateId === idRef;
+	};
+	const domainRows = await db.query.domains.findMany({ columns: { host: true, tlsPlan: true } });
+	const settingsRows = await db.query.webServerSettings.findMany({ columns: { host: true, tlsPlan: true } });
+	const authRows = await db.query.forwardAuthSettings.findMany({ columns: { authDomain: true, tlsPlan: true } });
+	return [
+		...domainRows.filter((row) => matches(row.tlsPlan)).map((row) => ({ host: row.host })),
+		...settingsRows.filter((row) => matches(row.tlsPlan)).map((row) => ({ host: row.host ?? "notploy dashboard" })),
+		...authRows.filter((row) => matches(row.tlsPlan)).map((row) => ({ host: row.authDomain })),
+	];
+};
+
 export const removeCertificateById = async (certificateId: string) => {
 	const certificate = await findCertificateById(certificateId);
 	const certDir = certificateDirectory(certificate.certificatePath,!!certificate.serverId);
  if (!certificate.serverId && fs.existsSync(certDir) && fs.realpathSync(certDir)!==path.resolve(certDir)) throw new Error("Unsafe certificate directory");
 
-	const uses = await findResolverUsage(certificate.certificatePath);
+	const uses = [
+		...(await findResolverUsage(certificate.certificatePath)),
+		...(await findTlsPlanCertificateUsage(certificate)),
+	];
 	if (uses.length) {
 		throw new TRPCError({
 			code: "BAD_REQUEST",
@@ -236,6 +258,40 @@ export function certificateDirectory(name:string,remote:boolean){
 }
 
 // Immutable generations: only the YAML pointer is switched, after both files are durable.
+/**
+ * Keep the active generation and a bounded set of recent generations.
+ * Never remove material referenced by certificate.yml or by another route.
+ */
+export const cleanupCertificateGenerations = async (certificate: Certificate, keep = 2) => {
+	try {
+		const dir=certificateDirectory(certificate.certificatePath,!!certificate.serverId);
+		let generations: string[] = [];
+		let active = new Set<string>();
+		if(certificate.serverId){
+			const {stdout}=await execAsyncRemote(certificate.serverId,`cat ${quote([path.join(dir,"certificate.yml")])} 2>/dev/null || true`);
+			active=new Set([...stdout.matchAll(/([a-zA-Z0-9-]+)\.(?:crt|key)/g)].map(m=>m[1]!));
+			const listed=await execAsyncRemote(certificate.serverId,`ls -1 ${quote([dir])} 2>/dev/null || true`);
+			generations=[...new Set(listed.stdout.split("\n").map(l=>l.trim()).filter(l=>/^[a-zA-Z0-9-]+\.(crt|key)$/.test(l)).map(l=>l.split(".")[0]!))];
+		}else{
+			if(!fs.existsSync(dir)) return;
+			if(fs.realpathSync(dir)!==path.resolve(dir)) return;
+			const configPath=path.join(dir,"certificate.yml");
+			const config=fs.existsSync(configPath)?fs.readFileSync(configPath,"utf8"):"";
+			active=new Set([...config.matchAll(/([a-zA-Z0-9-]+)\.(?:crt|key)/g)].map(m=>m[1]!));
+			generations=[...new Set(fs.readdirSync(dir).filter(l=>/^[a-zA-Z0-9-]+\.(crt|key)$/.test(l)).map(l=>l.split(".")[0]!))];
+		}
+		const keepNames=new Set([...active,...generations.slice(-keep)]);
+		const obsolete=generations.filter(name=>!keepNames.has(name)).slice(0,50);
+		for(const name of obsolete){
+			for(const ext of ["crt","key"]){
+				const target=path.join(dir,`${name}.${ext}`);
+				if(certificate.serverId) await execAsyncRemote(certificate.serverId,`rm -f ${quote([target])}`).catch(()=>undefined);
+				else fs.rmSync(target,{force:true});
+			}
+		}
+	} catch { /* best-effort bounded cleanup */ }
+};
+
 export const createCertificateFiles = async (certificate: Certificate) => {
  const {serverId,certificatePath,certificateData,privateKey}=certificate;
  const dir=certificateDirectory(certificatePath,!!serverId);
@@ -247,22 +303,33 @@ export const createCertificateFiles = async (certificate: Certificate) => {
  const yaml=stringify({tls:{certificates:[{certFile,keyFile}]}});
  if(serverId){
   const q=quote([dir]);
-  await execAsyncRemote(serverId,`set -eu
+  try {
+   await execAsyncRemote(serverId,`set -eu
 umask 077
 mkdir -p ${q}
 test "$(realpath ${q})" = ${q}`);
-  await writeFileRemote(serverId,certFile,certificateData,true);
-  await writeFileRemote(serverId,keyFile,privateKey,true);
-  await writeFileRemote(serverId,tmp,yaml,true);
-  await execAsyncRemote(serverId,`mv -fT ${quote([tmp,config])}`);
+   await writeFileRemote(serverId,certFile,certificateData,true);
+   await writeFileRemote(serverId,keyFile,privateKey,true);
+   await writeFileRemote(serverId,tmp,yaml,true);
+   await execAsyncRemote(serverId,`mv -fT ${quote([tmp,config])}`);
+  } catch (error) {
+   await execAsyncRemote(serverId,`rm -f ${quote([certFile,keyFile,tmp])}`).catch(()=>undefined);
+   throw error;
+  }
  }else{
   fs.mkdirSync(dir,{recursive:true,mode:0o700});
   if(fs.realpathSync(dir)!==path.resolve(dir)) throw new Error("Unsafe certificate directory");
-  for(const [file,content] of [[certFile,certificateData],[keyFile,privateKey],[tmp,yaml]] as const){
-   fs.writeFileSync(file,content,{flag:"wx",mode:0o600,flush:true});
+  try {
+   for(const [file,content] of [[certFile,certificateData],[keyFile,privateKey],[tmp,yaml]] as const){
+    fs.writeFileSync(file,content,{flag:"wx",mode:0o600,flush:true});
+   }
+   fs.renameSync(tmp,config);
+  } catch (error) {
+   for(const file of [certFile,keyFile,tmp]) fs.rmSync(file,{force:true});
+   throw error;
   }
-  fs.renameSync(tmp,config);
  }
+ void cleanupCertificateGenerations(certificate);
 };
 
 export const updateCertificate = async (

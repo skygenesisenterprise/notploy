@@ -10,10 +10,20 @@ import {
 	removeTraefikConfig,
 	writeTraefikConfig,
 } from "./application";
+import { withTraefikLock } from "./lock";
 import type { FileConfig, HttpRouter } from "./file-types";
 import type { MainTraefikConfig } from "./types";
 
 export const updateServerTraefik = async (
+	settings: typeof webServerSettings.$inferSelect | null,
+	newHost: string | null,
+) => {
+	await withTraefikLock({ resource: "file:notploy" }, async () => {
+	await updateServerTraefikUnlocked(settings, newHost);
+	});
+};
+
+const updateServerTraefikUnlocked = async (
 	settings: typeof webServerSettings.$inferSelect | null,
 	newHost: string | null,
 ) => {
@@ -78,6 +88,12 @@ export const updateServerTraefik = async (
 };
 
 export const updateLetsEncryptEmail = async (newEmail: string | null) => {
+ await withTraefikLock({ resource: "static:traefik.yml" }, async () => {
+ await updateLetsEncryptEmailUnlocked(newEmail);
+ });
+};
+
+const updateLetsEncryptEmailUnlocked = async (newEmail: string | null) => {
  if (!newEmail || newEmail === "test@localhost.com") throw new Error("ACME_EMAIL_CONFIGURATION_MISMATCH");
  const configPath = join(paths().MAIN_TRAEFIK_PATH,"traefik.yml");
  const stat = lstatSync(configPath);

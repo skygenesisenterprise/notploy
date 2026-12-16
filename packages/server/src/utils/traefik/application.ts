@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fs, { createReadStream } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -12,6 +12,7 @@ import {
 	writeFileRemote,
 } from "../process/execAsync";
 import type { FileConfig, HttpLoadBalancerService } from "./file-types";
+import { withTraefikLock } from "./lock";
 import {
 	formatConfigIssues,
 	parseAndValidateTraefikYaml,
@@ -262,11 +263,9 @@ const assertValidYaml = (content: string) => {
 	return validation;
 };
 
-export const writeConfig = (appName: string, traefikConfig: string) => {
-	assertValidYaml(traefikConfig);
-	const { DYNAMIC_TRAEFIK_PATH } = paths();
-	const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
-	atomicWriteLocal(configPath, traefikConfig);
+export const writeConfig = async (appName: string, traefikConfig: string) => {
+	const validation = assertValidYaml(traefikConfig);
+	await applyTraefikConfig(validation.config!, appName, {});
 };
 
 export const writeConfigRemote = async (
@@ -274,10 +273,8 @@ export const writeConfigRemote = async (
 	appName: string,
 	traefikConfig: string,
 ) => {
-	assertValidYaml(traefikConfig);
-	const { DYNAMIC_TRAEFIK_PATH } = paths(true);
-	const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
-	await writeFileRemote(serverId, configPath, traefikConfig);
+	const validation = assertValidYaml(traefikConfig);
+	await applyTraefikConfig(validation.config!, appName, { serverId });
 };
 
 /**
@@ -375,11 +372,36 @@ export const writeTraefikConfigInPath = async (
 		throw new Error("Sensitive Traefik files cannot be edited through the file editor");
 	}
 	assertValidYaml(traefikConfig);
-	if (serverId) {
-		await writeFileRemote(serverId, configPath, traefikConfig);
-	} else {
-		atomicWriteLocal(configPath, traefikConfig);
-	}
+	await withTraefikLock(
+		{ serverId, resource: `file:${path.basename(configPath, path.extname(configPath))}` },
+		async () => {
+			const previous = serverId
+				? await readRemotePath(serverId, configPath)
+				: fs.existsSync(configPath) ? fs.readFileSync(configPath, "utf8") : null;
+			try {
+				if (serverId) {
+					await writeFileRemote(serverId, configPath, traefikConfig);
+				} else {
+					atomicWriteLocal(configPath, traefikConfig);
+				}
+				const applied = serverId
+					? await readRemotePath(serverId, configPath)
+					: fs.existsSync(configPath) ? fs.readFileSync(configPath, "utf8") : null;
+				if (applied === null || !parseAndValidateTraefikYaml(applied).ok) {
+					throw new Error("CONFIGURATION_NOT_APPLIED");
+				}
+			} catch (error) {
+				try {
+					if (previous === null) await removeTraefikConfig(path.basename(configPath, path.extname(configPath)), serverId);
+					else if (serverId) await writeFileRemote(serverId, configPath, previous);
+					else atomicWriteLocal(configPath, previous);
+				} catch {
+					throw new Error(`ROLLBACK_FAILED: ${error instanceof Error ? error.message : String(error)}`);
+				}
+				throw error;
+			}
+		},
+	);
 };
 
 const writeTraefikConfigFile = (
@@ -428,6 +450,7 @@ const writeAppTraefikConfigFile = async (
 };
 
 const LAST_GOOD_SUFFIX = ".last-good";
+const CANDIDATE_SUFFIX = ".candidate";
 const configFilePath = (appName: string, serverId?: string | null) =>
 	path.join(paths(!!serverId).DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
 
@@ -437,6 +460,35 @@ const readCurrentConfig = async (appName: string, serverId?: string | null) => {
 	return fs.existsSync(configPath) ? fs.readFileSync(configPath, "utf8") : null;
 };
 
+const writeSnapshot = async (
+	remotePath: string,
+	content: string,
+	serverId?: string | null,
+) => {
+	if (serverId) {
+		const tmp = `${remotePath}.${randomUUID()}.tmp`;
+		const encoded = Buffer.from(content, "utf8").toString("base64");
+		await execAsyncRemote(
+			serverId,
+			`set -eu; umask 077; printf '%s' ${quote([encoded])} | base64 -d > ${quote([tmp])} && mv -fT ${quote([tmp])} ${quote([remotePath])}`,
+		);
+	} else {
+		atomicWriteLocal(remotePath, content);
+	}
+};
+
+const removeSnapshot = async (
+	remotePath: string,
+	serverId?: string | null,
+) => {
+	try {
+		if (serverId) await execAsyncRemote(serverId, `rm -f ${quote([remotePath])}`);
+		else if (fs.existsSync(remotePath)) fs.rmSync(remotePath, { force: true });
+	} catch {
+		// Best-effort cleanup of candidate/temp snapshots.
+	}
+};
+
 const restoreConfig = async (
 	appName: string,
 	previous: string | null,
@@ -444,53 +496,116 @@ const restoreConfig = async (
 ) => {
 	if (previous === null) {
 		await removeTraefikConfig(appName, serverId);
-		return;
-	}
-	if (serverId) {
+	} else if (serverId) {
 		await writeFileRemote(serverId, configFilePath(appName, serverId), previous);
 	} else {
 		atomicWriteLocal(configFilePath(appName), previous);
 	}
+	// Verify the rollback itself by reading the file back.
+	if (previous !== null) {
+		const restored = await readCurrentConfig(appName, serverId);
+		if (restored === null || parseAndValidateTraefikYaml(restored).ok === false) {
+			throw new Error("ROLLBACK_FAILED");
+		}
+	}
 };
+
+export interface TraefikRuntimeCheck {
+	status: "configuration-operational" | "runtime-verification-unavailable";
+	runtimeAvailable: boolean;
+	runtimeVerified: boolean;
+	fileApplied: boolean;
+	issues: string[];
+}
+
+export interface TraefikApplyVerification extends TraefikRuntimeCheck {
+	appName: string;
+	checkedAt: string;
+}
 
 export interface TraefikApplyOptions {
 	serverId?: string | null;
 	/** Runtime acceptance check. A rejection restores the previous configuration. */
-	verify?: () => Promise<void>;
+	verify?: () => Promise<unknown>;
+	/** Expected previous content hash to reject stale concurrent writes. */
+	baseContentHash?: string;
+}
+
+export interface TraefikApplyResult {
+	applied: boolean;
+	verification: TraefikApplyVerification | null;
+	lastKnownGoodUpdated: boolean;
 }
 
 /**
- * Generate → validate → lock-free atomic apply → observe → commit/rollback.
+ * Generate → validate → resource-locked atomic apply → observe → LKG commit/rollback.
  *
- * The snapshot keeps the last known good configuration so a failed runtime
- * acceptance check can be recovered without waiting for the next reconciliation.
+ * The last-known-good snapshot is only updated after the candidate passed its
+ * verification. A failed verification restores the previous configuration and
+ * keeps the previous LKG intact. Rollback is read back and reported if it fails.
  */
 export const applyTraefikConfig = async (
 	traefikConfig: FileConfig,
 	appName: string,
 	options: TraefikApplyOptions = {},
-) => {
+): Promise<TraefikApplyResult> => {
 	const validation = validateTraefikConfig(traefikConfig);
 	if (!validation.ok) throw new Error(formatConfigIssues(validation.errors));
-	const previous = await readCurrentConfig(appName, options.serverId);
-	if (previous && parseAndValidateTraefikYaml(previous).ok) {
-		const snapshot = `${configFilePath(appName, options.serverId)}${LAST_GOOD_SUFFIX}`;
-		if (options.serverId) {
-			await writeFileRemote(options.serverId, snapshot, previous);
-		} else {
-			atomicWriteLocal(snapshot, previous);
-		}
-	}
-	try {
-		await writeAppTraefikConfigFile(traefikConfig, appName, options.serverId);
-		const verify = options.verify ?? (isEmptyHttpRoutersAndServices(traefikConfig)
-			? () => verifyTraefikConfigRemoved(appName, options.serverId)
-			: () => verifyAppliedTraefikConfig(appName, traefikConfig, options.serverId));
-		await verify();
-	} catch (error) {
-		await restoreConfig(appName, previous, options.serverId);
-		throw error;
-	}
+	return await withTraefikLock(
+		{ serverId: options.serverId, resource: `file:${appName}` },
+		async () => {
+			const current = await readCurrentConfig(appName, options.serverId);
+			if (options.baseContentHash) {
+				const hash = current === null ? "" : createHash("sha256").update(current).digest("hex");
+				if (hash !== options.baseContentHash) throw new Error("TRAEFIK_CONFIG_STALE");
+			}
+			const previous = current;
+			const configPath = configFilePath(appName, options.serverId);
+			const candidatePath = `${configPath}${CANDIDATE_SUFFIX}`;
+			const lastGoodPath = `${configPath}${LAST_GOOD_SUFFIX}`;
+			const candidateContent = isEmptyHttpRoutersAndServices(traefikConfig)
+				? null
+				: stringify(traefikConfig);
+			if (candidateContent !== null) {
+				await writeSnapshot(candidatePath, candidateContent, options.serverId);
+			}
+			const previousConfig = previous && parseAndValidateTraefikYaml(previous).ok
+				? parseAndValidateTraefikYaml(previous).config
+				: undefined;
+			let verification: TraefikApplyVerification | null = null;
+			try {
+				await writeAppTraefikConfigFile(traefikConfig, appName, options.serverId);
+				if (options.verify) {
+					await options.verify();
+				} else if (isEmptyHttpRoutersAndServices(traefikConfig)) {
+					await verifyTraefikConfigRemoved(appName, options.serverId);
+				} else {
+					verification = await verifyAppliedTraefikConfig(appName, traefikConfig, options.serverId, {
+						previous: previousConfig,
+					});
+				}
+				// Only a verified candidate becomes last-known-good.
+				if (candidateContent !== null) {
+					await writeSnapshot(lastGoodPath, candidateContent, options.serverId);
+				} else {
+					await removeSnapshot(lastGoodPath, options.serverId);
+				}
+				await removeSnapshot(candidatePath, options.serverId);
+				return { applied: true, verification, lastKnownGoodUpdated: true };
+			} catch (error) {
+				try {
+					await restoreConfig(appName, previous, options.serverId);
+				} catch (rollbackError) {
+					const original = error instanceof Error ? error.message : String(error);
+					const rollback = rollbackError instanceof Error ? rollbackError.message : String(rollbackError);
+					await removeSnapshot(candidatePath, options.serverId);
+					throw new Error(`ROLLBACK_FAILED: ${rollback} (original: ${original})`);
+				}
+				await removeSnapshot(candidatePath, options.serverId);
+				throw error;
+			}
+		},
+	);
 };
 
 /** Confirm a config file was actually removed during reconciliation. */
@@ -500,20 +615,152 @@ export const verifyTraefikConfigRemoved = async (
 ) => {
 	if ((await readCurrentConfig(appName, serverId)) !== null)
 		throw new Error("CONFIGURATION_NOT_REMOVED");
+	const { getTraefikRuntimeOverview } = await import("../../services/traefik-runtime");
+	const overview = await getTraefikRuntimeOverview(serverId).catch(() => null);
+	if (!overview || overview.status !== "running" || !overview.runtimeAvailable) return;
+	const prefix = `${appName}-router-`;
+	const stillActive = overview.routers.filter((router) => {
+		const name = router.name.replace(/@[a-z0-9_-]+$/i, "");
+		return name.startsWith(prefix) && router.status !== "disabled";
+	});
+	if (stillActive.length) throw new Error("ROUTER_REMOVAL_NOT_APPLIED");
 };
 
-/** Re-read the applied file and confirm it parses to the expected config. */
+const normalizeRuntimeName = (name: string | null | undefined) =>
+	(name ?? "").replace(/@[a-z0-9_-]+$/i, "");
+
+/** Pure structural/runtime comparator used by the runtime verifier and tests. */
+export function checkTraefikRuntimeState(params: {
+	expected: FileConfig;
+	previous?: FileConfig;
+	routers: Array<{
+		name: string;
+		status?: string;
+		service?: string | null;
+		entryPoints?: string[];
+		middlewares?: string[];
+		tls?: unknown;
+		error?: string | null;
+	}>;
+	services: Array<{ name: string; status?: string }>;
+	entryPoints?: string[];
+}): string[] {
+	const issues: string[] = [];
+	const routersByName = new Map(params.routers.map((router) => [normalizeRuntimeName(router.name), router]));
+	const servicesByName = new Map(params.services.map((service) => [normalizeRuntimeName(service.name), service]));
+	const activeEntryPoints = params.entryPoints ? new Set(params.entryPoints) : null;
+	const expectedRouters = params.expected.http?.routers ?? {};
+	const expectedServices = params.expected.http?.services ?? {};
+	for (const [name, raw] of Object.entries(expectedRouters)) {
+		const router = raw as {
+			service?: string;
+			entryPoints?: string[];
+			middlewares?: string[];
+			tls?: unknown;
+		};
+		const runtime = routersByName.get(name);
+		if (!runtime) { issues.push(`ROUTER_NOT_FOUND:${name}`); continue; }
+		if (runtime.status === "disabled") issues.push(`ROUTER_DISABLED:${name}`);
+		if (runtime.error) issues.push(`ROUTER_RUNTIME_ERROR:${name}:${runtime.error}`);
+		if (router.service && normalizeRuntimeName(runtime.service) !== normalizeRuntimeName(router.service)) {
+			issues.push(`ROUTER_WRONG_SERVICE:${name}`);
+		}
+		if (router.service && !servicesByName.has(normalizeRuntimeName(router.service))) {
+			issues.push(`SERVICE_NOT_FOUND:${router.service}`);
+		}
+		for (const entryPoint of router.entryPoints ?? []) {
+			if (activeEntryPoints && !activeEntryPoints.has(entryPoint)) {
+				issues.push(`ENTRYPOINT_NOT_ACTIVE:${entryPoint}`);
+			}
+			if (runtime.entryPoints?.length && !runtime.entryPoints.includes(entryPoint)) {
+				issues.push(`ROUTER_ENTRYPOINT_MISMATCH:${name}:${entryPoint}`);
+			}
+		}
+		for (const middleware of router.middlewares ?? []) {
+			const expectedName = normalizeRuntimeName(middleware);
+			const attached = (runtime.middlewares ?? []).map(normalizeRuntimeName);
+			if (Array.isArray(runtime.middlewares) && !attached.includes(expectedName)) {
+				issues.push(`MIDDLEWARE_NOT_ATTACHED:${name}:${middleware}`);
+			}
+		}
+		if (router.tls !== undefined && !runtime.tls) issues.push(`TLS_NOT_ACTIVE:${name}`);
+	}
+	for (const [name, raw] of Object.entries(expectedServices)) {
+		const service = raw as { loadBalancer?: { servers?: Array<{ url?: string }> } };
+		if (!servicesByName.has(name)) issues.push(`SERVICE_NOT_FOUND:${name}`);
+		void service;
+	}
+	const previousRouters = params.previous?.http?.routers ?? {};
+	for (const name of Object.keys(previousRouters)) {
+		if (name in expectedRouters) continue;
+		const runtime = routersByName.get(name);
+		if (runtime && runtime.status !== "disabled") issues.push(`REMOVED_ROUTER_STILL_ACTIVE:${name}`);
+	}
+	return issues;
+}
+
+const convergenceMs = () => {
+	const raw = Number(process.env.NOTPLOY_TRAEFIK_CONVERGE_MS ?? "");
+	return Number.isFinite(raw) && raw >= 0 ? Math.min(15_000, raw) : 3000;
+};
+
+/**
+ * Verify the applied file, then observe the real Traefik runtime when its API
+ * is reachable. A written file is never reported as runtime-verified. When the
+ * API is unreachable the result explicitly says runtime-verification-unavailable.
+ */
 export const verifyAppliedTraefikConfig = async (
 	appName: string,
 	expected: FileConfig,
 	serverId?: string | null,
-) => {
+	options: { previous?: FileConfig; convergenceMs?: number } = {},
+): Promise<TraefikApplyVerification> => {
 	const applied = await readCurrentConfig(appName, serverId);
 	if (applied === null) throw new Error("CONFIGURATION_NOT_APPLIED");
 	const validation = parseAndValidateTraefikYaml(applied);
 	if (!validation.ok) throw new Error(formatConfigIssues(validation.errors));
 	if (stringify(validation.config) !== stringify(expected))
 		throw new Error("CONFIGURATION_NOT_APPLIED");
+	const { getTraefikRuntimeOverview } = await import("../../services/traefik-runtime");
+	const deadline = Date.now() + (options.convergenceMs ?? convergenceMs());
+	let lastIssues: string[] = [];
+	let runtimeAvailable = false;
+	for (;;) {
+		const overview = await getTraefikRuntimeOverview(serverId).catch(() => null);
+		if (!overview || overview.status !== "running" || !overview.runtimeAvailable) {
+			runtimeAvailable = false;
+			lastIssues = ["RUNTIME_VERIFICATION_UNAVAILABLE"];
+			break;
+		}
+		runtimeAvailable = true;
+		lastIssues = checkTraefikRuntimeState({
+			expected,
+			previous: options.previous,
+			routers: overview.routers,
+			services: overview.services,
+			entryPoints: overview.entryPoints.map((entryPoint) => entryPoint.name),
+		});
+		if (!lastIssues.length) break;
+		if (Date.now() >= deadline) {
+			throw new Error(lastIssues.join("; "));
+		}
+		await new Promise((resolve) => setTimeout(resolve, Math.min(250, Math.max(0, deadline - Date.now()))));
+	}
+	return {
+		status: runtimeAvailable ? "configuration-operational" : "runtime-verification-unavailable",
+		runtimeAvailable,
+		runtimeVerified: runtimeAvailable && lastIssues.length === 0,
+		fileApplied: true,
+		issues: lastIssues,
+		appName,
+		checkedAt: new Date().toISOString(),
+	};
+};
+
+/** Remove abandoned candidate snapshots that are not part of active configs. */
+export const cleanupCandidateConfigs = async (appName: string, serverId?: string | null) => {
+	const configPath = configFilePath(appName, serverId);
+	await removeSnapshot(`${configPath}${CANDIDATE_SUFFIX}`, serverId);
 };
 
 /**
@@ -557,7 +804,16 @@ export const restoreLastGoodTraefikConfig = async (
 	if (!content) throw new Error("LAST_GOOD_CONFIG_UNAVAILABLE");
 	const validation = parseAndValidateTraefikYaml(content);
 	if (!validation.ok) throw new Error(formatConfigIssues(validation.errors));
-	await restoreConfig(appName, content, serverId);
+	await withTraefikLock(
+		{ serverId, resource: `file:${appName}` },
+		async () => {
+			await restoreConfig(appName, content, serverId);
+			const restored = await readCurrentConfig(appName, serverId);
+			if (restored === null || stringify(parseAndValidateTraefikYaml(restored).config) !== stringify(validation.config)) {
+				throw new Error("ROLLBACK_FAILED");
+			}
+		},
+	);
 };
 
 export const createServiceConfig = (

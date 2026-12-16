@@ -632,7 +632,7 @@ export const settingsRouter = createTRPCRouter({
 			if (IS_CLOUD) {
 				return true;
 			}
-			writeConfig("notploy", input.traefikConfig);
+			await writeConfig("notploy", input.traefikConfig);
 			await audit(ctx, {
 				action: "update",
 				resourceType: "settings",
@@ -655,7 +655,7 @@ export const settingsRouter = createTRPCRouter({
 			if (IS_CLOUD) {
 				return true;
 			}
-			writeConfig("middlewares", input.traefikConfig);
+			await writeConfig("middlewares", input.traefikConfig);
 			await audit(ctx, {
 				action: "update",
 				resourceType: "settings",
