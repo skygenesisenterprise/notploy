@@ -19,7 +19,7 @@ import {
 	getNotployImageTag,
 	getRemoteDocker,
 	getTraefikRuntimeOverview,
-	planTls,
+	assignDashboardDomain,
 	getServerIpCandidates,
 	getUpdateData,
 	getUpdateStatus,
@@ -47,10 +47,8 @@ import {
 	startLogCleanup,
 	stopLogCleanup,
 	syncDomainToInternalDns,
-	updateLetsEncryptEmail,
 	updateNotployServices,
 	updateServerById,
-	updateServerTraefik,
 	updateWebServerSettings,
 	writeConfig,
 	writeMainConfig,
@@ -105,6 +103,29 @@ import {
  * have been minted for another product.
  */
 const INSTANCE_PRODUCT = getConfiguredProduct();
+
+function dashboardError(error: unknown) {
+	const reason = error instanceof Error ? error.message : "";
+	const diagnostics: Array<[RegExp, TRPCError["code"], string]> = [
+		[/ROLLBACK_FAILED/, "SERVICE_UNAVAILABLE", "Dashboard rollback failed. Check Traefik before retrying."],
+		[/DASHBOARD_PERSIST_FAILED/, "SERVICE_UNAVAILABLE", "Could not save dashboard settings. Check the database and retry."],
+		[/TRAEFIK_LOCK|TRAEFIK_CONFIG_STALE/, "CONFLICT", "Another dashboard configuration change is in progress."],
+		[/SETTINGS_NOT_FOUND/, "NOT_FOUND", "Web server settings not found."],
+		[/MIDDLEWARE_MISSING|MIDDLEWARE_DISABLED/, "PRECONDITION_FAILED", "The redirect-to-https file middleware is missing or disabled."],
+		[/ENTRYPOINT_NOT_ACTIVE|^Entrypoint |challenge entrypoint /, "PRECONDITION_FAILED", "A required Traefik entrypoint is missing or inactive."],
+		[/RUNTIME_VERIFICATION_UNAVAILABLE/, "SERVICE_UNAVAILABLE", "The Traefik runtime API is unavailable. Check the internal API and retry."],
+		[/TRAEFIK_CONVERGENCE_TIMEOUT/, "TIMEOUT", "Traefik did not load the dashboard routes in time. Check the file provider and retry."],
+		[/TRAEFIK_REJECTED/, "PRECONDITION_FAILED", "Traefik rejected the dashboard route. Check the router and service configuration."],
+		[/DNS|CHALLENGE_TARGET/, "PRECONDITION_FAILED", "Check the DNS resolver and challenge zone configuration."],
+		[/^ACME_|^CUSTOM_RESOLVER|Certificate resolver |Let's Encrypt/, "PRECONDITION_FAILED", "Check the ACME provider, resolver and contact email."],
+		[/CERTIFICATE_OWNERSHIP_CONFLICT/, "CONFLICT", "The certificate belongs to another target."],
+		[/INVALID_HOSTNAME|CERTIFICATE_|CONFIGURATION|YAML|ROUTER_|SERVICE_/, "BAD_REQUEST", "Invalid dashboard hostname, certificate or routing configuration."],
+	];
+	for (const [pattern, code, message] of diagnostics) {
+		if (pattern.test(reason)) return new TRPCError({ code, message });
+	}
+	return new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not save dashboard settings." });
+}
 
 export const settingsRouter = createTRPCRouter({
 	getWebServerSettings: protectedProcedure.query(async () => {
@@ -359,60 +380,17 @@ export const settingsRouter = createTRPCRouter({
 			if (isManagedCloud()) {
 				return true;
 			}
-			// Only apply the fields explicitly provided; hostname assignment must
-			// not overwrite the existing HTTPS/certificate configuration.
-			const updates: Parameters<typeof updateWebServerSettings>[0] = {
-				host: input.host,
-			};
-			if (input.letsEncryptEmail !== undefined) {
-				updates.letsEncryptEmail = input.letsEncryptEmail;
-			}
-			if (input.certificateType !== undefined) {
-				updates.certificateType = input.certificateType;
-			}
-			if (input.https !== undefined) {
-				updates.https = input.https;
-			}
-			if (input.customCertResolver !== undefined) {
-				updates.customCertResolver = input.customCertResolver;
-			}
-
-			const current = await getWebServerSettings();
-			const effectiveHttps = input.https ?? current?.https ?? false;
-			const effectiveCertificateType =
-				input.certificateType ?? current?.certificateType ?? "none";
-			const effectiveCustomCertResolver =
-				input.customCertResolver !== undefined
-					? input.customCertResolver
-					: (current?.customCertResolver ?? null);
-			const effectiveLetsEncryptEmail =
-				input.letsEncryptEmail !== undefined
-					? input.letsEncryptEmail
-					: (current?.letsEncryptEmail ?? null);
-
-			updates.tlsPlan = await planTls({host:input.host,https:effectiveHttps,certificateType:effectiveCertificateType,customCertResolver:effectiveCustomCertResolver},
-    {serverId:null,organizationId:ctx.session.activeOrganizationId},effectiveLetsEncryptEmail);
-   if(input.letsEncryptEmail && input.letsEncryptEmail!=="test@localhost.com" && effectiveCertificateType==="letsencrypt" && effectiveHttps && updates.tlsPlan?.strategy==="traefik-http-01") await updateLetsEncryptEmail(input.letsEncryptEmail);
-   const settings = await updateWebServerSettings(updates);
-
-			if (!settings) {
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "Web server settings not found",
-				});
-			}
-
-			await updateServerTraefik(settings, input.host);
-			
+			const settings = await assignDashboardDomain(input, ctx.session.activeOrganizationId)
+				.catch((error) => { throw dashboardError(error); });
 
 			// Register the control-plane hostname in the organization's Notploy
 			// Internal DNS so names like `console.notploy.lan` resolve inside the
 			// LAN, the same way application domains do.
 			const organizationId = ctx.session?.activeOrganizationId;
 			const internalDns =
-				input.host && organizationId
+				settings.host && organizationId
 					? await syncDomainToInternalDns({
-							host: input.host,
+							host: settings.host,
 							organizationId,
 						}).catch(() => ({
 							status: "no-provider" as const,

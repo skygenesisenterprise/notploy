@@ -7,7 +7,8 @@ import { hostnameMatchesCertificate, parseCertificate, verifyChain } from "../ut
 import { selectChallenge, type RouteTls, type TlsPlan } from "../utils/tls/strategy";
 import { challengeTarget } from "./dns-challenge";
 import { failedHttpAuthorization,getStaticConfig,getTraefikAcmeResolvers,readAcmeCertificates,validateTraefikRoutingConfig } from "./traefik-runtime";
-import { getWebServerSettings } from "./web-server-settings";
+import { getWebServerSettings, recoverDashboardAssignment } from "./web-server-settings";
+import { withTraefikLock } from "../utils/traefik/lock";
 
 interface Target {
 	applicationId?:string|null;
@@ -244,30 +245,32 @@ export async function reconcileTlsPlans(options:{persist?:boolean}={}):Promise<T
 	// therefore has no organization column; it can only reuse an explicit
 	// persisted plan owner that still exists. Never pick the first organization.
 	try {
-		const settings=await getWebServerSettings();
-		if(settings?.https && settings.host && settings.certificateType==="letsencrypt"){
-			const hostname=analyzeHostname(settings.host).hostname;
-			const current=settings.tlsPlan;
-			const owner=current?.serverId===null && current.organizationId &&
-				await organizationExists(current.organizationId) ? current.organizationId : null;
-			if(!owner){
-				reportReconciliationFailure("control-plane",new Error("TLS_PLAN_OWNERSHIP_UNRESOLVED"));
-			}else{
-				const valid=current && current.hostname===hostname && current.organizationId===owner && current.serverId===null;
-				if(valid && current.strategy==="native-dns-01") plans.push(current);
-				else {
-					try {
-						const next=await planTls({...settings,host:hostname,tlsPlan:valid?current:null},{organizationId:owner,serverId:null});
-						if(!samePlan(current,next)){
-							const { updateServerTraefik } = await import("../utils/traefik/web-server");
-							await updateServerTraefik({...settings,tlsPlan:next},hostname);
-							if(persist) await db.update(webServerSettings).set({tlsPlan:next}).where(eq(webServerSettings.id,settings.id));
-						}
-						if(next?.strategy==="native-dns-01") plans.push(next);
-					} catch(error) { reportReconciliationFailure("control-plane",error); }
-				}
+		await withTraefikLock({ resource: "file:notploy" }, async (lock) => {
+			await recoverDashboardAssignment();
+			const settings = await getWebServerSettings();
+			if (!settings?.https || !settings.host || settings.certificateType !== "letsencrypt") return;
+			const hostname = analyzeHostname(settings.host).hostname;
+			const current = settings.tlsPlan;
+			if (current?.serverId !== null || !current.organizationId || !await organizationExists(current.organizationId)) {
+				throw new Error("TLS_PLAN_OWNERSHIP_UNRESOLVED");
 			}
-		}
+			const valid = current.hostname === hostname;
+			if (valid && current.strategy === "native-dns-01") {
+				plans.push(current);
+				return;
+			}
+			const next = await planTls(
+				{ ...settings, host: hostname, tlsPlan: valid ? current : null },
+				{ organizationId: current.organizationId, serverId: null },
+			);
+			if (!samePlan(current, next)) {
+				const { updateServerTraefik } = await import("../utils/traefik/web-server");
+				await updateServerTraefik({ ...settings, tlsPlan: next }, hostname);
+				await lock.assertOwned();
+				if (persist) await db.update(webServerSettings).set({ tlsPlan: next }).where(eq(webServerSettings.id, settings.id));
+			}
+			if (next?.strategy === "native-dns-01") plans.push(next);
+		});
 	} catch(error) { reportReconciliationFailure("control-plane",error); }
 	// ForwardAuth route. Remote ownership comes from the managed server row.
 	// The local ForwardAuth route is instance-global and needs an explicit

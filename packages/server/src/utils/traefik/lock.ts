@@ -13,7 +13,7 @@ import { getRedis, isRedisEnabled } from "../redis";
  * used only when no Redis URL is configured (single-instance mode).
  */
 
-const held = new AsyncLocalStorage<Set<string>>();
+const held = new AsyncLocalStorage<Map<string, TraefikLockHandle>>();
 
 interface LocalMutex {
 	locked: boolean;
@@ -178,18 +178,12 @@ export const withTraefikLock = async <T>(
 ): Promise<T> => {
 	const key = redisKey(options);
 	const context = held.getStore();
-	if (context?.has(key)) {
-		return fn({
-			key,
-			token: "reentrant",
-			assertOwned: async () => undefined,
-		});
-	}
+	const existing = context?.get(key);
+	if (existing) return fn(existing);
 	const timeoutMs = options.timeoutMs ?? 10_000;
 	const ttlMs = options.ttlMs ?? 30_000;
 	const token = randomUUID();
-	const nextContext = new Set(context ?? []);
-	nextContext.add(key);
+	const nextContext = new Map(context);
 	const run = async () => {
 		if (!isRedisEnabled()) {
 			const release = await acquireLocal(key, timeoutMs);
@@ -199,6 +193,7 @@ export const withTraefikLock = async <T>(
 				assertOwned: async () => undefined,
 			};
 			try {
+				nextContext.set(key, handle);
 				return await fn(handle);
 			} finally {
 				release();
@@ -220,6 +215,7 @@ export const withTraefikLock = async <T>(
 			},
 		};
 		try {
+			nextContext.set(key, handle);
 			const result = await fn(handle);
 			if (lost) throw new Error("TRAEFIK_LOCK_LOST");
 			return result;

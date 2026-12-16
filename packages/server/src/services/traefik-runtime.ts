@@ -56,6 +56,7 @@ export interface TraefikRouterRuntime {
 	service: string | null;
 	middlewares: string[];
 	tls: boolean;
+	certResolver?: string | null;
 	status: "enabled" | "disabled" | "unknown";
 	using: string[];
 	error?: string | null;
@@ -97,7 +98,7 @@ export interface TraefikRuntimeOverview {
 	entryPoints: Array<{ name: string; address: string | null }>;
 	routers: TraefikRouterRuntime[];
 	services: TraefikServiceRuntime[];
-	middlewares: Array<{ name: string; type: string; provider?: string }>;
+	middlewares: Array<{ name: string; type: string; provider?: string; status?: string }>;
 	issues: TraefikIssue[];
 	acmeResolvers: Array<{
 		name: string;
@@ -199,13 +200,13 @@ export async function failedHttpAuthorization(host:string,serverId:string|null){
 	}catch{return false;}
 }
 
-const fetchTraefikApi = async (serverId: string | null | undefined): Promise<{
-	routers: any[]; services: any[]; middlewares: any[]; overview?: any; version?: any;
+const fetchTraefikApi = async (serverId: string | null | undefined, containerName: string): Promise<{
+	routers: any[]; services: any[]; middlewares: any[]; entryPoints: any[]; version?: any;
 } | null> => {
 	// Try the internal Traefik API from inside the traefik container first (works even when not published).
 	const base = "http://127.0.0.1:8080/api";
 	const script = [
-		`curl -fsS --max-time 5 ${base}/overview/raw || wget -qO- -T 5 ${base}/overview/raw || true`,
+		`curl -fsS --max-time 5 ${base}/entrypoints || wget -qO- -T 5 ${base}/entrypoints || true`,
 		`echo '---SPLIT---'`,
 		`curl -fsS --max-time 5 ${base}/http/routers || wget -qO- -T 5 ${base}/http/routers || true`,
 		`echo '---SPLIT---'`,
@@ -216,7 +217,7 @@ const fetchTraefikApi = async (serverId: string | null | undefined): Promise<{
 		`curl -fsS --max-time 5 ${base}/version || wget -qO- -T 5 ${base}/version || true`,
 	].join('; ');
 
-	const out = await dockerExecText(serverId, "notploy-traefik", script);
+	const out = await dockerExecText(serverId, containerName, script);
 	if (!out) return null;
 	const parts = out.split('---SPLIT---').map((p) => p.trim());
 	const [overviewRaw, routersRaw, servicesRaw, middlewaresRaw, versionRaw] = parts;
@@ -227,14 +228,12 @@ const fetchTraefikApi = async (serverId: string | null | undefined): Promise<{
 	const routers = parseJson(routersRaw);
 	const services = parseJson(servicesRaw);
 	const middlewares = parseJson(middlewaresRaw);
-	const overview = parseJson(overviewRaw);
+	const entryPoints = parseJson(overviewRaw);
 	const version = parseJson(versionRaw);
-	if (!Array.isArray(routers) && !Array.isArray(services)) return null;
+	if (!Array.isArray(routers) || !Array.isArray(services) || !Array.isArray(middlewares)) return null;
 	return {
-		routers: Array.isArray(routers) ? routers : [],
-		services: Array.isArray(services) ? services : [],
-		middlewares: Array.isArray(middlewares) ? middlewares : [],
-		overview: overview ?? undefined,
+		routers, services, middlewares,
+		entryPoints: Array.isArray(entryPoints) ? entryPoints : [],
 		version: version ?? undefined,
 	};
 };
@@ -509,16 +508,17 @@ const dockerLabelRouters = async (serverId: string | null | undefined): Promise<
 	}
 };
 
-export const getTraefikRuntimeOverview = async (serverId?: string | null): Promise<TraefikRuntimeOverview> => {
+export const getTraefikRuntimeOverview = async (serverId?: string | null, runtimeOnly = false): Promise<TraefikRuntimeOverview> => {
 	const checkedAt = new Date().toISOString();
 	const issues: TraefikIssue[] = [];
 	let status: TraefikRuntimeState = "unavailable";
 	let version: string | null = null;
 	let message: string | null = null;
+	let containerName = "notploy-traefik";
 
 	const { config: staticConfig, parseError } = await getStaticConfig(serverId);
 	const configParseErrors = parseError ? 1 : 0;
-	const entryPoints = staticConfig?.entryPoints && typeof staticConfig.entryPoints === "object"
+	let entryPoints = staticConfig?.entryPoints && typeof staticConfig.entryPoints === "object"
 		? Object.entries(staticConfig.entryPoints).map(([name, value]) => ({
 				name,
 				address: asString((value as any)?.address),
@@ -542,6 +542,7 @@ export const getTraefikRuntimeOverview = async (serverId?: string | null): Promi
 				const service = await docker.getService("notploy-traefik").inspect();
 				const tasks = await docker.listTasks({ filters: { service: [service.ID], desiredState: ["running"] } });
 				if (tasks.length > 0) {
+					containerName = tasks[0]?.Status?.ContainerStatus?.ContainerID || containerName;
 					status = "running";
 					version = service.Spec?.TaskTemplate?.ContainerSpec?.Image ?? null;
 				} else {
@@ -558,16 +559,21 @@ export const getTraefikRuntimeOverview = async (serverId?: string | null): Promi
 		message = error instanceof Error ? error.message : "Could not inspect Traefik runtime.";
 	}
 
-	const runtime = status === "running" ? await fetchTraefikApi(serverId) : null;
+	const runtime = status === "running" ? await fetchTraefikApi(serverId, containerName) : null;
 	const runtimeAvailable = !!runtime;
-	const dynamic = await scanDynamicConfig(serverId);
-	const dockerRouters = await dockerLabelRouters(serverId);
+	if (runtime?.entryPoints.length) {
+		entryPoints = runtime.entryPoints.map(({ name, address }) => ({ name, address: asString(address) }));
+	}
+	const dynamic = runtimeOnly
+		? { routers: [], services: [], middlewares: [], fileCertificates: [], parseErrors: 0, configFileCount: 0, configFileLimitReached: false }
+		: await scanDynamicConfig(serverId);
+	const dockerRouters = runtime || runtimeOnly ? [] : await dockerLabelRouters(serverId);
 
 	let routers: TraefikRouterRuntime[] = [];
 	let services: TraefikServiceRuntime[] = [];
-	let middlewares: Array<{ name: string; type: string; provider?: string }> = [];
+	let middlewares: TraefikRuntimeOverview["middlewares"] = [];
 
-	if (runtime?.routers?.length) {
+	if (runtime) {
 		routers = runtime.routers.map((r: any) => ({
 			name: asString(r.name) ?? "unknown",
 			provider: asString(r.provider) ?? providerFromName(asString(r.name) ?? ""),
@@ -576,6 +582,7 @@ export const getTraefikRuntimeOverview = async (serverId?: string | null): Promi
 			service: asString(r.service),
 			middlewares: asStringArray(r.middlewares),
 			tls: Boolean(r.tls),
+			certResolver: asString(r.tls?.certResolver),
 			status: (asString(r.status) as any) || "unknown",
 			using: asStringArray(r.using),
 			error: Array.isArray(r.error) ? r.error.join("; ") : asString(r.error),
@@ -587,7 +594,7 @@ export const getTraefikRuntimeOverview = async (serverId?: string | null): Promi
 		}
 	}
 
-	if (runtime?.services?.length) {
+	if (runtime) {
 		services = runtime.services.map((s: any) => ({
 			name: asString(s.name) ?? "unknown",
 			provider: asString(s.provider) ?? providerFromName(asString(s.name) ?? ""),
@@ -601,9 +608,10 @@ export const getTraefikRuntimeOverview = async (serverId?: string | null): Promi
 		services = dynamic.services;
 	}
 
-	if (runtime?.middlewares?.length) {
+	if (runtime) {
 		middlewares = runtime.middlewares.map((m: any) => ({
 			name: asString(m.name) ?? "unknown",
+			status: asString(m.status) ?? "unknown",
 			type: asString(m.type) || Object.keys(m).find((k) => !["name","provider","status","usedBy","error"].includes(k)) || "unknown",
 			provider: asString(m.provider) ?? providerFromName(asString(m.name) ?? ""),
 		}));
@@ -614,7 +622,7 @@ export const getTraefikRuntimeOverview = async (serverId?: string | null): Promi
 	if (runtime?.version?.Version && !version) version = String(runtime.version.Version);
 
 	// Certificates from ACME stores + file-provider TLS certs.
-	const acme = await readAcmeCertificates(serverId, acmeResolvers);
+	const acme = runtimeOnly ? { certificates: [], errors: [] } : await readAcmeCertificates(serverId, acmeResolvers);
 	const certificates = [...acme.certificates, ...dynamic.fileCertificates];
 	const certificateErrors = acme.errors;
 

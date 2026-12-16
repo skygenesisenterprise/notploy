@@ -242,7 +242,7 @@ export const readConfigInPath = async (pathFile: string, serverId?: string) => {
 	return null;
 };
 
-const atomicWriteLocal = (configPath: string, content: string) => {
+export const atomicWriteLocal = (configPath: string, content: string) => {
 	const dir = path.dirname(configPath);
 	fs.mkdirSync(dir, { recursive: true });
 	const tmp = `${configPath}.${randomUUID()}.tmp`;
@@ -531,12 +531,7 @@ const restoreConfig = async (
 		atomicWriteLocal(configFilePath(appName), previous);
 	}
 	// Verify the rollback itself by reading the file back.
-	if (previous !== null) {
-		const restored = await readCurrentConfig(appName, serverId);
-		if (restored === null || parseAndValidateTraefikYaml(restored).ok === false) {
-			throw new Error("ROLLBACK_FAILED");
-		}
-	}
+	if ((await readCurrentConfig(appName, serverId)) !== previous) throw new Error("ROLLBACK_FAILED");
 };
 
 export interface TraefikRuntimeCheck {
@@ -554,6 +549,7 @@ export interface TraefikApplyVerification extends TraefikRuntimeCheck {
 
 export interface TraefikApplyOptions {
 	serverId?: string | null;
+	requireRuntime?: boolean;
 	/** Runtime acceptance check. A rejection restores the previous configuration. */
 	verify?: () => Promise<unknown>;
 	/** Expected previous content hash to reject stale concurrent writes. */
@@ -640,6 +636,7 @@ export const applyTraefikConfig = async (
 					runtimeVerified = verification.runtimeVerified;
 				}
 				await lock.assertOwned();
+				if (options.requireRuntime && !runtimeVerified) throw new Error("RUNTIME_VERIFICATION_UNAVAILABLE");
 				// A written file is not proof of runtime acceptance. Preserve the
 				// previous last-known-good snapshot until verification succeeded.
 				if (runtimeVerified) {
@@ -714,8 +711,9 @@ export const verifyTraefikConfigRemoved = async (
 	};
 };
 
+// Unqualified references in dynamic files resolve in the file provider.
 const normalizeRuntimeName = (name: string | null | undefined) =>
-	(name ?? "").replace(/@[a-z0-9_-]+$/i, "");
+	(name ?? "").replace(/@file$/, "");
 
 /** Pure structural/runtime comparator used by the runtime verifier and tests. */
 export function checkTraefikRuntimeState(params: {
@@ -723,6 +721,8 @@ export function checkTraefikRuntimeState(params: {
 	previous?: FileConfig;
 	routers: Array<{
 		name: string;
+		rule?: string | null;
+		certResolver?: string | null;
 		status?: string;
 		service?: string | null;
 		entryPoints?: string[];
@@ -731,25 +731,32 @@ export function checkTraefikRuntimeState(params: {
 		error?: string | null;
 	}>;
 	services: Array<{ name: string; status?: string }>;
+	middlewares?: Array<{ name: string; status?: string }>;
 	entryPoints?: string[];
 }): string[] {
 	const issues: string[] = [];
 	const routersByName = new Map(params.routers.map((router) => [normalizeRuntimeName(router.name), router]));
 	const servicesByName = new Map(params.services.map((service) => [normalizeRuntimeName(service.name), service]));
+	const middlewares = new Map(params.middlewares?.map((m) => [normalizeRuntimeName(m.name), m]));
+	const checkMiddleware = (name: string) => {
+		const item = middlewares.get(normalizeRuntimeName(name));
+		if (!item) issues.push(`MIDDLEWARE_NOT_LOADED:${name}`);
+		else if (item.status === "disabled") issues.push(`MIDDLEWARE_DISABLED:${name}`);
+	};
+	for (const name of Object.keys(params.expected.http?.middlewares ?? {})) checkMiddleware(name);
 	const activeEntryPoints = params.entryPoints ? new Set(params.entryPoints) : null;
 	const expectedRouters = params.expected.http?.routers ?? {};
 	const expectedServices = params.expected.http?.services ?? {};
-	for (const [name, raw] of Object.entries(expectedRouters)) {
-		const router = raw as {
-			service?: string;
-			entryPoints?: string[];
-			middlewares?: string[];
-			tls?: unknown;
-		};
+	for (const [name, router] of Object.entries(expectedRouters)) {
+		for (const entryPoint of router.entryPoints ?? []) {
+			if (activeEntryPoints && !activeEntryPoints.has(entryPoint)) issues.push(`ENTRYPOINT_NOT_ACTIVE:${entryPoint}`);
+		}
 		const runtime = routersByName.get(name);
 		if (!runtime) { issues.push(`ROUTER_NOT_FOUND:${name}`); continue; }
+		if (runtime.rule !== undefined && runtime.rule !== router.rule) issues.push(`ROUTER_RULE_MISMATCH:${name}`);
 		if (runtime.status === "disabled") issues.push(`ROUTER_DISABLED:${name}`);
-		if (runtime.error) issues.push(`ROUTER_RUNTIME_ERROR:${name}:${runtime.error}`);
+		if (runtime.status === "unknown") issues.push(`ROUTER_NOT_READY:${name}`);
+		if (runtime.error) issues.push(`ROUTER_RUNTIME_ERROR:${name}`);
 		if (router.service && normalizeRuntimeName(runtime.service) !== normalizeRuntimeName(router.service)) {
 			issues.push(`ROUTER_WRONG_SERVICE:${name}`);
 		}
@@ -757,26 +764,31 @@ export function checkTraefikRuntimeState(params: {
 			issues.push(`SERVICE_NOT_FOUND:${router.service}`);
 		}
 		for (const entryPoint of router.entryPoints ?? []) {
-			if (activeEntryPoints && !activeEntryPoints.has(entryPoint)) {
-				issues.push(`ENTRYPOINT_NOT_ACTIVE:${entryPoint}`);
-			}
-			if (runtime.entryPoints?.length && !runtime.entryPoints.includes(entryPoint)) {
+			if (!runtime.entryPoints?.includes(entryPoint)) {
 				issues.push(`ROUTER_ENTRYPOINT_MISMATCH:${name}:${entryPoint}`);
 			}
 		}
+		const attached = (runtime.middlewares ?? []).map(normalizeRuntimeName);
 		for (const middleware of router.middlewares ?? []) {
 			const expectedName = normalizeRuntimeName(middleware);
-			const attached = (runtime.middlewares ?? []).map(normalizeRuntimeName);
-			if (Array.isArray(runtime.middlewares) && !attached.includes(expectedName)) {
+			if (params.middlewares || expectedName === "redirect-to-https") checkMiddleware(middleware);
+			if (!attached.includes(expectedName)) {
 				issues.push(`MIDDLEWARE_NOT_ATTACHED:${name}:${middleware}`);
 			}
 		}
+		const previous = params.previous?.http?.routers?.[name];
+		for (const middleware of previous?.middlewares ?? []) {
+			const ref = normalizeRuntimeName(middleware);
+			if (attached.includes(ref) && !router.middlewares?.some(m => normalizeRuntimeName(m) === ref))
+				issues.push(`REMOVED_MIDDLEWARE_STILL_ACTIVE:${name}:${ref}`);
+		}
 		if (router.tls !== undefined && !runtime.tls) issues.push(`TLS_NOT_ACTIVE:${name}`);
+		if (runtime.certResolver !== undefined && (router.tls?.certResolver ?? null) !== runtime.certResolver)
+			issues.push(`TLS_RESOLVER_MISMATCH:${name}`);
 	}
-	for (const [name, raw] of Object.entries(expectedServices)) {
-		const service = raw as { loadBalancer?: { servers?: Array<{ url?: string }> } };
+	for (const name of Object.keys(expectedServices)) {
 		if (!servicesByName.has(name)) issues.push(`SERVICE_NOT_FOUND:${name}`);
-		void service;
+		else if (servicesByName.get(name)?.status === "disabled") issues.push(`SERVICE_DISABLED:${name}`);
 	}
 	const previousRouters = params.previous?.http?.routers ?? {};
 	for (const name of Object.keys(previousRouters)) {
@@ -787,9 +799,10 @@ export function checkTraefikRuntimeState(params: {
 	return issues;
 }
 
-const convergenceMs = () => {
-	const raw = Number(process.env.NOTPLOY_TRAEFIK_CONVERGE_MS ?? "");
-	return Number.isFinite(raw) && raw >= 0 ? Math.min(15_000, raw) : 3000;
+export const convergenceMs = (value = process.env.NOTPLOY_TRAEFIK_CONVERGE_MS) => {
+	const raw = value?.trim();
+	if (!raw || !/^\d+(\.\d+)?$/.test(raw) || !Number.isFinite(Number(raw))) return 5000;
+	return Math.min(15_000, Number(raw));
 };
 
 /**
@@ -810,33 +823,49 @@ export const verifyAppliedTraefikConfig = async (
 	if (stringify(validation.config) !== stringify(expected))
 		throw new Error("CONFIGURATION_NOT_APPLIED");
 	const { getTraefikRuntimeOverview } = await import("../../services/traefik-runtime");
-	const deadline = Date.now() + (options.convergenceMs ?? convergenceMs());
+	const windowMs = options.convergenceMs === undefined ? convergenceMs() : convergenceMs(String(options.convergenceMs));
+	const deadline = Date.now() + windowMs;
 	let lastIssues: string[] = [];
 	let runtimeAvailable = false;
 	for (;;) {
-		const overview = await getTraefikRuntimeOverview(serverId).catch(() => null);
+		const read = getTraefikRuntimeOverview(serverId, true).catch(() => null);
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		// Explicit zero means a single observation, never skip verification.
+		const overview = await Promise.race([
+			read,
+			new Promise<undefined>((resolve) => {
+				timer = setTimeout(() => resolve(undefined), windowMs ? Math.max(0, deadline - Date.now()) : 5000);
+			}),
+		]).finally(() => clearTimeout(timer));
+		if (overview === undefined && runtimeAvailable) break;
 		if (!overview || overview.status !== "running" || !overview.runtimeAvailable) {
 			runtimeAvailable = false;
 			lastIssues = ["RUNTIME_VERIFICATION_UNAVAILABLE"];
-			break;
+		} else {
+			runtimeAvailable = true;
+			lastIssues = checkTraefikRuntimeState({
+				expected,
+				previous: options.previous,
+				routers: overview.routers,
+				services: overview.services,
+				middlewares: overview.middlewares,
+				entryPoints: overview.entryPoints.length
+					? overview.entryPoints.map((entryPoint) => entryPoint.name)
+					: undefined,
+			});
+			if (!lastIssues.length) break;
 		}
-		runtimeAvailable = true;
-		lastIssues = checkTraefikRuntimeState({
-			expected,
-			previous: options.previous,
-			routers: overview.routers,
-			services: overview.services,
-			// Missing entrypoint metadata means "unknown", not "no active
-			// entrypoints". Reporting the latter rejects every valid route.
-			entryPoints: overview.entryPoints.length
-				? overview.entryPoints.map((entryPoint) => entryPoint.name)
-				: undefined,
-		});
-		if (!lastIssues.length) break;
-		if (Date.now() >= deadline) {
-			throw new Error(lastIssues.join("; "));
-		}
-		await new Promise((resolve) => setTimeout(resolve, Math.min(250, Math.max(0, deadline - Date.now()))));
+		const remaining = deadline - Date.now();
+		if (remaining <= 0) break;
+		await new Promise((resolve) => setTimeout(resolve, Math.min(250, remaining)));
+		if (Date.now() >= deadline) break;
+	}
+	if (runtimeAvailable && lastIssues.length) {
+		const rejected = lastIssues.some(issue => /^(ENTRYPOINT_NOT_ACTIVE|ROUTER_DISABLED|ROUTER_RUNTIME_ERROR|MIDDLEWARE_DISABLED|SERVICE_DISABLED):/.test(issue));
+		const notLoaded = lastIssues.every(issue => /^(ROUTER_NOT_FOUND|SERVICE_NOT_FOUND|MIDDLEWARE_NOT_LOADED):/.test(issue));
+		const reason = rejected ? "TRAEFIK_REJECTED" : notLoaded
+			? "TRAEFIK_CONVERGENCE_TIMEOUT:NOT_LOADED" : "TRAEFIK_CONVERGENCE_TIMEOUT:CONVERGING";
+		throw new Error(`${reason}: ${lastIssues.join("; ")}`);
 	}
 	return {
 		status: runtimeAvailable ? "configuration-operational" : "runtime-verification-unavailable",

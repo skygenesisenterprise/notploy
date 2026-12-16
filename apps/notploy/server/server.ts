@@ -3,6 +3,7 @@ import http from "node:http";
 import {
 	createDefaultMiddlewares,
 	createDefaultServerTraefikConfig,
+	recoverDashboardAssignment,
 	createDefaultTraefikConfig,
 	IS_CLOUD,
 	initCancelDeployments,
@@ -210,6 +211,7 @@ void app.prepare().then(async () => {
 			setupDockerStatsMonitoringSocketServer(server);
 		}
 
+		if (!IS_CLOUD) await recoverDashboardAssignment();
 		server.listen(PORT, HOST);
 		console.log(`Server Started on: http://${HOST}:${PORT}`);
 

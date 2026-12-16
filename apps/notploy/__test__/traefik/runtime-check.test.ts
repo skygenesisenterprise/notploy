@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { parse } from "yaml";
 import type { FileConfig } from "@notploy/server/utils/traefik/file-types";
-import { applyTraefikConfig, checkTraefikRuntimeState } from "@notploy/server/utils/traefik/application";
+import { applyTraefikConfig, checkTraefikRuntimeState, convergenceMs } from "@notploy/server/utils/traefik/application";
 import { withTraefikLock } from "@notploy/server/utils/traefik/lock";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -43,6 +43,13 @@ const runtime = (overrides: Partial<Parameters<typeof checkTraefikRuntimeState>[
 	});
 
 describe("Traefik runtime verification", () => {
+	it.each([
+		[undefined, 5000], ["", 5000], [" \t", 5000], ["bad", 5000],
+		["-10", 5000], ["Infinity", 5000], [" 1200 ", 1200], ["0", 0], ["20000", 15000],
+	] as const)("uses a bounded window for %s", (value, ms) => {
+		vi.stubEnv("NOTPLOY_TRAEFIK_CONVERGE_MS", value);
+		try { expect(convergenceMs()).toBe(ms); } finally { vi.unstubAllEnvs(); }
+	});
 	it("accepts provider-qualified router and service names", () => {
 		expect(runtime()).toEqual([]);
 	});

@@ -1,4 +1,4 @@
-import { hostRule,routerTls } from "../tls/strategy";
+import { hostRule, routerTls } from "../tls/strategy";
 import { randomUUID } from "node:crypto";
 import { renameSync, lstatSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -7,11 +7,10 @@ import type { webServerSettings } from "@notploy/server/db/schema/web-server-set
 import { parse, stringify } from "yaml";
 import {
 	loadOrCreateConfig,
-	removeTraefikConfig,
-	writeTraefikConfig,
+	applyTraefikConfig,
 } from "./application";
 import { withTraefikLock } from "./lock";
-import type { FileConfig, HttpRouter } from "./file-types";
+import type { FileConfig } from "./file-types";
 import type { MainTraefikConfig } from "./types";
 
 export const updateServerTraefik = async (
@@ -19,13 +18,15 @@ export const updateServerTraefik = async (
 	newHost: string | null,
 ) => {
 	await withTraefikLock({ resource: "file:notploy" }, async () => {
-	await updateServerTraefikUnlocked(settings, newHost);
+		if (!newHost) return;
+		const config = dashboardConfig(settings, newHost);
+		await applyTraefikConfig(config, "notploy", { requireRuntime: true });
 	});
 };
 
-const updateServerTraefikUnlocked = async (
+export const dashboardConfig = (
 	settings: typeof webServerSettings.$inferSelect | null,
-	newHost: string | null,
+	newHost: string,
 ) => {
 	const { https } = settings || {};
 	const appName = "notploy";
@@ -35,56 +36,39 @@ const updateServerTraefikUnlocked = async (
 	config.http.routers = config.http.routers || {};
 	config.http.services = config.http.services || {};
 
-	// Get or create router config, but always update the rule with newHost
-	const currentRouterConfig = config.http.routers[`${appName}-router-app`] || {
-		service: `${appName}-service-app`,
+	const routers = config.http.routers;
+	const service = "notploy-service-app";
+	const rule = hostRule(newHost);
+	const http = routers["notploy-router-app"];
+	const redirect = (name: string) => /^redirect-to-https(@file)?$/.test(name);
+	const middlewares = (http?.middlewares ?? []).filter((name, index, list) =>
+		!redirect(name) || (https && index === list.findIndex(redirect)));
+	if (https && !middlewares.some(redirect)) middlewares.push("redirect-to-https");
+	routers["notploy-router-app"] = {
+		...http,
+		service, rule, middlewares,
 		entryPoints: ["web"],
-		rule: hostRule(newHost ?? ""),
 	};
-
-	// Always update the rule with the new host
-	if (newHost) {
-		currentRouterConfig.rule = hostRule(newHost ?? "");
-	}
-
-	config.http.routers[`${appName}-router-app`] = currentRouterConfig;
-
-	config.http.services = {
-		...config.http.services,
-		[`${appName}-service-app`]: {
-			loadBalancer: {
-				servers: [
-					{
-						url: `http://notploy:3000`,
-					},
-				],
-				passHostHeader: true,
-			},
-		},
+	delete routers["notploy-router-app"].tls;
+	// Compose aliases the client as notploy; Swarm uses the service name.
+	config.http.services[service] ??= {
+		loadBalancer: { servers: [{ url: "http://notploy:3000" }], passHostHeader: true },
 	};
 
 	if (https) {
-		currentRouterConfig.middlewares = ["redirect-to-https"];
-
-		const secureRouter: HttpRouter = {
-			rule: hostRule(newHost ?? ""),
-			service: `${appName}-service-app`,
+		const secure = routers["notploy-router-app-secure"];
+		const tls = { ...secure?.tls };
+		delete tls.certResolver;
+		routers["notploy-router-app-secure"] = {
+			...secure,
+			rule, service,
 			entryPoints: ["websecure"],
+			tls: { ...tls, ...routerTls({ ...settings, host: newHost }) },
 		};
-
-		secureRouter.tls = routerTls({...settings,host:newHost});
-
-		config.http.routers[`${appName}-router-app-secure`] = secureRouter;
 	} else {
-		delete config.http.routers[`${appName}-router-app-secure`];
-		currentRouterConfig.middlewares = [];
+		delete routers["notploy-router-app-secure"];
 	}
-
-	if (newHost) {
-		await writeTraefikConfig(config, appName);
-	} else {
-		await removeTraefikConfig(appName);
-	}
+	return config;
 };
 
 export const updateLetsEncryptEmail = async (newEmail: string | null) => {

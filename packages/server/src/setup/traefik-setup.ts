@@ -2,13 +2,16 @@ import {
 	chmodSync,
 	existsSync,
 	mkdirSync,
+	readdirSync,
+	readFileSync,
 	rmSync,
 	statSync,
 	writeFileSync,
 } from "node:fs";
 import path from "node:path";
 import type { ContainerCreateOptions, CreateServiceOptions } from "dockerode";
-import { stringify } from "yaml";
+import { parse as parseToml } from "toml";
+import { parse, stringify } from "yaml";
 import { paths } from "../constants";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
 import { writeGatewayErrorsConfig } from "../utils/traefik/gateway-errors";
@@ -427,10 +430,31 @@ export const getDefaultMiddlewares = () => {
 	const yamlStr = stringify(defaultMiddlewares);
 	return yamlStr;
 };
+// Administrators may keep the shared redirect in another provider file.
+export function hasDashboardRedirect(directory = paths().DYNAMIC_TRAEFIK_PATH): boolean {
+	if (!existsSync(directory)) return false;
+	const entries = readdirSync(directory, { withFileTypes: true });
+	// Try the shared file before opening unrelated application configs.
+	entries.sort((a, b) => Number(b.name === "middlewares.yml") - Number(a.name === "middlewares.yml"));
+	return entries.some((entry) => {
+		const file = path.join(directory, entry.name);
+		if (entry.isDirectory()) return hasDashboardRedirect(file);
+		if (!entry.isFile() || !/\.(ya?ml|toml)$/i.test(entry.name)) return false;
+		try {
+			const content = readFileSync(file, "utf8");
+			if (!content.includes("redirect-to-https")) return false;
+			const config = /\.toml$/i.test(entry.name) ? parseToml(content) : parse(content);
+			return !!config?.http?.middlewares?.["redirect-to-https"];
+		} catch {
+			return false;
+		}
+	});
+}
+
 export const createDefaultMiddlewares = () => {
 	const { DYNAMIC_TRAEFIK_PATH } = paths();
 	const middlewaresPath = path.join(DYNAMIC_TRAEFIK_PATH, "middlewares.yml");
-	if (existsSync(middlewaresPath)) {
+	if (existsSync(middlewaresPath) || hasDashboardRedirect()) {
 		console.log("Default middlewares already exists");
 		return;
 	}

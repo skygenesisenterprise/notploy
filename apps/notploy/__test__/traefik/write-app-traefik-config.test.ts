@@ -37,6 +37,7 @@ describe("writeAppTraefikConfig", () => {
 	let remoteContent: string | null;
 
 	beforeEach(() => {
+		vi.stubEnv("NOTPLOY_TRAEFIK_CONVERGE_MS", "0");
 		cwd = fs.mkdtempSync(path.join(os.tmpdir(), "notploy-traefik-"));
 		dynamicPath = path.join(cwd, ".docker", "traefik", "dynamic");
 		fs.mkdirSync(dynamicPath, { recursive: true });
@@ -54,6 +55,7 @@ describe("writeAppTraefikConfig", () => {
 	});
 
 	afterEach(() => {
+		vi.unstubAllEnvs();
 		vi.restoreAllMocks();
 		fs.rmSync(cwd, { recursive: true, force: true });
 	});
