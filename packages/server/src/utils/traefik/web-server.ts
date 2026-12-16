@@ -114,11 +114,16 @@ export const readMainConfig = () => {
 };
 
 export const writeMainConfig = (traefikConfig: string) => {
+	const { MAIN_TRAEFIK_PATH } = paths();
+	const configPath = join(MAIN_TRAEFIK_PATH, "traefik.yml");
+	const tmp = `${configPath}.${randomUUID()}.tmp`;
 	try {
-		const { MAIN_TRAEFIK_PATH } = paths();
-		const configPath = join(MAIN_TRAEFIK_PATH, "traefik.yml");
-		writeFileSync(configPath, traefikConfig, "utf8");
+		writeFileSync(tmp, traefikConfig, { encoding: "utf8", mode: 0o600, flag: "wx" });
+		renameSync(tmp, configPath);
 	} catch (e) {
-		console.error("Error saving the YAML config file:", e);
+		try {
+			if (existsSync(tmp)) require("node:fs").rmSync(tmp, { force: true });
+		} catch {}
+		throw e;
 	}
 };

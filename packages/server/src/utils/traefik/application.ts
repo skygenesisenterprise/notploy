@@ -1,4 +1,5 @@
-import fs, { createReadStream, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import fs, { createReadStream } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { paths } from "@notploy/server/constants";
@@ -47,7 +48,7 @@ export const createTraefikConfig = (appName: string) => {
 	const yamlStr = stringify(config);
 	const { DYNAMIC_TRAEFIK_PATH } = paths();
 	fs.mkdirSync(DYNAMIC_TRAEFIK_PATH, { recursive: true });
-	writeFileSync(
+	fs.writeFileSync(
 		path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`),
 		yamlStr,
 		"utf8",
@@ -58,18 +59,14 @@ export const removeTraefikConfig = async (
 	appName: string,
 	serverId?: string | null,
 ) => {
-	try {
-		const { DYNAMIC_TRAEFIK_PATH } = paths(!!serverId);
-		const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
-		const command = `rm -f ${quote([configPath])}`;
+	const { DYNAMIC_TRAEFIK_PATH } = paths(!!serverId);
+	const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
+	const command = `rm -f ${quote([configPath])}`;
 
-		if (serverId) {
-			await execAsyncRemote(serverId, command);
-		} else {
-			await execAsync(command);
-		}
-	} catch (error) {
-		console.error(`Error removing traefik config for ${appName}:`, error);
+	if (serverId) {
+		await execAsyncRemote(serverId, command);
+	} else {
+		await execAsync(command);
 	}
 };
 
@@ -77,16 +74,9 @@ export const removeTraefikConfigRemote = async (
 	appName: string,
 	serverId: string,
 ) => {
-	try {
-		const { DYNAMIC_TRAEFIK_PATH } = paths(true);
-		const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
-		await execAsyncRemote(serverId, `rm -f ${quote([configPath])}`);
-	} catch (error) {
-		console.error(
-			`Error removing remote traefik config for ${appName}:`,
-			error,
-		);
-	}
+	const { DYNAMIC_TRAEFIK_PATH } = paths(true);
+	const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
+	await execAsyncRemote(serverId, `rm -f ${quote([configPath])}`);
 };
 
 export const loadOrCreateConfig = (appName: string): FileConfig => {
@@ -252,14 +242,25 @@ export const readConfigInPath = async (pathFile: string, serverId?: string) => {
 	return null;
 };
 
-export const writeConfig = (appName: string, traefikConfig: string) => {
+const atomicWriteLocal = (configPath: string, content: string) => {
+	const dir = path.dirname(configPath);
+	fs.mkdirSync(dir, { recursive: true });
+	const tmp = `${configPath}.${randomUUID()}.tmp`;
 	try {
-		const { DYNAMIC_TRAEFIK_PATH } = paths();
-		const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
-		fs.writeFileSync(configPath, traefikConfig, "utf8");
-	} catch (e) {
-		console.error("Error saving the YAML config file:", e);
+		fs.writeFileSync(tmp, content, { encoding: "utf8", mode: 0o600, flag: "wx" });
+		fs.renameSync(tmp, configPath);
+	} catch (error) {
+		try {
+			if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true });
+		} catch {}
+		throw error;
 	}
+};
+
+export const writeConfig = (appName: string, traefikConfig: string) => {
+	const { DYNAMIC_TRAEFIK_PATH } = paths();
+	const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
+	atomicWriteLocal(configPath, traefikConfig);
 };
 
 export const writeConfigRemote = async (
@@ -267,13 +268,9 @@ export const writeConfigRemote = async (
 	appName: string,
 	traefikConfig: string,
 ) => {
-	try {
-		const { DYNAMIC_TRAEFIK_PATH } = paths(true);
-		const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
-		await writeFileRemote(serverId, configPath, traefikConfig);
-	} catch (e) {
-		console.error("Error saving the YAML config file:", e);
-	}
+	const { DYNAMIC_TRAEFIK_PATH } = paths(true);
+	const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
+	await writeFileRemote(serverId, configPath, traefikConfig);
 };
 
 /**
@@ -331,7 +328,7 @@ export const writeTraefikConfigInPath = async (
 	if (serverId) {
 		await writeFileRemote(serverId, configPath, traefikConfig);
 	} else {
-		fs.writeFileSync(configPath, traefikConfig, "utf8");
+		atomicWriteLocal(configPath, traefikConfig);
 	}
 };
 
@@ -339,14 +336,10 @@ export const writeTraefikConfig = (
 	traefikConfig: FileConfig,
 	appName: string,
 ) => {
-	try {
-		const { DYNAMIC_TRAEFIK_PATH } = paths();
-		const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
-		const yamlStr = stringify(traefikConfig);
-		fs.writeFileSync(configPath, yamlStr, "utf8");
-	} catch (e) {
-		console.error("Error saving the YAML config file:", e);
-	}
+	const { DYNAMIC_TRAEFIK_PATH } = paths();
+	const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
+	const yamlStr = stringify(traefikConfig);
+	atomicWriteLocal(configPath, yamlStr);
 };
 
 export const writeTraefikConfigRemote = async (
@@ -354,14 +347,10 @@ export const writeTraefikConfigRemote = async (
 	appName: string,
 	serverId: string,
 ) => {
-	try {
-		const { DYNAMIC_TRAEFIK_PATH } = paths(true);
-		const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
-		const yamlStr = stringify(traefikConfig);
-		await writeFileRemote(serverId, configPath, yamlStr);
-	} catch (e) {
-		console.error("Error saving the YAML config file:", e);
-	}
+	const { DYNAMIC_TRAEFIK_PATH } = paths(true);
+	const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
+	const yamlStr = stringify(traefikConfig);
+	await writeFileRemote(serverId, configPath, yamlStr);
 };
 
 const isEmptyHttpRoutersAndServices = (traefikConfig: FileConfig) =>

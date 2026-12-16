@@ -309,18 +309,46 @@ export const writeFileRemote = async (
 						);
 						return;
 					}
-					sftp.writeFile(remotePath, content, exclusive ? {mode:0o600,flag:"wx"} : {}, (writeErr) => {
+					const dir = remotePath.substring(0, remotePath.lastIndexOf("/"));
+					const tmp = `${remotePath}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
+					const fail = (message: string, originalError: Error) => {
 						conn.end();
-						if (writeErr) {
-							reject(
-								new WriteFileRemoteError(
-									`Failed to write remote file ${remotePath}: ${writeErr.message}`,
-									{ remotePath, serverId, originalError: writeErr },
-								),
-							);
-							return;
+						reject(
+							new WriteFileRemoteError(message, { remotePath, serverId, originalError }),
+						);
+					};
+					sftp.mkdir(dir, (mkdirErr: any) => {
+						// ignore if exists
+						if (mkdirErr && mkdirErr.code !== 4) {
+							// continue; mkdir may fail on existing dirs
 						}
-						resolve();
+						const flags = exclusive ? "wx" : "w";
+						sftp.writeFile(tmp, content, { mode: 0o600, flag: flags }, (writeErr) => {
+							if (writeErr) {
+								sftp.unlink(tmp, () => fail(`Failed to write remote file ${remotePath}: ${writeErr.message}`, writeErr));
+								return;
+							}
+							if (exclusive) {
+								sftp.rename(tmp, remotePath, (renameErr) => {
+									if (renameErr) {
+										sftp.unlink(tmp, () => fail(`Failed to atomically place remote file ${remotePath}: ${renameErr.message}`, renameErr));
+										return;
+									}
+									conn.end();
+									resolve();
+								});
+								return;
+							}
+							// Atomic replace: rename temp over target.
+							sftp.rename(tmp, remotePath, (renameErr) => {
+								if (renameErr) {
+									sftp.unlink(tmp, () => fail(`Failed to atomically place remote file ${remotePath}: ${renameErr.message}`, renameErr));
+									return;
+								}
+								conn.end();
+								resolve();
+							});
+						});
 					});
 				});
 			})

@@ -114,7 +114,9 @@ export const getNotployUrl = async () => {
 		const protocol = settings?.https ? "https" : "http";
 		return `${protocol}://${settings?.host}`;
 	}
-	return `http://${settings?.serverIp}:${process.env.PORT}`;
+	// Dashboard/frontend is served on port 3000 by default; do not depend on the API process PORT.
+	const port = process.env.NOTPLOY_DASHBOARD_PORT || "3000";
+	return `http://${settings?.serverIp}:${port}`;
 };
 
 const TRUSTED_ORIGINS_CACHE_TTL_MS = 30 * 60_000;

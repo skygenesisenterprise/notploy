@@ -26,7 +26,11 @@ export function routerTls(route: RouteTls): {certResolver?: string} {
 	return {};
 }
 
-export function selectChallenge(context: DomainNetworkContext, http: "compatible"|"unavailable"|"unknown", hasPublicView: boolean) {
+export function selectChallenge(
+	context: DomainNetworkContext,
+	http: "compatible" | "unavailable" | "unknown",
+	hasPublicView: boolean,
+): "native-dns-01" | "traefik-http-01" {
 	if (!context.publicCertificateEligible) throw new Error("PUBLIC_CERTIFICATE_INELIGIBLE");
 	if (context.hostname.startsWith("*.") || http === "unavailable") return "native-dns-01";
 	if (hasPublicView && (temporary(context.publicDns.status) || context.publicDns.families?.some(temporary))) {

@@ -1,3 +1,4 @@
+/// <reference path="./dns-packet.d.ts" />
 import dgram from "node:dgram";
 import { getServers } from "node:dns";
 import { decode } from "dns-packet";
