@@ -87,7 +87,7 @@ export async function planTls(route:RouteTls & {customEntrypoint?:string|null},t
 	const {config}=await getStaticConfig(serverId);
 	const acme=config?.certificatesResolvers?.letsencrypt?.acme;
 	const view=await networkContext(hostname,serverId);
-	const forced=process.env.NOTPLOY_DNS01_HOSTS?.split(",").some(h=>hostnameMatchesCertificate(hostname,h));
+	const forced=process.env.NOTPLOY_DNS01_HOSTS?.split(",").map(h=>h.trim()).filter(Boolean).some(h=>hostnameMatchesCertificate(hostname,h));
 	const http=forced || route.customEntrypoint || !acme?.httpChallenge || process.env.NOTPLOY_HTTP01==="disabled" ? "unavailable"
 		: process.env.NOTPLOY_HTTP01==="verified" ? "compatible" : "unknown";
 	let strategy=selectChallenge(view,http,!!process.env.NOTPLOY_PUBLIC_DNS?.trim());

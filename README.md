@@ -496,6 +496,8 @@ Typical variables:
 | `NEXT_PUBLIC_API_URL` | Browser-facing API origin used for WebSockets |
 | `BETTER_AUTH_URL` / `BETTER_AUTH_TRUSTED_ORIGINS` | Authentication origin and allowed origins |
 | `NOTPLOY_DNS_SERVER` / `NOTPLOY_DNS_UPSTREAM` | Built-in DNS server and its upstream resolvers |
+| `NOTPLOY_PUBLIC_DNS` / `NOTPLOY_PRIVATE_DNS` | Resolvers for the public (eligibility / DNS-01) and private DNS views. `NOTPLOY_PUBLIC_DNS` is required for native DNS-01 issuance. |
+| `NOTPLOY_ACME_STAGING` / `NOTPLOY_HTTP01` / `NOTPLOY_DNS01_HOSTS` | Native ACME directory, HTTP-01 reachability and hosts forced to DNS-01. Existing admin values are preserved across upgrades. |
 | `OAUTH_GITHUB_*`, `OAUTH_GOOGLE_*`, `OAUTH_DISCORD_*` | Optional sign-in providers |
 | `IS_CLOUD` / `NOTPLOY_FLAVOR` / `NOTPLOY_PRODUCT` | Edition flags; set them with `make docker-up self|cloud`, not by hand |
 

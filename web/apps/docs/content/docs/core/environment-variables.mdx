@@ -28,6 +28,12 @@ for every secret, for example with `openssl rand -hex 32`.
 | --- | --- | --- |
 | `NOTPLOY_PORT` | `3000` | Host port for the dashboard. |
 | `NOTPLOY_DNS_HOST_PORT` | `53` | Host port for the Notploy DNS server (the container listens on `53`). Must be free — `systemd-resolved`, `dnsmasq` or Pi-hole commonly occupy `53`. |
+| `NOTPLOY_DNS_UPSTREAM` | `1.1.1.1,8.8.8.8` | Comma-separated IP upstreams (max 4) for the built-in DNS forwarder. |
+| `NOTPLOY_PUBLIC_DNS` | _(unset)_ | External resolver used for public eligibility checks, DNS-01 discovery and TXT propagation. Native DNS-01 is unavailable while unset. |
+| `NOTPLOY_PRIVATE_DNS` | _(container resolver)_ | Resolver for the local/private DNS view. Remote servers use their own resolver via SSH, so split-horizon DNS is preserved. |
+| `NOTPLOY_ACME_STAGING` | `false` | Set to `true` to issue from Let's Encrypt staging while validating. |
+| `NOTPLOY_HTTP01` | _(unknown)_ | `verified` marks HTTP-01 compatible, `disabled` forces DNS-01 for covered hosts. |
+| `NOTPLOY_DNS01_HOSTS` | _(unset)_ | Comma-separated host patterns (wildcards allowed) that must use DNS-01. |
 
 ## Notploy Cloud generated domains
 

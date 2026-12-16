@@ -2517,6 +2517,12 @@ create_notploy_api_service() {
         -e HOST=0.0.0.0 \
         -e NOTPLOY_RUN_MIGRATIONS=1 \
         -e NOTPLOY_TEMPLATES_DIR=/app/templates/blueprints \
+        -e "NOTPLOY_PUBLIC_DNS=${NOTPLOY_PUBLIC_DNS:-}" \
+        -e "NOTPLOY_PRIVATE_DNS=${NOTPLOY_PRIVATE_DNS:-}" \
+        -e "NOTPLOY_DNS_UPSTREAM=${NOTPLOY_DNS_UPSTREAM:-1.1.1.1,8.8.8.8}" \
+        -e "NOTPLOY_ACME_STAGING=${NOTPLOY_ACME_STAGING:-}" \
+        -e "NOTPLOY_HTTP01=${NOTPLOY_HTTP01:-}" \
+        -e "NOTPLOY_DNS01_HOSTS=${NOTPLOY_DNS01_HOSTS:-}" \
         -e POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password \
         -e BETTER_AUTH_SECRET_FILE=/run/secrets/notploy_auth_secret \
         -e "REDIS_URL=$REDIS_URL_VALUE" \
@@ -3753,6 +3759,16 @@ update_notploy() {
     # Reassert the host-reachable API target on existing client services too.
     $SUDO_CMD docker service update \
         --env-add "API_INTERNAL_URL=$api_internal_url" notploy >/dev/null 2>&1 || true
+    # Propagate adaptive DNS / ACME settings only when the operator supplied
+    # them. Empty values are never reasserted so an admin-tuned service spec
+    # survives upgrades.
+    for dns_env_name in NOTPLOY_PUBLIC_DNS NOTPLOY_PRIVATE_DNS NOTPLOY_DNS_UPSTREAM \
+        NOTPLOY_ACME_STAGING NOTPLOY_HTTP01 NOTPLOY_DNS01_HOSTS; do
+        eval "dns_env_value=\${$dns_env_name-}"
+        [ -n "$dns_env_value" ] || continue
+        $SUDO_CMD docker service update --env-add "$dns_env_name=$dns_env_value" \
+            notploy-api >/dev/null 2>&1 || true
+    done
     ok "roles and secrets ready"
 
     step "Updating the services"

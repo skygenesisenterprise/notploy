@@ -6,7 +6,30 @@ import { paths } from "../constants";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
 import { execAsync, execAsyncRemote } from "../utils/process/execAsync";
 import { parseCertificate,hostnameMatchesCertificate } from "../utils/tls/certificate";
+import { probeTlsEndpoint, type TlsProbeResult } from "../utils/tls/runtime-probe";
 import type { MainTraefikConfig } from "../utils/traefik/types";
+
+export { probeTlsEndpoint } from "../utils/tls/runtime-probe";
+export type {
+	TlsOperationalState,
+	TlsProbeOptions,
+	TlsProbeResult,
+} from "../utils/tls/runtime-probe";
+
+/** Active acceptance check used after a certificate is deployed. */
+export async function verifyTraefikTls(params: {
+	hostname: string;
+	serverId?: string | null;
+	certificatePem?: string;
+	allowUntrustedChain?: boolean;
+}): Promise<TlsProbeResult> {
+	return await probeTlsEndpoint({
+		hostname: params.hostname,
+		serverId: params.serverId,
+		expectedCertificatePem: params.certificatePem,
+		allowUntrustedChain: params.allowUntrustedChain ?? process.env.NOTPLOY_ACME_STAGING === "true",
+	});
+}
 
 export type TraefikRuntimeState = "running" | "stopped" | "unavailable";
 export type TraefikIssueSeverity = "error" | "warning" | "info";

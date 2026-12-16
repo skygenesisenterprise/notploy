@@ -58,7 +58,7 @@ const persistMiddlewares = async (
 	if (serverId) {
 		await writeTraefikConfigRemote(config, "middlewares", serverId);
 	} else {
-		writeMiddleware(config);
+		await writeMiddleware(config);
 	}
 };
 
@@ -187,7 +187,7 @@ export const manageForwardAuthDomain = async (
 	if (serverId) {
 		await writeTraefikConfigRemote(config, authDomainConfigName, serverId);
 	} else {
-		writeTraefikConfig(config, authDomainConfigName);
+		await writeTraefikConfig(config, authDomainConfigName);
 	}
 };
 

@@ -1,11 +1,14 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { paths } from "@notploy/server/constants";
 import type { Domain } from "@notploy/server/services/domain";
-import { parse, stringify } from "yaml";
+import { parse } from "yaml";
 import type { ApplicationNested } from "../builders";
 import { execAsyncRemote } from "../process/execAsync";
-import { writeTraefikConfigRemote } from "./application";
+import {
+	writeTraefikConfig,
+	writeTraefikConfigRemote,
+} from "./application";
 import type { FileConfig } from "./file-types";
 
 export const addMiddleware = (config: FileConfig, middlewareName: string) => {
@@ -71,7 +74,7 @@ export const deleteAllMiddlewares = async (application: ApplicationNested) => {
 	if (serverId) {
 		await writeTraefikConfigRemote(config, "middlewares", serverId);
 	} else {
-		writeMiddleware(config);
+		await writeMiddleware(config);
 	}
 };
 
@@ -106,11 +109,8 @@ export const loadRemoteMiddlewares = async (serverId: string) => {
 		throw new Error(`File not found: ${configPath}`);
 	}
 };
-export const writeMiddleware = (config: FileConfig) => {
-	const { DYNAMIC_TRAEFIK_PATH } = paths();
-	const configPath = join(DYNAMIC_TRAEFIK_PATH, "middlewares.yml");
-	const newYamlContent = stringify(config);
-	writeFileSync(configPath, newYamlContent, "utf8");
+export const writeMiddleware = async (config: FileConfig) => {
+	await writeTraefikConfig(config, "middlewares");
 };
 
 export const createPathMiddlewares = async (
@@ -177,7 +177,7 @@ export const createPathMiddlewares = async (
 	if (app.serverId) {
 		await writeTraefikConfigRemote(config, "middlewares", app.serverId);
 	} else {
-		writeMiddleware(config);
+		await writeMiddleware(config);
 	}
 };
 
@@ -235,6 +235,6 @@ export const removePathMiddlewares = async (
 	if (app.serverId) {
 		await writeTraefikConfigRemote(config, "middlewares", app.serverId);
 	} else {
-		writeMiddleware(config);
+		await writeMiddleware(config);
 	}
 };

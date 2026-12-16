@@ -19,8 +19,10 @@ import {
 	validateDomain,
 	getTraefikRuntimeOverview,
 	hostnameMatchesCertificate,nativeStatus,
+	probeTlsEndpoint,
 } from "@notploy/server";
 import { checkServicePermissionAndAccess } from "@notploy/server/services/permission";
+import { diagnoseDnsResolvers } from "@notploy/server/utils/dns/resolution";
 import { getDomainRequirements } from "@notploy/server/utils/domain-scope";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -378,8 +380,25 @@ export const domainRouter = createTRPCRouter({
 			});
 			const runtimeRouter = matchingRouters.find((r) => r.status === "enabled") || matchingRouters[0] || null;
 			const lifecycle=domain.tlsPlan?.strategy==="native-dns-01" ? await nativeStatus(domain.tlsPlan) : null;
-   const issues: string[] = [];
-   if(lifecycle?.code) issues.push(lifecycle.code);
+			const dnsResolvers = await diagnoseDnsResolvers();
+			// Only public hosts can be probed from the control plane: probing a
+			// private address here would be an SSRF vector. Wildcards have no
+			// single endpoint to handshake with.
+			const tlsProbe = domain.https && getDomainRequirements(domain.host).allowsPublicAcme &&
+				!hostNorm.startsWith("*.")
+				? await probeTlsEndpoint({
+					hostname: domain.host,
+					serverId,
+					allowUntrustedChain: process.env.NOTPLOY_ACME_STAGING === "true",
+				})
+				: null;
+			const issues: string[] = [];
+			if(lifecycle?.code) issues.push(lifecycle.code);
+			for (const resolver of dnsResolvers) {
+				if (resolver.status === "invalid") issues.push(`DNS configuration: ${resolver.name} — ${resolver.detail ?? "invalid"}.`);
+				if (resolver.status === "unreachable") issues.push(`Resolver ${resolver.name} did not answer; certificate strategy may be degraded.`);
+			}
+			for (const issue of tlsProbe?.issues ?? []) issues.push(`TLS runtime: ${issue}`);
 			if (!domain.enabled) issues.push("Domain is disabled in Notploy.");
 			if (domain.domainType === "compose") issues.push("Compose domain routes are applied on deployment; redeploy after changes.");
 			if (dns && "isValid" in dns && !dns.isValid) issues.push((dns as any).error || "DNS does not point to the expected server IP.");
@@ -406,6 +425,8 @@ export const domainRouter = createTRPCRouter({
 				matchingRouters,
 				certificates: overview.certificates.filter((c) => c.domains.some((d) => hostnameMatchesCertificate(hostNorm,d)) || c.sans.some((d) => hostnameMatchesCertificate(hostNorm,d))),
 				issues,
+				dnsResolvers,
+				tlsProbe,
 				checkedAt: overview.checkedAt,
     lifecycle, strategy:domain.tlsPlan?.strategy ?? (domain.https?domain.certificateType:"none"),
     acmeResolvers:overview.acmeResolvers.map(({name,emailConfigured,challenge})=>({name,emailConfigured,challenge})),

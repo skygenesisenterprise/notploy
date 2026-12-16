@@ -1,21 +1,70 @@
 import { createHash } from "node:crypto";
 import * as acme from "acme-client";
 import { eq, sql } from "drizzle-orm";
-import { db, certificates } from "../db";
+import { db, certificates, domains } from "../db";
 import { hostnameMatchesCertificate, validateCertificate, verifyChain } from "../utils/tls/certificate";
+import { probeTlsEndpoint } from "../utils/tls/runtime-probe";
+import { sleep } from "../utils/process/execAsync";
 import { completeOrder, retryPolicy, type PendingOrder } from "../utils/tls/order";
 import type { TlsPlan } from "../utils/tls/strategy";
 import { checkpoint, saveCheckpoint } from "./acme-state";
 import { createCertificate, updateCertificate } from "./certificate";
 import { challengeAdapter, challengeTarget, cleanupReceipt } from "./dns-challenge";
-import { effectiveEmail, nativeRoutes, traefikOwns } from "./tls-plan";
+import { domainTarget, effectiveEmail, nativeRoutes, traefikOwns } from "./tls-plan";
 
 const directory=()=>process.env.NOTPLOY_ACME_STAGING==="true" ? acme.directory.letsencrypt.staging : acme.directory.letsencrypt.production;
 const hash=(...fields:unknown[])=>createHash("sha256").update(JSON.stringify(fields)).digest("hex");
 const key=(p:TlsPlan)=>hash(directory(),p.organizationId,p.serverId,p.hostname);
 interface Account {accountKey:string;accountUrl?:string;email:string}
-interface Lifecycle {next:number;failures:number;code?:string;status:string}
+interface Lifecycle {
+	next:number;
+	failures:number;
+	code?:string;
+	status:string;
+	verifiedAt?:number;
+	fingerprint?:string;
+}
 export const nativeStatus=(p:TlsPlan)=>checkpoint<Lifecycle>(`status:${key(p)}`);
+
+/**
+ * A wildcard certificate has no single endpoint to handshake with. Use an
+ * already-enabled concrete domain covered by the same wildcard and owned by
+ * the same project/server; never invent a public hostname for an app.
+ */
+async function probeHostname(plan:TlsPlan) {
+	if(!plan.hostname.startsWith("*.")) return plan.hostname;
+	const rows=await db.query.domains.findMany({where:eq(domains.enabled,true),
+		columns:{host:true,applicationId:true,composeId:true,previewDeploymentId:true}});
+	for(const row of rows) {
+		const host=row.host?.trim().toLowerCase().replace(/\.$/,"");
+		if(!host || host.startsWith("*.") || !hostnameMatchesCertificate(host,plan.hostname)) continue;
+		const target=await domainTarget(row);
+		if(target.organizationId===plan.organizationId && target.serverId===plan.serverId) return host;
+	}
+	return null;
+}
+
+/**
+ * A certificate is not usable until Traefik is observed serving that exact
+ * leaf. File writes and DB rows only prove deployment intent. Two bounded
+ * attempts cover the file-provider reload; anything else stays retryable.
+ */
+async function verifyDeployment(plan:TlsPlan, certificatePem:string, staging:boolean) {
+	const hostname=await probeHostname(plan);
+	if(!hostname) return {status:"VERIFYING",code:"WILDCARD_PROBE_HOST_REQUIRED"};
+	for (let attempt=0;attempt<2;attempt++) {
+		const probe=await probeTlsEndpoint({
+			hostname,
+			serverId:plan.serverId,
+			expectedCertificatePem:certificatePem,
+			allowUntrustedChain:staging,
+			timeoutMs:5000,
+		});
+		if(probe.ok && probe.certificate) return {status:"active",verifiedAt:Date.now(),fingerprint:probe.certificate.fingerprint};
+		if(attempt===0) await sleep(1000);
+	}
+	return {status:"VERIFYING",code:"CERTIFICATE_NOT_SERVED"};
+}
 
 async function account(plan:TlsPlan) {
 	const email=await effectiveEmail(plan.serverId);
@@ -59,7 +108,14 @@ async function reconcile(plan:TlsPlan){
 		const renew=expires-Math.min(30*86400000,(expires-active.notBefore.getTime())/3);
 		if(renew>Date.now() || (!existing && expires>Date.now())) {
 			await saveCheckpoint(orderId);
-			return {status:"active",next:existing?renew:Math.min(expires,Date.now()+3600000)};
+			const lifecycle=await nativeStatus(plan);
+			const staging=directory()===acme.directory.letsencrypt.staging;
+			if(!lifecycle?.verifiedAt || Date.now()-lifecycle.verifiedAt>86400000) {
+				const verification=await verifyDeployment(plan,active.certificateData,staging);
+				if(verification.status!=="active") return {...verification,next:Date.now()+60000};
+				return {...verification,next:existing?renew:Math.min(expires,Date.now()+3600000)};
+			}
+			return {status:"active",next:existing?renew:Math.min(expires,Date.now()+3600000),verifiedAt:lifecycle.verifiedAt};
 		}
 	}
 	if(await traefikOwns(serverId,hostname)) throw new Error("CERTIFICATE_OWNERSHIP_CONFLICT");
@@ -86,8 +142,10 @@ async function reconcile(plan:TlsPlan){
 		if(existing) await updateCertificate(existing.certificateId,material);
 		else await createCertificate({...material,name:hostname,serverId:serverId??undefined,autoRenew:true,certificatePath:path},organizationId);
 	} catch { throw new Error("TRAEFIK_CONFIGURATION_FAILED"); }
+	const verification=await verifyDeployment(plan,material.certificateData,staging);
 	await saveCheckpoint(orderId);
-	return {status:"active",next:Date.now()+3600000};
+	if(verification.status!=="active") return {...verification,next:Date.now()+60000};
+	return {...verification,next:Date.now()+3600000};
 }
 
 // One transaction lock covers account registration, order submission, DNS
@@ -99,9 +157,8 @@ export async function reconcileCertificates(){
 		await cleanupReceipt();
 		const plans=await nativeRoutes();
 		for(const plan of plans) {
-			const state=await nativeStatus(plan);
-			if(state && state.next>Date.now()) continue;
 			const id=`status:${key(plan)}`;
+			let state:Lifecycle|undefined;
 			// acme-client otherwise sleeps inside its transport for Retry-After.
 			// Hand that response to the durable scheduler before losing headers.
 			const request=acme.axios.interceptors.request.use(config=>{
@@ -117,6 +174,8 @@ export async function reconcileCertificates(){
 			});
 			const cooldown=`cooldown:${hash(directory(),plan.organizationId,plan.serverId)}`;
 			try {
+				state=await nativeStatus(plan);
+				if(state && state.next>Date.now()) continue;
 				const until=await checkpoint<number>(cooldown);
 				if(until && until>Date.now()){
 					await saveCheckpoint(id,{status:"retry",code:"ACME_RATE_LIMITED",failures:0,next:until});
@@ -133,7 +192,8 @@ export async function reconcileCertificates(){
 				acme.axios.interceptors.request.eject(request);
 				acme.axios.interceptors.response.eject(response);
 			}
-			// Limit work per tick, including failing accounts.
+			// Keep the advisory transaction lock and ACME interceptors scoped
+			// to one plan per tick. Per-plan checkpoints/cooldowns isolate retries.
 			break;
 		}
 	});

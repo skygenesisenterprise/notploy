@@ -26,15 +26,120 @@ export const dnsStatus = (err: unknown): DnsStatus => {
 	return codes[(err as NodeJS.ErrnoException)?.code ?? ""] ?? "NETWORK_ERROR";
 };
 
+/**
+ * Operator-supplied resolvers are configuration, not user input, but a typo
+ * must fail closed rather than fall back to a resolver in another network.
+ * Only IP literals are accepted (the docs promise IPs, and hostnames would
+ * require resolving through the very resolver being configured).
+ */
+const parseResolverServer = (value: string): string | null => {
+	if (isIP(value)) return value;
+	// IPv6 may be bracketed with a port, e.g. [::1]:8054. IPv4 accepts the
+	// traditional `1.1.1.1:53` form. Ports are passed through to c-ares.
+	const v6 = value.match(/^\[([^\]]+)\](?::(\d+))?$/);
+	if (v6) return isIP(v6[1]!) ? (v6[2] ? `${v6[1]}:${v6[2]}` : v6[1]!) : null;
+	const v4 = value.match(/^([^:]+)(?::(\d+))?$/);
+	if (v4 && isIP(v4[1]!)) return v4[2] ? `${v4[1]}:${v4[2]}` : v4[1]!;
+	return null;
+};
+
+export function parseResolverServers(value: string | undefined): string[] | null {
+	if (!value?.trim()) return null;
+	const servers = value.split(",").map(s => s.trim()).filter(Boolean).map(parseResolverServer);
+	if (!servers.length || servers.some(s => s === null)) return null;
+	return servers as string[];
+}
+
 // c-ares handles truncation by retrying over TCP. Never mutate the process resolver.
 export function resolver(servers?: string) {
 	const instance = new Resolver({ timeout: 1500, tries: 2 });
-	if (servers?.trim()) instance.setServers(servers.split(",").map(s => s.trim()));
+	const parsed = parseResolverServers(servers);
+	if (parsed) instance.setServers(parsed);
 	return instance;
 }
 export function publicResolver() {
 	if (!process.env.NOTPLOY_PUBLIC_DNS?.trim()) throw new Error("PUBLIC_DNS_RESOLVER_REQUIRED");
+	if (!parseResolverServers(process.env.NOTPLOY_PUBLIC_DNS)) throw new Error("PUBLIC_DNS_RESOLVER_INVALID");
 	return resolver(process.env.NOTPLOY_PUBLIC_DNS);
+}
+
+export type ResolverSettingName = "public" | "private" | "upstream" | "acme" | "http01" | "dns01Hosts";
+export type ResolverDiagnosticStatus = "ok" | "valid" | "unconfigured" | "invalid" | "unreachable";
+export interface ResolverDiagnostic {
+	name: ResolverSettingName;
+	configured: boolean;
+	status: ResolverDiagnosticStatus;
+	detail?: string;
+}
+
+/** Pure configuration check, usable at startup and in tests without network. */
+export function classifyResolverSetting(name: ResolverSettingName, value: string | undefined) {
+	const configured = !!value?.trim();
+	if (name === "acme") {
+		if (!configured) return { configured, status: "valid" as const, detail: "Let's Encrypt production" };
+		return value === "true" || value === "false"
+			? { configured: true, status: "valid" as const, detail: value === "true" ? "Let's Encrypt staging" : "Let's Encrypt production" }
+			: { configured, status: "invalid" as const, detail: "expected true or false" };
+	}
+	if (name === "http01") {
+		return !configured || ["verified", "disabled"].includes(value!)
+			? { configured, status: "valid" as const }
+			: { configured, status: "invalid" as const, detail: "expected verified, disabled or empty" };
+	}
+	if (name === "dns01Hosts") {
+		const patterns = value?.split(",").map(h => h.trim()).filter(Boolean) ?? [];
+		const invalid = patterns.find(p => !p.split(".").every(label => /^(\*|[a-z0-9_-]{1,63})$/i.test(label)));
+		return invalid
+			? { configured, status: "invalid" as const, detail: `invalid host pattern: ${invalid}` }
+			: { configured, status: "valid" as const };
+	}
+	if (!configured) {
+		return { configured, status: "unconfigured" as const, detail: name === "private" ? "uses the container resolver" : undefined };
+	}
+	const servers = parseResolverServers(value);
+	if (!servers) return { configured, status: "invalid" as const, detail: "expected comma-separated IP addresses" };
+	if (name === "upstream" && (servers.length > 4 || servers.some(s => ["127.0.0.1", "127.0.0.1:53", "::1", "[::1]", "[::1]:53"].includes(s))))
+		return { configured, status: "invalid" as const, detail: "expected at most four non-loopback IPs" };
+	return { configured, status: "valid" as const };
+}
+
+/**
+ * Startup/runtime diagnostics for the adaptive DNS controls. This never
+ * depends on a commercial DNS provider: it only checks the resolvers that were
+ * actually configured and reports reachability from this process.
+ */
+export async function diagnoseDnsResolvers(): Promise<ResolverDiagnostic[]> {
+	const results: ResolverDiagnostic[] = [];
+	const values: Record<ResolverSettingName, string | undefined> = {
+		public: process.env.NOTPLOY_PUBLIC_DNS,
+		private: process.env.NOTPLOY_PRIVATE_DNS,
+		upstream: process.env.NOTPLOY_DNS_UPSTREAM,
+		acme: process.env.NOTPLOY_ACME_STAGING,
+		http01: process.env.NOTPLOY_HTTP01,
+		dns01Hosts: process.env.NOTPLOY_DNS01_HOSTS,
+	};
+	for (const name of ["public", "private", "upstream"] as const) {
+		const setting = classifyResolverSetting(name, values[name]);
+		if (setting.status !== "valid") {
+			results.push({ name, ...setting });
+			continue;
+		}
+		try {
+			const found = await resolveAddresses(resolver(values[name]), "example.com");
+			results.push({
+				name,
+				configured: true,
+				status: found.status === "NOERROR" ? "ok" : "unreachable",
+				detail: found.status === "NOERROR" ? "resolver answered" : `resolver status: ${found.status}`,
+			});
+		} catch {
+			results.push({ name, configured: true, status: "unreachable", detail: "resolver did not answer" });
+		}
+	}
+	for (const name of ["acme", "http01", "dns01Hosts"] as const) {
+		results.push({ name, ...classifyResolverSetting(name, values[name]) });
+	}
+	return results;
 }
 
 export function combineFamilies(parts: DnsResolutionResult[]): DnsResolutionResult {
@@ -84,6 +189,8 @@ export function classifyViews(pub: DnsResolutionResult, local: DnsResolutionResu
 export async function networkContext(host: string, serverId?: string|null): Promise<DomainNetworkContext> {
 	const info = analyzeHostname(host);
 	if (!info.valid) throw new Error("INVALID_HOSTNAME");
+	if (!serverId && process.env.NOTPLOY_PRIVATE_DNS?.trim() && !parseResolverServers(process.env.NOTPLOY_PRIVATE_DNS))
+		throw new Error("PRIVATE_DNS_RESOLVER_INVALID");
 	const name = info.hostname.replace(/^\*\./,"");
 	const [publicDns,privateDns] = await Promise.all([
 		info.publicCertificateEligible && process.env.NOTPLOY_PUBLIC_DNS?.trim()

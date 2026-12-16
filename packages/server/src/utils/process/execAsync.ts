@@ -1,4 +1,5 @@
 import { exec, execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import util from "node:util";
 import { findServerById } from "@notploy/server/services/server";
 import { Client } from "ssh2";
@@ -295,72 +296,110 @@ export const writeFileRemote = async (
 
 	return new Promise((resolve, reject) => {
 		const conn = new Client();
+		let settled = false;
+		let tmpCreated = false;
+		const tmp = `${remotePath}.${randomUUID()}.tmp`;
+
+		const finish = (sftp?: any, error?: WriteFileRemoteError) => {
+			if (settled) return;
+			const done = () => {
+				if (settled) return;
+				settled = true;
+				conn.end();
+				if (error) reject(error);
+				else resolve();
+			};
+			if (sftp && tmpCreated) {
+				sftp.unlink(tmp, () => done());
+				return;
+			}
+			done();
+		};
+		const fail = (sftp: any, message: string, originalError: Error) =>
+			finish(sftp, new WriteFileRemoteError(message, { remotePath, serverId, originalError }));
+
 		conn
 			.once("ready", () => {
 				conn.sftp((err, sftp) => {
 					if (err) {
-						conn.end();
-						reject(
-							new WriteFileRemoteError(`SFTP session failed: ${err.message}`, {
-								remotePath,
-								serverId,
-								originalError: err,
-							}),
-						);
+						finish(undefined, new WriteFileRemoteError(`SFTP session failed: ${err.message}`, {
+							remotePath,
+							serverId,
+							originalError: err,
+						}));
 						return;
 					}
 					const dir = remotePath.substring(0, remotePath.lastIndexOf("/"));
-					const tmp = `${remotePath}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
-					const fail = (message: string, originalError: Error) => {
-						conn.end();
-						reject(
-							new WriteFileRemoteError(message, { remotePath, serverId, originalError }),
-						);
-					};
 					sftp.mkdir(dir, (mkdirErr: any) => {
-						// ignore if exists
+						// Code 4 (EEXIST) is the only acceptable failure: the
+						// directory is normally already there. Everything else
+						// means the write cannot be trusted.
 						if (mkdirErr && mkdirErr.code !== 4) {
-							// continue; mkdir may fail on existing dirs
+							fail(sftp, `Failed to prepare remote directory ${dir}: ${mkdirErr.message}`, mkdirErr);
+							return;
 						}
-						const flags = exclusive ? "wx" : "w";
-						sftp.writeFile(tmp, content, { mode: 0o600, flag: flags }, (writeErr) => {
-							if (writeErr) {
-								sftp.unlink(tmp, () => fail(`Failed to write remote file ${remotePath}: ${writeErr.message}`, writeErr));
-								return;
-							}
-							if (exclusive) {
-								sftp.rename(tmp, remotePath, (renameErr) => {
-									if (renameErr) {
-										sftp.unlink(tmp, () => fail(`Failed to atomically place remote file ${remotePath}: ${renameErr.message}`, renameErr));
-										return;
-									}
-									conn.end();
-									resolve();
-								});
-								return;
-							}
-							// Atomic replace: rename temp over target.
-							sftp.rename(tmp, remotePath, (renameErr) => {
-								if (renameErr) {
-									sftp.unlink(tmp, () => fail(`Failed to atomically place remote file ${remotePath}: ${renameErr.message}`, renameErr));
+						const create = () => {
+							// Always create the temp file exclusively: a predictable
+							// temp name is a symlink/hijack target on shared hosts.
+							sftp.writeFile(tmp, content, { mode: 0o600, flag: "wx" }, (writeErr) => {
+								if (writeErr) {
+									// Do not remove a file created by another process if the
+									// exclusive open itself failed (EEXIST).
+									if ((writeErr as NodeJS.ErrnoException).code !== "EEXIST") tmpCreated = true;
+									fail(sftp, `Failed to write remote file ${remotePath}: ${writeErr.message}`, writeErr);
 									return;
 								}
-								conn.end();
-								resolve();
+								tmpCreated = true;
+								if (!exclusive) {
+									// Atomic replacement: rename only after the temp is complete.
+									sftp.rename(tmp, remotePath, (renameErr) => {
+										if (renameErr) {
+											fail(sftp, `Failed to atomically place remote file ${remotePath}: ${renameErr.message}`, renameErr);
+											return;
+										}
+										tmpCreated = false;
+										finish(sftp);
+									});
+									return;
+								}
+								// `wx` on the temp file does not protect the final
+								// destination. A hard link publishes the completed
+								// temp atomically and fails if the destination exists,
+								// so existing certificates/snapshots are never replaced.
+								(sftp as any).link(tmp, remotePath, (linkErr: any) => {
+									if (linkErr) {
+										fail(sftp, `Remote file already exists or cannot be linked: ${remotePath}: ${linkErr.message}`, linkErr);
+										return;
+									}
+									tmpCreated = false;
+									sftp.unlink(tmp, () => finish(sftp));
+								});
 							});
+						};
+						if (!exclusive) {
+							create();
+							return;
+						}
+						sftp.stat(remotePath, (statErr: any) => {
+							if (!statErr) {
+								fail(sftp, `Remote file already exists: ${remotePath}`, new Error("FILE_EXISTS"));
+								return;
+							}
+							if (statErr.code !== 2) {
+								fail(sftp, `Cannot inspect remote file ${remotePath}: ${statErr.message}`, statErr);
+								return;
+							}
+							create();
 						});
 					});
 				});
 			})
 			.on("error", (err) => {
-				conn.end();
-				reject(
-					new WriteFileRemoteError(`SSH connection error: ${err.message}`, {
-						remotePath,
-						serverId,
-						originalError: err,
-					}),
-				);
+				finish(undefined, new WriteFileRemoteError(`SSH connection error: ${err.message}`, {
+					remotePath,
+					serverId,
+					originalError: err,
+				}));
 			})
 			.connect({
 				host: server.ipAddress,

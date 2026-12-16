@@ -13,7 +13,7 @@ import {
 import type { FileConfig, HttpRouter } from "./file-types";
 import type { MainTraefikConfig } from "./types";
 
-export const updateServerTraefik = (
+export const updateServerTraefik = async (
 	settings: typeof webServerSettings.$inferSelect | null,
 	newHost: string | null,
 ) => {
@@ -71,9 +71,9 @@ export const updateServerTraefik = (
 	}
 
 	if (newHost) {
-		writeTraefikConfig(config, appName);
+		await writeTraefikConfig(config, appName);
 	} else {
-		removeTraefikConfig(appName);
+		await removeTraefikConfig(appName);
 	}
 };
 

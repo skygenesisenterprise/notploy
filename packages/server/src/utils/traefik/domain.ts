@@ -5,10 +5,7 @@ import {
 	createServiceConfig,
 	loadOrCreateConfig,
 	loadOrCreateConfigRemote,
-	removeTraefikConfig,
-	removeTraefikConfigRemote,
-	writeTraefikConfig,
-	writeTraefikConfigRemote,
+	writeAppTraefikConfig,
 } from "./application";
 import type { FileConfig, HttpRouter } from "./file-types";
 import {
@@ -70,11 +67,8 @@ export const manageDomain = async (app: ApplicationNested, domain: Domain) => {
 	// the domain links a provider and the org has an auth domain configured.
 	await createForwardAuthMiddleware(app, domain);
 
-	if (app.serverId) {
-		await writeTraefikConfigRemote(config, appName, app.serverId);
-	} else {
-		writeTraefikConfig(config, appName);
-	}
+	// Generate → validate → atomic apply → read back → rollback on rejection.
+	await writeAppTraefikConfig(config, appName, app.serverId);
 };
 
 export const removeDomain = async (
@@ -107,23 +101,9 @@ export const removeDomain = async (
 	await removePathMiddlewares(application, uniqueKey);
 	await removeForwardAuthMiddleware(application, uniqueKey);
 
-	// verify if is the last router if so we delete the router
-	if (
-		config?.http?.routers &&
-		Object.keys(config?.http?.routers).length === 0
-	) {
-		if (serverId) {
-			await removeTraefikConfigRemote(appName, serverId);
-		} else {
-			await removeTraefikConfig(appName);
-		}
-	} else {
-		if (serverId) {
-			await writeTraefikConfigRemote(config, appName, serverId);
-		} else {
-			writeTraefikConfig(config, appName);
-		}
-	}
+	// The writer removes the file when the last router is gone; empty
+	// routers/services are never written to the file provider.
+	await writeAppTraefikConfig(config, appName, serverId);
 };
 
 /**

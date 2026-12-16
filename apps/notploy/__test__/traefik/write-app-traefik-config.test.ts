@@ -24,6 +24,7 @@ vi.mock("@notploy/server/utils/process/execAsync", async (importOriginal) => {
 describe("writeAppTraefikConfig", () => {
 	let cwd: string;
 	let dynamicPath: string;
+	let remoteContent: string | null;
 
 	beforeEach(() => {
 		cwd = fs.mkdtempSync(path.join(os.tmpdir(), "notploy-traefik-"));
@@ -31,6 +32,15 @@ describe("writeAppTraefikConfig", () => {
 		fs.mkdirSync(dynamicPath, { recursive: true });
 		vi.spyOn(process, "cwd").mockReturnValue(cwd);
 		vi.clearAllMocks();
+		remoteContent = null;
+		mocks.execAsyncRemote.mockImplementation(async (_serverId, command) => {
+			if (command.startsWith("cat ")) return { stdout: remoteContent ?? "", stderr: "" };
+			if (command.startsWith("rm -f ")) remoteContent = null;
+			return { stdout: "", stderr: "" };
+		});
+		mocks.writeFileRemote.mockImplementation(async (_serverId, _remotePath, content) => {
+			remoteContent = content;
+		});
 	});
 
 	afterEach(() => {
@@ -78,7 +88,7 @@ describe("writeAppTraefikConfig", () => {
 	});
 
 	it("removes the remote file instead of writing empty routers/services", async () => {
-		mocks.execAsyncRemote.mockResolvedValue({ stdout: "", stderr: "" });
+		remoteContent = "stale content";
 
 		await writeAppTraefikConfig(
 			{ http: { routers: {}, services: {} } },
@@ -86,15 +96,12 @@ describe("writeAppTraefikConfig", () => {
 			"server-id",
 		);
 
-		expect(mocks.execAsyncRemote).toHaveBeenCalledOnce();
-		const [, command] = mocks.execAsyncRemote.mock.calls[0] ?? [];
-		expect(command).toMatch(/^rm -f /);
-		expect(command).toContain("no-domain-app.yml");
+		expect(mocks.writeFileRemote).not.toHaveBeenCalled();
+		const commands = mocks.execAsyncRemote.mock.calls.map(([, command]) => command);
+		expect(commands.some((command) => /^rm -f /.test(command) && command.includes("no-domain-app.yml"))).toBe(true);
 	});
 
 	it("writes the remote file when routers/services are present", async () => {
-		mocks.writeFileRemote.mockResolvedValue(undefined);
-
 		await writeAppTraefikConfig(
 			{
 				http: {

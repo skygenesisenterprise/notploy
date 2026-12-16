@@ -60,5 +60,5 @@ export const writeGatewayErrorsConfig = async (
 		);
 		return;
 	}
-	writeTraefikConfig(config, GATEWAY_ERRORS_CONFIG_NAME);
+	await writeTraefikConfig(config, GATEWAY_ERRORS_CONFIG_NAME);
 };

@@ -86,8 +86,8 @@ test("Should read the configuration file", () => {
 	);
 });
 
-test("Should apply redirect-to-https", () => {
-	updateServerTraefik(
+test("Should apply redirect-to-https", async () => {
+	await updateServerTraefik(
 		{
 			...baseSettings,
 			https: true,
@@ -103,31 +103,31 @@ test("Should apply redirect-to-https", () => {
 	);
 });
 
-test("Should change only host when no certificate", () => {
-	updateServerTraefik(baseSettings, "example.com");
+test("Should change only host when no certificate", async () => {
+	await updateServerTraefik(baseSettings, "example.com");
 
 	const config: FileConfig = loadOrCreateConfig("notploy");
 
 	expect(config.http?.routers?.["notploy-router-app-secure"]).toBeUndefined();
 });
 
-test("Should not touch config without host", () => {
+test("Should not touch config without host", async () => {
 	const originalConfig: FileConfig = loadOrCreateConfig("notploy");
 
-	updateServerTraefik(baseSettings, null);
+	await updateServerTraefik(baseSettings, null);
 
 	const config: FileConfig = loadOrCreateConfig("notploy");
 
 	expect(originalConfig).toEqual(config);
 });
 
-test("Should remove websecure if https rollback to http", () => {
-	updateServerTraefik(
+test("Should remove websecure if https rollback to http", async () => {
+	await updateServerTraefik(
 		{ ...baseSettings, certificateType: "letsencrypt" },
 		"example.com",
 	);
 
-	updateServerTraefik(
+	await updateServerTraefik(
 		{ ...baseSettings, certificateType: "none" },
 		"example.com",
 	);

@@ -402,7 +402,7 @@ export const settingsRouter = createTRPCRouter({
 				});
 			}
 
-			updateServerTraefik(settings, input.host);
+			await updateServerTraefik(settings, input.host);
 			
 
 			// Register the control-plane hostname in the organization's Notploy
