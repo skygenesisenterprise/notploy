@@ -118,12 +118,38 @@ describe("last-known-good configuration management", () => {
 		expect(fs.existsSync(`${configPath}.candidate`)).toBe(false);
 	});
 
-	it("updates last-known-good only after verification succeeds", async () => {
+	it("updates last-known-good only after runtime verification succeeds", async () => {
 		const result = await applyTraefikConfig(nextConfig, "app", {
-			verify: async () => undefined,
+			verify: async () => ({ runtimeVerified: true }),
 		});
 		expect(result.lastKnownGoodUpdated).toBe(true);
 		expect(parse(fs.readFileSync(snapshotPath, "utf8"))).toEqual(nextConfig);
+	});
+
+	it("preserves previous last-known-good when runtime verification is unavailable", async () => {
+		await applyTraefikConfig(previousConfig, "app", {
+			verify: async () => ({ runtimeVerified: true }),
+		});
+		const before = parse(fs.readFileSync(snapshotPath, "utf8"));
+		const result = await applyTraefikConfig(nextConfig, "app", {
+			verify: async () => ({ runtimeVerified: false, status: "runtime-verification-unavailable" }),
+		});
+		expect(result.lastKnownGoodUpdated).toBe(false);
+		expect(parse(fs.readFileSync(snapshotPath, "utf8"))).toEqual(before);
+		expect(parse(fs.readFileSync(configPath, "utf8"))).toEqual(nextConfig);
+	});
+
+	it("preserves middleware-only and TLS-only configurations", async () => {
+		const middlewareConfig: FileConfig = {
+			http: { middlewares: { "redirect-to-https": { redirectScheme: { scheme: "https" } } } },
+		};
+		await applyTraefikConfig(middlewareConfig, "app", { verify: async () => ({ runtimeVerified: true }) });
+		expect(parse(fs.readFileSync(configPath, "utf8"))).toEqual(middlewareConfig);
+		const tlsConfig: FileConfig = {
+			tls: { options: { modern: { minVersion: "TLSv1.2" } } },
+		};
+		await applyTraefikConfig(tlsConfig, "app", { verify: async () => ({ runtimeVerified: true }) });
+		expect(parse(fs.readFileSync(configPath, "utf8"))).toEqual(tlsConfig);
 	});
 
 	it("serializes concurrent operations on the same resource", async () => {
@@ -136,5 +162,30 @@ describe("last-known-good configuration management", () => {
 			});
 		await Promise.all([task("a"), task("b")]);
 		expect(events).toEqual(["a:start", "a:end", "b:start", "b:end"]);
+	});
+
+	it("keeps mutual exclusion after a waiting lock acquisition times out", async () => {
+		const events: string[] = [];
+		let releaseFirst!: () => void;
+		const firstDone = new Promise<void>((resolve) => { releaseFirst = resolve; });
+		const first = withTraefikLock({ resource: "file:timeout" }, async () => {
+			events.push("first:start");
+			await firstDone;
+			events.push("first:end");
+		});
+		await new Promise((resolve) => setTimeout(resolve, 5));
+		await expect(
+			withTraefikLock({ resource: "file:timeout", timeoutMs: 5 }, async () => {
+				events.push("waiter:start");
+			}),
+		).rejects.toThrow("TRAEFIK_LOCK_TIMEOUT");
+		const third = withTraefikLock({ resource: "file:timeout" }, async () => {
+			events.push("third:start");
+		});
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		expect(events).toEqual(["first:start"]);
+		releaseFirst();
+		await Promise.all([first, third]);
+		expect(events).toEqual(["first:start", "first:end", "third:start"]);
 	});
 });

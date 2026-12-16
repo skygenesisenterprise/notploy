@@ -35,18 +35,20 @@ export const authorizedIngressAddresses = async (params: {
 			throw new Error("CERTIFICATE_OWNERSHIP_CONFLICT");
 		}
 		if (row.ipAddress && isIP(row.ipAddress)) addresses.add(row.ipAddress);
-		// ADMIN-listed explicit bindings may be stored in server metrics/env.
-		addresses.add(row.ipAddress);
 	} else {
 		const settings = await getWebServerSettings();
 		if (settings?.serverIp && isIP(settings.serverIp)) addresses.add(settings.serverIp);
-		for (const entries of Object.values(os.networkInterfaces())) {
-			for (const entry of entries ?? []) {
-				if (!entry.internal && isIP(entry.address)) addresses.add(entry.address);
+		const configured = parseAddressList(process.env.NOTPLOY_LOCAL_INGRESS_ADDRESSES);
+		for (const address of configured) addresses.add(address);
+		// Automatic interface discovery is only a fallback. When the
+		// administrator configured explicit local ingress addresses, every
+		// other interface is intentionally out of scope.
+		if (configured.length === 0) {
+			for (const entries of Object.values(os.networkInterfaces())) {
+				for (const entry of entries ?? []) {
+					if (!entry.internal && isIP(entry.address)) addresses.add(entry.address);
+				}
 			}
-		}
-		for (const configured of parseAddressList(process.env.NOTPLOY_LOCAL_INGRESS_ADDRESSES)) {
-			addresses.add(configured);
 		}
 	}
 	return [...addresses].filter((address) => isIP(address) !== 0);

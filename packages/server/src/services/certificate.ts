@@ -11,7 +11,7 @@ import {
 } from "@notploy/server/db/schema";
 import { removeDirectoryIfExistsContent } from "@notploy/server/utils/filesystem/directory";
 import type { ParsedCertificate } from "@notploy/server/utils/tls/certificate";
-import { parseCertificate } from "@notploy/server/utils/tls/certificate";
+import { parseCertificate, privateKeyMatchesCertificate } from "@notploy/server/utils/tls/certificate";
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 import { quote } from "shell-quote";
@@ -19,6 +19,7 @@ import { stringify } from "yaml";
 import type { z } from "zod";
 
 import { writeFileRemote,execAsyncRemote } from "../utils/process/execAsync";
+import { withTraefikLock } from "../utils/traefik/lock";
 
 export type Certificate = typeof certificates.$inferSelect;
 
@@ -262,26 +263,62 @@ export function certificateDirectory(name:string,remote:boolean){
  * Keep the active generation and a bounded set of recent generations.
  * Never remove material referenced by certificate.yml or by another route.
  */
-export const cleanupCertificateGenerations = async (certificate: Certificate, keep = 2) => {
+const referencedGenerations=(config:string)=>new Set([...config.matchAll(/([a-zA-Z0-9-]+)\.(?:crt|key)/g)].map(m=>m[1]!));
+
+/**
+ * Keep the active generation and a bounded set of recent generations.
+ * Never remove material referenced by certificate.yml or by the previous
+ * operational pointer. Ordering uses real file modification times, not random
+ * generation-name ordering. If active references cannot be read, cleanup is
+ * skipped instead of deleting potentially operational material.
+ */
+export const cleanupCertificateGenerations = async (
+	certificate: Certificate,
+	keep = 3,
+	preserve: Set<string> = new Set(),
+) => {
 	try {
 		const dir=certificateDirectory(certificate.certificatePath,!!certificate.serverId);
-		let generations: string[] = [];
+		let generations: Array<{name:string;mtime:number}> = [];
 		let active = new Set<string>();
 		if(certificate.serverId){
 			const {stdout}=await execAsyncRemote(certificate.serverId,`cat ${quote([path.join(dir,"certificate.yml")])} 2>/dev/null || true`);
-			active=new Set([...stdout.matchAll(/([a-zA-Z0-9-]+)\.(?:crt|key)/g)].map(m=>m[1]!));
-			const listed=await execAsyncRemote(certificate.serverId,`ls -1 ${quote([dir])} 2>/dev/null || true`);
-			generations=[...new Set(listed.stdout.split("\n").map(l=>l.trim()).filter(l=>/^[a-zA-Z0-9-]+\.(crt|key)$/.test(l)).map(l=>l.split(".")[0]!))];
+			active=referencedGenerations(stdout);
+			const previous=await execAsyncRemote(certificate.serverId,`cat ${quote([path.join(dir,"certificate.yml.previous")])} 2>/dev/null || true`);
+			for(const name of referencedGenerations(previous.stdout)) preserve.add(name);
+			const listed=await execAsyncRemote(certificate.serverId,`{ find ${quote([dir])} -maxdepth 1 -type f -name '*.crt' -printf '%T@ %f\n'; find ${quote([dir])} -maxdepth 1 -type f -name '*.key' -printf '%T@ %f\n'; } 2>/dev/null || true`);
+			const times=new Map<string,number>();
+			for(const line of listed.stdout.split("\n")){
+				const match=line.trim().match(/^(\d+(?:\.\d+)?)\s+([a-zA-Z0-9-]+)\.(?:crt|key)$/);
+				if(!match) continue;
+				const name=match[2]!;
+				times.set(name,Math.max(times.get(name)??0,Number(match[1])));
+			}
+			generations=[...times.entries()].map(([name,mtime])=>({name,mtime}));
 		}else{
 			if(!fs.existsSync(dir)) return;
 			if(fs.realpathSync(dir)!==path.resolve(dir)) return;
 			const configPath=path.join(dir,"certificate.yml");
 			const config=fs.existsSync(configPath)?fs.readFileSync(configPath,"utf8"):"";
-			active=new Set([...config.matchAll(/([a-zA-Z0-9-]+)\.(?:crt|key)/g)].map(m=>m[1]!));
-			generations=[...new Set(fs.readdirSync(dir).filter(l=>/^[a-zA-Z0-9-]+\.(crt|key)$/.test(l)).map(l=>l.split(".")[0]!))];
+			active=referencedGenerations(config);
+			const previousPath=path.join(dir,"certificate.yml.previous");
+			if(fs.existsSync(previousPath)){
+				for(const name of referencedGenerations(fs.readFileSync(previousPath,"utf8"))) preserve.add(name);
+			}
+			const times=new Map<string,number>();
+			for(const entry of fs.readdirSync(dir)){
+				const match=entry.match(/^([a-zA-Z0-9-]+)\.(crt|key)$/);
+				if(!match) continue;
+				const name=match[1]!;
+				const stat=fs.statSync(path.join(dir,entry));
+				times.set(name,Math.max(times.get(name)??0,stat.mtimeMs));
+			}
+			generations=[...times.entries()].map(([name,mtime])=>({name,mtime}));
 		}
-		const keepNames=new Set([...active,...generations.slice(-keep)]);
-		const obsolete=generations.filter(name=>!keepNames.has(name)).slice(0,50);
+		if(active.size===0) return;
+		generations.sort((a,b)=>a.mtime-b.mtime);
+		const keepNames=new Set([...active,...preserve,...generations.slice(-keep).map(g=>g.name)]);
+		const obsolete=generations.map(g=>g.name).filter(name=>!keepNames.has(name)).slice(0,50);
 		for(const name of obsolete){
 			for(const ext of ["crt","key"]){
 				const target=path.join(dir,`${name}.${ext}`);
@@ -294,13 +331,19 @@ export const cleanupCertificateGenerations = async (certificate: Certificate, ke
 
 export const createCertificateFiles = async (certificate: Certificate) => {
  const {serverId,certificatePath,certificateData,privateKey}=certificate;
+ // Reject mismatched material before any pointer can reference it.
+ parseCertificate(certificateData);
+ if(!privateKeyMatchesCertificate(certificateData,privateKey)) throw new Error("CERTIFICATE_KEY_MISMATCH");
+ await withTraefikLock({ serverId, resource: `certificate:${certificatePath}` }, async () => {
  const dir=certificateDirectory(certificatePath,!!serverId);
  const generation=randomUUID();
  const certFile=path.join(dir,`${generation}.crt`);
  const keyFile=path.join(dir,`${generation}.key`);
  const tmp=path.join(dir,`${generation}.tmp`);
  const config=path.join(dir,"certificate.yml");
+ const previousConfig=path.join(dir,"certificate.yml.previous");
  const yaml=stringify({tls:{certificates:[{certFile,keyFile}]}});
+ let previousYaml="";
  if(serverId){
   const q=quote([dir]);
   try {
@@ -308,9 +351,15 @@ export const createCertificateFiles = async (certificate: Certificate) => {
 umask 077
 mkdir -p ${q}
 test "$(realpath ${q})" = ${q}`);
+   previousYaml=(await execAsyncRemote(serverId,`cat ${quote([config])} 2>/dev/null || true`)).stdout??"";
    await writeFileRemote(serverId,certFile,certificateData,true);
    await writeFileRemote(serverId,keyFile,privateKey,true);
    await writeFileRemote(serverId,tmp,yaml,true);
+   if(previousYaml.trim() && referencedGenerations(previousYaml).size>0){
+    const prevTmp=`${previousConfig}.${randomUUID()}.tmp`;
+    const encoded=Buffer.from(previousYaml,"utf8").toString("base64");
+    await execAsyncRemote(serverId,`set -eu; umask 077; printf '%s' ${quote([encoded])} | base64 -d > ${quote([prevTmp])} && mv -fT ${quote([prevTmp,previousConfig])}`);
+   }
    await execAsyncRemote(serverId,`mv -fT ${quote([tmp,config])}`);
   } catch (error) {
    await execAsyncRemote(serverId,`rm -f ${quote([certFile,keyFile,tmp])}`).catch(()=>undefined);
@@ -320,8 +369,12 @@ test "$(realpath ${q})" = ${q}`);
   fs.mkdirSync(dir,{recursive:true,mode:0o700});
   if(fs.realpathSync(dir)!==path.resolve(dir)) throw new Error("Unsafe certificate directory");
   try {
+   previousYaml=fs.existsSync(config)?fs.readFileSync(config,"utf8"):"";
    for(const [file,content] of [[certFile,certificateData],[keyFile,privateKey],[tmp,yaml]] as const){
     fs.writeFileSync(file,content,{flag:"wx",mode:0o600,flush:true});
+   }
+   if(previousYaml.trim() && referencedGenerations(previousYaml).size>0){
+    atomicWriteLocalFile(previousConfig,previousYaml);
    }
    fs.renameSync(tmp,config);
   } catch (error) {
@@ -329,7 +382,19 @@ test "$(realpath ${q})" = ${q}`);
    throw error;
   }
  }
- void cleanupCertificateGenerations(certificate);
+ await cleanupCertificateGenerations(certificate,3,referencedGenerations(previousYaml));
+ });
+};
+
+const atomicWriteLocalFile=(target:string,content:string)=>{
+ const tmp=`${target}.${randomUUID()}.tmp`;
+ try{
+  fs.writeFileSync(tmp,content,{flag:"wx",mode:0o600,flush:true});
+  fs.renameSync(tmp,target);
+ }catch(error){
+  fs.rmSync(tmp,{force:true});
+  throw error;
+ }
 };
 
 export const updateCertificate = async (

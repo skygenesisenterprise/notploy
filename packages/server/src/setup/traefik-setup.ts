@@ -49,7 +49,7 @@ export const initializeStandaloneTraefik = async ({
 		[`${TRAEFIK_HTTP3_PORT}/udp`]: {},
 	};
 
-	const portBindings: Record<string, Array<{ HostPort: string }>> = {
+	const portBindings: Record<string, Array<{ HostPort: string; HostIp?: string }>> = {
 		[`${TRAEFIK_PORT}/tcp`]: [{ HostPort: TRAEFIK_PORT.toString() }],
 		[`${TRAEFIK_SSL_PORT}/tcp`]: [{ HostPort: TRAEFIK_SSL_PORT.toString() }],
 		[`${TRAEFIK_HTTP3_PORT}/udp`]: [
@@ -63,7 +63,8 @@ export const initializeStandaloneTraefik = async ({
 
 	if (enableDashboard) {
 		exposedPorts["8080/tcp"] = {};
-		portBindings["8080/tcp"] = [{ HostPort: "8080" }];
+		// Administration API stays reachable only from the host loopback.
+		portBindings["8080/tcp"] = [{ HostPort: "8080", HostIp: "127.0.0.1" }];
 	}
 
 	for (const port of additionalPorts) {
@@ -300,6 +301,9 @@ export const getDefaultTraefikConfig = () => {
 				http: {tls: {}},
 				}),
 			},
+			traefik: {
+				address: "127.0.0.1:8080",
+			},
 		},
 		api: {
 			insecure: true,
@@ -351,6 +355,9 @@ export const getDefaultServerTraefikConfig = () => {
 					advertisedPort: TRAEFIK_HTTP3_PORT,
 				},
 				http: {tls: {}},
+			},
+			traefik: {
+				address: "127.0.0.1:8080",
 			},
 		},
 		api: {

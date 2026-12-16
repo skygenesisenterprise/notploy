@@ -498,11 +498,49 @@ Typical variables:
 | `NOTPLOY_DNS_SERVER` / `NOTPLOY_DNS_UPSTREAM` | Built-in DNS server and its upstream resolvers |
 | `NOTPLOY_PUBLIC_DNS` / `NOTPLOY_PRIVATE_DNS` | Resolvers for the public (eligibility / DNS-01) and private DNS views. `NOTPLOY_PUBLIC_DNS` is required for native DNS-01 issuance. |
 | `NOTPLOY_ACME_STAGING` / `NOTPLOY_HTTP01` / `NOTPLOY_DNS01_HOSTS` | Native ACME directory, HTTP-01 reachability and hosts forced to DNS-01. Existing admin values are preserved across upgrades. |
+| `NOTPLOY_INGRESS_ADDRESSES` / `NOTPLOY_LOCAL_INGRESS_ADDRESSES` | Explicit authorized ingress IPs for managed servers and the local Traefik instance. DNS answers alone never authorize an address. |
+| `NOTPLOY_CUSTOM_CA_PEM` | Optional CA PEM for private custom trust. Public Let's Encrypt certificates still use public CA validation. |
+| `NOTPLOY_TLS_VERIFY_INTERVAL_MS` / `NOTPLOY_TLS_DEGRADED_RETRY_MS` / `NOTPLOY_TRAEFIK_CONVERGE_MS` | Optional TLS verification, degraded retry and Traefik convergence timing in milliseconds. |
 | `OAUTH_GITHUB_*`, `OAUTH_GOOGLE_*`, `OAUTH_DISCORD_*` | Optional sign-in providers |
 | `IS_CLOUD` / `NOTPLOY_FLAVOR` / `NOTPLOY_PRODUCT` | Edition flags; set them with `make docker-up self|cloud`, not by hand |
 
 Secrets belong only in `.env` files or the deployment secret store. They are
 never committed, and logs redact token and secret-shaped values.
+
+### TLS and ingress notes
+
+- Traefik's internal administration API is bound to loopback inside the
+  Traefik container. Do not publish port 8080 on a public interface.
+- Public, private and hybrid DNS views stay independent. Set `NOTPLOY_PUBLIC_DNS`
+  for public eligibility and DNS-01 discovery, and `NOTPLOY_PRIVATE_DNS` for
+  the private view. Remote servers use their own resolver over SSH.
+- HTTP-01 and DNS-01 are selected adaptively. DNS-01 stays provider-agnostic;
+  Cloudflare is optional and an authorized DNS provider is still required.
+- Existing public certificates are reused. Native renewal ownership is kept
+  per route; a public certificate is never replaced by a staging certificate.
+- Certificate recovery redeploys valid stored material first. A failed private
+  probe or DNS outage does not trigger endless new ACME orders.
+- Dynamic Traefik config uses resource locks, candidate snapshots and a
+  last-known-good snapshot. Last-known-good changes only after runtime
+  verification; if the Traefik API is unavailable, the candidate remains
+  unverified and the old snapshot is kept.
+- Compose TLS plan changes set `redeployRequired`; Notploy does not restart a
+  production stack silently.
+- Remote servers need OpenSSH SFTP support. If atomic replacement or exclusive
+  creation cannot be verified, the operation fails explicitly.
+
+### Upgrading from v1.4.3 and rollback
+
+Back up PostgreSQL, the `notploy-config` volume and existing certificates
+before upgrading. Start the v1.4.4 image and let the `api` role run migrations.
+Existing applications, projects, domains, previews, certificates, ACME
+accounts, DNS providers, middleware, redirects, ForwardAuth, remote servers
+and administrator environment values are preserved. Existing domains are
+migrated incrementally; no domain needs to be recreated.
+
+If the upgrade must be rolled back, restore the database backup and config
+volume together. Rolling back only the image does not undo database schema or
+state changes made by the new release.
 
 ## 📈 Operations
 

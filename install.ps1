@@ -950,6 +950,12 @@ docker service create \
     -e 'NOTPLOY_ACME_STAGING=$Env:NOTPLOY_ACME_STAGING' \
     -e 'NOTPLOY_HTTP01=$Env:NOTPLOY_HTTP01' \
     -e 'NOTPLOY_DNS01_HOSTS=$Env:NOTPLOY_DNS01_HOSTS' \
+    -e 'NOTPLOY_INGRESS_ADDRESSES=$Env:NOTPLOY_INGRESS_ADDRESSES' \
+    -e 'NOTPLOY_LOCAL_INGRESS_ADDRESSES=$Env:NOTPLOY_LOCAL_INGRESS_ADDRESSES' \
+    -e 'NOTPLOY_CUSTOM_CA_PEM=$Env:NOTPLOY_CUSTOM_CA_PEM' \
+    -e 'NOTPLOY_TLS_VERIFY_INTERVAL_MS=$Env:NOTPLOY_TLS_VERIFY_INTERVAL_MS' \
+    -e 'NOTPLOY_TLS_DEGRADED_RETRY_MS=$Env:NOTPLOY_TLS_DEGRADED_RETRY_MS' \
+    -e 'NOTPLOY_TRAEFIK_CONVERGE_MS=$Env:NOTPLOY_TRAEFIK_CONVERGE_MS' \
     -e POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password \
     -e BETTER_AUTH_SECRET_FILE=/run/secrets/notploy_auth_secret \
     '$Image' >/dev/null 2>&1
@@ -1172,7 +1178,7 @@ function Invoke-Update {
 
     # Propagate adaptive DNS / ACME settings only when the operator supplied
     # them; an admin-tuned service spec is left untouched otherwise.
-    foreach ($dnsEnvName in @('NOTPLOY_PUBLIC_DNS', 'NOTPLOY_PRIVATE_DNS', 'NOTPLOY_DNS_UPSTREAM', 'NOTPLOY_ACME_STAGING', 'NOTPLOY_HTTP01', 'NOTPLOY_DNS01_HOSTS')) {
+    foreach ($dnsEnvName in @('NOTPLOY_PUBLIC_DNS', 'NOTPLOY_PRIVATE_DNS', 'NOTPLOY_DNS_UPSTREAM', 'NOTPLOY_ACME_STAGING', 'NOTPLOY_HTTP01', 'NOTPLOY_DNS01_HOSTS', 'NOTPLOY_INGRESS_ADDRESSES', 'NOTPLOY_LOCAL_INGRESS_ADDRESSES', 'NOTPLOY_CUSTOM_CA_PEM', 'NOTPLOY_TLS_VERIFY_INTERVAL_MS', 'NOTPLOY_TLS_DEGRADED_RETRY_MS', 'NOTPLOY_TRAEFIK_CONVERGE_MS')) {
         $dnsEnvValue = [Environment]::GetEnvironmentVariable($dnsEnvName)
         if ([string]::IsNullOrEmpty($dnsEnvValue)) { continue }
         Invoke-WslRoot -Command "docker service update --env-add '$dnsEnvName=$dnsEnvValue' notploy-api >/dev/null 2>&1 || true"

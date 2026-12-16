@@ -27,7 +27,7 @@ export interface IngressHealthResult {
 	networkContext: TlsVerificationContext["networkContext"] | null;
 	tls: TlsProbeResult | null;
 	routerStatus: "enabled" | "disabled" | "missing" | "unknown";
-	serviceStatus: "available" | "missing" | "unreachable" | "unknown";
+	serviceStatus: "available" | "degraded" | "missing" | "unreachable" | "unknown";
 	backendReachable: boolean | null;
 	codes: IngressHealthCode[];
 	checkedAt: string;
@@ -76,10 +76,22 @@ export async function diagnoseIngressHealth(params: {
 		});
 	}
 	const overview = await getTraefikRuntimeOverview(params.serverId).catch(() => null);
+	const hostMatchesRule = (rule: string, host: string) => {
+		const lower = rule.toLowerCase();
+		if (lower.includes(`host(\`${host}\`)`) || lower.includes(`host(\"${host}\")`)) return true;
+		for (const match of lower.matchAll(/hostregexp\(\s*[`"']([^`"']+)[`"']\s*\)/g)) {
+			try {
+				if (new RegExp(match[1]!, "i").test(host)) return true;
+			} catch {
+				// Ignore malformed administrator regex rules.
+			}
+		}
+		return false;
+	};
 	const matchingRouters = overview?.routers.filter((router) => {
-		const rule = (router.rule || "").toLowerCase();
-		const hostOk = rule.includes(`host(\`${hostname}\`)`);
-		const pathOk = !params.path || params.path === "/" || rule.includes(`pathprefix(\`${params.path.toLowerCase()}\`)`);
+		const rule = router.rule || "";
+		const hostOk = hostMatchesRule(rule, hostname);
+		const pathOk = !params.path || params.path === "/" || rule.toLowerCase().includes(`pathprefix(\`${params.path.toLowerCase()}\`)`);
 		return hostOk && pathOk;
 	}) ?? [];
 	const router = matchingRouters.find((r) => r.status === "enabled") ?? matchingRouters[0] ?? null;
@@ -96,19 +108,30 @@ export async function diagnoseIngressHealth(params: {
 		} else {
 			routerStatus = "enabled";
 		}
-		const serviceName = router?.service?.replace(/@[a-z0-9_-]+$/i, "") ?? null;
+		const qualifiedService = router?.service ?? null;
+		const serviceName = qualifiedService?.replace(/@[a-z0-9_-]+$/i, "") ?? null;
 		if (serviceName) {
-			const service = overview.services.find(
-				(candidate) => candidate.name.replace(/@[a-z0-9_-]+$/i, "") === serviceName,
-			);
+			const providerSuffix = qualifiedService?.includes("@")
+				? qualifiedService.slice(qualifiedService.lastIndexOf("@"))
+				: null;
+			const service = overview.services.find((candidate) => {
+				const name = candidate.name.replace(/@[a-z0-9_-]+$/i, "");
+				if (name !== serviceName) return false;
+				if (!providerSuffix) return true;
+				return candidate.name.endsWith(providerSuffix);
+			});
 			if (!service) {
 				serviceStatus = "missing";
 				codes.push("SERVICE_NOT_FOUND");
 			} else {
 				const states = Object.values(service.serverStatus ?? {});
-				const down = states.some((state) => /down|unhealthy|error/i.test(state));
+				const downCount = states.filter((state) => /down|unhealthy|error/i.test(String(state))).length;
+				const down = downCount > 0;
 				backendReachable = states.length > 0 ? !down : null;
-				serviceStatus = down ? "unreachable" : "available";
+				if (states.length === 0) serviceStatus = "unknown";
+				else if (downCount === states.length) serviceStatus = "unreachable";
+				else if (down) serviceStatus = "degraded";
+				else serviceStatus = "available";
 				if (down) codes.push("BACKEND_UNREACHABLE");
 			}
 		}
@@ -137,8 +160,11 @@ export async function diagnoseIngressHealth(params: {
 		codes.push("CERTIFICATE_NOT_SERVED");
 	}
 	// Attach the persisted certificate mismatch when the caller supplies one.
-	if (params.expectedFingerprint && tls?.certificate && !hostnameMatchesCertificate(hostname, tls.certificate.sans[0] ?? hostname)) {
-		codes.push("CERTIFICATE_HOSTNAME_MISMATCH");
+	if (params.expectedFingerprint && tls?.certificate) {
+		const covered = tls.certificate.sans.length
+			? tls.certificate.sans.some((san) => hostnameMatchesCertificate(hostname, san))
+			: hostnameMatchesCertificate(hostname, hostname);
+		if (!covered) codes.push("CERTIFICATE_HOSTNAME_MISMATCH");
 	}
 	return {
 		hostname,

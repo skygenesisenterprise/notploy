@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { db, certificates, domains, forwardAuthSettings, webServerSettings } from "../db";
+import { db, certificates, domains, forwardAuthSettings, organization, server, webServerSettings } from "../db";
 import { analyzeHostname } from "../utils/domain-scope";
 import { networkContext } from "../utils/dns/resolution";
 import { hostnameMatchesCertificate, parseCertificate, verifyChain } from "../utils/tls/certificate";
@@ -15,6 +15,25 @@ interface Target {
 	composeId?:string|null;
 }
 
+const safeErrorCode=(error:unknown)=>{
+	const message=error instanceof Error?error.message:String(error);
+	const match=message.match(/\b[A-Z][A-Z0-9_]{3,}\b/);
+	return match?.[0]??"TLS_RECONCILIATION_FAILED";
+};
+
+const reportReconciliationFailure=(route:string,error:unknown)=>{
+	console.warn("TLS reconciliation failed",route,safeErrorCode(error));
+};
+
+const organizationExists=async(organizationId:string|null|undefined)=>{
+	if(!organizationId) return false;
+	const row=await db.query.organization.findFirst({
+		where:eq(organization.id,organizationId),
+		columns:{id:true},
+	});
+	return Boolean(row);
+};
+
 export async function domainTarget(route:Target) {
 	const preview=route.previewDeploymentId ? await db.query.previewDeployments.findFirst({
 		where:(p,{eq})=>eq(p.previewDeploymentId,route.previewDeploymentId!),columns:{applicationId:true},
@@ -24,7 +43,16 @@ export async function domainTarget(route:Target) {
 	const service=appId ? await db.query.applications.findFirst({...fields,where:(a,{eq})=>eq(a.applicationId,appId)})
 		:route.composeId ? await db.query.compose.findFirst({...fields,where:(c,{eq})=>eq(c.composeId,route.composeId!)}) : undefined;
 	if(!service) throw new Error("DOMAIN_TARGET_REQUIRED");
-	return {organizationId:service.environment.project.organizationId,serverId:service.serverId};
+	const organizationId=service.environment.project.organizationId;
+	if(service.serverId){
+		const targetServer=await db.query.server.findFirst({
+			where:eq(server.serverId,service.serverId),
+			columns:{organizationId:true},
+		});
+		if(!targetServer || targetServer.organizationId!==organizationId)
+			throw new Error("SERVER_ORGANIZATION_MISMATCH");
+	}
+	return {organizationId,serverId:service.serverId};
 }
 
 export async function effectiveEmail(serverId:string|null,provided?:string|null) {
@@ -104,14 +132,22 @@ export async function planTls(route:RouteTls & {customEntrypoint?:string|null},t
 	if(strategy==="traefik-http-01" && process.env.NOTPLOY_PUBLIC_DNS?.trim() &&
 		await failedHttpAuthorization(hostname,serverId)) strategy="native-dns-01";
 	// A persisted native route stays under the same owner across API retries.
-	if(route.tlsPlan?.strategy==="native-dns-01" && route.tlsPlan.hostname===hostname && route.tlsPlan.serverId===serverId
-		&& route.tlsPlan.renewalOwner!=="traefik-acme")
+	// The organization and server must both match the verified target.
+	if(route.tlsPlan?.strategy==="native-dns-01" && route.tlsPlan.hostname===hostname &&
+		route.tlsPlan.organizationId===organizationId && route.tlsPlan.serverId===serverId &&
+		route.tlsPlan.renewalOwner!=="traefik-acme")
 		strategy="native-dns-01";
 	await effectiveEmail(serverId,email);
 	if(strategy==="native-dns-01"){
 		await validate(true);
+		const ownedCertificate=route.tlsPlan?.organizationId===organizationId &&
+			route.tlsPlan?.serverId===serverId
+			? route.tlsPlan?.certificateId ?? null : null;
+		const ownedPath=route.tlsPlan?.organizationId===organizationId &&
+			route.tlsPlan?.serverId===serverId
+			? route.tlsPlan?.certificatePath ?? null : null;
 		const planResult:TlsPlan={...plan,strategy:"native-dns-01",renewalOwner:"native-acme",
-			certificateId:route.tlsPlan?.certificateId ?? null,certificatePath:route.tlsPlan?.certificatePath ?? null};
+			certificateId:ownedCertificate,certificatePath:ownedPath};
 		if(await traefikOwns(serverId,hostname)) {
 			return {...planResult,strategy:"existing-certificate",renewalOwner:"traefik-acme",certificateId:null,certificatePath:null};
 		}
@@ -131,7 +167,33 @@ const samePlan=(a:TlsPlan|undefined|null,b:TlsPlan|null)=>{
 	if(!a && !b) return true;
 	if(!a || !b) return false;
 	return a.strategy===b.strategy && a.organizationId===b.organizationId && a.serverId===b.serverId &&
-		a.hostname===b.hostname && (a.renewalOwner??null)===(b.renewalOwner??null) && a.redeployRequired===b.redeployRequired;
+		a.hostname===b.hostname && (a.renewalOwner??null)===(b.renewalOwner??null) &&
+		(a.certificateId??null)===(b.certificateId??null) &&
+		(a.certificatePath??null)===(b.certificatePath??null) &&
+		(a.redeployRequired??false)===(b.redeployRequired??false);
+};
+
+const applyApplicationDomainPlan=async(route:{
+	domainId:string;
+	applicationId?:string|null;
+	previewDeploymentId?:string|null;
+},next:TlsPlan)=>{
+	const { findDomainById } = await import("./domain");
+	const { findPreviewDeploymentById } = await import("./preview-deployment");
+	const { findApplicationById } = await import("./application");
+	const { manageDomain } = await import("../utils/traefik/domain");
+	const domain=await findDomainById(route.domainId);
+	let applicationId=route.applicationId ?? null;
+	let appName:string|undefined;
+	if(!applicationId && route.previewDeploymentId){
+		const preview=await findPreviewDeploymentById(route.previewDeploymentId);
+		applicationId=preview.applicationId;
+		appName=preview.appName;
+	}
+	if(!applicationId) throw new Error("DOMAIN_TARGET_REQUIRED");
+	const application=await findApplicationById(applicationId);
+	if(appName) application.appName=appName;
+	await manageDomain(application,{...domain,tlsPlan:next});
 };
 
 /**
@@ -139,7 +201,8 @@ const samePlan=(a:TlsPlan|undefined|null,b:TlsPlan|null)=>{
  * invalid plans) are migrated to the adaptive model safely. Valid existing
  * certificates are reused through `planTls`; no user recreation is required.
  * Compose routes only persist the plan (`redeployRequired`) and never restart
- * production applications silently.
+ * production applications silently. File-provider routes are regenerated and
+ * applied before the new plan is persisted.
  */
 export async function reconcileTlsPlans(options:{persist?:boolean}={}):Promise<TlsPlan[]> {
 	const persist=options.persist!==false;
@@ -150,7 +213,7 @@ export async function reconcileTlsPlans(options:{persist?:boolean}={}):Promise<T
 	for(const route of rows){
 		if(!route.https || route.certificateType!=="letsencrypt" || !route.host) continue;
 		let target:{organizationId:string;serverId:string|null};
-		try { target=await domainTarget(route); } catch { continue; }
+		try { target=await domainTarget(route); } catch(error) { reportReconciliationFailure(route.domainId,error); continue; }
 		const hostname=analyzeHostname(route.host).hostname;
 		const current=route.tlsPlan;
 		const validCurrent=current && current.hostname===hostname &&
@@ -160,39 +223,55 @@ export async function reconcileTlsPlans(options:{persist?:boolean}={}):Promise<T
 			continue;
 		}
 		try {
-			const next=await planTls({...route,host:hostname},target);
+			const next=await planTls({...route,host:hostname,tlsPlan:validCurrent?current:null},target);
 			const changed=!samePlan(current,next);
-			const stored=next && route.domainType==="compose" && changed ? {...next,redeployRequired:true} : next;
-			if(persist && changed) {
-				await db.update(domains).set({tlsPlan:stored}).where(eq(domains.domainId,route.domainId));
-			} else if(persist && stored?.redeployRequired && !current?.redeployRequired) {
-				await db.update(domains).set({tlsPlan:stored}).where(eq(domains.domainId,route.domainId));
+			if(!changed){ if(next?.strategy==="native-dns-01") plans.push(next); continue; }
+			if(route.domainType==="compose"){
+				const stored=next ? {...next,redeployRequired:true} : null;
+				if(persist) await db.update(domains).set({tlsPlan:stored}).where(eq(domains.domainId,route.domainId));
+				if(stored?.strategy==="native-dns-01") plans.push(stored);
+				continue;
 			}
-			if(stored?.strategy==="native-dns-01") plans.push(stored);
-		} catch {
-			// A DNS or provider failure on one route must not block the others.
+			if(next) await applyApplicationDomainPlan(route,next);
+			if(persist) await db.update(domains).set({tlsPlan:next}).where(eq(domains.domainId,route.domainId));
+			if(next?.strategy==="native-dns-01") plans.push(next);
+		} catch(error) {
+			// A DNS, provider or apply failure on one route must not block others.
+			reportReconciliationFailure(route.domainId,error);
 		}
 	}
-	// Control plane (web server) and ForwardAuth routes.
+	// Control plane (web server) route. The dashboard is instance-global and
+	// therefore has no organization column; it can only reuse an explicit
+	// persisted plan owner that still exists. Never pick the first organization.
 	try {
 		const settings=await getWebServerSettings();
 		if(settings?.https && settings.host && settings.certificateType==="letsencrypt"){
 			const hostname=analyzeHostname(settings.host).hostname;
 			const current=settings.tlsPlan;
-			const valid=current && current.hostname===hostname && current.organizationId===current.organizationId && current.serverId===null;
-			if(valid && current.strategy==="native-dns-01") plans.push(current);
-			else {
-				const org=await db.query.organization.findFirst({columns:{id:true}});
-				if(org){
+			const owner=current?.serverId===null && current.organizationId &&
+				await organizationExists(current.organizationId) ? current.organizationId : null;
+			if(!owner){
+				reportReconciliationFailure("control-plane",new Error("TLS_PLAN_OWNERSHIP_UNRESOLVED"));
+			}else{
+				const valid=current && current.hostname===hostname && current.organizationId===owner && current.serverId===null;
+				if(valid && current.strategy==="native-dns-01") plans.push(current);
+				else {
 					try {
-						const next=await planTls({...settings,host:hostname},{organizationId:org.id,serverId:null});
-						if(persist && !samePlan(current,next)) await db.update(webServerSettings).set({tlsPlan:next}).where(eq(webServerSettings.id,settings.id));
+						const next=await planTls({...settings,host:hostname,tlsPlan:valid?current:null},{organizationId:owner,serverId:null});
+						if(!samePlan(current,next)){
+							const { updateServerTraefik } = await import("../utils/traefik/web-server");
+							await updateServerTraefik({...settings,tlsPlan:next},hostname);
+							if(persist) await db.update(webServerSettings).set({tlsPlan:next}).where(eq(webServerSettings.id,settings.id));
+						}
 						if(next?.strategy==="native-dns-01") plans.push(next);
-					} catch { /* isolated */ }
+					} catch(error) { reportReconciliationFailure("control-plane",error); }
 				}
 			}
 		}
-	} catch { /* isolated */ }
+	} catch(error) { reportReconciliationFailure("control-plane",error); }
+	// ForwardAuth route. Remote ownership comes from the managed server row.
+	// The local ForwardAuth route is instance-global and needs an explicit
+	// persisted owner; never infer one from an arbitrary organization.
 	try {
 		const auth=await db.query.forwardAuthSettings.findMany({columns:{forwardAuthSettingsId:true,authDomain:true,https:true,certificateType:true,
 			customCertResolver:true,tlsPlan:true,serverId:true}});
@@ -200,26 +279,54 @@ export async function reconcileTlsPlans(options:{persist?:boolean}={}):Promise<T
 			if(!route.https || route.certificateType!=="letsencrypt" || !route.authDomain) continue;
 			const hostname=analyzeHostname(route.authDomain).hostname;
 			const current=route.tlsPlan;
-			if(current && current.strategy==="native-dns-01" && current.hostname===hostname && current.serverId===route.serverId){
+			let owner:string|null=null;
+			if(route.serverId){
+				const targetServer=await db.query.server.findFirst({
+					where:eq(server.serverId,route.serverId),
+					columns:{organizationId:true},
+				});
+				if(!targetServer){
+					reportReconciliationFailure(route.forwardAuthSettingsId,new Error("SERVER_OWNERSHIP_UNRESOLVED"));
+					continue;
+				}
+				if(current?.organizationId && current.organizationId!==targetServer.organizationId){
+					reportReconciliationFailure(route.forwardAuthSettingsId,new Error("CERTIFICATE_OWNERSHIP_CONFLICT"));
+					continue;
+				}
+				owner=targetServer.organizationId;
+			}else{
+				if(!current?.organizationId || !(await organizationExists(current.organizationId))){
+					reportReconciliationFailure(route.forwardAuthSettingsId,new Error("TLS_PLAN_OWNERSHIP_UNRESOLVED"));
+					continue;
+				}
+				owner=current.organizationId;
+			}
+			const valid=Boolean(current && current.hostname===hostname && current.serverId===(route.serverId??null) &&
+				current.organizationId===owner);
+			if(valid && current?.strategy==="native-dns-01"){
 				plans.push(current);
 				continue;
 			}
-			let organizationId:string|undefined;
-			if(route.serverId){
-				organizationId=(await db.query.server.findFirst({where:(s,{eq})=>eq(s.serverId,route.serverId!),columns:{organizationId:true}}))?.organizationId;
-			} else {
-				organizationId=(await db.query.organization.findFirst({columns:{id:true}}))?.id;
-			}
-			if(!organizationId) continue;
 			try {
-				const next=await planTls({...route,host:hostname},{organizationId,serverId:route.serverId??null});
-				if(persist && !samePlan(current,next)) {
-					await db.update(forwardAuthSettings).set({tlsPlan:next}).where(eq(forwardAuthSettings.forwardAuthSettingsId,route.forwardAuthSettingsId));
+				const next=await planTls({...route,host:hostname,tlsPlan:valid?current:null},{organizationId:owner,serverId:route.serverId??null});
+				if(!samePlan(current,next)){
+					const { manageForwardAuthDomain } = await import("../utils/traefik/forward-auth");
+					await manageForwardAuthDomain(route.serverId??null,{
+						authDomain:hostname,
+						https:route.https,
+						certificateType:route.certificateType,
+						customCertResolver:route.customCertResolver,
+						tlsPlan:next,
+					});
+					if(persist) {
+						await db.update(forwardAuthSettings).set({tlsPlan:next})
+							.where(eq(forwardAuthSettings.forwardAuthSettingsId,route.forwardAuthSettingsId));
+					}
 				}
 				if(next?.strategy==="native-dns-01") plans.push(next);
-			} catch { /* isolated */ }
+			} catch(error) { reportReconciliationFailure(route.forwardAuthSettingsId,error); }
 		}
-	} catch { /* isolated */ }
+	} catch(error) { reportReconciliationFailure("forward-auth",error); }
 	return plans;
 }
 

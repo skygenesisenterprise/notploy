@@ -16,6 +16,8 @@ interface Receipt {
 	value:string;
 	recordId?:string;
 	providerType:string;
+	/** Scheduler cleanup must not remove a challenge still owned by a live order. */
+	activeUntil?: number;
 }
 
 export const challengeReceiptId=(params:{organizationId:string;name:string;value:string})=>
@@ -50,9 +52,10 @@ async function authoritativeResolver(ns:string[]):Promise<Resolver|undefined> {
 	} catch { return undefined; }
 }
 
-export async function cleanupReceiptById(receiptId:string):Promise<boolean> {
+export async function cleanupReceiptById(receiptId:string, options:{force?:boolean}={}):Promise<boolean> {
 	const receipt=await checkpoint<Receipt>(receiptId);
 	if(!receipt) return true;
+	if(!options.force && receipt.activeUntil && receipt.activeUntil>Date.now()) return true;
 	const {providerId,organizationId,zoneId,name,value,recordId}=receipt;
 	const {config,providerType}=await findDnsProviderInOrganization(providerId,organizationId);
 	const client=getDnsClient(providerType);
@@ -81,8 +84,8 @@ export async function cleanupReceipts():Promise<{cleaned:number;failed:number}> 
 	const ids=await listCheckpointIds("challenge:");
 	let cleaned=0, failed=0;
 	for(const id of ids){
-		try { await cleanupReceiptById(id); cleaned++; }
-		catch { failed++; }
+					try { await cleanupReceiptById(id, {force:false}); cleaned++; }
+			catch { failed++; }
 	}
 	return {cleaned,failed};
 }
@@ -110,12 +113,18 @@ export function challengeAdapter(organizationId:string):DnsChallengeAdapter {
 				await waitForTxt(publicResolver(),name,value,24,[await authoritativeResolver(ns)].filter(Boolean) as Resolver[]);
 				return;
 			}
-			const receipt:Receipt={organizationId,providerType:provider.providerType,providerId:provider.dnsProviderId,zoneId,name,host,value};
+			const activeUntil=Date.now()+15*60*1000;
+			const receipt:Receipt={organizationId,providerType:provider.providerType,providerId:provider.dnsProviderId,zoneId,name,host,value,activeUntil};
 			await saveCheckpoint(receiptId,receipt);
-			const recordId=await client.appendTxt!(provider.config,zoneId,name,value);
-			await saveCheckpoint(receiptId,{...receipt,recordId});
-			const authoritative=await authoritativeResolver(ns);
-			await waitForTxt(publicResolver(),name,value,24,authoritative ? [authoritative] : []);
+			try {
+				const recordId=await client.appendTxt!(provider.config,zoneId,name,value);
+				await saveCheckpoint(receiptId,{...receipt,recordId});
+				const authoritative=await authoritativeResolver(ns);
+				await waitForTxt(publicResolver(),name,value,24,authoritative ? [authoritative] : []);
+			} catch (error) {
+				await saveCheckpoint(receiptId,{...receipt,activeUntil:0});
+				throw error;
+			}
 		},
 		async cleanupChallenge(host,value) {
 			// Find this challenge's durable receipt by its stored host/name/value.
@@ -130,7 +139,7 @@ export function challengeAdapter(organizationId:string):DnsChallengeAdapter {
 				if(receipt.organizationId!==organizationId || receipt.value!==value) continue;
 				if(receipt.host!==host && receipt.name!==host) continue;
 				matched=true;
-				try { await cleanupReceiptById(id); }
+				try { await cleanupReceiptById(id,{force:true}); }
 				catch(error){ lastError=error; }
 			}
 			// Legacy deterministic id fallback for pre-existing receipts.
@@ -139,7 +148,7 @@ export function challengeAdapter(organizationId:string):DnsChallengeAdapter {
 					challengeReceiptId({organizationId,name:host,value}),
 					challengeReceiptId({organizationId,name:`_acme-challenge.${host.replace(/^\*\./,"")}`,value}),
 				])){
-					try { await cleanupReceiptById(id); }
+					try { await cleanupReceiptById(id,{force:true}); }
 					catch(error){ lastError=error; }
 				}
 			}

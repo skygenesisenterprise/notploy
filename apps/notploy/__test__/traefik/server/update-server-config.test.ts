@@ -5,6 +5,19 @@ vi.mock("node:fs", () => ({
 	default: fs,
 }));
 
+// These tests use an in-memory filesystem, so a real Traefik process cannot
+// observe the written candidate. Report runtime verification as unavailable
+// instead of rejecting the file against unrelated live routers.
+vi.mock("@notploy/server/services/traefik-runtime", () => ({
+	getTraefikRuntimeOverview: vi.fn(async () => ({
+		status: "unavailable",
+		runtimeAvailable: false,
+		routers: [],
+		services: [],
+		entryPoints: [],
+	})),
+}));
+
 import type { FileConfig } from "@notploy/server";
 import {
 	createDefaultServerTraefikConfig,

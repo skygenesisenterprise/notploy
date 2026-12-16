@@ -2382,6 +2382,12 @@ create_notploy_api_service() {
         -e "NOTPLOY_ACME_STAGING=${NOTPLOY_ACME_STAGING:-}" \
         -e "NOTPLOY_HTTP01=${NOTPLOY_HTTP01:-}" \
         -e "NOTPLOY_DNS01_HOSTS=${NOTPLOY_DNS01_HOSTS:-}" \
+        -e "NOTPLOY_INGRESS_ADDRESSES=${NOTPLOY_INGRESS_ADDRESSES:-}" \
+        -e "NOTPLOY_LOCAL_INGRESS_ADDRESSES=${NOTPLOY_LOCAL_INGRESS_ADDRESSES:-}" \
+        -e "NOTPLOY_CUSTOM_CA_PEM=${NOTPLOY_CUSTOM_CA_PEM:-}" \
+        -e "NOTPLOY_TLS_VERIFY_INTERVAL_MS=${NOTPLOY_TLS_VERIFY_INTERVAL_MS:-}" \
+        -e "NOTPLOY_TLS_DEGRADED_RETRY_MS=${NOTPLOY_TLS_DEGRADED_RETRY_MS:-}" \
+        -e "NOTPLOY_TRAEFIK_CONVERGE_MS=${NOTPLOY_TRAEFIK_CONVERGE_MS:-}" \
         -e POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password \
         -e BETTER_AUTH_SECRET_FILE=/run/secrets/notploy_auth_secret \
         -e "REDIS_URL=$REDIS_URL_VALUE" \
@@ -3610,7 +3616,9 @@ update_notploy() {
     # them. Empty values are never reasserted so an admin-tuned service spec
     # survives upgrades.
     for dns_env_name in NOTPLOY_PUBLIC_DNS NOTPLOY_PRIVATE_DNS NOTPLOY_DNS_UPSTREAM \
-        NOTPLOY_ACME_STAGING NOTPLOY_HTTP01 NOTPLOY_DNS01_HOSTS; do
+        NOTPLOY_ACME_STAGING NOTPLOY_HTTP01 NOTPLOY_DNS01_HOSTS \
+        NOTPLOY_INGRESS_ADDRESSES NOTPLOY_LOCAL_INGRESS_ADDRESSES NOTPLOY_CUSTOM_CA_PEM \
+        NOTPLOY_TLS_VERIFY_INTERVAL_MS NOTPLOY_TLS_DEGRADED_RETRY_MS NOTPLOY_TRAEFIK_CONVERGE_MS; do
         eval "dns_env_value=\${$dns_env_name-}"
         [ -n "$dns_env_value" ] || continue
         $SUDO_CMD docker service update --env-add "$dns_env_name=$dns_env_value" \

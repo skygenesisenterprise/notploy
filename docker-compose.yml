@@ -79,6 +79,12 @@ x-notploy-environment: &notploy-environment
   NOTPLOY_ACME_STAGING: ${NOTPLOY_ACME_STAGING:-}
   NOTPLOY_HTTP01: ${NOTPLOY_HTTP01:-}
   NOTPLOY_DNS01_HOSTS: ${NOTPLOY_DNS01_HOSTS:-}
+  NOTPLOY_INGRESS_ADDRESSES: ${NOTPLOY_INGRESS_ADDRESSES:-}
+  NOTPLOY_LOCAL_INGRESS_ADDRESSES: ${NOTPLOY_LOCAL_INGRESS_ADDRESSES:-}
+  NOTPLOY_CUSTOM_CA_PEM: ${NOTPLOY_CUSTOM_CA_PEM:-}
+  NOTPLOY_TLS_VERIFY_INTERVAL_MS: ${NOTPLOY_TLS_VERIFY_INTERVAL_MS:-}
+  NOTPLOY_TLS_DEGRADED_RETRY_MS: ${NOTPLOY_TLS_DEGRADED_RETRY_MS:-}
+  NOTPLOY_TRAEFIK_CONVERGE_MS: ${NOTPLOY_TRAEFIK_CONVERGE_MS:-}
   NOTPLOY_CONFIG_PATH: /etc/notploy
   NOTPLOY_GATEWAY_ERRORS_IMAGE: ${NOTPLOY_GATEWAY_ERRORS_IMAGE:-${NOTPLOY_IMAGE:-ghcr.io/skygenesisenterprise/notploy}:${NOTPLOY_VERSION:-latest}}
   NOTPLOY_GATEWAY_ERRORS_COMMAND: ${NOTPLOY_GATEWAY_ERRORS_COMMAND:-}
@@ -192,6 +198,7 @@ services:
       - --entrypoints.websecure.http3.advertisedPort=443
       - --api.dashboard=true
       - --api.insecure=true
+      - --entrypoints.traefik.address=127.0.0.1:8080
       - --certificatesresolvers.letsencrypt.acme.email=developer@notploy.com
       - --certificatesresolvers.letsencrypt.acme.storage=/etc/notploy/traefik/dynamic/acme.json
       - --certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web

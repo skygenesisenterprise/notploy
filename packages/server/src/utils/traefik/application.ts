@@ -429,16 +429,45 @@ const writeTraefikConfigRemoteFile = async (
 	await writeFileRemote(serverId, configPath, yamlStr);
 };
 
-const isEmptyHttpRoutersAndServices = (traefikConfig: FileConfig) =>
-	Object.keys(traefikConfig.http?.routers || {}).length === 0 &&
-	Object.keys(traefikConfig.http?.services || {}).length === 0;
+const hasEntries = (value: unknown): boolean => {
+	if (Array.isArray(value)) return value.length > 0;
+	if (value && typeof value === "object") return Object.keys(value).length > 0;
+	return value !== undefined && value !== null && value !== "";
+};
+
+/**
+ * A dynamic configuration is empty only when it contains no supported resource
+ * at all. Middleware-only, TLS-only, TCP-only and UDP-only files are valid and
+ * must never be deleted as if they were empty routers/services.
+ */
+export const hasMeaningfulTraefikResources = (traefikConfig: FileConfig) => {
+	const record = traefikConfig as Record<string, unknown>;
+	for (const sectionName of ["http", "tcp", "udp"]) {
+		const section = record[sectionName];
+		if (!section || typeof section !== "object") continue;
+		for (const value of Object.values(section as Record<string, unknown>)) {
+			if (hasEntries(value)) return true;
+		}
+	}
+	const tls = record.tls;
+	if (tls && typeof tls === "object") {
+		for (const value of Object.values(tls as Record<string, unknown>)) {
+			if (hasEntries(value)) return true;
+		}
+	}
+	for (const [key, value] of Object.entries(record)) {
+		if (["http", "tcp", "udp", "tls"].includes(key)) continue;
+		if (hasEntries(value)) return true;
+	}
+	return false;
+};
 
 const writeAppTraefikConfigFile = async (
 	traefikConfig: FileConfig,
 	appName: string,
 	serverId?: string | null,
 ) => {
-	if (isEmptyHttpRoutersAndServices(traefikConfig)) {
+	if (!hasMeaningfulTraefikResources(traefikConfig)) {
 		await removeTraefikConfig(appName, serverId);
 		return;
 	}
@@ -544,6 +573,13 @@ export interface TraefikApplyResult {
  * verification. A failed verification restores the previous configuration and
  * keeps the previous LKG intact. Rollback is read back and reported if it fails.
  */
+const isRuntimeVerifiedObservation = (value: unknown): boolean => {
+	if (!value || typeof value !== "object") return false;
+	const observation = value as { runtimeVerified?: unknown; status?: unknown };
+	if (typeof observation.runtimeVerified === "boolean") return observation.runtimeVerified;
+	return observation.status === "configuration-operational";
+};
+
 export const applyTraefikConfig = async (
 	traefikConfig: FileConfig,
 	appName: string,
@@ -553,7 +589,8 @@ export const applyTraefikConfig = async (
 	if (!validation.ok) throw new Error(formatConfigIssues(validation.errors));
 	return await withTraefikLock(
 		{ serverId: options.serverId, resource: `file:${appName}` },
-		async () => {
+		async (lock) => {
+			await lock.assertOwned();
 			const current = await readCurrentConfig(appName, options.serverId);
 			if (options.baseContentHash) {
 				const hash = current === null ? "" : createHash("sha256").update(current).digest("hex");
@@ -563,9 +600,8 @@ export const applyTraefikConfig = async (
 			const configPath = configFilePath(appName, options.serverId);
 			const candidatePath = `${configPath}${CANDIDATE_SUFFIX}`;
 			const lastGoodPath = `${configPath}${LAST_GOOD_SUFFIX}`;
-			const candidateContent = isEmptyHttpRoutersAndServices(traefikConfig)
-				? null
-				: stringify(traefikConfig);
+			const empty = !hasMeaningfulTraefikResources(traefikConfig);
+			const candidateContent = empty ? null : stringify(traefikConfig);
 			if (candidateContent !== null) {
 				await writeSnapshot(candidatePath, candidateContent, options.serverId);
 			}
@@ -573,26 +609,58 @@ export const applyTraefikConfig = async (
 				? parseAndValidateTraefikYaml(previous).config
 				: undefined;
 			let verification: TraefikApplyVerification | null = null;
+			let runtimeVerified = false;
 			try {
+				await lock.assertOwned();
 				await writeAppTraefikConfigFile(traefikConfig, appName, options.serverId);
 				if (options.verify) {
-					await options.verify();
-				} else if (isEmptyHttpRoutersAndServices(traefikConfig)) {
-					await verifyTraefikConfigRemoved(appName, options.serverId);
+					const observed = await options.verify();
+					runtimeVerified = isRuntimeVerifiedObservation(observed);
+					if (observed && typeof observed === "object" && "runtimeVerified" in observed) {
+						verification = observed as TraefikApplyVerification;
+					} else {
+						verification = {
+							status: runtimeVerified ? "configuration-operational" : "runtime-verification-unavailable",
+							runtimeAvailable: runtimeVerified,
+							runtimeVerified,
+							fileApplied: true,
+							issues: runtimeVerified ? [] : ["RUNTIME_VERIFICATION_UNAVAILABLE"],
+							appName,
+							checkedAt: new Date().toISOString(),
+						};
+					}
+				} else if (empty) {
+					verification = await verifyTraefikConfigRemoved(appName, options.serverId);
+					runtimeVerified = verification.runtimeVerified;
 				} else {
+					await lock.assertOwned();
 					verification = await verifyAppliedTraefikConfig(appName, traefikConfig, options.serverId, {
 						previous: previousConfig,
 					});
+					runtimeVerified = verification.runtimeVerified;
 				}
-				// Only a verified candidate becomes last-known-good.
-				if (candidateContent !== null) {
-					await writeSnapshot(lastGoodPath, candidateContent, options.serverId);
-				} else {
-					await removeSnapshot(lastGoodPath, options.serverId);
+				await lock.assertOwned();
+				// A written file is not proof of runtime acceptance. Preserve the
+				// previous last-known-good snapshot until verification succeeded.
+				if (runtimeVerified) {
+					if (candidateContent !== null) {
+						await writeSnapshot(lastGoodPath, candidateContent, options.serverId);
+					} else {
+						await removeSnapshot(lastGoodPath, options.serverId);
+					}
 				}
 				await removeSnapshot(candidatePath, options.serverId);
-				return { applied: true, verification, lastKnownGoodUpdated: true };
+				return { applied: true, verification, lastKnownGoodUpdated: runtimeVerified };
 			} catch (error) {
+				// If the distributed lease was lost, another process may already
+				// own this resource. Never rollback or delete its candidate.
+				let owned = true;
+				try {
+					await lock.assertOwned();
+				} catch {
+					owned = false;
+				}
+				if (!owned) throw new Error("TRAEFIK_LOCK_LOST");
 				try {
 					await restoreConfig(appName, previous, options.serverId);
 				} catch (rollbackError) {
@@ -612,18 +680,38 @@ export const applyTraefikConfig = async (
 export const verifyTraefikConfigRemoved = async (
 	appName: string,
 	serverId?: string | null,
-) => {
+): Promise<TraefikApplyVerification> => {
 	if ((await readCurrentConfig(appName, serverId)) !== null)
 		throw new Error("CONFIGURATION_NOT_REMOVED");
+	const checkedAt = new Date().toISOString();
 	const { getTraefikRuntimeOverview } = await import("../../services/traefik-runtime");
 	const overview = await getTraefikRuntimeOverview(serverId).catch(() => null);
-	if (!overview || overview.status !== "running" || !overview.runtimeAvailable) return;
+	if (!overview || overview.status !== "running" || !overview.runtimeAvailable) {
+		return {
+			status: "runtime-verification-unavailable",
+			runtimeAvailable: false,
+			runtimeVerified: false,
+			fileApplied: true,
+			issues: ["RUNTIME_VERIFICATION_UNAVAILABLE"],
+			appName,
+			checkedAt,
+		};
+	}
 	const prefix = `${appName}-router-`;
 	const stillActive = overview.routers.filter((router) => {
 		const name = router.name.replace(/@[a-z0-9_-]+$/i, "");
 		return name.startsWith(prefix) && router.status !== "disabled";
 	});
 	if (stillActive.length) throw new Error("ROUTER_REMOVAL_NOT_APPLIED");
+	return {
+		status: "configuration-operational",
+		runtimeAvailable: true,
+		runtimeVerified: true,
+		fileApplied: true,
+		issues: [],
+		appName,
+		checkedAt,
+	};
 };
 
 const normalizeRuntimeName = (name: string | null | undefined) =>
@@ -738,7 +826,11 @@ export const verifyAppliedTraefikConfig = async (
 			previous: options.previous,
 			routers: overview.routers,
 			services: overview.services,
-			entryPoints: overview.entryPoints.map((entryPoint) => entryPoint.name),
+			// Missing entrypoint metadata means "unknown", not "no active
+			// entrypoints". Reporting the latter rejects every valid route.
+			entryPoints: overview.entryPoints.length
+				? overview.entryPoints.map((entryPoint) => entryPoint.name)
+				: undefined,
 		});
 		if (!lastIssues.length) break;
 		if (Date.now() >= deadline) {
@@ -806,7 +898,8 @@ export const restoreLastGoodTraefikConfig = async (
 	if (!validation.ok) throw new Error(formatConfigIssues(validation.errors));
 	await withTraefikLock(
 		{ serverId, resource: `file:${appName}` },
-		async () => {
+		async (lock) => {
+			await lock.assertOwned();
 			await restoreConfig(appName, content, serverId);
 			const restored = await readCurrentConfig(appName, serverId);
 			if (restored === null || stringify(parseAndValidateTraefikYaml(restored).config) !== stringify(validation.config)) {
