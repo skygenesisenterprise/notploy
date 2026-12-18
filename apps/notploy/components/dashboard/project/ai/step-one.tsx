@@ -14,7 +14,6 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { api } from "@/utils/api";
 
 const examples = [
 	"Make a personal blog",

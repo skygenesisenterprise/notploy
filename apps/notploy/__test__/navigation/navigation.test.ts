@@ -325,14 +325,17 @@ describe("navigation licences", () => {
 	});
 
 	it("expands the Cloud menu at each licence tier", () => {
+		const infrastructure = ["servers", "docker", "swarm", "networks", "traefik"];
 		expect(itemIds(create("cloud", { license: "free" }))).toEqual([
 			"home",
 			"projects",
 			"services",
 			"deployments",
+			...infrastructure,
 			"dnsProviders",
 			"certificates",
 			"gitProviders",
+			"aiProviders",
 			"sessions",
 			"billing",
 			"notifications",
@@ -345,12 +348,14 @@ describe("navigation licences", () => {
 			"services",
 			"deployments",
 			"schedules",
+			...infrastructure,
 			"dnsProviders",
 			"objectStorage",
 			"certificates",
 			"secrets",
 			"gitProviders",
 			"containerRegistries",
+			"aiProviders",
 			"team",
 			"apiKeys",
 			"sessions",
@@ -366,6 +371,7 @@ describe("navigation licences", () => {
 			"services",
 			"deployments",
 			"schedules",
+			...infrastructure,
 			"dnsProviders",
 			"objectStorage",
 			"certificates",
@@ -373,6 +379,7 @@ describe("navigation licences", () => {
 			"secrets",
 			"gitProviders",
 			"containerRegistries",
+			"aiProviders",
 			"team",
 			"apiKeys",
 			"sessions",

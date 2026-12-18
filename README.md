@@ -4,7 +4,7 @@
 
 <p><strong>The open-source platform for deploying and operating applications.</strong></p>
 
-<p>Applications, databases, Docker Compose projects, servers and clusters. One control plane, a desktop client, a mobile app and the shared foundation that holds them together.</p>
+<p>Applications, databases, Docker Compose projects, servers and clusters. One control plane, a desktop client and the shared foundation that holds them together.</p>
 
 <p>
   <a href="https://notploy.com">Website</a> ·
@@ -41,14 +41,15 @@ and agencies that want a modern deploy experience without giving up control of
 their servers.
 
 Run the control plane on your own infrastructure with Docker Compose or Docker
-Swarm, manage it from the web dashboard, the Electron desktop client or the
-Voyager mobile app, or use [Notploy Cloud](https://app.notploy.com) for a managed
+Swarm, manage it from the web dashboard or the Electron desktop client, or use [Notploy Cloud](https://app.notploy.com) for a managed
 experience. Every client consumes the same backend through `@notploy/sdk`.
+
+[v1.4.5 upgrade and validation notes](RELEASE_NOTES_v1.4.5.md)
 
 ## ✨ Highlights
 
-- **One control plane, three clients.** The web dashboard, the Electron desktop
-  client and Voyager for iOS and Android share API contracts through
+- **One control plane, two clients.** The web dashboard and the Electron desktop
+  client share API contracts through
   `@notploy/sdk`, so behaviour stays consistent across platforms.
 - **Your infrastructure, your data.** Notploy runs on your servers, your
   PostgreSQL and Redis, and through your Docker Engine. Nothing is sent to a
@@ -77,8 +78,8 @@ experience. Every client consumes the same backend through `@notploy/sdk`.
 | --- | --- | --- |
 | **Control plane** | Dashboard, tRPC/OpenAPI API, auth, WebSockets, workers, migrations | [`apps/notploy`](apps/notploy) |
 | **Background services** | Inngest async work, scheduled jobs, Go monitoring service | [`apps/api`](apps/api), [`apps/schedules`](apps/schedules), [`apps/monitoring`](apps/monitoring) |
-| **Clients** | Electron desktop shell and the official Voyager mobile app | [`apps/notploy/electron`](apps/notploy/electron), [`apps/voyager`](apps/voyager) |
-| **Status product** | Public status page, state computation and notification outbox | [`apps/status`](apps/status), [`packages/status`](packages/status) |
+| **Clients** | Electron desktop shell | [`apps/notploy/electron`](apps/notploy/electron) |
+| **Status product** | Public status page, state computation and notification outbox | [`packages/status`](packages/status) |
 | **Automation interfaces** | CLI, TypeScript SDK, MCP server, GitHub and VS Code integrations | [`packages/`](packages) |
 | **Templates** | Blueprint gallery and one-click Docker Compose applications | [`templates/`](templates) |
 | **Web properties** | Marketing website and documentation site with their own workspace | [`web/`](web) |
@@ -86,7 +87,7 @@ experience. Every client consumes the same backend through `@notploy/sdk`.
 ## 🧱 Project support structure
 
 Notploy is organized as **support layers**. Each layer has one job and depends
-only on the layer beneath it. This keeps the control plane, three clients, the
+only on the layer beneath it. This keeps the control plane, two clients, the
 status product and two web properties releasable without turning the repository
 into one coupled application.
 
@@ -96,8 +97,6 @@ flowchart TB
     WEB["Website & docs"]
     DASH["Dashboard & API"]
     DESKTOP["Electron desktop"]
-    MOBILE["Voyager mobile"]
-    STATUS["Status page"]
     TOOLS["CLI · SDK · MCP"]
   end
 
@@ -118,9 +117,7 @@ flowchart TB
 
   WEB --> DASH
   DESKTOP --> TOOLS
-  MOBILE --> TOOLS
   TOOLS --> DASH
-  STATUS --> STATUSPKG
   DASH --> SERVER
   DASH --> STATUSPKG
   DASH --> TRPC
@@ -135,7 +132,7 @@ flowchart TB
 
 | Layer | Location | Owns | Depends on |
 | --- | --- | --- | --- |
-| **Interfaces** | `apps/notploy`, `apps/status`, `apps/voyager`, `packages/mcp` | Screens, HTTP surfaces, docs, AI tools | `@notploy/sdk`, platform domain |
+| **Interfaces** | `apps/notploy`, `packages/mcp` | Screens, HTTP surfaces, docs, AI tools | `@notploy/sdk`, platform domain |
 | **Platform services** | `apps/api`, `apps/schedules`, `apps/monitoring` | Background jobs, schedules, metrics collection | Domain packages, PostgreSQL, Redis |
 | **Platform domain** | `packages/server`, `packages/status`, `packages/trpc-openapi` | Persistence, auth support, status state, API contracts | Runtime libraries only |
 | **Contract layer** | `packages/sdk`, `packages/github` | Generated API client, repositories, deployments, webhooks | tRPC/OpenAPI contracts |
@@ -151,9 +148,7 @@ notploy/
 │   ├── notploy/                  # @notploy/app — dashboard, API, runtime, Electron shell
 │   ├── api/                      # @notploy/api — Inngest background work, port 4000
 │   ├── schedules/                # @notploy/schedules — scheduled jobs, port 4001
-│   ├── status/                   # @notploy/status-app — public status page, port 4100
-│   ├── monitoring/               # Go metrics service (outside the pnpm workspace)
-│   └── voyager/                  # @notploy/voyager — Expo mobile app
+│   └── monitoring/               # Go metrics service (outside the pnpm workspace)
 ├── packages/
 │   ├── server/                   # Platform domain, persistence, auth utilities
 │   ├── sdk/                      # Generated TypeScript API client
@@ -174,8 +169,8 @@ notploy/
 ├── docker/                       # Deployment-tooling install helper
 ├── scripts/                      # Install, worktree, ports and docs tooling
 ├── .github/                      # CI workflows, templates and support files
-├── Dockerfile                    # dev / status / platform targets
-├── entrypoint.sh                 # Runtime role selection: api | client | migrate | status
+├── Dockerfile                    # dev / platform targets
+├── entrypoint.sh                 # Runtime role selection: api | client | migrate
 ├── docker-compose.yml            # Stack: postgres, redis, traefik, client, api
 ├── Makefile                      # Thin wrapper over pnpm, Docker and scripts
 ├── .env.example                  # Platform environment template
@@ -211,14 +206,13 @@ notploy/
 | Redis | `apps/api`, `apps/schedules`, `apps/notploy` | Cache, BullMQ queues, coordination |
 | `notploy-config` volume | `api` role and Traefik | Generated dynamic routes and edge configuration |
 | Application volumes | Notploy-managed workloads | Data belonging to deployed applications and databases |
-| Status persistence | `packages/status` / `apps/status` | Status components, incidents, maintenance windows and notification outbox |
+| Status persistence | `packages/status` | Status components, incidents, maintenance windows and notification outbox |
 
 ### Client applications
 
 | Path | Role |
 | --- | --- |
 | `apps/notploy` (Electron shell) | Desktop client packaged with `electron-builder` from `apps/notploy/electron` via the `desktop:*` scripts |
-| `apps/voyager` | Official mobile application (Expo 58 / React Native) |
 
 ## 🖥️ Platform
 
@@ -227,7 +221,6 @@ notploy/
 | `apps/notploy` | `@notploy/app` | Next.js dashboard, Node API server (tRPC/OpenAPI, better-auth, WebSockets, workers), migrations, optional desktop shell |
 | `apps/api` | `@notploy/api` | Inngest background work and HTTP triggers, port 4000 |
 | `apps/schedules` | `@notploy/schedules` | BullMQ scheduled and recurring jobs, port 4001 |
-| `apps/status` | `@notploy/status-app` | Standalone public status page, port 4100 |
 | `apps/monitoring` | Go module | Host/container metrics, thresholds and callback notifications, port 3001 |
 
 `apps/notploy` is the control-plane composition root: it consumes
@@ -325,7 +318,6 @@ permission as highly privileged.
 | API and WebSockets | [http://localhost:4000](http://localhost:4000) |
 | Traefik HTTP / HTTPS | [http://localhost:80](http://localhost:80) / `https://localhost:443` |
 | Traefik dashboard | [http://localhost:8080](http://localhost:8080) |
-| Status page (standalone `status` target) | [http://localhost:4100](http://localhost:4100) |
 | DNS server (dev host port) | `5300/udp` and `5300/tcp` (`53` in production) |
 
 PostgreSQL and Redis stay internal. Keep `.env` private, and do not expose the
@@ -374,7 +366,6 @@ pnpm install --frozen-lockfile
 pnpm --filter=@notploy/api run dev
 pnpm --filter=@notploy/api run dev:inngest
 pnpm --filter=@notploy/schedules run dev
-pnpm --filter=@notploy/status-app run dev
 ```
 
 ### Client applications
@@ -384,12 +375,6 @@ cd apps/notploy && pnpm dev          # web dashboard
 
 pnpm desktop:dev                     # Electron client, from the repository root
 pnpm desktop:package                 # build the distributable
-
-cd apps/voyager
-pnpm dev          # start Expo
-pnpm android      # Android emulator
-pnpm ios          # iOS simulator
-pnpm build        # prebuild native projects
 ```
 
 The application needs PostgreSQL and a filled-in `.env`. Use the Compose stack
@@ -443,7 +428,7 @@ pnpm docs:check
 
 The root Dockerfile supports `dev` and `platform` targets; `platform`
 is the default. One image serves every runtime role, selected with
-`NOTPLOY_ROLE=client`, `api`, `migrate` or `status`. The `self` and `cloud`
+`NOTPLOY_ROLE=client`, `api` or `migrate`. The `self` and `cloud`
 editions share that image and differ only by environment, build args and a
 signed entitlement for cloud — never by service topology.
 
@@ -576,7 +561,6 @@ make restart
 | Template gallery | [templates.notploy.com](https://templates.notploy.com) |
 | Hosted platform | [app.notploy.com](https://app.notploy.com) |
 | Desktop client | [`apps/notploy/electron`](apps/notploy/electron) |
-| Mobile app | [`apps/voyager`](apps/voyager) |
 | MCP server | [`packages/mcp`](packages/mcp) |
 | Monitoring | [`apps/monitoring`](apps/monitoring) |
 | Status engine | [`packages/status`](packages/status) |

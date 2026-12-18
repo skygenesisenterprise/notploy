@@ -8,6 +8,30 @@ const MAP: Array<{
 	message: string;
 }> = [
 	{
+		match: (m) =>
+			/^(DOMAIN_TARGET_REQUIRED|CUSTOM_RESOLVER_REQUIRED|CERTIFICATE_HOSTNAME_MISMATCH)$/.test(
+				m,
+			),
+		code: "BAD_REQUEST",
+		message: "Check the domain target, certificate hostname and resolver.",
+	},
+	{
+		match: (m) =>
+			/^(SERVER_ORGANIZATION_MISMATCH|TRAEFIK_CONFIG_STALE|TRAEFIK_LOCK_)/.test(
+				m,
+			),
+		code: "CONFLICT",
+		message: "Check target ownership and reload the current configuration.",
+	},
+	{
+		match: (m) =>
+			/^(Entrypoint |Certificate resolver |ACME HTTP challenge entrypoint )/.test(
+				m,
+			),
+		code: "PRECONDITION_FAILED",
+		message: "Check the configured Traefik entrypoints and resolvers.",
+	},
+	{
 		match: (m) => m === "ACME_EMAIL_NOT_CONFIGURED",
 		code: "PRECONDITION_FAILED",
 		message:
@@ -97,8 +121,9 @@ export const mapDomainError = (error: unknown, fallback: string): TRPCError => {
 				cause: error,
 			});
 	}
+	// Unknown/unexpected errors must remain internal (do not mask as bad client input).
 	return new TRPCError({
-		code: "BAD_REQUEST",
+		code: "INTERNAL_SERVER_ERROR",
 		message: fallback,
 		cause: error,
 	});

@@ -331,7 +331,7 @@ const NAVIGATION_DESTINATIONS = {
 		isEnabled: ({ permissions }) => !!permissions?.auditLog.read,
 	},
 	tags: {
-		label: "TagSimple",
+		label: "Tags",
 		href: "/dashboard/settings/tags",
 		icon: TagSimple,
 		isEnabled: ({ permissions }) => !!permissions?.tag.read,
@@ -676,7 +676,7 @@ const NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
 					{
 						destination: "tags",
 						environments: ["self", "cloud"],
-						label: { cloud: "Workspace & TagSimple" },
+						label: { cloud: "Workspace & Tags" },
 					},
 				],
 			},

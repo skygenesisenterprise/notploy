@@ -228,6 +228,19 @@ export const domainRouter = createTRPCRouter({
 				resourceId: domain.domainId,
 				resourceName: domain.host,
 			});
+			const hostChanged =
+				currentDomain.host.trim().toLowerCase().replace(/\.$/, "") !==
+				domain.host.trim().toLowerCase().replace(/\.$/, "");
+			const routeChanged =
+				hostChanged ||
+				JSON.stringify(currentDomain.tlsPlan) !==
+					JSON.stringify(domain.tlsPlan) ||
+				(Object.keys(input) as (keyof typeof input)[]).some(
+					(key) =>
+						key !== "host" &&
+						JSON.stringify(currentDomain[key]) !== JSON.stringify(domain[key]),
+				);
+			if (!routeChanged) return { ...result, internalDns: undefined };
 			if (domain.applicationId) {
 				const application = await findApplicationById(domain.applicationId);
 				await manageDomain(application, domain);
@@ -241,6 +254,12 @@ export const domainRouter = createTRPCRouter({
 				application.appName = previewDeployment.appName;
 				await manageDomain(application, domain);
 			}
+			if (
+				!hostChanged &&
+				currentDomain.tlsPlan?.serverId === domain.tlsPlan?.serverId &&
+				currentDomain.tlsPlan?.organizationId === domain.tlsPlan?.organizationId
+			)
+				return { ...result, internalDns: undefined };
 			const internalDns = await syncDomainToInternalDns({
 				host: domain.host,
 				serverId: await resolveDomainServerId(domain),

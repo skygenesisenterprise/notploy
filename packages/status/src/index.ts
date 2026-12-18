@@ -8,7 +8,7 @@
  * - Status API: the Hono application (public, admin, integration) that the
  *   Next.js status application mounts through a catch-all route.
  *
- * The web interface lives in `apps/status` and consumes this package; the
+ * A separate status web interface can consume this package; the
  * platform has no dependency on Notploy Console and keeps serving the last
  * known public state when the control plane (or its own storage) is down.
  */

@@ -7,7 +7,7 @@
  * records one sample per component; it deliberately does *not* publish, so a
  * quiet platform never sees `updated_at` churn or snapshot rewrites.
  *
- * Started by the host application (see `apps/status/lib/engine.ts`).
+ * Started by the host application.
  */
 import type { StatusContext } from "../services/context";
 import { sampleUptime } from "../services/uptime";

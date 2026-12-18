@@ -1,14 +1,18 @@
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { db } from "@notploy/server/db";
 import { webServerSettings } from "@notploy/server/db/schema";
 import { eq } from "drizzle-orm";
-import { existsSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
 import { parse } from "yaml";
 import { paths } from "../constants";
 import { hasDashboardRedirect } from "../setup/traefik-setup";
 import { atomicWriteLocal } from "../utils/traefik/application";
 import { withTraefikLock } from "../utils/traefik/lock";
-import { readMainConfig, updateServerTraefik, writeMainConfig } from "../utils/traefik/web-server";
+import {
+	readMainConfig,
+	updateServerTraefik,
+	writeMainConfig,
+} from "../utils/traefik/web-server";
 
 /**
  * Get the web server settings (singleton - only one row should exist)
@@ -52,15 +56,25 @@ export const updateWebServerSettings = async (
 };
 
 type Settings = typeof webServerSettings.$inferSelect;
-type DashboardInput = Pick<Settings, "host"> & Partial<Pick<Settings,
-	"https" | "certificateType" | "customCertResolver" | "letsEncryptEmail">>;
+type DashboardInput = Pick<Settings, "host"> &
+	Partial<
+		Pick<
+			Settings,
+			"https" | "certificateType" | "customCertResolver" | "letsEncryptEmail"
+		>
+	>;
 
 const dashboardFiles = () => {
 	const { MAIN_TRAEFIK_PATH, DYNAMIC_TRAEFIK_PATH } = paths();
 	const route = join(DYNAMIC_TRAEFIK_PATH, "notploy.yml");
-	return { route, good: `${route}.last-good`, journal: join(MAIN_TRAEFIK_PATH, ".dashboard.pending") };
+	return {
+		route,
+		good: `${route}.last-good`,
+		journal: join(MAIN_TRAEFIK_PATH, ".dashboard.pending"),
+	};
 };
-const read = (file: string) => existsSync(file) ? readFileSync(file, "utf8") : null;
+const read = (file: string) =>
+	existsSync(file) ? readFileSync(file, "utf8") : null;
 const restore = (file: string, value: string | null) => {
 	if (read(file) === value) return;
 	if (value === null) rmSync(file, { force: true });
@@ -70,10 +84,16 @@ const restore = (file: string, value: string | null) => {
 
 // PostgreSQL is the commit point. Only include routing fields, never SSH keys
 // or unrelated settings. Both reads come from PostgreSQL (including JSONB).
-const revision = (row: Settings) => JSON.stringify([
-	row.id, row.host, row.https, row.certificateType, row.customCertResolver,
-	row.letsEncryptEmail, row.tlsPlan,
-]);
+const revision = (row: Settings) =>
+	JSON.stringify([
+		row.id,
+		row.host,
+		row.https,
+		row.certificateType,
+		row.customCertResolver,
+		row.letsEncryptEmail,
+		row.tlsPlan,
+	]);
 
 interface DashboardSnapshot {
 	revision: string;
@@ -97,7 +117,8 @@ async function recoverPending(current: Settings) {
 			const acme = active?.certificatesResolvers?.letsencrypt?.acme;
 			if (!acme) throw new Error("ROLLBACK_FAILED");
 			acme.email = old?.certificatesResolvers?.letsencrypt?.acme?.email;
-			if (JSON.stringify(active) !== JSON.stringify(old)) throw new Error("ROLLBACK_FAILED");
+			if (JSON.stringify(active) !== JSON.stringify(old))
+				throw new Error("ROLLBACK_FAILED");
 			writeMainConfig(previous.staticConfig);
 			const { reloadDockerResource } = await import("./settings");
 			await reloadDockerResource("notploy-traefik");
@@ -113,10 +134,14 @@ export async function recoverDashboardAssignment() {
 			const current = await getWebServerSettings();
 			if (!current) throw new Error("ROLLBACK_FAILED");
 			await recoverPending(current);
-		}));
+		}),
+	);
 }
 
-export async function assignDashboardDomain(input: DashboardInput, organizationId: string) {
+export async function assignDashboardDomain(
+	input: DashboardInput,
+	organizationId: string,
+) {
 	return withTraefikLock({ resource: "file:notploy" }, (lock) =>
 		withTraefikLock({ resource: "static:traefik.yml" }, async (staticLock) => {
 			const current = await getWebServerSettings();
@@ -124,35 +149,62 @@ export async function assignDashboardDomain(input: DashboardInput, organizationI
 			await recoverPending(current);
 			const host = input.host?.trim();
 			if (!host) throw new Error("INVALID_HOSTNAME");
+			// Only the explicit admin action may replace the instance-wide contact.
+			// Keep accepting legacy clients that submit the existing value.
+			const { letsEncryptEmail, ...routing } = input;
+			if (
+				letsEncryptEmail &&
+				letsEncryptEmail.trim().toLowerCase() !==
+					current.letsEncryptEmail?.trim().toLowerCase()
+			) {
+				const { resolveAcmeEmail } = await import("./acme-config");
+				const contact = await resolveAcmeEmail(null);
+				if (
+					contact.state !== "configured" ||
+					contact.email?.toLowerCase() !== letsEncryptEmail.trim().toLowerCase()
+				)
+					throw new Error("ACME_EMAIL_CONFIGURATION_MISMATCH");
+			}
 			const candidate = {
-				...current, host,
+				...current,
+				host,
 				https: input.https ?? current.https,
 				certificateType: input.certificateType ?? current.certificateType,
-				customCertResolver: input.customCertResolver === undefined ? current.customCertResolver : input.customCertResolver,
-				letsEncryptEmail: input.letsEncryptEmail === undefined ? current.letsEncryptEmail : input.letsEncryptEmail,
+				customCertResolver:
+					input.customCertResolver === undefined
+						? current.customCertResolver
+						: input.customCertResolver,
 			};
-			if (candidate.https && !hasDashboardRedirect()) throw new Error("MIDDLEWARE_MISSING");
+			if (candidate.https && !hasDashboardRedirect())
+				throw new Error("MIDDLEWARE_MISSING");
 			const files = dashboardFiles();
 			const snapshot: DashboardSnapshot = {
 				revision: revision(current),
 				route: read(files.route),
 				good: read(files.good),
-				// TLS planning can update the static ACME contact and restart Traefik.
-				staticConfig: candidate.https && candidate.certificateType === "letsencrypt" ? readMainConfig() : null,
+				staticConfig: null,
 			};
 			atomicWriteLocal(files.journal, JSON.stringify(snapshot));
 			let committing = false;
 			try {
 				const { planTls } = await import("./tls-plan");
-				candidate.tlsPlan = await planTls({
-					...candidate,
-					tlsPlan: current.host === host ? current.tlsPlan : null,
-				}, { serverId: null, organizationId }, candidate.letsEncryptEmail);
+				candidate.tlsPlan = await planTls(
+					{
+						...candidate,
+						tlsPlan: current.host === host ? current.tlsPlan : null,
+					},
+					{ serverId: null, organizationId },
+					candidate.letsEncryptEmail,
+				);
 				await updateServerTraefik(candidate, host);
 				await lock.assertOwned();
 				await staticLock.assertOwned();
 				committing = true;
-				const result = await updateWebServerSettings({ ...input, host, tlsPlan: candidate.tlsPlan });
+				const result = await updateWebServerSettings({
+					...routing,
+					host,
+					tlsPlan: candidate.tlsPlan,
+				});
 				if (!result) throw new Error("SETTINGS_NOT_FOUND");
 				rmSync(files.journal);
 				return result;
@@ -170,5 +222,6 @@ export async function assignDashboardDomain(input: DashboardInput, organizationI
 				if (committing) throw new Error("DASHBOARD_PERSIST_FAILED");
 				throw error;
 			}
-		}));
+		}),
+	);
 }

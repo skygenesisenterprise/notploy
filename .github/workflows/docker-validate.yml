@@ -10,6 +10,9 @@ on:
       - "docker/**"
       - entrypoint.sh
       - install.sh
+      - web/apps/website/public/install.sh
+      - scripts/check-installers-sync.sh
+      - scripts/test-swarm-upgrade.sh
       - install.ps1
       - package.json
       - pnpm-workspace.yaml
@@ -43,8 +46,42 @@ jobs:
       - run: |
           node --test .github/scripts/docker-catalog.test.mjs
           shellcheck .github/scripts/docker-*.sh
+      - name: Check installers consistency
+        run: bash scripts/check-installers-sync.sh
       - name: Check installer pinning
         run: RELEASE_TAG=v0.0.0 bash .github/scripts/docker-installers.sh
+
+  regression:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @notploy/server build
+      - name: Installer regression
+        run: |
+          bash -n scripts/test-swarm-upgrade.sh
+          bash apps/notploy/__test__/installer/install-convergence.regression.sh
+      - name: v1.4.5 targeted tests
+        run: |
+          docker pull busybox:latest
+          pnpm --filter @notploy/app exec vitest run --config __test__/vitest.config.ts __test__/v145
+      - name: Dashboard routing and recovery with Traefik
+        env:
+          NOTPLOY_DOCKER_TEST: "1"
+        run: |
+          docker pull traefik:v3.6.25
+          docker pull postgres:16-alpine
+          pnpm --filter @notploy/app exec vitest run --config __test__/vitest.config.ts __test__/traefik/dashboard.integration.test.ts
+      - name: Typecheck server/app
+        run: |
+          pnpm --filter @notploy/server typecheck
+          pnpm --filter @notploy/app typecheck
 
   build:
     needs: plan

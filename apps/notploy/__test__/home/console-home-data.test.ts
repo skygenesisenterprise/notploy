@@ -99,6 +99,7 @@ const page = (
 });
 
 const base: ConsoleHomeData = {
+	now: "2026-10-16T10:00:00.000Z",
 	isOperator: true,
 	stats,
 	statsState: settled,

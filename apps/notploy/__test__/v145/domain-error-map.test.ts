@@ -22,9 +22,9 @@ describe("mapDomainError", () => {
 		expect(mapDomainError(new Error("TRAEFIK_RELOAD_FAILED"), "f").code).toBe("INTERNAL_SERVER_ERROR");
 	});
 
-	it("falls back for unknown", () => {
+	it("does not classify unknown backend errors as BAD_REQUEST", () => {
 		const e = mapDomainError(new Error("something else"), "fallback");
-		expect(e.code).toBe("BAD_REQUEST");
+		expect(e.code).toBe("INTERNAL_SERVER_ERROR");
 		expect(e.message).toBe("fallback");
 	});
 });

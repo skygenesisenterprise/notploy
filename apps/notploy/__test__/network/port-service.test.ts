@@ -1,4 +1,3 @@
-import { TRPCError } from "@trpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
@@ -88,7 +87,7 @@ describe("createPortChecked", () => {
 
 		await expect(
 			createPortChecked({ applicationId: "app-1", ...newMapping }),
-		).rejects.toBeInstanceOf(TRPCError);
+		).rejects.toMatchObject({ name: "TRPCError", code: "BAD_REQUEST", message: expect.stringContaining("8080/tcp") });
 		expect(mocks.insert).not.toHaveBeenCalled();
 	});
 
@@ -136,7 +135,7 @@ describe("updatePortChecked", () => {
 				...newMapping,
 				publishedPort: 9000,
 			}),
-		).rejects.toBeInstanceOf(TRPCError);
+		).rejects.toMatchObject({ name: "TRPCError", code: "BAD_REQUEST", message: expect.stringContaining("9000/tcp") });
 		expect(mocks.update).not.toHaveBeenCalled();
 	});
 });

@@ -1,12 +1,38 @@
-import { existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ApplicationNested } from "@notploy/server";
 import { paths } from "@notploy/server/constants";
 import { execAsync } from "@notploy/server/utils/process/execAsync";
 import { format } from "date-fns";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const REAL_TEST_TIMEOUT = 180000; // 3 minutes
+
+// Keep real Git clones and Docker builds independent of changes to upstream
+// branches. Never execute arbitrary build scripts from a moving remote HEAD.
+let fixture: string;
+beforeAll(() => {
+	fixture = mkdtempSync(path.join(tmpdir(), "notploy-build-"));
+	mkdirSync(path.join(fixture, "astro"));
+	mkdirSync(path.join(fixture, "deno"));
+	writeFileSync(path.join(fixture,"astro/nixpacks.toml"),`buildImage = "busybox:latest"
+[phases.build]
+cmds = ["echo ready > /tmp/ready"]
+[start]
+cmd = "sleep 600"
+`);
+	writeFileSync(path.join(fixture,"deno/Dockerfile"), 'FROM busybox:latest\nCMD ["sleep", "600"]\n');
+	const git = (...args: string[]) => execFileSync("git",args,{cwd:fixture});
+	git("init","-b","main");
+	git("add",".");
+	git("-c","user.name=Test","-c","user.email=test@example.org","commit","-m","Test application");
+	vi.stubEnv("GIT_CONFIG_COUNT","1");
+	vi.stubEnv("GIT_CONFIG_KEY_0",`url.file://${fixture}.insteadOf`);
+	vi.stubEnv("GIT_CONFIG_VALUE_0","https://fixture.invalid/app.git");
+});
+afterAll(()=>{vi.unstubAllEnvs();if(fixture) rmSync(fixture,{recursive:true,force:true})});
 
 // Mock ONLY database and notifications
 vi.mock("@notploy/server/db", () => {
@@ -98,7 +124,8 @@ const createMockApplication = (
 		name: "Real Test App",
 		appName: `real-test-${Date.now()}`,
 		sourceType: "git" as const,
-		customGitUrl: "https://github.com/skygenesisenterprise/notploy.git",
+		customGitUrl: "https://fixture.invalid/app.git",
+		detachNotployNetwork: true,
 		customGitBranch: "main",
 		customGitSSHKeyId: null,
 		customGitBuildPath: "/astro",
@@ -145,6 +172,7 @@ const createMockDeployment = async (appName: string) => {
 
 async function cleanupDocker(appName: string) {
 	try {
+		await execAsync(`docker service rm ${appName} 2>/dev/null || true`);
 		await execAsync(`docker stop ${appName} 2>/dev/null || true`);
 		await execAsync(`docker rm ${appName} 2>/dev/null || true`);
 		await execAsync(`docker rmi ${appName} 2>/dev/null || true`);
@@ -221,16 +249,8 @@ describe(
 				console.error("⚠️ Error cleaning current app:", error);
 			}
 
-			// Clean ALL test folders just in case
-			try {
-				const { LOGS_PATH, APPLICATIONS_PATH } = paths(false);
-				await execAsync(`rm -rf ${LOGS_PATH}/real-* 2>/dev/null || true`);
-				await execAsync(
-					`rm -rf ${APPLICATIONS_PATH}/real-* 2>/dev/null || true`,
-				);
-				console.log("✅ Cleaned up all test artifacts");
-			} catch (error) {
-				console.error("⚠️ Error cleaning all artifacts:", error);
+			for (const name of allTestAppNames.splice(0)) {
+				if (name !== currentAppName) await cleanupFiles(name);
 			}
 
 			console.log("✅ Cleanup completed\n");

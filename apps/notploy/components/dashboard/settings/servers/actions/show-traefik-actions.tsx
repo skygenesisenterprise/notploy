@@ -3,6 +3,14 @@ import { AlertBlock } from "@/components/shared/alert-block";
 import { DialogAction } from "@/components/shared/dialog-action";
 import { Button } from "@/components/ui/button";
 import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogHeader,
+	DialogTitle,
+	DialogTrigger,
+} from "@/components/ui/dialog";
+import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuGroup,
@@ -11,6 +19,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { useHealthCheckAfterMutation } from "@/hooks/use-health-check-after-mutation";
 import { api } from "@/utils/api";
 import { EditTraefikEnv } from "../../web-server/edit-traefik-env";
@@ -19,6 +28,65 @@ import { ShowModalLogs } from "../../web-server/show-modal-logs";
 
 interface Props {
 	serverId?: string;
+}
+
+function RemoteAcmeContact({ serverId }: { serverId: string }) {
+	const status = api.settings.getAcmeEmailStatus.useQuery({ serverId });
+	const update = api.settings.updateAcmeEmail.useMutation();
+	return (
+		<>
+			<DialogHeader>
+				<DialogTitle>ACME contact email</DialogTitle>
+				<DialogDescription>
+					Changes apply only to this server. Traefik restarts if the email
+					changes.
+				</DialogDescription>
+			</DialogHeader>
+			{status.data ? (
+				<form
+					className="space-y-3"
+					onSubmit={async (event) => {
+						event.preventDefault();
+						const letsEncryptEmail = String(
+							new FormData(event.currentTarget).get("contact") ?? "",
+						);
+						try {
+							await update.mutateAsync({ serverId, letsEncryptEmail });
+							await status.refetch();
+							toast.success("Traefik contact updated.");
+						} catch (error) {
+							toast.error(
+								error instanceof Error
+									? error.message
+									: "Could not update the contact.",
+							);
+						}
+					}}
+				>
+					<p aria-live="polite">Traefik: {status.data.state}</p>
+					<label className="block" htmlFor="remote-acme-contact">
+						Contact email
+						<Input
+							id="remote-acme-contact"
+							name="contact"
+							type="email"
+							required
+							defaultValue={status.data.traefikEmail ?? ""}
+						/>
+					</label>
+					<Button type="submit" isLoading={update.isPending}>
+						Reconcile ACME email
+					</Button>
+				</form>
+			) : (
+				<p role="status">
+					{status.isLoading
+						? "Checking Traefik…"
+						: "Cannot read Traefik. Check server access."}
+				</p>
+			)}
+		</>
+	);
 }
 export const ShowTraefikActions = ({ serverId }: Props) => {
 	const { mutateAsync: reloadTraefik, isPending: reloadTraefikIsLoading } =
@@ -118,6 +186,18 @@ export const ShowTraefikActions = ({ serverId }: Props) => {
 							<span>Modify Environment</span>
 						</DropdownMenuItem>
 					</EditTraefikEnv>
+					{serverId && (
+						<Dialog>
+							<DialogTrigger asChild>
+								<DropdownMenuItem onSelect={(event) => event.preventDefault()}>
+									ACME contact email
+								</DropdownMenuItem>
+							</DialogTrigger>
+							<DialogContent>
+								<RemoteAcmeContact serverId={serverId} />
+							</DialogContent>
+						</Dialog>
+					)}
 
 					<DialogAction
 						title={

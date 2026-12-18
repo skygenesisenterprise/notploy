@@ -40,8 +40,10 @@ const addServerDomain = z
 			.refine((val) => val === "" || VALID_HOSTNAME_REGEX.test(val), {
 				message: INVALID_HOSTNAME_MESSAGE,
 			}),
-		letsEncryptEmail: z
-			.union([z.string().email("Enter a valid email"), z.literal("")]),
+		letsEncryptEmail: z.union([
+			z.string().email("Enter a valid email"),
+			z.literal(""),
+		]),
 		https: z.boolean(),
 		certificateType: z.enum(["letsencrypt", "none", "custom"]),
 		customCertResolver: z.string().nullable(),
@@ -74,7 +76,11 @@ const addServerDomain = z
 				path: ["certificateType"],
 			});
 		}
-		if (input.https && input.certificateType === "letsencrypt" && !input.letsEncryptEmail) {
+		if (
+			input.https &&
+			input.certificateType === "letsencrypt" &&
+			!input.letsEncryptEmail
+		) {
 			ctx.addIssue({
 				code: z.ZodIssueCode.custom,
 				message: "Required for Let's Encrypt",
@@ -87,8 +93,15 @@ type AddServerDomain = z.infer<typeof addServerDomain>;
 
 export const WebDomain = () => {
 	const { data, refetch } = api.settings.getControlPlaneRuntime.useQuery();
+	const {
+		data: acmeStatus,
+		refetch: refetchAcme,
+		isLoading: isAcmeLoading,
+	} = api.settings.getAcmeEmailStatus.useQuery();
 	const { mutateAsync, isPending } =
 		api.settings.assignDomainServer.useMutation();
+	const { mutateAsync: updateAcmeEmail, isPending: isAcmeSaving } =
+		api.settings.updateAcmeEmail.useMutation();
 
 	const form = useForm<AddServerDomain>({
 		defaultValues: {
@@ -118,7 +131,8 @@ export const WebDomain = () => {
 
 	useEffect(() => {
 		if (!canUseHttps) {
-			if (form.getValues("https")) form.setValue("https", false, { shouldValidate: true });
+			if (form.getValues("https"))
+				form.setValue("https", false, { shouldValidate: true });
 			if (form.getValues("certificateType") !== "none")
 				form.setValue("certificateType", "none", { shouldValidate: true });
 			if (form.getValues("customCertResolver"))
@@ -130,13 +144,15 @@ export const WebDomain = () => {
 		if (data) {
 			form.reset({
 				domain: data?.host || "",
-				letsEncryptEmail: data?.letsEncryptEmail || "",
+				letsEncryptEmail: data.letsEncryptEmail || acmeStatus?.email || "",
 				https: data?.https ?? false,
-				certificateType: (data?.certificateType as AddServerDomain["certificateType"]) || "none",
+				certificateType:
+					(data?.certificateType as AddServerDomain["certificateType"]) ||
+					"none",
 				customCertResolver: (data as any)?.customCertResolver ?? "",
 			});
 		}
-	}, [form, data]);
+	}, [form, data, acmeStatus?.email]);
 
 	useEffect(() => {
 		if (certificateType === "letsencrypt" && isInternalHost) {
@@ -157,7 +173,9 @@ export const WebDomain = () => {
 		})
 			.then(async (result) => {
 				await refetch();
-				const internalDns = result === true ? null : (result as any)?.internalDns;
+				await refetchAcme();
+				const internalDns =
+					result === true ? null : (result as any)?.internalDns;
 				if (internalDns?.status === "no-provider") {
 					toast.warning(
 						"Domain saved, but no Notploy Internal DNS provider is configured",
@@ -173,6 +191,23 @@ export const WebDomain = () => {
 			.catch((e) => {
 				toast.error(e?.message || "Error assigning the domain");
 			});
+	};
+
+	const reconcileAcme = async () => {
+		const email = (form.getValues("letsEncryptEmail") || "").trim();
+		if (!email) {
+			toast.error("Enter a valid ACME contact email first.");
+			return;
+		}
+		await updateAcmeEmail({ letsEncryptEmail: email })
+			.then(async () => {
+				await refetch();
+				await refetchAcme();
+				toast.success("ACME contact email reconciled with Traefik.");
+			})
+			.catch((e) =>
+				toast.error(e?.message || "Could not reconcile ACME email"),
+			);
 	};
 
 	return (
@@ -231,8 +266,56 @@ export const WebDomain = () => {
 										/>
 									</FormControl>
 									<FormDescription>
-										Used for Let's Encrypt certificate issuance/renewal notifications.
+										Used for Let's Encrypt certificate issuance/renewal
+										notifications.
 									</FormDescription>
+									<div
+										aria-live="polite"
+										className="space-y-2 text-xs text-muted-foreground"
+									>
+										{isAcmeLoading ? (
+											<p>Checking effective ACME configuration…</p>
+										) : acmeStatus ? (
+											<>
+												<p>
+													Status:{" "}
+													<span className="font-medium">
+														{acmeStatus.state}
+													</span>
+													{acmeStatus.source
+														? ` (source: ${acmeStatus.source})`
+														: ""}
+												</p>
+												{acmeStatus.message && <p>{acmeStatus.message}</p>}
+												{acmeStatus.state === "conflicting" && (
+													<p className="text-amber-600">
+														DB/Traefik mismatch: DB "{acmeStatus.databaseEmail}"
+														vs Traefik "{acmeStatus.traefikEmail}".
+													</p>
+												)}
+												{acmeStatus.databaseEmail &&
+													!acmeStatus.traefikEmail && (
+														<p>
+															Traefik has no contact. Reconcile before using
+															HTTP-01.
+														</p>
+													)}
+											</>
+										) : (
+											<p>
+												Cannot read ACME status. Check server access and retry.
+											</p>
+										)}
+										<Button
+											type="button"
+											variant="outline"
+											size="sm"
+											isLoading={isAcmeSaving}
+											onClick={() => void reconcileAcme()}
+										>
+											Reconcile ACME email
+										</Button>
+									</div>
 									<FormMessage />
 								</FormItem>
 							);
@@ -240,105 +323,113 @@ export const WebDomain = () => {
 					/>
 
 					{canUseHttps && (
-					<FormField
-						control={form.control}
-						name="https"
-						render={({ field }) => (
-							<FormItem className="rounded-lg border p-3 shadow-sm sm:col-span-2">
-								<div className="flex flex-row items-center justify-between gap-4">
-									<div className="space-y-0.5">
-										<FormLabel>HTTPS</FormLabel>
-										<FormDescription>
-											Expose the Notploy dashboard over HTTPS via Traefik.
-										</FormDescription>
+						<FormField
+							control={form.control}
+							name="https"
+							render={({ field }) => (
+								<FormItem className="rounded-lg border p-3 shadow-sm sm:col-span-2">
+									<div className="flex flex-row items-center justify-between gap-4">
+										<div className="space-y-0.5">
+											<FormLabel>HTTPS</FormLabel>
+											<FormDescription>
+												Expose the Notploy dashboard over HTTPS via Traefik.
+											</FormDescription>
+										</div>
+										<FormControl>
+											<Switch
+												checked={!!field.value}
+												onCheckedChange={(checked) => {
+													field.onChange(checked);
+													if (!checked) {
+														form.setValue("certificateType", "none", {
+															shouldValidate: true,
+														});
+														form.setValue("customCertResolver", "");
+													}
+												}}
+											/>
+										</FormControl>
 									</div>
-									<FormControl>
-										<Switch
-											checked={!!field.value}
-											onCheckedChange={(checked) => {
-												field.onChange(checked);
-												if (!checked) {
-													form.setValue("certificateType", "none", {
-														shouldValidate: true,
-													});
-													form.setValue("customCertResolver", "");
-												}
-											}}
-										/>
-									</FormControl>
-								</div>
 
-								{field.value && (
-									<div className="mt-4 grid gap-4 sm:grid-cols-2">
-										<FormField
-											control={form.control}
-											name="certificateType"
-											render={({ field: certField }) => (
-												<FormItem>
-													<FormLabel>Certificate Provider</FormLabel>
-													<Select
-														onValueChange={(value) => {
-															certField.onChange(value);
-															if (value !== "custom") {
-																form.setValue("customCertResolver", "");
-															}
-														}}
-														value={certField.value}
-													>
-														<FormControl>
-															<SelectTrigger>
-																<SelectValue placeholder="Select a certificate provider" />
-															</SelectTrigger>
-														</FormControl>
-														<SelectContent>
-															<SelectItem value="none">None</SelectItem>
-															<SelectItem value={"letsencrypt"}>Let's Encrypt</SelectItem>
-															<SelectItem value={"custom"}>Custom (Traefik resolver)</SelectItem>
-														</SelectContent>
-													</Select>
-													<FormDescription>
-														Choose how TLS certificates are provided for this domain.
-													</FormDescription>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-
-										{certificateType === "custom" && (
+									{field.value && (
+										<div className="mt-4 grid gap-4 sm:grid-cols-2">
 											<FormField
 												control={form.control}
-												name="customCertResolver"
-												render={({ field: resolverField }) => (
+												name="certificateType"
+												render={({ field: certField }) => (
 													<FormItem>
-														<FormLabel>Custom Certificate Resolver</FormLabel>
-														<FormControl>
-															<Input
-																className="w-full"
-																placeholder="my-custom-resolver"
-																{...resolverField}
-																value={resolverField.value || ""}
-															/>
-														</FormControl>
+														<FormLabel>Certificate Provider</FormLabel>
+														<Select
+															onValueChange={(value) => {
+																certField.onChange(value);
+																if (value !== "custom") {
+																	form.setValue("customCertResolver", "");
+																}
+															}}
+															value={certField.value}
+														>
+															<FormControl>
+																<SelectTrigger>
+																	<SelectValue placeholder="Select a certificate provider" />
+																</SelectTrigger>
+															</FormControl>
+															<SelectContent>
+																<SelectItem value="none">None</SelectItem>
+																<SelectItem value={"letsencrypt"}>
+																	Let's Encrypt
+																</SelectItem>
+																<SelectItem value={"custom"}>
+																	Custom (Traefik resolver)
+																</SelectItem>
+															</SelectContent>
+														</Select>
 														<FormDescription>
-															Name of the Traefik certificate resolver configured on this server.
+															Choose how TLS certificates are provided for this
+															domain.
 														</FormDescription>
 														<FormMessage />
 													</FormItem>
 												)}
 											/>
-										)}
-									</div>
-								)}
-								<FormMessage />
-							</FormItem>
-						)}
-					/>
+
+											{certificateType === "custom" && (
+												<FormField
+													control={form.control}
+													name="customCertResolver"
+													render={({ field: resolverField }) => (
+														<FormItem>
+															<FormLabel>Custom Certificate Resolver</FormLabel>
+															<FormControl>
+																<Input
+																	className="w-full"
+																	placeholder="my-custom-resolver"
+																	{...resolverField}
+																	value={resolverField.value || ""}
+																/>
+															</FormControl>
+															<FormDescription>
+																Name of the Traefik certificate resolver
+																configured on this server.
+															</FormDescription>
+															<FormMessage />
+														</FormItem>
+													)}
+												/>
+											)}
+										</div>
+									)}
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
 					)}
 
 					{https && certificateType === "letsencrypt" && isInternalHost && (
 						<div className="sm:col-span-2">
 							<AlertBlock type="warning">
-								Let's Encrypt cannot issue certificates for internal/LAN hostnames (like <code>{host}</code>). Use a custom/internal certificate resolver, or disable HTTPS.
+								Let's Encrypt cannot issue certificates for internal/LAN
+								hostnames (like <code>{host}</code>). Use a custom/internal
+								certificate resolver, or disable HTTPS.
 							</AlertBlock>
 						</div>
 					)}

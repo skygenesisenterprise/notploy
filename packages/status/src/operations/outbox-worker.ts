@@ -1,7 +1,7 @@
 /**
  * Outbox worker — drains the notification queue on an interval.
  *
- * Started by the host application (see `apps/status/lib/engine.ts`). Delivery
+ * Started by the host application. Delivery
  * is resumable by construction: everything lives in the `notification_outbox`
  * table, so a restart simply continues from the pending entries.
  */

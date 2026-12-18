@@ -445,7 +445,7 @@ fail() {
             printf '%s\n' "$hint" >&2
         done
     fi
-    exit 1
+    exit "${failure_code:-1}"
 }
 
 notice() {
@@ -1366,6 +1366,9 @@ detect_version() {
 # roles now come from the same bare `notploy` image. POSIX-safe for `curl | sh`.
 resolve_docker_image() {
     local tag="$1"
+    case "$NOTPLOY_IMAGE" in
+        *@sha256:*) printf '%s\n' "$NOTPLOY_IMAGE"; return ;;
+    esac
     case "$tag" in
         *-app | *-cloud) tag="${tag%-*}" ;;
     esac
@@ -1835,7 +1838,8 @@ resolve_dns_host_port() {
 # historical failed tasks from previous releases/attempts.
 service_task_snapshot() {
     local svc="$1"
-    $SUDO_CMD docker service ps "$svc" -q --no-trunc 2>/dev/null | sort || true
+    if [ "$svc" = notploy-api ] && ! service_exists "$svc"; then return 0; fi
+    $SUDO_CMD docker service ps "$svc" -q --no-trunc
 }
 
 service_task_snapshot_dir() {
@@ -1843,7 +1847,7 @@ service_task_snapshot_dir() {
     mkdir -p "$dir"
     local svc
     for svc in "$@"; do
-        service_task_snapshot "$svc" >"$dir/$svc.ids"
+        service_task_snapshot "$svc" >"$dir/$svc.ids" || return 1
     done
 }
 
@@ -1932,29 +1936,36 @@ image_repo_tag() {
 
 verify_service_image() {
     local svc="$1" expected="$2"
-    local spec_image running desired digest repo_tag running_digest ok_count
+    local spec_image running desired digest expected_repo spec_repo running_repo running_digest ok_count
     spec_image="$(service_expected_image "$svc")"
     [ -n "$spec_image" ] || {
         echo "Error: could not inspect image for service '$svc'." >&2
         return 1
     }
     digest="$(image_digest "$expected")"
-    repo_tag="$(image_repo_tag "$expected")"
-    # Spec must match expected ref (or at least expected digest when pinned).
+    expected_repo="$(image_repo_tag "$expected")"
+    # Spec must match expected ref/repo; when digest is known, digest must match too.
     if [ -n "$digest" ]; then
+        spec_repo="$(image_repo_tag "$spec_image")"
+        [ "$spec_repo" = "$expected_repo" ] || {
+            echo "Error: service '$svc' image '$spec_image' has unexpected repository (expected $expected_repo)." >&2
+            return 1
+        }
         case "$spec_image" in
-            *"@$digest"|"@$digest"*) : ;;
-            "$expected") : ;;
+            *"@$digest") : ;;
             *)
                 echo "Error: service '$svc' image is '$spec_image' (expected digest $digest)." >&2
                 return 1
                 ;;
         esac
     else
-        [ "$spec_image" = "$expected" ] || {
-            echo "Error: service '$svc' image is '$spec_image' (expected '$expected')." >&2
-            return 1
-        }
+        case "$spec_image" in
+            "$expected"|"$expected@"*|"$expected_repo"|"$expected_repo@"*) : ;;
+            *)
+                echo "Error: service '$svc' image is '$spec_image' (expected '$expected')." >&2
+                return 1
+                ;;
+        esac
     fi
 
     desired="$($SUDO_CMD docker service inspect "$svc" \
@@ -1964,14 +1975,19 @@ verify_service_image() {
     while IFS= read -r running; do
         [ -n "$running" ] || continue
         running_digest="$(image_digest "$running")"
+        running_repo="$(image_repo_tag "$running")"
         if [ -n "$digest" ]; then
             [ "$running_digest" = "$digest" ] || {
                 echo "Error: service '$svc' running task image '$running' does not match expected digest $digest." >&2
                 return 1
             }
+            [ "$running_repo" = "$expected_repo" ] || {
+                echo "Error: service '$svc' running task image '$running' has unexpected repository (expected $expected_repo)." >&2
+                return 1
+            }
         else
             case "$running" in
-                "$expected"|"$expected@"*|"$repo_tag"|"${repo_tag}@"*) : ;;
+                "$expected"|"$expected@"*|"$expected_repo"|"$expected_repo@"*) : ;;
                 *)
                     echo "Error: service '$svc' running task image '$running' does not match expected '$expected'." >&2
                     return 1
@@ -1981,7 +1997,7 @@ verify_service_image() {
         ok_count=$((ok_count + 1))
     done < <(service_running_images "$svc")
 
-    [ "$ok_count" -ge "${desired:-1}" ] || {
+    [ "$ok_count" -eq "${desired:-1}" ] || {
         echo "Error: service '$svc' has $ok_count verified running task(s), expected $desired." >&2
         return 1
     }
@@ -2326,16 +2342,13 @@ wait_for_redis_ready() {
 }
 
 wait_for_api_ready() {
-    local timeout="${1:-300}" snapshot_file="${2:-}" waited=0 task running ready path logs failure
+    local timeout="${1:-300}" snapshot_file="${2:-}" waited=0 task tasks running ready failure desired
     echo "Waiting for 'notploy-api' to finish migrations and start (up to ${timeout}s)..."
     while [ "$waited" -lt "$timeout" ]; do
-        task="$($SUDO_CMD docker ps -q \
-            --filter 'label=com.docker.swarm.service.name=notploy-api' 2>/dev/null | head -n 1)"
-        if [ -z "$task" ]; then
-            task="$($SUDO_CMD docker ps -q --filter name=notploy-api 2>/dev/null | head -n 1)"
-        fi
-        running="$($SUDO_CMD docker service ps notploy-api --filter desired-state=running \
-            --format '{{.CurrentState}}' 2>/dev/null | grep -c '^Running')"
+        tasks="$($SUDO_CMD docker ps -q \
+            --filter 'label=com.docker.swarm.service.name=notploy-api' 2>/dev/null)"
+        running="$(service_running_count notploy-api)"
+        desired="$($SUDO_CMD docker service inspect notploy-api --format '{{.Spec.Mode.Replicated.Replicas}}' 2>/dev/null)"
 
         # Fail fast on a task stuck in a restart loop (e.g. a busy host port).
         # Otherwise this waiter would burn NOTPLOY_API_READY_TIMEOUT (300s by
@@ -2343,37 +2356,27 @@ wait_for_api_ready() {
         failure="$(service_task_failure notploy-api "$snapshot_file")"
         if [ -n "$failure" ]; then
             report_service_task_failure notploy-api "$failure"
-            return 1
+            return 2
         fi
 
         ready=0
-        if [ -n "$task" ]; then
-            for path in /health /api/health; do
+        if [ -n "$tasks" ]; then
+            for task in $tasks; do
+                ready=0
                 if $SUDO_CMD docker exec "$task" node -e \
-                    "fetch('http://127.0.0.1:4000${path}').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" \
+                    "fetch('http://127.0.0.1:4000/api/health',{redirect:'error',signal:AbortSignal.timeout(3000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" \
                     >/dev/null 2>&1; then
                     ready=1
+                else
                     break
                 fi
             done
-        fi
-        if [ "$ready" = "0" ]; then
-            for path in /health /api/health; do
-                if curl -fsS --max-time 3 "http://127.0.0.1:${NOTPLOY_API_PORT_VALUE}${path}" >/dev/null 2>&1; then
-                    ready=1
-                    break
-                fi
-            done
-        fi
-        # Authoritative fallback: the API prints this only after migrations and
-        # initialization finished. Accept it once a task is actually up.
-        if [ "$ready" = "0" ] && [ "${running:-0}" -ge 1 ] 2>/dev/null; then
-            logs="$($SUDO_CMD docker service logs --tail 200 notploy-api 2>&1 || true)"
-            if printf '%s' "$logs" | grep -qE 'Server Started on:|Server started on:'; then
+        elif [ "${running:-0}" -gt 0 ]; then
+            if [ "$(curl -sS --max-time 3 -o /dev/null -w '%{http_code}' "http://127.0.0.1:${NOTPLOY_API_PORT_VALUE}/api/health")" = 200 ]; then
                 ready=1
             fi
         fi
-        if [ "$ready" = "1" ]; then
+        if [ "$ready" = "1" ] && [ "$running" = "$desired" ] && [ "$running" -gt 0 ]; then
             echo "API is ready (migrations complete)."
             return 0
         fi
@@ -2761,12 +2764,14 @@ start_platform_services() {
     create_notploy_client_service "$endpoint_mode" "$product_env" "$release_tag_env" "$DOCKER_IMAGE" "$api_internal_url"
 
     echo "Waiting for the 'notploy-api' and 'notploy' services to converge (up to 180s)..."
-    if ! wait_for_services_convergence 180 "notploy-api notploy"; then
-        echo "Error: the API and/or client service did not converge within 180s." >&2
+    rc=0
+    wait_for_services_convergence 180 "notploy-api notploy" "" "$DOCKER_IMAGE" || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        echo "Error: the API and/or client service did not converge (code $rc)." >&2
         $SUDO_CMD docker service ps notploy-api --no-trunc >&2 2>/dev/null || true
         $SUDO_CMD docker service ps notploy --no-trunc >&2 2>/dev/null || true
         echo "Diagnose with: docker service ps notploy-api / docker service ps notploy" >&2
-        return 1
+        return "$rc"
     fi
     echo "Services 'notploy-api' and 'notploy' converged."
     verify_notploy_service_ports "$endpoint_mode"
@@ -3662,6 +3667,7 @@ install_notploy() {
 # single-service topology is upgraded to the Compose-mirrored services and both
 # application roles are refreshed from the same image.
 update_notploy() {
+    local failure_code=1
     setup_log update
     print_header "updater"
     STEP_TOTAL=5
@@ -3712,6 +3718,10 @@ update_notploy() {
             "Nothing was changed; the running version is untouched." \
             "Check that $DOCKER_IMAGE is available locally, then retry."
     fi
+    update_snapshot_dir="$(mktemp -d "${TMPDIR:-/tmp}/notploy-update.XXXXXX")" || fail "cannot create task snapshot directory"
+    cleanup_update_snapshot(){ [ -n "${update_snapshot_dir:-}" ] && rm -rf "$update_snapshot_dir"; }
+    trap 'cleanup_update_snapshot; on_exit' EXIT
+    service_task_snapshot_dir "$update_snapshot_dir" notploy-api notploy || fail "cannot snapshot Swarm tasks"
     if ! ensure_api_routes_mount; then
         fail "could not attach the corrected client API manifest" \
             "Check 'docker service inspect notploy' and retry."
@@ -3763,11 +3773,6 @@ update_notploy() {
         wait_for_redis_ready 60 || exit 1
     fi
 
-    # Capture task IDs before any mutating service update so convergence/readiness
-    # can distinguish historical failures from this update's tasks.
-    update_snapshot_dir="$(mktemp -d "${TMPDIR:-/tmp}/notploy-update.XXXXXX")"
-    service_task_snapshot_dir "$update_snapshot_dir" notploy-api notploy
-
     # Reassert role ports: older installs inherited PORT=4000 for both roles.
     $SUDO_CMD docker service update --env-add PORT=4000 --env-add HOST=0.0.0.0 \
         --env-add NOTPLOY_MODE=production notploy-api >/dev/null 2>&1 || true
@@ -3792,22 +3797,30 @@ update_notploy() {
 
     step "Updating the services"
     expected_image_ref="$DOCKER_IMAGE"
-    resolved_digest="$($SUDO_CMD docker image inspect "$DOCKER_IMAGE" --format '{{index .RepoDigests 0}}' 2>/dev/null | head -n 1 || true)"
-    if [ -n "$resolved_digest" ]; then
-        echo "Resolved image reference: $resolved_digest"
-        case "$resolved_digest" in
-            *@sha256:*) expected_image_ref="$resolved_digest" ;;
-        esac
-    fi
+    # Preserve the selected tag for version detection. Never substitute an
+    # unrelated RepoDigest or a local image ID for a registry manifest.
+    case "$DOCKER_IMAGE" in
+        *@sha256:*) ;;
+        *)
+            image_repo="$DOCKER_IMAGE"
+            case "${DOCKER_IMAGE##*/}" in *:*) image_repo="${DOCKER_IMAGE%:*}" ;; esac
+            repo_digests="$($SUDO_CMD docker image inspect "$DOCKER_IMAGE" --format '{{range .RepoDigests}}{{println .}}{{end}}' 2>/dev/null || true)"
+            resolved_digest="$(printf '%s\n' "$repo_digests" | awk -v repo="$image_repo" 'index($0, repo "@sha256:") == 1 {print; exit}')"
+            if [ -n "$resolved_digest" ]; then
+                expected_image_ref="$DOCKER_IMAGE@${resolved_digest##*@}"
+            fi
+            ;;
+    esac
     redis_env_arg=""
     [ -n "$REDIS_URL_VALUE" ] && redis_env_arg="--env-add=REDIS_URL=$REDIS_URL_VALUE"
     for svc in notploy-api notploy; do
         if ! $SUDO_CMD docker service update \
-            --image "$DOCKER_IMAGE" \
+            --image "$expected_image_ref" \
             --env-add "RELEASE_TAG=$VERSION_TAG" \
             $redis_env_arg \
             "$svc" >/dev/null 2>&1; then
             rm -rf "$update_snapshot_dir"
+            trap on_exit EXIT
             fail "updating service '$svc' failed" \
                 "Recover with: docker service rollback $svc"
         fi
@@ -3816,11 +3829,14 @@ update_notploy() {
 
     step "Waiting for convergence"
     echo "Waiting for the 'notploy-api' and 'notploy' services to converge (up to 180s)..."
-    if ! wait_for_services_convergence 180 "notploy-api notploy" "$update_snapshot_dir" "$expected_image_ref"; then
-        rc=$?
+    rc=0
+    wait_for_services_convergence 180 "notploy-api notploy" "$update_snapshot_dir" "$expected_image_ref" || rc=$?
+    if [ "$rc" -ne 0 ]; then
         $SUDO_CMD docker service ps notploy-api --no-trunc >&2 2>/dev/null || true
         $SUDO_CMD docker service ps notploy --no-trunc >&2 2>/dev/null || true
         rm -rf "$update_snapshot_dir"
+        trap on_exit EXIT
+        failure_code="$rc"
         case "$rc" in
             2) fail "a service task created by this update failed" \
                 "Recovery: docker service rollback notploy-api / docker service rollback notploy" ;;
@@ -3834,11 +3850,15 @@ update_notploy() {
                 "check the release notes if the new version changed the schema." ;;
         esac
     fi
-    if ! wait_for_api_ready "$NOTPLOY_API_READY_TIMEOUT" "$update_snapshot_dir/notploy-api.ids"; then
+    rc=0
+    wait_for_api_ready "$NOTPLOY_API_READY_TIMEOUT" "$update_snapshot_dir/notploy-api.ids" || rc=$?
+    if [ "$rc" -ne 0 ]; then
         rm -rf "$update_snapshot_dir"
-        exit 1
+        trap on_exit EXIT
+        exit "$rc"
     fi
     rm -rf "$update_snapshot_dir"
+    trap on_exit EXIT
     verify_notploy_service_ports "$endpoint_mode" || exit 1
     ok "services converged"
 

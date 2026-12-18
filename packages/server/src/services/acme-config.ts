@@ -1,8 +1,10 @@
 import { z } from "zod";
-import { getWebServerSettings } from "./web-server-settings";
-import { getStaticConfig } from "./traefik-runtime";
 
-export type AcmeEmailState = "configured" | "missing" | "invalid" | "conflicting";
+export type AcmeEmailState =
+	| "configured"
+	| "missing"
+	| "invalid"
+	| "conflicting";
 
 export interface ResolvedAcmeEmail {
 	email: string | null;
@@ -13,10 +15,14 @@ export interface ResolvedAcmeEmail {
 	message?: string;
 }
 
-export const PLACEHOLDER_EMAILS = new Set(["test@localhost.com", "test@example.com", ""]);
+export const PLACEHOLDER_EMAILS = new Set([
+	"test@localhost.com",
+	"test@example.com",
+	"",
+]);
 
 const normalizeEmail = (value: string | null | undefined): string | null => {
-	const trimmed = value?.trim() ?? "";
+	const trimmed = typeof value === "string" ? value.trim() : "";
 	return trimmed.length > 0 ? trimmed : null;
 };
 
@@ -25,9 +31,14 @@ const isPlaceholderEmail = (email: string | null): boolean => {
 	return PLACEHOLDER_EMAILS.has(email.toLowerCase());
 };
 
-const isValidEmail = (email: string): boolean => z.string().email().safeParse(email).success;
+const isValidEmail = (email: string): boolean =>
+	z.string().email().safeParse(email).success;
 
-export const inspectAcmeEmail = (value: string | null | undefined): { email: string | null; state: "configured" | "missing" | "invalid" } => {
+export const inspectAcmeEmail = (
+	value: string | null | undefined,
+): { email: string | null; state: "configured" | "missing" | "invalid" } => {
+	if (value != null && typeof value !== "string")
+		return { email: null, state: "invalid" };
 	const email = normalizeEmail(value);
 	if (!email) return { email: null, state: "missing" };
 	if (isPlaceholderEmail(email)) return { email: null, state: "missing" }; // legacy placeholder treated as unconfigured
@@ -51,7 +62,8 @@ export function resolveAcmeEmailFromValues(input: {
 				source: "traefik",
 				databaseEmail: dbState.email,
 				traefikEmail: traefik.email,
-				message: "Stored ACME contact email is invalid; using Traefik configuration.",
+				message:
+					"Stored ACME contact email is invalid; using Traefik configuration.",
 			};
 		}
 		return {
@@ -64,7 +76,10 @@ export function resolveAcmeEmailFromValues(input: {
 		};
 	}
 	if (dbState.state === "configured") {
-		if (traefik.state === "configured" && traefik.email!.toLowerCase() !== dbState.email!.toLowerCase()) {
+		if (
+			traefik.state === "configured" &&
+			traefik.email!.toLowerCase() !== dbState.email!.toLowerCase()
+		) {
 			// DB is explicit admin setting; prefer it but report conflict for diagnostics/reconciliation.
 			return {
 				email: dbState.email,
@@ -72,7 +87,8 @@ export function resolveAcmeEmailFromValues(input: {
 				source: "database",
 				databaseEmail: dbState.email,
 				traefikEmail: traefik.email,
-				message: "Stored ACME contact email differs from Traefik configuration.",
+				message:
+					"Stored ACME contact email differs from Traefik configuration.",
 			};
 		}
 		if (traefik.state === "invalid") {
@@ -85,12 +101,24 @@ export function resolveAcmeEmailFromValues(input: {
 				message: "Traefik ACME contact email is invalid.",
 			};
 		}
-		return { email: dbState.email, state: "configured", source: "database", databaseEmail: dbState.email, traefikEmail: traefik.email };
+		return {
+			email: dbState.email,
+			state: "configured",
+			source: "database",
+			databaseEmail: dbState.email,
+			traefikEmail: traefik.email,
+		};
 	}
 
 	// No usable DB email. Fall back to Traefik only when it is valid.
 	if (traefik.state === "configured") {
-		return { email: traefik.email, state: "configured", source: "traefik", databaseEmail: null, traefikEmail: traefik.email };
+		return {
+			email: traefik.email,
+			state: "configured",
+			source: "traefik",
+			databaseEmail: null,
+			traefikEmail: traefik.email,
+		};
 	}
 	if (traefik.state === "invalid") {
 		return {
@@ -103,29 +131,48 @@ export function resolveAcmeEmailFromValues(input: {
 		};
 	}
 
-	return { email: null, state: "missing", source: "none", databaseEmail: null, traefikEmail: null, message: "ACME contact email is not configured." };
+	return {
+		email: null,
+		state: "missing",
+		source: "none",
+		databaseEmail: null,
+		traefikEmail: null,
+		message: "ACME contact email is not configured.",
+	};
 }
 
-export async function resolveAcmeEmail(serverId: string | null, provided?: string | null): Promise<ResolvedAcmeEmail> {
+export async function resolveAcmeEmail(
+	serverId: string | null,
+	provided?: string | null,
+): Promise<ResolvedAcmeEmail> {
+	const { getStaticConfig } = await import("./traefik-runtime");
 	const { config } = await getStaticConfig(serverId);
 	const traefikRaw = config?.certificatesResolvers?.letsencrypt?.acme?.email;
-	let dbRaw: string | null | undefined = provided;
+	let dbRaw: string | null | undefined = serverId ? null : provided;
 	if (serverId === null && provided === undefined) {
-		const settings = await getWebServerSettings();
+		const { db } = await import("../db");
+		const settings = await db.query.webServerSettings.findFirst({
+			columns: { letsEncryptEmail: true },
+			orderBy: (row, { asc }) => [asc(row.createdAt)],
+		});
 		dbRaw = settings?.letsEncryptEmail;
 	}
 	return resolveAcmeEmailFromValues({
-		dbEmail: typeof dbRaw === "string" ? dbRaw : dbRaw ?? null,
+		dbEmail: typeof dbRaw === "string" ? dbRaw : (dbRaw ?? null),
 		traefikEmail: typeof traefikRaw === "string" ? traefikRaw : null,
 	});
 }
 
-export async function requireAcmeEmail(serverId: string | null, provided?: string | null): Promise<string> {
+export async function requireAcmeEmail(
+	serverId: string | null,
+	provided?: string | null,
+): Promise<string> {
 	const resolved = await resolveAcmeEmail(serverId, provided);
 	if (resolved.state === "configured") return resolved.email!;
 	if (resolved.state === "conflicting") {
-		// Only allow when conflict is "invalid DB but valid Traefik" (we selected traefik source).
-		if (resolved.source === "traefik" && resolved.email) return resolved.email;
+		// Admin correction path: prefer an explicitly configured valid DB email.
+		// Also accept valid Traefik fallback when DB is invalid/missing.
+		if (resolved.email) return resolved.email;
 		throw new Error("ACME_EMAIL_CONFIGURATION_MISMATCH");
 	}
 	if (resolved.state === "invalid") throw new Error("ACME_EMAIL_INVALID");

@@ -14,8 +14,8 @@ import { parse as parseToml } from "toml";
 import { parse, stringify } from "yaml";
 import { paths } from "../constants";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
-import { writeGatewayErrorsConfig } from "../utils/traefik/gateway-errors";
 import type { FileConfig } from "../utils/traefik/file-types";
+import { writeGatewayErrorsConfig } from "../utils/traefik/gateway-errors";
 import type { MainTraefikConfig } from "../utils/traefik/types";
 import { setupGatewayErrors } from "./gateway-errors-setup";
 
@@ -52,7 +52,10 @@ export const initializeStandaloneTraefik = async ({
 		[`${TRAEFIK_HTTP3_PORT}/udp`]: {},
 	};
 
-	const portBindings: Record<string, Array<{ HostPort: string; HostIp?: string }>> = {
+	const portBindings: Record<
+		string,
+		Array<{ HostPort: string; HostIp?: string }>
+	> = {
 		[`${TRAEFIK_PORT}/tcp`]: [{ HostPort: TRAEFIK_PORT.toString() }],
 		[`${TRAEFIK_SSL_PORT}/tcp`]: [{ HostPort: TRAEFIK_SSL_PORT.toString() }],
 		[`${TRAEFIK_HTTP3_PORT}/udp`]: [
@@ -301,7 +304,7 @@ export const getDefaultTraefikConfig = () => {
 					advertisedPort: TRAEFIK_HTTP3_PORT,
 				},
 				...(process.env.NODE_ENV === "production" && {
-				http: {tls: {}},
+					http: { tls: {} },
 				}),
 			},
 			traefik: {
@@ -315,7 +318,6 @@ export const getDefaultTraefikConfig = () => {
 			certificatesResolvers: {
 				letsencrypt: {
 					acme: {
-						email: "test@localhost.com",
 						storage: "/etc/notploy/traefik/dynamic/acme.json",
 						httpChallenge: {
 							entryPoint: "web",
@@ -357,7 +359,7 @@ export const getDefaultServerTraefikConfig = () => {
 				http3: {
 					advertisedPort: TRAEFIK_HTTP3_PORT,
 				},
-				http: {tls: {}},
+				http: { tls: {} },
 			},
 			traefik: {
 				address: "127.0.0.1:8080",
@@ -369,7 +371,6 @@ export const getDefaultServerTraefikConfig = () => {
 		certificatesResolvers: {
 			letsencrypt: {
 				acme: {
-					email: "test@localhost.com",
 					storage: "/etc/notploy/traefik/dynamic/acme.json",
 					httpChallenge: {
 						entryPoint: "web",
@@ -431,11 +432,17 @@ export const getDefaultMiddlewares = () => {
 	return yamlStr;
 };
 // Administrators may keep the shared redirect in another provider file.
-export function hasDashboardRedirect(directory = paths().DYNAMIC_TRAEFIK_PATH): boolean {
+export function hasDashboardRedirect(
+	directory = paths().DYNAMIC_TRAEFIK_PATH,
+): boolean {
 	if (!existsSync(directory)) return false;
 	const entries = readdirSync(directory, { withFileTypes: true });
 	// Try the shared file before opening unrelated application configs.
-	entries.sort((a, b) => Number(b.name === "middlewares.yml") - Number(a.name === "middlewares.yml"));
+	entries.sort(
+		(a, b) =>
+			Number(b.name === "middlewares.yml") -
+			Number(a.name === "middlewares.yml"),
+	);
 	return entries.some((entry) => {
 		const file = path.join(directory, entry.name);
 		if (entry.isDirectory()) return hasDashboardRedirect(file);
@@ -443,7 +450,9 @@ export function hasDashboardRedirect(directory = paths().DYNAMIC_TRAEFIK_PATH): 
 		try {
 			const content = readFileSync(file, "utf8");
 			if (!content.includes("redirect-to-https")) return false;
-			const config = /\.toml$/i.test(entry.name) ? parseToml(content) : parse(content);
+			const config = /\.toml$/i.test(entry.name)
+				? parseToml(content)
+				: parse(content);
 			return !!config?.http?.middlewares?.["redirect-to-https"];
 		} catch {
 			return false;

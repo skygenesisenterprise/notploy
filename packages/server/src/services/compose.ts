@@ -363,7 +363,7 @@ export const deployCompose = async ({
 			projectName: compose.environment.project.name,
 			applicationName: compose.name,
 			applicationType: "compose",
-			// @ts-ignore
+			// @ts-expect-error
 			errorMessage: error?.message || "Error building",
 			buildLink,
 			organizationId: compose.environment.project.organizationId,
@@ -534,7 +534,7 @@ export const startCompose = async (composeId: string) => {
 			if (compose.serverId) {
 				await execAsyncRemote(
 					compose.serverId,
-					`cd ${projectPath} && ${baseCommand}`,
+					`cd ${quote([projectPath])} && ${baseCommand}`,
 				);
 			} else {
 				await execAsync(baseCommand, {
@@ -560,21 +560,21 @@ export const stopCompose = async (composeId: string) => {
 	const compose = await findComposeById(composeId);
 	try {
 		const { COMPOSE_PATH } = paths(!!compose.serverId);
+		const projectPath = join(COMPOSE_PATH, compose.appName, "code");
+		const path =
+			compose.sourceType === "raw" ? "docker-compose.yml" : compose.composePath;
 		if (compose.composeType === "docker-compose") {
+			// A checkout may have disappeared while its containers are still running.
+			const project = `env -i PATH="$PATH" docker compose -p ${quote([compose.appName])}`;
+			const baseCommand = `if [ -d ${quote([projectPath])} ] && [ -f ${quote([join(projectPath, path)])} ]; then
+  cd ${quote([projectPath])} && ${project} -f ${quote([path])} stop
+else
+  cd / && ${project} stop
+fi`;
 			if (compose.serverId) {
-				await execAsyncRemote(
-					compose.serverId,
-					`cd ${join(COMPOSE_PATH, compose.appName)} && env -i PATH="$PATH" docker compose -p ${
-						compose.appName
-					} stop`,
-				);
+				await execAsyncRemote(compose.serverId, baseCommand);
 			} else {
-				await execAsync(
-					`env -i PATH="$PATH" docker compose -p ${compose.appName} stop`,
-					{
-						cwd: join(COMPOSE_PATH, compose.appName),
-					},
-				);
+				await execAsync(baseCommand);
 			}
 		}
 

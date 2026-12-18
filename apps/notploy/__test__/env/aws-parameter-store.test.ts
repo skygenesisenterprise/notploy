@@ -42,6 +42,7 @@ vi.mock("@aws-sdk/client-ssm", () => ({
 
 vi.mock("@notploy/server/db", () => ({
 	db: {
+		select: () => ({ from: () => ({ where: async () => [] }) }),
 		query: {
 			vaultProvider: {
 				findMany: (...args: unknown[]) => findMany(...args),

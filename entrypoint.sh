@@ -9,7 +9,7 @@
 #             exec dist/server.mjs (tRPC/OpenAPI, auth, WebSockets, workers, DNS)
 #   migrate   one-shot job: wait for PostgreSQL, apply the migrations, exit
 #   client    frontend: exec `next start` (or `next dev` in development)
-#   status    standalone status page (apps/status), independent from the stack
+#   status    compatibility role for externally supplied status applications
 #   healthcheck  probe the container role and exit (used by Docker HEALTHCHECK)
 #
 # Flow of the backend roles:
@@ -99,9 +99,7 @@ if [ "$ROLE" = "status" ]; then
 	STATUS_CONTAINER_PORT="${PORT:-4100}"
 	if [ "$MODE" = "development" ]; then
 		log "role: status (development, port ${STATUS_CONTAINER_PORT})"
-		if [ -d ./apps/status ]; then
-			cd apps/status
-		fi
+		cd "${NOTPLOY_STATUS_APP_DIR:-./apps/status}" || exit 1
 		exec pnpm exec next dev -p "${STATUS_CONTAINER_PORT}" -H "${HOST:-${HOSTNAME:-0.0.0.0}}"
 	fi
 	log "role: status (production, port ${STATUS_CONTAINER_PORT}, dir: $(pwd))"

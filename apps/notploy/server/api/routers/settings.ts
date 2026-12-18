@@ -103,9 +103,39 @@ import {
  */
 const INSTANCE_PRODUCT = getConfiguredProduct();
 
+async function authorizeAcmeTarget(
+	target: string | null,
+	organizationId: string,
+) {
+	if (
+		target
+			? (await findServerById(target)).organizationId !== organizationId
+			: isManagedCloud()
+	)
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "Cannot manage this server.",
+		});
+}
+
 function dashboardError(error: unknown) {
 	const reason = error instanceof Error ? error.message : "";
 	const diagnostics: Array<[RegExp, TRPCError["code"], string]> = [
+		[
+			/^ACME_EMAIL_INVALID$/,
+			"BAD_REQUEST",
+			"Enter a valid ACME contact email.",
+		],
+		[
+			/^ACME_EMAIL_CONFIGURATION_MISMATCH$/,
+			"CONFLICT",
+			"Reconcile the ACME email with Traefik before saving.",
+		],
+		[
+			/^TRAEFIK_CONFIGURATION_FAILED$/,
+			"SERVICE_UNAVAILABLE",
+			"Check the Traefik configuration and restart status.",
+		],
 		[
 			/ROLLBACK_FAILED/,
 			"SERVICE_UNAVAILABLE",
@@ -203,30 +233,39 @@ export const settingsRouter = createTRPCRouter({
 			addresses: sortIpCandidates(candidates),
 		};
 	}),
-	getAcmeEmailStatus: adminProcedure.query(async () => {
-		const { resolveAcmeEmail } = await import(
-			"@notploy/server/services/acme-config"
-		);
-		return await resolveAcmeEmail(null);
-	}),
-	updateAcmeEmail: adminProcedure
-		.input(z.object({ letsEncryptEmail: z.string().trim() }))
-		.mutation(async ({ input, ctx }) => {
-			const email = input.letsEncryptEmail.trim();
-			if (email) {
-				const parsed = z.string().email().safeParse(email);
-				if (!parsed.success) {
-					throw new TRPCError({
-						code: "BAD_REQUEST",
-						message: "Invalid ACME contact email.",
-					});
-				}
-			}
-			await updateWebServerSettings({ letsEncryptEmail: email || null });
+	getAcmeEmailStatus: adminProcedure
+		.input(
+			z.object({ serverId: z.string().trim().min(1).optional() }).optional(),
+		)
+		.query(async ({ input, ctx }) => {
+			const target = input?.serverId ?? null;
+			await authorizeAcmeTarget(target, ctx.session.activeOrganizationId);
 			const { resolveAcmeEmail } = await import(
 				"@notploy/server/services/acme-config"
 			);
-			const status = await resolveAcmeEmail(null);
+			return resolveAcmeEmail(target).catch((error) => {
+				throw dashboardError(error);
+			});
+		}),
+	updateAcmeEmail: adminProcedure
+		.input(
+			z.object({
+				letsEncryptEmail: z.string().trim().email(),
+				serverId: z.string().trim().min(1).optional(),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			const target = input.serverId ?? null;
+			await authorizeAcmeTarget(target, ctx.session.activeOrganizationId);
+			const { reconcileAcmeEmail } = await import(
+				"@notploy/server/services/acme-reconcile"
+			);
+			const status = await reconcileAcmeEmail(
+				input.letsEncryptEmail,
+				target,
+			).catch((error) => {
+				throw dashboardError(error);
+			});
 			await audit(ctx, {
 				action: "update",
 				resourceType: "settings",

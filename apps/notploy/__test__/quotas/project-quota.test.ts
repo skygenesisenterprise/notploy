@@ -245,6 +245,7 @@ describe("getProjectQuotaUsage", () => {
 
 		for (const table of [
 			"application",
+			"game_server",
 			"libsql",
 			"mariadb",
 			"mongo",
@@ -254,9 +255,9 @@ describe("getProjectQuotaUsage", () => {
 		]) {
 			expect(query).toContain(`"${table}"`);
 		}
-		expect(query.match(/union all/g)).toHaveLength(6);
+		expect(query.match(/union all/g)).toHaveLength(7);
 		expect(query).toContain('s."postgresId" <> ');
-		expect(params.filter((param) => param === "project-1")).toHaveLength(7);
+		expect(params.filter((param) => param === "project-1")).toHaveLength(8);
 		expect(params.filter((param) => param === "pg-1")).toHaveLength(1);
 	});
 });
