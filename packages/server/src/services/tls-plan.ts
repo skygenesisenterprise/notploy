@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { z } from "zod";
 import { db, certificates, domains, forwardAuthSettings, organization, server, webServerSettings } from "../db";
 import { analyzeHostname } from "../utils/domain-scope";
 import { networkContext } from "../utils/dns/resolution";
@@ -57,12 +56,8 @@ export async function domainTarget(route:Target) {
 }
 
 export async function effectiveEmail(serverId:string|null,provided?:string|null) {
-	const config=(await getStaticConfig(serverId)).config;
-	const stored=serverId ? null : provided ?? (await getWebServerSettings())?.letsEncryptEmail;
-	const email=stored?.trim() || config?.certificatesResolvers?.letsencrypt?.acme?.email?.trim();
-	if(!email || email==="test@localhost.com" || !z.string().email().safeParse(email).success)
-		throw new Error("ACME_EMAIL_CONFIGURATION_MISMATCH");
-	return email;
+	const { requireAcmeEmail } = await import("./acme-config");
+	return requireAcmeEmail(serverId, provided);
 }
 
 export async function traefikOwns(serverId:string|null,host:string) {

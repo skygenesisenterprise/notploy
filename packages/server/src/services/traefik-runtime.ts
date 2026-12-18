@@ -182,6 +182,7 @@ const dockerExecText = async (
 // arbitrary hostname appearing somewhere in a log message is not sufficient.
 export function httpAuthorizationFailure(logs:string,host:string){
 	return logs.split("\n").some(line=>{
+		// biome-ignore lint/suspicious/noControlCharactersInRegex: strip ANSI escapes from Traefik logs
 		const clean=line.replace(/\x1b\[[0-9;]*m/g,"");
 		return /Unable to obtain ACME certificate/i.test(clean) &&
 			/urn:ietf:params:acme:error:(connection|unauthorized)/i.test(clean) &&
@@ -441,7 +442,7 @@ const scanDynamicConfig = async (serverId: string | null | undefined) => {
 			const certFile = asString(cert?.certFile);
 			if (!certFile) continue;
 			const pem = serverId ? await safeReadRemoteFile(serverId, certFile, 512 * 1024) : await safeReadLocalFile(certFile, 512 * 1024);
-			if (!pem || !pem.includes("BEGIN CERTIFICATE")) continue;
+			if (!pem?.includes("BEGIN CERTIFICATE")) continue;
 			try {
 				const info = parseCertificate(pem);
 				const now = Date.now();
@@ -722,22 +723,20 @@ export const validateTraefikRoutingConfig = async (params: {
   const resolvers = config?.certificatesResolvers ? Object.keys(config.certificatesResolvers) : [];
   if (params.https !== false && !params.fileCertificate && params.certificateType === "letsencrypt") {
     if (!resolvers.includes("letsencrypt")) {
-      issues.push("Let's Encrypt resolver 'letsencrypt' is not configured on Traefik.");
+      issues.push("ACME_RESOLVER_NOT_CONFIGURED");
     } else {
       const acme = (config?.certificatesResolvers as any)?.letsencrypt?.acme;
-      const configuredEmail = acme?.email;
-      const stored = params.serverId ? null : params.letsEncryptEmail ?? (await (await import("./web-server-settings")).getWebServerSettings())?.letsEncryptEmail;
-      const effectiveEmail = stored?.trim() || configuredEmail;
-      if (effectiveEmail && effectiveEmail !== "test@localhost.com" && effectiveEmail !== configuredEmail) {
-        try {
-          const {updateLetsEncryptEmail} = await import("../utils/traefik/web-server");
-          await updateLetsEncryptEmail(effectiveEmail);
-          if ((await getStaticConfig(null)).config?.certificatesResolvers?.letsencrypt?.acme?.email !== effectiveEmail) issues.push("ACME_EMAIL_CONFIGURATION_MISMATCH");
-        } catch { issues.push("ACME_EMAIL_CONFIGURATION_MISMATCH"); }
+      const { resolveAcmeEmail } = await import("./acme-config");
+      const resolved = await resolveAcmeEmail(params.serverId ?? null, params.letsEncryptEmail);
+      if (resolved.state === "missing") {
+        issues.push("ACME_EMAIL_NOT_CONFIGURED");
+      } else if (resolved.state === "invalid") {
+        issues.push("ACME_EMAIL_INVALID");
+      } else if (resolved.state === "conflicting" && !resolved.email) {
+        issues.push("ACME_EMAIL_CONFIGURATION_MISMATCH");
       }
-      if (!effectiveEmail || effectiveEmail === "test@localhost.com") {
-        issues.push("Let's Encrypt ACME email is not configured (placeholder detected). Set a valid email.");
-      }
+      // Conflicting but with a valid chosen email is reported by status surfaces;
+      // validation does not mutate Traefik and does not block when a valid email exists.
       if (acme?.httpChallenge?.entryPoint && entrypoints.length > 0 && !entrypoints.includes(acme.httpChallenge.entryPoint)) {
         issues.push(`ACME HTTP challenge entrypoint '${acme.httpChallenge.entryPoint}' does not exist on Traefik.`);
       }

@@ -1,4 +1,5 @@
 import {
+	assignDashboardDomain,
 	CLEANUP_CRON_JOB,
 	checkGPUStatus,
 	checkPortInUse,
@@ -17,10 +18,8 @@ import {
 	getDockerDiskUsage,
 	getLogCleanupStatus,
 	getNotployImageTag,
-	getRemoteDocker,
-	getTraefikRuntimeOverview,
-	assignDashboardDomain,
 	getServerIpCandidates,
+	getTraefikRuntimeOverview,
 	getUpdateData,
 	getUpdateStatus,
 	getWebServerSettings,
@@ -107,24 +106,75 @@ const INSTANCE_PRODUCT = getConfiguredProduct();
 function dashboardError(error: unknown) {
 	const reason = error instanceof Error ? error.message : "";
 	const diagnostics: Array<[RegExp, TRPCError["code"], string]> = [
-		[/ROLLBACK_FAILED/, "SERVICE_UNAVAILABLE", "Dashboard rollback failed. Check Traefik before retrying."],
-		[/DASHBOARD_PERSIST_FAILED/, "SERVICE_UNAVAILABLE", "Could not save dashboard settings. Check the database and retry."],
-		[/TRAEFIK_LOCK|TRAEFIK_CONFIG_STALE/, "CONFLICT", "Another dashboard configuration change is in progress."],
+		[
+			/ROLLBACK_FAILED/,
+			"SERVICE_UNAVAILABLE",
+			"Dashboard rollback failed. Check Traefik before retrying.",
+		],
+		[
+			/DASHBOARD_PERSIST_FAILED/,
+			"SERVICE_UNAVAILABLE",
+			"Could not save dashboard settings. Check the database and retry.",
+		],
+		[
+			/TRAEFIK_LOCK|TRAEFIK_CONFIG_STALE/,
+			"CONFLICT",
+			"Another dashboard configuration change is in progress.",
+		],
 		[/SETTINGS_NOT_FOUND/, "NOT_FOUND", "Web server settings not found."],
-		[/MIDDLEWARE_MISSING|MIDDLEWARE_DISABLED/, "PRECONDITION_FAILED", "The redirect-to-https file middleware is missing or disabled."],
-		[/ENTRYPOINT_NOT_ACTIVE|^Entrypoint |challenge entrypoint /, "PRECONDITION_FAILED", "A required Traefik entrypoint is missing or inactive."],
-		[/RUNTIME_VERIFICATION_UNAVAILABLE/, "SERVICE_UNAVAILABLE", "The Traefik runtime API is unavailable. Check the internal API and retry."],
-		[/TRAEFIK_CONVERGENCE_TIMEOUT/, "TIMEOUT", "Traefik did not load the dashboard routes in time. Check the file provider and retry."],
-		[/TRAEFIK_REJECTED/, "PRECONDITION_FAILED", "Traefik rejected the dashboard route. Check the router and service configuration."],
-		[/DNS|CHALLENGE_TARGET/, "PRECONDITION_FAILED", "Check the DNS resolver and challenge zone configuration."],
-		[/^ACME_|^CUSTOM_RESOLVER|Certificate resolver |Let's Encrypt/, "PRECONDITION_FAILED", "Check the ACME provider, resolver and contact email."],
-		[/CERTIFICATE_OWNERSHIP_CONFLICT/, "CONFLICT", "The certificate belongs to another target."],
-		[/INVALID_HOSTNAME|CERTIFICATE_|CONFIGURATION|YAML|ROUTER_|SERVICE_/, "BAD_REQUEST", "Invalid dashboard hostname, certificate or routing configuration."],
+		[
+			/MIDDLEWARE_MISSING|MIDDLEWARE_DISABLED/,
+			"PRECONDITION_FAILED",
+			"The redirect-to-https file middleware is missing or disabled.",
+		],
+		[
+			/ENTRYPOINT_NOT_ACTIVE|^Entrypoint |challenge entrypoint /,
+			"PRECONDITION_FAILED",
+			"A required Traefik entrypoint is missing or inactive.",
+		],
+		[
+			/RUNTIME_VERIFICATION_UNAVAILABLE/,
+			"SERVICE_UNAVAILABLE",
+			"The Traefik runtime API is unavailable. Check the internal API and retry.",
+		],
+		[
+			/TRAEFIK_CONVERGENCE_TIMEOUT/,
+			"TIMEOUT",
+			"Traefik did not load the dashboard routes in time. Check the file provider and retry.",
+		],
+		[
+			/TRAEFIK_REJECTED/,
+			"PRECONDITION_FAILED",
+			"Traefik rejected the dashboard route. Check the router and service configuration.",
+		],
+		[
+			/DNS|CHALLENGE_TARGET/,
+			"PRECONDITION_FAILED",
+			"Check the DNS resolver and challenge zone configuration.",
+		],
+		[
+			/^ACME_|^CUSTOM_RESOLVER|Certificate resolver |Let's Encrypt/,
+			"PRECONDITION_FAILED",
+			"Check the ACME provider, resolver and contact email.",
+		],
+		[
+			/CERTIFICATE_OWNERSHIP_CONFLICT/,
+			"CONFLICT",
+			"The certificate belongs to another target.",
+		],
+		[
+			/INVALID_HOSTNAME|CERTIFICATE_|CONFIGURATION|YAML|ROUTER_|SERVICE_/,
+			"BAD_REQUEST",
+			"Invalid dashboard hostname, certificate or routing configuration.",
+		],
 	];
 	for (const [pattern, code, message] of diagnostics) {
 		if (pattern.test(reason)) return new TRPCError({ code, message });
 	}
-	return new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not save dashboard settings." });
+	return new TRPCError({
+		code: "INTERNAL_SERVER_ERROR",
+		message: "Could not save dashboard settings.",
+	});
 }
 
 export const settingsRouter = createTRPCRouter({
@@ -153,6 +203,37 @@ export const settingsRouter = createTRPCRouter({
 			addresses: sortIpCandidates(candidates),
 		};
 	}),
+	getAcmeEmailStatus: adminProcedure.query(async () => {
+		const { resolveAcmeEmail } = await import(
+			"@notploy/server/services/acme-config"
+		);
+		return await resolveAcmeEmail(null);
+	}),
+	updateAcmeEmail: adminProcedure
+		.input(z.object({ letsEncryptEmail: z.string().trim() }))
+		.mutation(async ({ input, ctx }) => {
+			const email = input.letsEncryptEmail.trim();
+			if (email) {
+				const parsed = z.string().email().safeParse(email);
+				if (!parsed.success) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: "Invalid ACME contact email.",
+					});
+				}
+			}
+			await updateWebServerSettings({ letsEncryptEmail: email || null });
+			const { resolveAcmeEmail } = await import(
+				"@notploy/server/services/acme-config"
+			);
+			const status = await resolveAcmeEmail(null);
+			await audit(ctx, {
+				action: "update",
+				resourceType: "settings",
+				resourceName: "acme-email",
+			});
+			return status;
+		}),
 	getControlPlaneRuntime: adminProcedure.query(async () => {
 		if (isManagedCloud()) {
 			return null;
@@ -380,8 +461,12 @@ export const settingsRouter = createTRPCRouter({
 			if (isManagedCloud()) {
 				return true;
 			}
-			const settings = await assignDashboardDomain(input, ctx.session.activeOrganizationId)
-				.catch((error) => { throw dashboardError(error); });
+			const settings = await assignDashboardDomain(
+				input,
+				ctx.session.activeOrganizationId,
+			).catch((error) => {
+				throw dashboardError(error);
+			});
 
 			// Register the control-plane hostname in the organization's Notploy
 			// Internal DNS so names like `console.notploy.lan` resolve inside the

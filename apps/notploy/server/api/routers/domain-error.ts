@@ -1,0 +1,105 @@
+import { TRPCError } from "@trpc/server";
+
+type Code = TRPCError["code"];
+
+const MAP: Array<{
+	match: (m: string) => boolean;
+	code: Code;
+	message: string;
+}> = [
+	{
+		match: (m) => m === "ACME_EMAIL_NOT_CONFIGURED",
+		code: "PRECONDITION_FAILED",
+		message:
+			"ACME contact email is not configured. Set a valid Let's Encrypt email before requesting certificates.",
+	},
+	{
+		match: (m) => m === "ACME_EMAIL_INVALID",
+		code: "BAD_REQUEST",
+		message: "The configured ACME contact email is invalid.",
+	},
+	{
+		match: (m) => m === "ACME_EMAIL_CONFIGURATION_MISMATCH",
+		code: "CONFLICT",
+		message:
+			"ACME contact email configuration is conflicting. Review the dashboard ACME email and Traefik configuration.",
+	},
+	{
+		match: (m) => m === "ACME_RESOLVER_NOT_CONFIGURED",
+		code: "PRECONDITION_FAILED",
+		message: "The Let's Encrypt resolver is not configured in Traefik.",
+	},
+	{
+		match: (m) =>
+			m.includes("TRAEFIK_CONFIGURATION_FAILED") ||
+			m.includes("TRAEFIK_CONFIG"),
+		code: "INTERNAL_SERVER_ERROR",
+		message:
+			"Traefik configuration could not be applied. Check Traefik logs and configuration.",
+	},
+	{
+		match: (m) =>
+			m.includes("TRAEFIK_RELOAD_FAILED") ||
+			m.includes("TRAEFIK_CONVERGENCE_TIMEOUT"),
+		code: "INTERNAL_SERVER_ERROR",
+		message:
+			"Traefik did not reload the updated configuration. Check Traefik runtime status.",
+	},
+	{
+		match: (m) => m.includes("PUBLIC_DNS_RESOLVER_REQUIRED"),
+		code: "PRECONDITION_FAILED",
+		message:
+			"A public DNS resolver is required for DNS-01 certificate issuance.",
+	},
+	{
+		match: (m) =>
+			m.includes("DNS_CHALLENGE_PROVIDER_REQUIRED") ||
+			m.includes("CHALLENGE_TARGET"),
+		code: "PRECONDITION_FAILED",
+		message: "A DNS challenge provider is required for this hostname.",
+	},
+	{
+		match: (m) => m.includes("DNS_CHALLENGE_PROPAGATION_FAILED"),
+		code: "PRECONDITION_FAILED",
+		message:
+			"DNS challenge propagation did not complete. Check DNS provider configuration.",
+	},
+	{
+		match: (m) =>
+			m.includes("TLS_PLAN_CONFLICT") ||
+			m.includes("CERTIFICATE_OWNERSHIP_CONFLICT") ||
+			m.includes("TLS_PLAN_OWNERSHIP_UNRESOLVED"),
+		code: "CONFLICT",
+		message:
+			"TLS certificate ownership or plan state is conflicting. Review certificate ownership before retrying.",
+	},
+	{
+		match: (m) => m.includes("PUBLIC_CERTIFICATE_INELIGIBLE"),
+		code: "BAD_REQUEST",
+		message:
+			"This hostname is not eligible for a public Let's Encrypt certificate.",
+	},
+	{
+		match: (m) => m.includes("INVALID_HOSTNAME"),
+		code: "BAD_REQUEST",
+		message: "The hostname is invalid.",
+	},
+];
+
+export const mapDomainError = (error: unknown, fallback: string): TRPCError => {
+	if (error instanceof TRPCError) return error;
+	const message = error instanceof Error ? error.message : String(error);
+	for (const item of MAP) {
+		if (item.match(message))
+			return new TRPCError({
+				code: item.code,
+				message: item.message,
+				cause: error,
+			});
+	}
+	return new TRPCError({
+		code: "BAD_REQUEST",
+		message: fallback,
+		cause: error,
+	});
+};

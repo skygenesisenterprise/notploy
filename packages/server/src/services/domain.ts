@@ -134,17 +134,36 @@ export const findDomainsByComposeId = async (composeId: string) => {
 	return domainsArray;
 };
 
+const normalizeHost = (host?: string | null) => host?.trim().toLowerCase().replace(/\.$/, "") || "";
+const hasOwn = <T extends object>(obj: T, key: keyof any) => Object.hasOwn(obj, key);
+
+export const tlsRelevantChanged = (current: Domain, next: Partial<Domain>) => {
+	const candidateHost = hasOwn(next, "host") ? normalizeHost(next.host) : normalizeHost(current.host);
+	const currentHost = normalizeHost(current.host);
+	if (candidateHost !== currentHost) return true;
+	if (hasOwn(next, "https") && (next.https ?? false) !== (current.https ?? false)) return true;
+	if (hasOwn(next, "certificateType") && (next.certificateType ?? "none") !== (current.certificateType ?? "none")) return true;
+	if (hasOwn(next, "customCertResolver") && (next.customCertResolver ?? null) !== (current.customCertResolver ?? null)) return true;
+	if (hasOwn(next, "customEntrypoint") && (next.customEntrypoint ?? null) !== (current.customEntrypoint ?? null)) return true;
+	// Legacy enabled domains may lack a persisted plan; only plan when HTTPS/cert requires it.
+	if (next.enabled === true && !current.tlsPlan && (next.https ?? current.https)) return true;
+	return false;
+};
+
 export const updateDomainById = async (
 	domainId: string,
 	domainData: Partial<Domain>,
 ) => {
-	const current=await findDomainById(domainId);
- const tlsPlan=Object.keys(domainData).some(k=>["https","certificateType","customCertResolver","customEntrypoint","host"].includes(k)) || (domainData.enabled && !current.tlsPlan)
-  ? await planDomain({...current,...domainData}) : current.tlsPlan;
- const domain = await db
-  .update(domains)
+	const current = await findDomainById(domainId);
+	const next = { ...current, ...domainData, host: domainData.host?.trim() ?? current.host } as Domain & typeof domainData;
+	const tlsPlan = tlsRelevantChanged(current, domainData)
+		? await planDomain(next)
+		: (hasOwn(domainData, "tlsPlan") ? (domainData.tlsPlan ?? null) : current.tlsPlan);
+	const domain = await db
+		.update(domains)
 		.set({
-			...domainData,tlsPlan,
+			...domainData,
+			tlsPlan,
 			...(domainData.host && { host: domainData.host.trim() }),
 		})
 		.where(eq(domains.domainId, domainId))

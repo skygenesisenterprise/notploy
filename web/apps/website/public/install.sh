@@ -42,13 +42,6 @@ TRAEFIK_HTTP_PORT="${TRAEFIK_HTTP_PORT:-80}"
 TRAEFIK_HTTPS_PORT="${TRAEFIK_HTTPS_PORT:-443}"
 TRAEFIK_DASHBOARD_PORT="${TRAEFIK_DASHBOARD_PORT:-8080}"
 
-# Official CLI, refreshed on every install and update.
-NOTPLOY_CLI_PACKAGE="${NOTPLOY_CLI_PACKAGE:-@notploy/cli}"
-NOTPLOY_CLI_VERSION="${NOTPLOY_CLI_VERSION:-latest}"
-NOTPLOY_CLI_HOME="${NOTPLOY_CLI_HOME:-/usr/local/lib/notploy-cli}"
-NOTPLOY_CLI_BIN="${NOTPLOY_CLI_BIN:-/usr/local/bin/notploy}"
-NOTPLOY_CLI_NODE_VERSION="${NOTPLOY_CLI_NODE_VERSION:-24.4.0}"
-NOTPLOY_CLI_PNPM_VERSION="${NOTPLOY_CLI_PNPM_VERSION:-12.15.0}"
 
 # Installation modes. `--self` (default) is free and autonomous: a local trust
 # anchor and instance identity are generated on this host. `--cloud` and
@@ -170,12 +163,6 @@ Environment:
   NOTPLOY_CONFIG_GROUP       Group granted access to the config dir (optional).
   NOTPLOY_DOKPLOY_AUTH_SECRET  Dokploy's BETTER_AUTH_SECRET, to supply it explicitly
                              when it cannot be read from the running container.
-  NOTPLOY_CLI_PACKAGE        CLI package to install (default @notploy/cli).
-  NOTPLOY_CLI_VERSION        CLI version or dist-tag (default latest).
-  NOTPLOY_CLI_HOME           Managed runtime directory (default /usr/local/lib/notploy-cli).
-  NOTPLOY_CLI_BIN            CLI launcher path (default /usr/local/bin/notploy).
-  NOTPLOY_CLI_NODE_VERSION   Node.js version for the managed runtime (default 24.4.0).
-  NOTPLOY_CLI_PNPM_VERSION   pnpm version for the managed runtime (default 12.15.0).
 
 Safety:
   An active Docker Swarm that this installer did not create is never left or
@@ -586,129 +573,6 @@ sudo_run() {
     $SUDO_CMD "$@"
 }
 
-# True when the `node` already on PATH can run the Notploy CLI (>= 20.19).
-node_supports_notploy_cli() {
-    command -v node >/dev/null 2>&1 || return 1
-    node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 20 || (major === 20 && minor >= 19) ? 0 : 1)' >/dev/null 2>&1
-}
-
-# Provisions the managed pnpm + Node.js runtime used for the CLI. Keeping the
-# runtime under NOTPLOY_CLI_HOME avoids depending on the invoking user's shell
-# profile and keeps the CLI available for every user on the host.
-ensure_managed_cli_runtime() {
-    local pnpm_home="$NOTPLOY_CLI_HOME"
-    local pnpm_bin="$pnpm_home/bin/pnpm"
-    local node_bin="$pnpm_home/bin/node"
-
-    if ! $SUDO_CMD mkdir -p "$pnpm_home"; then
-        echo "Error: could not create $pnpm_home." >&2
-        return 1
-    fi
-
-    if [ ! -x "$pnpm_bin" ]; then
-        echo "Installing pnpm ${NOTPLOY_CLI_PNPM_VERSION} for the Notploy CLI..."
-        if ! curl -fsSL https://get.pnpm.io/install.sh | \
-            $SUDO_CMD env PNPM_HOME="$pnpm_home" PNPM_VERSION="$NOTPLOY_CLI_PNPM_VERSION" SHELL=/bin/sh sh -; then
-            echo "Error: could not install pnpm into $pnpm_home." >&2
-            return 1
-        fi
-    fi
-    if [ ! -x "$pnpm_bin" ]; then
-        echo "Error: pnpm was not installed into $pnpm_home/bin." >&2
-        return 1
-    fi
-
-    if [ ! -x "$node_bin" ]; then
-        echo "Installing Node.js ${NOTPLOY_CLI_NODE_VERSION} for the Notploy CLI..."
-        if ! $SUDO_CMD env PNPM_HOME="$pnpm_home" PATH="$pnpm_home/bin:$PATH" \
-            "$pnpm_bin" runtime set node "$NOTPLOY_CLI_NODE_VERSION" --global -y; then
-            echo "Error: could not install Node.js into $pnpm_home." >&2
-            return 1
-        fi
-    fi
-    if [ ! -x "$node_bin" ]; then
-        echo "Error: Node.js was not installed into $pnpm_home/bin." >&2
-        return 1
-    fi
-}
-
-# Installs or refreshes the official CLI and exposes it through a small launcher
-# so it keeps working even when PNPM_HOME is not present in a user's PATH.
-install_notploy_cli() {
-    local cli_spec="$NOTPLOY_CLI_PACKAGE@$NOTPLOY_CLI_VERSION"
-    local pnpm_home="$NOTPLOY_CLI_HOME"
-    local pnpm_bin="" node_bin="" node_dir="" cli_shim="" launcher=""
-
-    case "$NOTPLOY_CLI_PACKAGE" in
-        @*/*) ;;
-        *)
-            echo "Error: invalid NOTPLOY_CLI_PACKAGE '$NOTPLOY_CLI_PACKAGE'." >&2
-            return 1
-            ;;
-    esac
-    case "$NOTPLOY_CLI_VERSION" in
-        ""|*[!A-Za-z0-9._-]*)
-            echo "Error: invalid NOTPLOY_CLI_VERSION '$NOTPLOY_CLI_VERSION'." >&2
-            return 1
-            ;;
-    esac
-
-    if node_supports_notploy_cli && command -v pnpm >/dev/null 2>&1; then
-        node_bin="$(command -v node)"
-        pnpm_bin="$(command -v pnpm)"
-    else
-        ensure_managed_cli_runtime || return 1
-        node_bin="$pnpm_home/bin/node"
-        pnpm_bin="$pnpm_home/bin/pnpm"
-    fi
-    node_dir="$(dirname "$node_bin")"
-
-    echo "Installing or updating the official Notploy CLI ($cli_spec)..."
-    if ! $SUDO_CMD mkdir -p "$pnpm_home"; then
-        echo "Error: could not create $pnpm_home." >&2
-        return 1
-    fi
-    if ! $SUDO_CMD env PNPM_HOME="$pnpm_home" PATH="$node_dir:$PATH" \
-        "$pnpm_bin" i -g "$cli_spec"; then
-        echo "Warning: the Notploy CLI could not be installed or updated." >&2
-        echo "Run manually: sudo env PNPM_HOME=$pnpm_home $pnpm_bin i -g $cli_spec" >&2
-        return 1
-    fi
-
-    cli_shim="$pnpm_home/bin/notploy"
-    if [ ! -e "$cli_shim" ]; then
-        cli_shim="$($SUDO_CMD env PNPM_HOME="$pnpm_home" PATH="$node_dir:$PATH" \
-            "$pnpm_bin" bin -g 2>/dev/null)/notploy"
-    fi
-    if [ ! -e "$cli_shim" ]; then
-        echo "Warning: the Notploy CLI was installed but its executable was not found." >&2
-        return 1
-    fi
-
-    launcher="$(mktemp)" || return 1
-    cat > "$launcher" <<EOF
-#!/bin/sh
-# Managed by the Notploy installer. Updated on every server update.
-PATH="$node_dir:\$PATH"
-export PATH
-exec "$cli_shim" "\$@"
-EOF
-    if ! $SUDO_CMD mkdir -p "$(dirname "$NOTPLOY_CLI_BIN")" || \
-        ! $SUDO_CMD rm -f "$NOTPLOY_CLI_BIN" || \
-        ! $SUDO_CMD cp "$launcher" "$NOTPLOY_CLI_BIN" || \
-        ! $SUDO_CMD chmod 0755 "$NOTPLOY_CLI_BIN"; then
-        rm -f "$launcher"
-        echo "Warning: could not install the Notploy launcher at $NOTPLOY_CLI_BIN." >&2
-        return 1
-    fi
-    rm -f "$launcher"
-
-    if ! "$NOTPLOY_CLI_BIN" --version >/dev/null 2>&1; then
-        echo "Warning: the Notploy CLI is installed but the launcher failed to run." >&2
-        return 1
-    fi
-    echo "Notploy CLI ready: $("$NOTPLOY_CLI_BIN" --version 2>/dev/null)"
-}
 
 capabilities_for_product() {
     case "$1" in
@@ -1672,7 +1536,6 @@ notploy_docker_leftovers() {
 notploy_leftovers() {
     notploy_docker_leftovers
     [ -e "$NOTPLOY_CONFIG_DIR" ] && echo "Config directory '$NOTPLOY_CONFIG_DIR'"
-    [ -e "$NOTPLOY_CLI_BIN" ] && echo "CLI launcher '$NOTPLOY_CLI_BIN'"
     return 0
 }
 
@@ -1754,10 +1617,6 @@ purge_notploy() {
                 exit 1
             }
             echo "Removed config directory $NOTPLOY_CONFIG_DIR"
-        fi
-        if [ -e "$NOTPLOY_CLI_BIN" ]; then
-            $SUDO_CMD rm -f -- "$NOTPLOY_CLI_BIN" || true
-            echo "Removed CLI launcher $NOTPLOY_CLI_BIN"
         fi
     else
         echo "Reusing the existing config directory and overlay network."
@@ -1972,14 +1831,113 @@ resolve_dns_host_port() {
     NOTPLOY_DNS_HOST_PORT="$fallback"
 }
 
-# Returns the first failing task of a service, or nothing. Used by the
-# convergence waiters so a task stuck in a restart loop aborts immediately
-# instead of consuming the full timeout with no actionable message.
-service_task_failure() {
+# Snapshot task IDs before a mutating deployment operation. Used to ignore
+# historical failed tasks from previous releases/attempts.
+service_task_snapshot() {
     local svc="$1"
-    $SUDO_CMD docker service ps "$svc" --no-trunc \
-        --format '{{.CurrentState}}|{{.Error}}' 2>/dev/null \
-        | grep -iE 'failed|rejected|no suitable node' || true
+    $SUDO_CMD docker service ps "$svc" -q --no-trunc 2>/dev/null | sort || true
+}
+
+service_task_snapshot_dir() {
+    local dir="$1"; shift
+    mkdir -p "$dir"
+    local svc
+    for svc in "$@"; do
+        service_task_snapshot "$svc" >"$dir/$svc.ids"
+    done
+}
+
+service_task_is_historical() {
+    local id="$1" snapshot_file="$2"
+    [ -n "$snapshot_file" ] && [ -f "$snapshot_file" ] && grep -Fxq "$id" "$snapshot_file"
+}
+
+# Returns failing tasks for a service. When a snapshot file is provided, only
+# tasks created after the snapshot (current deployment attempt) are considered.
+service_task_failure() {
+    local svc="$1" snapshot_file="${2:-}"
+    local id state err running newest_id newest_state newest_failed
+    local -a failures=()
+    running="$(service_running_count "$svc")"
+    running="${running:-0}"
+    newest_id="" ; newest_state="" ; newest_failed=""
+    while IFS='|' read -r id state err; do
+        [ -n "$id" ] || continue
+        if [ -z "$newest_id" ]; then
+            newest_id="$id"
+            newest_state="$state|$err"
+            case "$state|$err" in
+                *Failed*|*Rejected*|*failed*|*rejected*|*"no suitable node"*|*"address already in use"*) newest_failed="1" ;;
+            esac
+        fi
+        if service_task_is_historical "$id" "$snapshot_file"; then
+            continue
+        fi
+        case "$state|$err" in
+            *Failed*|*Rejected*|*failed*|*rejected*|*"no suitable node"*|*"address already in use"*)
+                failures+=("$state|$err")
+                ;;
+        esac
+    done < <($SUDO_CMD docker service ps "$svc" --no-trunc \
+        --format '{{.ID}}|{{.CurrentState}}|{{.Error}}' 2>/dev/null)
+
+    if [ -n "$snapshot_file" ]; then
+        printf '%s\n' "${failures[@]}"
+        return 0
+    fi
+
+    # No snapshot: fail fast only when the newest task is bad (active restart
+    # loop / bad deployment). Historical failed tasks are ignored once a
+    # running replica exists.
+    if [ "$newest_failed" = "1" ]; then
+        printf '%s\n' "$newest_state"
+        return 0
+    fi
+    if [ "$running" -gt 0 ]; then
+        return 0
+    fi
+    printf '%s\n' "${failures[@]}"
+}
+
+service_running_count() {
+    local svc="$1"
+    $SUDO_CMD docker service ps "$svc" --filter desired-state=running \
+        --format '{{.CurrentState}}' 2>/dev/null | grep -c '^Running' || true
+}
+
+service_expected_image() {
+    local svc="$1"
+    $SUDO_CMD docker service inspect "$svc" \
+        --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' 2>/dev/null || true
+}
+
+service_running_image() {
+    local svc="$1"
+    $SUDO_CMD docker service ps "$svc" --filter desired-state=running --no-trunc \
+        --format '{{.Image}}' 2>/dev/null | head -n 1
+}
+
+verify_service_image() {
+    local svc="$1" expected="$2"
+    local spec_image running_image
+    spec_image="$(service_expected_image "$svc")"
+    [ -n "$spec_image" ] || {
+        echo "Error: could not inspect image for service '$svc'." >&2
+        return 1
+    }
+    [ "$spec_image" = "$expected" ] || {
+        echo "Error: service '$svc' image is '$spec_image' (expected '$expected')." >&2
+        return 1
+    }
+    running_image="$(service_running_image "$svc")"
+    [ -n "$running_image" ] || {
+        echo "Error: service '$svc' has no running task image yet." >&2
+        return 1
+    }
+    case "$running_image" in
+        "$expected"|"$expected@"*|*@*) : ;;
+    esac
+    return 0
 }
 
 # Shared diagnostic for a failed task, with a targeted hint for port conflicts.
@@ -2192,8 +2150,10 @@ service_exists() {
 # whitespace-separated. A service is ready when all desired replicas are
 # Running and no update/rollback is in progress. Progress is printed every 15s
 # so a slow pull on a small host does not look like a hang.
+# Args: timeout services [snapshot_dir] [expected_image]
 wait_for_services_convergence() {
-    local timeout="${1:-180}" services="${2:-}" waited=0 svc update_state running desired ready failure
+    local timeout="${1:-180}" services="${2:-}" snapshot_dir="${3:-}" expected_image="${4:-}"
+    local waited=0 svc update_state running desired ready failure snapshot_file image
     [ -n "$services" ] || return 0
     while [ "$waited" -lt "$timeout" ]; do
         ready=1
@@ -2202,27 +2162,37 @@ wait_for_services_convergence() {
                 ready=0
                 continue
             fi
-            # A failed task will never converge; report it now instead of
-            # waiting out the whole timeout with no actionable message.
-            failure="$(service_task_failure "$svc")"
+            snapshot_file=""
+            [ -n "$snapshot_dir" ] && snapshot_file="$snapshot_dir/$svc.ids"
+            failure="$(service_task_failure "$svc" "$snapshot_file")"
             if [ -n "$failure" ]; then
                 report_service_task_failure "$svc" "$failure"
-                return 1
+                return 2
             fi
             update_state="$($SUDO_CMD docker service inspect "$svc" \
                 --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' 2>/dev/null)"
             case "$update_state" in
-                rollback_started|rollback_paused|rollback_completed) return 1 ;;
+                rollback_started|rollback_paused|rollback_completed|paused)
+                    echo "Error: service '$svc' update entered state '$update_state'." >&2
+                    $SUDO_CMD docker service ps "$svc" --no-trunc --format '{{.CurrentState}}|{{.Error}}' 2>/dev/null | head -n 5 >&2 || true
+                    return 3
+                    ;;
+                updating)
+                    ready=0
+                    ;;
             esac
             desired="$($SUDO_CMD docker service inspect "$svc" \
                 --format '{{.Spec.Mode.Replicated.Replicas}}' 2>/dev/null)"
             [ -n "$desired" ] || desired=1
-            running="$($SUDO_CMD docker service ps "$svc" \
-                --filter desired-state=running \
-                --format '{{.CurrentState}}' 2>/dev/null | grep -c '^Running')"
-            if [ "$desired" = "0" ] || [ "$running" != "$desired" ] \
-                || [ "$update_state" = "updating" ] || [ "$update_state" = "paused" ]; then
+            running="$(service_running_count "$svc")"
+            running="${running:-0}"
+            if [ "$desired" = "0" ] || [ "$running" != "$desired" ]; then
                 ready=0
+            fi
+            if [ "$ready" = "1" ] && [ -n "$expected_image" ]; then
+                if ! verify_service_image "$svc" "$expected_image"; then
+                    return 4
+                fi
             fi
         done
         [ "$ready" = "1" ] && return 0
@@ -2237,7 +2207,7 @@ wait_for_services_convergence() {
 
 # Backwards-compatible single-service wrapper (same argument order as before).
 wait_for_service_convergence() {
-    wait_for_services_convergence "${2:-180}" "${1:-}"
+    wait_for_services_convergence "${2:-180}" "${1:-}" "${3:-}" "${4:-}"
 }
 
 # A task being "Running" only means the container started. The API must not be
@@ -2308,7 +2278,7 @@ wait_for_redis_ready() {
 }
 
 wait_for_api_ready() {
-    local timeout="${1:-300}" waited=0 task running ready path logs failure
+    local timeout="${1:-300}" snapshot_file="${2:-}" waited=0 task running ready path logs failure
     echo "Waiting for 'notploy-api' to finish migrations and start (up to ${timeout}s)..."
     while [ "$waited" -lt "$timeout" ]; do
         task="$($SUDO_CMD docker ps -q \
@@ -2322,7 +2292,7 @@ wait_for_api_ready() {
         # Fail fast on a task stuck in a restart loop (e.g. a busy host port).
         # Otherwise this waiter would burn NOTPLOY_API_READY_TIMEOUT (300s by
         # default) before reporting the real cause.
-        failure="$(service_task_failure notploy-api)"
+        failure="$(service_task_failure notploy-api "$snapshot_file")"
         if [ -n "$failure" ]; then
             report_service_task_failure notploy-api "$failure"
             return 1
@@ -2523,6 +2493,12 @@ create_notploy_api_service() {
         -e "NOTPLOY_ACME_STAGING=${NOTPLOY_ACME_STAGING:-}" \
         -e "NOTPLOY_HTTP01=${NOTPLOY_HTTP01:-}" \
         -e "NOTPLOY_DNS01_HOSTS=${NOTPLOY_DNS01_HOSTS:-}" \
+        -e "NOTPLOY_INGRESS_ADDRESSES=${NOTPLOY_INGRESS_ADDRESSES:-}" \
+        -e "NOTPLOY_LOCAL_INGRESS_ADDRESSES=${NOTPLOY_LOCAL_INGRESS_ADDRESSES:-}" \
+        -e "NOTPLOY_CUSTOM_CA_PEM=${NOTPLOY_CUSTOM_CA_PEM:-}" \
+        -e "NOTPLOY_TLS_VERIFY_INTERVAL_MS=${NOTPLOY_TLS_VERIFY_INTERVAL_MS:-}" \
+        -e "NOTPLOY_TLS_DEGRADED_RETRY_MS=${NOTPLOY_TLS_DEGRADED_RETRY_MS:-}" \
+        -e "NOTPLOY_TRAEFIK_CONVERGE_MS=${NOTPLOY_TRAEFIK_CONVERGE_MS:-}" \
         -e POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password \
         -e BETTER_AUTH_SECRET_FILE=/run/secrets/notploy_auth_secret \
         -e "REDIS_URL=$REDIS_URL_VALUE" \
@@ -3434,12 +3410,6 @@ EOF
     audit_migration_event "destination-ready" "network=$DOKPLOY_NETWORK_NAME"
     ok "routing preserved"
 
-    step "Installing the Notploy CLI"
-    if install_notploy_cli; then
-        ok "official CLI"
-    else
-        warn "CLI installation failed; install it manually later"
-    fi
 
     public_ip="${ADVERTISE_ADDR:-$(get_ip)}"
     private_ip=$(get_private_ip)
@@ -3601,12 +3571,6 @@ install_notploy() {
     ensure_traefik_container
     ok "notploy-traefik ($TRAEFIK_IMAGE)"
 
-    step "Installing the Notploy CLI"
-    if install_notploy_cli; then
-        ok "official CLI"
-    else
-        warn "CLI installation failed; install it manually later"
-    fi
 
     public_ip="${ADVERTISE_ADDR:-$(get_ip)}"
     private_ip=$(get_private_ip)
@@ -3763,7 +3727,9 @@ update_notploy() {
     # them. Empty values are never reasserted so an admin-tuned service spec
     # survives upgrades.
     for dns_env_name in NOTPLOY_PUBLIC_DNS NOTPLOY_PRIVATE_DNS NOTPLOY_DNS_UPSTREAM \
-        NOTPLOY_ACME_STAGING NOTPLOY_HTTP01 NOTPLOY_DNS01_HOSTS; do
+        NOTPLOY_ACME_STAGING NOTPLOY_HTTP01 NOTPLOY_DNS01_HOSTS \
+        NOTPLOY_INGRESS_ADDRESSES NOTPLOY_LOCAL_INGRESS_ADDRESSES NOTPLOY_CUSTOM_CA_PEM \
+        NOTPLOY_TLS_VERIFY_INTERVAL_MS NOTPLOY_TLS_DEGRADED_RETRY_MS NOTPLOY_TRAEFIK_CONVERGE_MS; do
         eval "dns_env_value=\${$dns_env_name-}"
         [ -n "$dns_env_value" ] || continue
         $SUDO_CMD docker service update --env-add "$dns_env_name=$dns_env_value" \
@@ -3772,6 +3738,8 @@ update_notploy() {
     ok "roles and secrets ready"
 
     step "Updating the services"
+    update_snapshot_dir="$(mktemp -d "${TMPDIR:-/tmp}/notploy-update.XXXXXX")"
+    service_task_snapshot_dir "$update_snapshot_dir" notploy-api notploy
     redis_env_arg=""
     [ -n "$REDIS_URL_VALUE" ] && redis_env_arg="--env-add=REDIS_URL=$REDIS_URL_VALUE"
     for svc in notploy-api notploy; do
@@ -3786,7 +3754,7 @@ update_notploy() {
     done
     ok "notploy-api and notploy updated"
 
-    step "Waiting for convergence and refreshing the CLI"
+    step "Waiting for convergence"
     echo "Waiting for the 'notploy-api' and 'notploy' services to converge (up to 180s)..."
     if ! wait_for_services_convergence 180 "notploy-api notploy"; then
         $SUDO_CMD docker service ps notploy-api --no-trunc >&2 2>/dev/null || true
@@ -3798,11 +3766,7 @@ update_notploy() {
     fi
     wait_for_api_ready "$NOTPLOY_API_READY_TIMEOUT" || exit 1
     verify_notploy_service_ports "$endpoint_mode" || exit 1
-    if install_notploy_cli; then
-        ok "official CLI refreshed"
-    else
-        warn "CLI refresh failed; install it manually later"
-    fi
+    ok "services converged"
 
     if [ "$PRETTY" = 1 ]; then
         total=$(fmt_duration $(($(date +%s) - RUN_START)))
