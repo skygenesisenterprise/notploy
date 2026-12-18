@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." ROOT="${1:-/home/liam/Bureau/enterprise/notploy}"ROOT="${1:-/home/liam/Bureau/enterprise/notploy}" pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 # shellcheck source=/dev/null
 NOTPLOY_SOURCE_ONLY=1 source "$ROOT/install.sh"
 
@@ -71,7 +71,9 @@ EOF
   chmod +x "$dir/bin/docker"
 }
 
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d /tmp/opencode/notploy-installer.XXXXXX)"
+cleanup(){ rm -rf "$TMP"; }
+trap cleanup EXIT
 export MOCK_DOCKER_DIR="$TMP"
 make_mock_docker "$TMP"
 export PATH="$TMP/bin:$PATH"
@@ -139,7 +141,7 @@ REPLICAS=1
 IMAGE=ghcr.io/skygenesisenterprise/notploy:v1.4.5
 INS
 set +e
-wait_for_services_convergence 1 "notploy" "$TMP/snapdir" "ghcr.io/skygenesisenterprise/notploy:v1.4.5" >/tmp/npconv.out 2>&1
+wait_for_services_convergence 1 "notploy" "$TMP/snapdir" "ghcr.io/skygenesisenterprise/notploy:v1.4.5" >"$TMP/npconv.out" 2>&1
 rc=$?
 set -e
 [ "$rc" -eq 3 ] || fail "paused update should return code 3, got $rc"
@@ -151,7 +153,7 @@ REPLICAS=1
 IMAGE=ghcr.io/skygenesisenterprise/notploy:v1.4.5
 INS
 set +e
-wait_for_services_convergence 1 "notploy" "$TMP/snapdir" "ghcr.io/skygenesisenterprise/notploy:v1.4.5" >/tmp/npconv3.out 2>&1
+wait_for_services_convergence 1 "notploy" "$TMP/snapdir" "ghcr.io/skygenesisenterprise/notploy:v1.4.5" >"$TMP/npconv3.out" 2>&1
 rc=$?
 set -e
 [ "$rc" -eq 3 ] || fail "rollback should return code 3, got $rc"
@@ -163,7 +165,7 @@ REPLICAS=1
 IMAGE=ghcr.io/skygenesisenterprise/notploy:wrong
 INS
 set +e
-wait_for_services_convergence 1 "notploy" "$TMP/snapdir" "ghcr.io/skygenesisenterprise/notploy:v1.4.5" >/tmp/npconv2.out 2>&1
+wait_for_services_convergence 1 "notploy" "$TMP/snapdir" "ghcr.io/skygenesisenterprise/notploy:v1.4.5" >"$TMP/npconv2.out" 2>&1
 rc=$?
 set -e
 [ "$rc" -eq 4 ] || fail "image mismatch should return code 4, got $rc"
@@ -178,7 +180,7 @@ cat > "$TMP/notploy.ps" <<'PS'
 new1|Starting 1 second ago||ghcr.io/skygenesisenterprise/notploy:v1.4.5|starting
 PS
 set +e
-wait_for_services_convergence 1 "notploy" "$TMP/snapdir" "ghcr.io/skygenesisenterprise/notploy:v1.4.5" >/tmp/npconv4.out 2>&1
+wait_for_services_convergence 1 "notploy" "$TMP/snapdir" "ghcr.io/skygenesisenterprise/notploy:v1.4.5" >"$TMP/npconv4.out" 2>&1
 rc=$?
 set -e
 [ "$rc" -eq 1 ] || fail "non-converged service should timeout with code 1, got $rc"

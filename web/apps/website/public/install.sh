@@ -3715,6 +3715,11 @@ update_notploy() {
         wait_for_redis_ready 60 || exit 1
     fi
 
+    # Capture task IDs before any mutating service update so convergence/readiness
+    # can distinguish historical failures from this update's tasks.
+    update_snapshot_dir="$(mktemp -d "${TMPDIR:-/tmp}/notploy-update.XXXXXX")"
+    service_task_snapshot_dir "$update_snapshot_dir" notploy-api notploy
+
     # Reassert role ports: older installs inherited PORT=4000 for both roles.
     $SUDO_CMD docker service update --env-add PORT=4000 --env-add HOST=0.0.0.0 \
         --env-add NOTPLOY_MODE=production notploy-api >/dev/null 2>&1 || true
@@ -3738,8 +3743,14 @@ update_notploy() {
     ok "roles and secrets ready"
 
     step "Updating the services"
-    update_snapshot_dir="$(mktemp -d "${TMPDIR:-/tmp}/notploy-update.XXXXXX")"
-    service_task_snapshot_dir "$update_snapshot_dir" notploy-api notploy
+    expected_image_ref="$DOCKER_IMAGE"
+    resolved_digest="$($SUDO_CMD docker image inspect "$DOCKER_IMAGE" --format '{{index .RepoDigests 0}}' 2>/dev/null | head -n 1 || true)"
+    if [ -n "$resolved_digest" ]; then
+        echo "Resolved image reference: $resolved_digest"
+        case "$resolved_digest" in
+            *@sha256:*) expected_image_ref="$resolved_digest" ;;
+        esac
+    fi
     redis_env_arg=""
     [ -n "$REDIS_URL_VALUE" ] && redis_env_arg="--env-add=REDIS_URL=$REDIS_URL_VALUE"
     for svc in notploy-api notploy; do
@@ -3748,6 +3759,7 @@ update_notploy() {
             --env-add "RELEASE_TAG=$VERSION_TAG" \
             $redis_env_arg \
             "$svc" >/dev/null 2>&1; then
+            rm -rf "$update_snapshot_dir"
             fail "updating service '$svc' failed" \
                 "Recover with: docker service rollback $svc"
         fi
@@ -3756,15 +3768,29 @@ update_notploy() {
 
     step "Waiting for convergence"
     echo "Waiting for the 'notploy-api' and 'notploy' services to converge (up to 180s)..."
-    if ! wait_for_services_convergence 180 "notploy-api notploy"; then
+    if ! wait_for_services_convergence 180 "notploy-api notploy" "$update_snapshot_dir" "$expected_image_ref"; then
+        rc=$?
         $SUDO_CMD docker service ps notploy-api --no-trunc >&2 2>/dev/null || true
         $SUDO_CMD docker service ps notploy --no-trunc >&2 2>/dev/null || true
-        fail "the update did not converge to a running state within 180s" \
-            "Recovery: docker service rollback notploy-api / docker service rollback notploy" \
-            "Note: an image rollback does not undo database schema migrations;" \
-            "check the release notes if the new version changed the schema."
+        rm -rf "$update_snapshot_dir"
+        case "$rc" in
+            2) fail "a service task created by this update failed" \
+                "Recovery: docker service rollback notploy-api / docker service rollback notploy" ;;
+            3) fail "a service update rolled back or paused during convergence" \
+                "Recovery: docker service rollback notploy-api / docker service rollback notploy" ;;
+            4) fail "services converged but are not running the expected image ($expected_image_ref)" \
+                "Check 'docker service inspect notploy-api --pretty' and 'docker service inspect notploy --pretty'" ;;
+            *) fail "the update did not converge to a running state within 180s" \
+                "Recovery: docker service rollback notploy-api / docker service rollback notploy" \
+                "Note: an image rollback does not undo database schema migrations;" \
+                "check the release notes if the new version changed the schema." ;;
+        esac
     fi
-    wait_for_api_ready "$NOTPLOY_API_READY_TIMEOUT" || exit 1
+    if ! wait_for_api_ready "$NOTPLOY_API_READY_TIMEOUT" "$update_snapshot_dir/notploy-api.ids"; then
+        rm -rf "$update_snapshot_dir"
+        exit 1
+    fi
+    rm -rf "$update_snapshot_dir"
     verify_notploy_service_ports "$endpoint_mode" || exit 1
     ok "services converged"
 
