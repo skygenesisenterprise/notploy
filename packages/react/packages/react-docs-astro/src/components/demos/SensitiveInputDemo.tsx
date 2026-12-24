@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { SensitiveInput, Button } from "@account/kumo";
+import { SensitiveInput, Button } from "@notploy/kumo";
 
 export function SensitiveInputDemo() {
   return (

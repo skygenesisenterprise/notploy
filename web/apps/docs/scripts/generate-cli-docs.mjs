@@ -291,7 +291,7 @@ const GROUPS = {
 	user: {
 		title: "Users",
 		section: "Team & access",
-		blurb: "Accounts, API keys, sessions, permissions and per-user metrics.",
+		blurb: "notploys, API keys, sessions, permissions and per-user metrics.",
 	},
 	organization: {
 		title: "Organizations",

@@ -55,7 +55,7 @@ w core/meta.json <<'JSON'
 		"(S3-Destinations)",
 		"(Git-Sources)",
 		"(Users)",
-		"account-security",
+		"notploy-security",
 		"(Notifications)",
 		"registry",
 		"secrets-providers",

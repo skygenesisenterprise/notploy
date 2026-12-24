@@ -6,7 +6,7 @@
  *
  * @example
  * ```tsx
- * import { ScrollArea } from '@account/kumo/primitives/scroll-area';
+ * import { ScrollArea } from '@notploy/kumo/primitives/scroll-area';
  * ```
  */
 

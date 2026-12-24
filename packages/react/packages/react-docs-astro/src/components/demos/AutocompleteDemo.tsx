@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Autocomplete } from "@account/kumo";
+import { Autocomplete } from "@notploy/kumo";
 import { languages, type Language } from "./data/languages";
 
 const fruits = [

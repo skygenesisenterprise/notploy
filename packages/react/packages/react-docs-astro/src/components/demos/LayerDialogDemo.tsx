@@ -7,7 +7,7 @@ import {
   Text,
   type KumoLayerDialogSize,
   type KumoLayerDialogVerticalAlign,
-} from "@account/kumo";
+} from "@notploy/kumo";
 
 function LongContent() {
   return (
@@ -350,7 +350,7 @@ export function LayerDialogAlertDemo() {
             <Text variant="secondary">
               This deletes the Worker, deployments, and configuration. If this
               Worker consumes Queues, those connections are removed first.
-              Queues, D1 databases, and messages stay in your account.
+              Queues, D1 databases, and messages stay in your notploy.
             </Text>
             <Input
               label={

@@ -9,7 +9,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": resolve(__dirname, "src"),
-      "@account/kumo": resolve(__dirname, "src/index.ts"),
+      "@notploy/kumo": resolve(__dirname, "src/index.ts"),
     },
   },
   test: {
@@ -25,7 +25,7 @@ export default defineConfig({
         resolve: {
           alias: {
             "@": resolve(__dirname, "src"),
-            "@account/kumo": resolve(__dirname, "src/index.ts"),
+            "@notploy/kumo": resolve(__dirname, "src/index.ts"),
           },
         },
         test: {

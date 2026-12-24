@@ -98,7 +98,7 @@ export function htmlToMarkdown(html: string): string {
 
   // Extract GitHub source URL
   const githubMatch = pageHeader.match(
-    /href="(https:\/\/github\.com\/account\/kumo[^"]*)"/i,
+    /href="(https:\/\/github\.com\/notploy\/kumo[^"]*)"/i,
   );
   if (githubMatch) {
     parts.push(`**Source:** [GitHub](${githubMatch[1]})`);

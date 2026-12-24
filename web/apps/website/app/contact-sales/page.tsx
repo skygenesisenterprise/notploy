@@ -40,7 +40,7 @@ export default function ContactSalesPage() {
 						<div className="border border-border p-5">
 							<h2 className="text-sm font-semibold">What it does not do</h2>
 							<ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-								<li>Create an account or reserve capacity.</li>
+								<li>Create an notploy or reserve capacity.</li>
 								<li>Constitute a commercial offer.</li>
 								<li>Subscribe you to marketing.</li>
 							</ul>

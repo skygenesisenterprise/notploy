@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DropdownMenu, Button } from "@account/kumo";
+import { DropdownMenu, Button } from "@notploy/kumo";
 import {
   PlusIcon,
   UserIcon,
@@ -94,7 +94,7 @@ export function DropdownNestedDemo() {
 
   return (
     <DropdownMenu>
-      <DropdownMenu.Trigger render={<Button icon={UserIcon}>Account</Button>} />
+      <DropdownMenu.Trigger render={<Button icon={UserIcon}>notploy</Button>} />
       <DropdownMenu.Content>
         <DropdownMenu.Item icon={UserIcon}>Profile</DropdownMenu.Item>
         <DropdownMenu.Item icon={CreditCardIcon}>Billing</DropdownMenu.Item>
@@ -287,7 +287,7 @@ export function DropdownLinkItemDemo() {
         </DropdownMenu.LinkItem>
         <DropdownMenu.Separator />
         <DropdownMenu.LinkItem
-          href="https://github.com/skygenesisenterprise/account"
+          href="https://github.com/skygenesisenterprise/notploy"
           target="_blank"
           icon={ArrowSquareOutIcon}
         >

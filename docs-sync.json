@@ -283,7 +283,7 @@
 			"id": "security",
 			"sources": ["apps/notploy/server/api/routers/security.ts"],
 			"docs": [
-				"account-security",
+				"notploy-security",
 				"authentication",
 				"api-keys",
 				"vulnerability-disclosure"

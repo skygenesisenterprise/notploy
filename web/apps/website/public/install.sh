@@ -652,7 +652,7 @@ verify_entitlement_token() {
 }
 
 # Bootstraps the local instance identity: key pair, local trust anchor and a
-# signed instance certificate. No network access and no Notploy account needed.
+# signed instance certificate. No network access and no Notploy notploy needed.
 bootstrap_instance_identity() {
     local dir="$INSTANCE_IDENTITY_DIR"
 
@@ -2397,7 +2397,7 @@ assert_docker_ready() {
     }
     if ! $SUDO_CMD docker info >/dev/null 2>&1; then
         echo "Error: the Docker daemon is not reachable." >&2
-        echo "Start Docker and ensure the current account can access it, then re-run." >&2
+        echo "Start Docker and ensure the current notploy can access it, then re-run." >&2
         exit 1
     fi
 }

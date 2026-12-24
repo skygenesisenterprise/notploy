@@ -73,7 +73,7 @@ for f in core/\(Notifications\)/*; do mv "$f" "infrastructure/notifications/$(ba
 mv core/monitoring.mdx         operate/monitoring.mdx
 mv core/concurrent-builds.mdx  operate/concurrent-builds.mdx
 mv core/multi-tenancy.mdx      operate/multi-tenancy.mdx
-mv core/account-security.mdx   operate/account-security.mdx
+mv core/notploy-security.mdx   operate/notploy-security.mdx
 mv core/\(Users\)/permissions.mdx operate/permissions.mdx
 for f in core/troubleshooting/*; do mv "$f" "operate/troubleshooting/$(basename "$f")"; done
 for f in core/guides/*; do mv "$f" "operate/guides/$(basename "$f")"; done

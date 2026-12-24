@@ -11,7 +11,7 @@
     "resolveJsonModule": true,
     "types": ["@figma/plugin-typings", "node"],
     "paths": {
-      "@account/kumo/*": ["../kumo/*"]
+      "@notploy/kumo/*": ["../kumo/*"]
     }
   },
   "include": ["src/**/*.ts"],

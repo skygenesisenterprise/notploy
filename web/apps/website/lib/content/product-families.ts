@@ -52,7 +52,7 @@ export const familyContent: Record<ProductFamily, FamilyContent> = {
 		audience: [
 			"Teams publishing web applications and APIs on notploy",
 			"Organisations connecting cloud resources to an existing network",
-			"Operators who want DNS and entry-point protection in one account",
+			"Operators who want DNS and entry-point protection in one notploy",
 		],
 		useCases: [
 			{

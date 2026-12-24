@@ -6,7 +6,7 @@
  *
  * @example
  * ```tsx
- * import { Progress } from '@account/kumo/primitives/progress';
+ * import { Progress } from '@notploy/kumo/primitives/progress';
  * ```
  */
 

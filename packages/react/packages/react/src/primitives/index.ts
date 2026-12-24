@@ -9,7 +9,7 @@
  * @example
  * ```tsx
  * // Import multiple primitives
- * import { Popover, Slider, Tooltip } from '@account/kumo/primitives';
+ * import { Popover, Slider, Tooltip } from '@notploy/kumo/primitives';
  * ```
  */
 

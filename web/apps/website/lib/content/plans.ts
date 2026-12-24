@@ -369,7 +369,7 @@ export const deployment = {
 			id: "self",
 			name: "Self",
 			description:
-				"Install and operate notploy on infrastructure you control, without a Cloud subscription or a Cloud account.",
+				"Install and operate notploy on infrastructure you control, without a Cloud subscription or a Cloud notploy.",
 			points: [
 				"Open-source core, free to self-host",
 				"You keep control of the installation",
@@ -452,7 +452,7 @@ export const pricingFaqs: readonly FaqEntry[] = [
 	{
 		question: "Can I use notploy without subscribing to Cloud?",
 		answer:
-			"Yes. notploy Self runs on infrastructure you control, with no Cloud subscription and no Cloud account.",
+			"Yes. notploy Self runs on infrastructure you control, with no Cloud subscription and no Cloud notploy.",
 	},
 	{
 		question: "Is notploy Self free to use?",

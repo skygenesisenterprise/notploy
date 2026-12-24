@@ -21,7 +21,7 @@ import {
 } from "./menubar";
 
 // Import registry as source of truth
-import registry from "@account/kumo/ai/component-registry.json";
+import registry from "@notploy/kumo/ai/component-registry.json";
 
 const menuBarComponent = registry.components.MenuBar;
 

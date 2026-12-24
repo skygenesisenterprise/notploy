@@ -1,4 +1,4 @@
-import { LayerCard, Button } from "@account/kumo";
+import { LayerCard, Button } from "@notploy/kumo";
 import { ArrowRightIcon } from "@phosphor-icons/react";
 
 export function LayerCardDemo() {

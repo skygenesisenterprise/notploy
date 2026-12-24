@@ -6,7 +6,7 @@
  *
  * @example
  * ```tsx
- * import { Tooltip } from '@account/kumo/primitives/tooltip';
+ * import { Tooltip } from '@notploy/kumo/primitives/tooltip';
  * ```
  */
 

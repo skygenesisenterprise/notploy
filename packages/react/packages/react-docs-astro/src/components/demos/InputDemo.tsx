@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Input } from "@account/kumo";
+import { Input } from "@notploy/kumo";
 
 export function InputBasicDemo() {
   return (

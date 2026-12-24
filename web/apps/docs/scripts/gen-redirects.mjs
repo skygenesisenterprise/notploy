@@ -105,7 +105,7 @@ const LEGACY_REDIRECTS = {
 	"/docs/core/reference/feature-matrix": "/docs/core/feature-matrix",
 	"/docs/core/reference/limitations": "/docs/core/limitations",
 	"/docs/core/reference/platform-support": "/docs/core/platform-support",
-	"/docs/core/security": "/docs/core/account-security",
+	"/docs/core/security": "/docs/core/notploy-security",
 	"/docs/core/security/api-keys": "/docs/core/api-keys",
 	"/docs/core/security/authentication": "/docs/core/authentication",
 	"/docs/core/security/secrets": "/docs/core/secrets",

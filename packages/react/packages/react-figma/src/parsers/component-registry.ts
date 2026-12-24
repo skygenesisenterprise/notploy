@@ -5,13 +5,13 @@
  * Provides types and utilities for accessing component metadata.
  */
 
-// Import shared types from @account/kumo
+// Import shared types from @notploy/kumo
 import type {
   ComponentRegistry,
   ComponentSchema,
   PropSchema,
   SubComponentSchema,
-} from "@account/kumo";
+} from "@notploy/kumo";
 
 // Re-export with aliases for backwards compatibility
 export type { ComponentRegistry };

@@ -1,4 +1,4 @@
-import { InputArea } from "@account/kumo";
+import { InputArea } from "@notploy/kumo";
 
 export function InputAreaBasicDemo() {
   return (
@@ -109,7 +109,7 @@ export function InputAreaLabelTooltipDemo() {
   return (
     <InputArea
       label="Worker Script"
-      labelTooltip="Enter your Account Worker script code here"
+      labelTooltip="Enter your notploy Worker script code here"
       placeholder="export default { async fetch(request) { ... } }"
       rows={4}
     />

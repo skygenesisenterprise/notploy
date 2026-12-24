@@ -1,4 +1,4 @@
-import { Banner, Text, Link } from "@account/kumo";
+import { Banner, Text, Link } from "@notploy/kumo";
 import { Info, WarningCircle, Warning, X } from "@phosphor-icons/react";
 
 /** Shows all banner variants with structured title and description. */
@@ -178,7 +178,7 @@ export function BannerWithActionsDemo() {
       <Banner
         icon={<Warning weight="fill" />}
         variant="error"
-        title="Your account is 90 days past due."
+        title="Your notploy is 90 days past due."
         description="Pay now to avoid interruption."
         action={
           <>
@@ -203,12 +203,12 @@ export function BannerWithLinksDemo() {
         <>
           <Banner.Action
             variant="secondary"
-            href="https://github.com/skygenesisenterprise/account"
+            href="https://github.com/skygenesisenterprise/notploy"
             external
           >
             View docs
           </Banner.Action>
-          <Banner.Action href="https://github.com/skygenesisenterprise/account">
+          <Banner.Action href="https://github.com/skygenesisenterprise/notploy">
             Manage payments
           </Banner.Action>
         </>
@@ -279,8 +279,8 @@ export function BannerCompactDemo() {
   return (
     <Banner
       size="sm"
-      description="A DNS record for puppies.account.dev already exists in this zone."
-      action={<Link href="#">Manage DNS for puppies.account.dev</Link>}
+      description="A DNS record for puppies.notploy.dev already exists in this zone."
+      action={<Link href="#">Manage DNS for puppies.notploy.dev</Link>}
     />
   );
 }
@@ -290,7 +290,7 @@ export function BannerCompactWithCtaDemo() {
   return (
     <Banner
       size="sm"
-      description="A DNS record for puppies.account.dev already exists in this zone."
+      description="A DNS record for puppies.notploy.dev already exists in this zone."
       action={
         <>
           <Banner.Action>Manage DNS</Banner.Action>
@@ -308,7 +308,7 @@ export function BannerCompactWithoutActionDemo() {
   return (
     <Banner
       size="sm"
-      description="A DNS record for puppies.account.dev already exists in this zone."
+      description="A DNS record for puppies.notploy.dev already exists in this zone."
     />
   );
 }

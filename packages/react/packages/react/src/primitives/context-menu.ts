@@ -6,7 +6,7 @@
  *
  * @example
  * ```tsx
- * import { ContextMenu } from '@account/kumo/primitives/context-menu';
+ * import { ContextMenu } from '@notploy/kumo/primitives/context-menu';
  * ```
  */
 

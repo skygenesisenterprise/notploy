@@ -6,7 +6,7 @@ description: 'Configure Gitea repositories for deployments. This includes settin
 
 import { Callout } from 'fumadocs-ui/components/callout';
 
-Notploy offers a way to connect your Gitea Repository to your Notploy panel, you can use Organizations or personal accounts.
+Notploy offers a way to connect your Gitea Repository to your Notploy panel, you can use Organizations or personal notploys.
 
 
 Go to `Git` and select `Gitea` as the source, then you can use the following options:
@@ -15,7 +15,7 @@ Go to `Git` and select `Gitea` as the source, then you can use the following opt
 - **Personal Secret**: Select the secret that you want to connect to Notploy.
 - **Organization Name(Optional)**: Select the organization name that you want to connect to Notploy (Ideal for Gitea Organizations).
 
-Follow the steps to connect your Gitea account to Notploy:
+Follow the steps to connect your Gitea notploy to Notploy:
 
 1. Go to your Gitea instance's settings (e.g., `https://gitea.com/user/settings/applications`) and scroll to the `Create a new OAuth2 Application`.
 2. Set Application Name: e.g., `Notploy-Gitea-App`. Choose any name you want.
@@ -27,7 +27,7 @@ Follow the steps to connect your Gitea account to Notploy:
 8. That operation will save the Gitea Provider configuration and redirect you to Gitia to authorize Notploy to have access.
 9. Click on `Authorize`.
 10. You will be redirected to the `Git` section of Notploy.
-11. Now you can use the repositories from your Gitea Account in `Applications` or `Docker Compose` services.
+11. Now you can use the repositories from your Gitea notploy in `Applications` or `Docker Compose` services.
 
 <Callout type='warn'>
 Notploy doesn't support Gitea Automatic deployments on each push you make to your repository.
@@ -45,7 +45,7 @@ The steps are the same for both services.
 
 1. Go to either `Applications` or `Docker Compose` and go to `Deployments` Tab.
 2. Copy the `Webhook URL`.
-3. Go to your Gitea Account and select the repository.
+3. Go to your Gitea notploy and select the repository.
 4. In the left menu, select `Settings` and then `Webhooks`.
 5. Click on `Add Webhook`.
 6. Set the `URL` to the one you copied in the previous step.

@@ -24,7 +24,7 @@ Notploy secures the application layer — authentication, authorization, TLS aut
 | Secrets | Secrets Provider integration (Vault, Infisical, AWS SM, Doppler, Azure KV, Scaleway) — values never stored in the Notploy DB when referenced this way | Operating the external vault, least-privilege vault credentials, not pasting raw secrets into env vars |
 | Reverse proxy / TLS | Traefik auto-config, automatic Let's Encrypt certs, HTTP→HTTPS redirect on Applications | DNS records, custom Traefik middlewares (HSTS, rate limiting), keeping the Traefik dashboard closed |
 | Docker engine | None — Notploy is a Docker/Swarm consumer, not a daemon hardener | `daemon.json` config, socket exposure, image provenance, host-level container isolation |
-| Host OS | Automated security check (OS, UFW, SSH, Fail2Ban) on servers added via Remote Servers | Patching, SSH configuration, firewall rules, non-root operator accounts |
+| Host OS | Automated security check (OS, UFW, SSH, Fail2Ban) on servers added via Remote Servers | Patching, SSH configuration, firewall rules, non-root operator notploys |
 | Database engine | Internal/external credential toggle, connection UI | Network placement (internal-only vs. exposed), engine patching if self-managed |
 | Backups | Orchestrates backup/restore to your S3 destination | Bucket security, encryption at rest, retention policy, testing restores |
 | Observability | Audit Logs (Enterprise), deployment notifications | Log shipping, SIEM integration, alerting on auth anomalies |
@@ -116,7 +116,7 @@ sudo adduser deploy
 sudo usermod -aG sudo,docker deploy
 ```
 
-Copy your public key into `/home/deploy/.ssh/authorized_keys` before you rely on this account to log in.
+Copy your public key into `/home/deploy/.ssh/authorized_keys` before you rely on this notploy to log in.
 
 ## 3. Docker Engine
 
@@ -159,7 +159,7 @@ security_opt:
 
 ## 4. Notploy
 
-- ⬜ **2FA** for every member with panel access — see [Account Security](/docs/core/account-security). Prefer a security key over codes when the device supports it: it is phishing-resistant.
+- ⬜ **2FA** for every member with panel access — see [notploy Security](/docs/core/notploy-security). Prefer a security key over codes when the device supports it: it is phishing-resistant.
 - ⬜ **SSO/OIDC or SAML** if you have an IdP (Enterprise) — see [SSO](/docs/core/enterprise/sso). Enterprise lets you **force SSO** for the organization, disabling password-based sign-in so every member authenticates through your IdP (and inherits whatever MFA policy you enforce there). Combine with [SCIM Provisioning](/docs/core/enterprise/scim) to auto-deprovision users the moment they leave your IdP, rather than relying on someone remembering to remove them from Notploy.
 - ⬜ **Least-privilege roles.** Use the built-in Member permissions (see [Permissions](/docs/core/permissions)) or, on Enterprise, [Custom Roles](/docs/core/enterprise/custom-roles) scoped per project/environment. Don't hand out Admin by default.
 - ⬜ **Secrets Providers** instead of raw values in env vars — see [Secrets Providers](/docs/core/secrets-providers). Values are fetched at deploy time and never stored in the Notploy database; your vault stays the source of truth, and rotation there takes effect on the next deploy.

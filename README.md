@@ -519,7 +519,7 @@ never committed, and logs redact token and secret-shaped values.
 Back up PostgreSQL, the `notploy-config` volume and existing certificates
 before upgrading. Start the v1.4.4 image and let the `api` role run migrations.
 Existing applications, projects, domains, previews, certificates, ACME
-accounts, DNS providers, middleware, redirects, ForwardAuth, remote servers
+notploys, DNS providers, middleware, redirects, ForwardAuth, remote servers
 and administrator environment values are preserved. Existing domains are
 migrated incrementally; no domain needs to be recreated.
 

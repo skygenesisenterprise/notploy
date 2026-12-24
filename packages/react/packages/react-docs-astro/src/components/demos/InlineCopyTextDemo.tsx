@@ -1,4 +1,4 @@
-import { InlineCopyText } from "@account/kumo";
+import { InlineCopyText } from "@notploy/kumo";
 
 /** Compact copy control for a short identifier. */
 export function InlineCopyTextBasicDemo() {

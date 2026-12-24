@@ -4,13 +4,13 @@
 
 ---
 
-### AccountLogo
+### notployLogo
 
-Account logo component.
+notploy logo component.
 
 **Type:** component
 
-**Import:** `import { AccountLogo } from "@account/kumo";`
+**Import:** `import { notployLogo } from "@notploy/kumo";`
 
 **Category:** Other
 
@@ -285,7 +285,7 @@ Autocomplete — free-form text input with an optional filtered suggestion list.
 
 **Type:** component
 
-**Import:** `import { Autocomplete } from "@account/kumo";`
+**Import:** `import { Autocomplete } from "@notploy/kumo";`
 
 **Category:** Other
 
@@ -378,7 +378,7 @@ Small status label for categorizing or highlighting content.
 
 **Type:** component
 
-**Import:** `import { Badge } from "@account/kumo";`
+**Import:** `import { Badge } from "@notploy/kumo";`
 
 **Category:** Display
 
@@ -424,7 +424,7 @@ Full-width message bar with an optional trailing CTA slot.
 
 **Type:** component
 
-**Import:** `import { Banner } from "@account/kumo";`
+**Import:** `import { Banner } from "@notploy/kumo";`
 
 **Category:** Feedback
 
@@ -474,7 +474,7 @@ Breadcrumbs component
 
 **Type:** component
 
-**Import:** `import { Breadcrumbs } from "@account/kumo";`
+**Import:** `import { Breadcrumbs } from "@notploy/kumo";`
 
 **Category:** Display
 
@@ -531,7 +531,7 @@ BubbleMap component
 
 **Type:** component
 
-**Import:** `import { BubbleMap } from "@account/kumo";`
+**Import:** `import { BubbleMap } from "@notploy/kumo";`
 
 **Category:** Data Visualization
 
@@ -594,7 +594,7 @@ Primary action trigger. Supports multiple variants, sizes, shapes, icons, and lo
 
 **Type:** component
 
-**Import:** `import { Button } from "@account/kumo";`
+**Import:** `import { Button } from "@notploy/kumo";`
 
 **Category:** Action
 
@@ -664,7 +664,7 @@ Joins a small set of tightly-coupled buttons into a single control — most comm
 
 **Type:** component
 
-**Import:** `import { ButtonGroup } from "@account/kumo";`
+**Import:** `import { ButtonGroup } from "@notploy/kumo";`
 
 **Category:** Action
 
@@ -686,7 +686,7 @@ Chart — a low-level wrapper around [Apache ECharts](https://echarts.apache.org
 
 **Type:** component
 
-**Import:** `import { Chart } from "@account/kumo";`
+**Import:** `import { Chart } from "@notploy/kumo";`
 
 **Category:** Data Visualization
 
@@ -705,7 +705,7 @@ Checkbox component
 
 **Type:** component
 
-**Import:** `import { Checkbox } from "@account/kumo";`
+**Import:** `import { Checkbox } from "@notploy/kumo";`
 
 **Category:** Input
 
@@ -800,7 +800,7 @@ ChoroplethMap component
 
 **Type:** component
 
-**Import:** `import { ChoroplethMap } from "@account/kumo";`
+**Import:** `import { ChoroplethMap } from "@notploy/kumo";`
 
 **Category:** Data Visualization
 
@@ -855,7 +855,7 @@ Read-only text field with a one-click copy-to-clipboard button.
 
 **Type:** component
 
-**Import:** `import { ClipboardText } from "@account/kumo";`
+**Import:** `import { ClipboardText } from "@notploy/kumo";`
 
 **Category:** Action
 
@@ -936,7 +936,7 @@ Code component
 
 **Type:** component
 
-**Import:** `import { Code } from "@account/kumo";`
+**Import:** `import { Code } from "@notploy/kumo";`
 
 **Category:** Display
 
@@ -985,7 +985,7 @@ Collapsible — a composable disclosure component for showing/hiding content.
 
 **Type:** component
 
-**Import:** `import { Collapsible } from "@account/kumo";`
+**Import:** `import { Collapsible } from "@notploy/kumo";`
 
 **Category:** Display
 
@@ -1050,7 +1050,7 @@ Combobox — autocomplete input with filterable dropdown list.
 
 **Type:** component
 
-**Import:** `import { Combobox } from "@account/kumo";`
+**Import:** `import { Combobox } from "@notploy/kumo";`
 
 **Category:** Input
 
@@ -1196,7 +1196,7 @@ CommandPalette — accessible command palette / spotlight search overlay.
 
 **Type:** component
 
-**Import:** `import { CommandPalette } from "@account/kumo";`
+**Import:** `import { CommandPalette } from "@notploy/kumo";`
 
 **Category:** Navigation
 
@@ -1221,7 +1221,7 @@ DatePicker — a date selection calendar.
 
 **Type:** component
 
-**Import:** `import { DatePicker } from "@account/kumo";`
+**Import:** `import { DatePicker } from "@notploy/kumo";`
 
 **Category:** Other
 
@@ -1244,7 +1244,7 @@ DateRangePicker — dual-calendar date range selector.
 
 **Type:** component
 
-**Import:** `import { DateRangePicker } from "@account/kumo";`
+**Import:** `import { DateRangePicker } from "@notploy/kumo";`
 
 **Category:** Input
 
@@ -1312,7 +1312,7 @@ Dialog component
 
 **Type:** component
 
-**Import:** `import { Dialog } from "@account/kumo";`
+**Import:** `import { Dialog } from "@notploy/kumo";`
 
 **Category:** Overlay
 
@@ -1371,7 +1371,7 @@ DropdownMenu — accessible dropdown menu anchored to a trigger.
 
 **Type:** component
 
-**Import:** `import { DropdownMenu } from "@account/kumo";`
+**Import:** `import { DropdownMenu } from "@notploy/kumo";`
 
 **Category:** Overlay
 
@@ -1518,7 +1518,7 @@ Placeholder shown when a list, table, or page has no content to display.
 
 **Type:** component
 
-**Import:** `import { Empty } from "@account/kumo";`
+**Import:** `import { Empty } from "@notploy/kumo";`
 
 **Category:** Display
 
@@ -1553,7 +1553,7 @@ Form field wrapper that provides a label, optional description, and error displa
 
 **Type:** component
 
-**Import:** `import { Field } from "@account/kumo";`
+**Import:** `import { Field } from "@notploy/kumo";`
 
 **Category:** Input
 
@@ -1588,7 +1588,7 @@ GlobeMap — an SVG orthographic globe with hatched land and geographic markers.
 
 **Type:** component
 
-**Import:** `import { GlobeMap } from "@account/kumo";`
+**Import:** `import { GlobeMap } from "@notploy/kumo";`
 
 **Category:** Data Visualization
 
@@ -1633,7 +1633,7 @@ Responsive CSS grid layout container with preset column configurations.
 
 **Type:** component
 
-**Import:** `import { Grid } from "@account/kumo";`
+**Import:** `import { Grid } from "@notploy/kumo";`
 
 **Category:** Layout
 
@@ -1676,7 +1676,7 @@ Compact, borderless copy control for IDs and other short values displayed inline
 
 **Type:** component
 
-**Import:** `import { InlineCopyText } from "@account/kumo";`
+**Import:** `import { InlineCopyText } from "@notploy/kumo";`
 
 **Category:** Action
 
@@ -1725,7 +1725,7 @@ Input component
 
 **Type:** component
 
-**Import:** `import { Input } from "@account/kumo";`
+**Import:** `import { Input } from "@notploy/kumo";`
 
 **Category:** Input
 
@@ -1772,7 +1772,7 @@ InputGroup component
 
 **Type:** component
 
-**Import:** `import { InputGroup } from "@account/kumo";`
+**Import:** `import { InputGroup } from "@notploy/kumo";`
 
 **Category:** Input
 
@@ -1854,7 +1854,7 @@ Label component for form fields.
 
 **Type:** component
 
-**Import:** `import { Label } from "@account/kumo";`
+**Import:** `import { Label } from "@notploy/kumo";`
 
 **Category:** Other
 
@@ -1889,7 +1889,7 @@ LayerCard component
 
 **Type:** component
 
-**Import:** `import { LayerCard } from "@account/kumo";`
+**Import:** `import { LayerCard } from "@notploy/kumo";`
 
 **Category:** Display
 
@@ -1933,7 +1933,7 @@ LayerDialog component
 
 **Type:** component
 
-**Import:** `import { LayerDialog } from "@account/kumo";`
+**Import:** `import { LayerDialog } from "@notploy/kumo";`
 
 **Category:** Overlay
 
@@ -2019,7 +2019,7 @@ Link component
 
 **Type:** component
 
-**Import:** `import { Link } from "@account/kumo";`
+**Import:** `import { Link } from "@notploy/kumo";`
 
 **Category:** Other
 
@@ -2069,7 +2069,7 @@ Animated circular spinner for indicating loading states.
 
 **Type:** component
 
-**Import:** `import { Loader } from "@account/kumo";`
+**Import:** `import { Loader } from "@notploy/kumo";`
 
 **Category:** Feedback
 
@@ -2090,7 +2090,7 @@ MenuBar — horizontal icon-button toolbar with keyboard arrow-key navigation.
 
 **Type:** component
 
-**Import:** `import { MenuBar } from "@account/kumo";`
+**Import:** `import { MenuBar } from "@notploy/kumo";`
 
 **Category:** Navigation
 
@@ -2120,7 +2120,7 @@ Progress bar showing a measured value within a known range (e.g. quota usage).
 
 **Type:** component
 
-**Import:** `import { Meter } from "@account/kumo";`
+**Import:** `import { Meter } from "@notploy/kumo";`
 
 **Category:** Display
 
@@ -2155,7 +2155,7 @@ Pagination component
 
 **Type:** component
 
-**Import:** `import { Pagination } from "@account/kumo";`
+**Import:** `import { Pagination } from "@notploy/kumo";`
 
 **Category:** Navigation
 
@@ -2244,7 +2244,7 @@ Popover component for displaying accessible popup content anchored to a trigger.
 
 **Type:** component
 
-**Import:** `import { Popover } from "@account/kumo";`
+**Import:** `import { Popover } from "@notploy/kumo";`
 
 **Category:** Overlay
 
@@ -2321,7 +2321,7 @@ Radio — radio button group for single-select choices.
 
 **Type:** component
 
-**Import:** `import { Radio } from "@account/kumo";`
+**Import:** `import { Radio } from "@notploy/kumo";`
 
 **Category:** Input
 
@@ -2405,7 +2405,7 @@ SankeyChart component
 
 **Type:** component
 
-**Import:** `import { SankeyChart } from "@account/kumo";`
+**Import:** `import { SankeyChart } from "@notploy/kumo";`
 
 **Category:** Data Visualization
 
@@ -2424,7 +2424,7 @@ Select component
 
 **Type:** component
 
-**Import:** `import { Select } from "@account/kumo";`
+**Import:** `import { Select } from "@notploy/kumo";`
 
 **Category:** Input
 
@@ -2561,7 +2561,7 @@ Password/secret input that masks its value by default and reveals on click. Incl
 
 **Type:** component
 
-**Import:** `import { SensitiveInput } from "@account/kumo";`
+**Import:** `import { SensitiveInput } from "@notploy/kumo";`
 
 **Category:** Other
 
@@ -2616,7 +2616,7 @@ Sidebar — responsive navigation panel with expand/collapse support.
 
 **Type:** component
 
-**Import:** `import { Sidebar } from "@account/kumo";`
+**Import:** `import { Sidebar } from "@notploy/kumo";`
 
 **Category:** Other
 
@@ -2897,7 +2897,7 @@ Slider component
 
 **Type:** component
 
-**Import:** `import { Slider } from "@account/kumo";`
+**Import:** `import { Slider } from "@notploy/kumo";`
 
 **Category:** Input
 
@@ -2939,7 +2939,7 @@ Surface component
 
 **Type:** component
 
-**Import:** `import { Surface } from "@account/kumo";`
+**Import:** `import { Surface } from "@notploy/kumo";`
 
 **Category:** Layout
 
@@ -2964,7 +2964,7 @@ Switch component
 
 **Type:** component
 
-**Import:** `import { Switch } from "@account/kumo";`
+**Import:** `import { Switch } from "@notploy/kumo";`
 
 **Category:** Input
 
@@ -3040,7 +3040,7 @@ Table — semantic HTML table with styled rows, cells, and selection support.
 
 **Type:** component
 
-**Import:** `import { Table } from "@account/kumo";`
+**Import:** `import { Table } from "@notploy/kumo";`
 
 **Category:** Other
 
@@ -3113,7 +3113,7 @@ TableOfContents — presentational compound component for section navigation.
 
 **Type:** component
 
-**Import:** `import { TableOfContents } from "@account/kumo";`
+**Import:** `import { TableOfContents } from "@notploy/kumo";`
 
 **Category:** Other
 
@@ -3167,7 +3167,7 @@ Tab navigation component with segmented or underline style. Built on Base UI Tab
 
 **Type:** component
 
-**Import:** `import { Tabs } from "@account/kumo";`
+**Import:** `import { Tabs } from "@notploy/kumo";`
 
 **Category:** Navigation
 
@@ -3215,7 +3215,7 @@ TagInput component
 
 **Type:** component
 
-**Import:** `import { TagInput } from "@account/kumo";`
+**Import:** `import { TagInput } from "@notploy/kumo";`
 
 **Category:** Other
 
@@ -3269,7 +3269,7 @@ Text component
 
 **Type:** component
 
-**Import:** `import { Text } from "@account/kumo";`
+**Import:** `import { Text } from "@notploy/kumo";`
 
 **Category:** Display
 
@@ -3319,7 +3319,7 @@ TimeseriesChart — a time-series line or bar chart.
 
 **Type:** component
 
-**Import:** `import { TimeseriesChart } from "@account/kumo";`
+**Import:** `import { TimeseriesChart } from "@notploy/kumo";`
 
 **Category:** Data Visualization
 
@@ -3395,7 +3395,7 @@ Toasty — toast notification provider and viewport.
 
 **Type:** component
 
-**Import:** `import { Toasty } from "@account/kumo";`
+**Import:** `import { Toasty } from "@notploy/kumo";`
 
 **Category:** Feedback
 
@@ -3429,7 +3429,7 @@ Toolbar component
 
 **Type:** component
 
-**Import:** `import { Toolbar } from "@account/kumo";`
+**Import:** `import { Toolbar } from "@notploy/kumo";`
 
 **Category:** Other
 
@@ -3490,7 +3490,7 @@ Accessible popup that shows additional information on hover/focus. Wrap your app
 
 **Type:** component
 
-**Import:** `import { Tooltip } from "@account/kumo";`
+**Import:** `import { Tooltip } from "@notploy/kumo";`
 
 **Category:** Overlay
 
@@ -3541,7 +3541,7 @@ Multi-line textarea input with Input variants and InputArea-specific dimensions
 
 **Type:** component
 
-**Import:** `import { InputArea } from "@account/kumo (synthetic - uses Input component)";`
+**Import:** `import { InputArea } from "@notploy/kumo (synthetic - uses Input component)";`
 
 **Category:** Input
 
@@ -3582,7 +3582,7 @@ Multi-line textarea input with Input variants and InputArea-specific dimensions
 ## Quick Reference
 
 **Components by Category:**
-- **Other:** AccountLogo, Autocomplete, DatePicker, Label, Link, SensitiveInput, Sidebar, Table, TableOfContents, TagInput, Toolbar, DeleteResource
+- **Other:** notployLogo, Autocomplete, DatePicker, Label, Link, SensitiveInput, Sidebar, Table, TableOfContents, TagInput, Toolbar, DeleteResource
 - **Display:** Badge, Breadcrumbs, Code, Collapsible, Empty, LayerCard, Meter, Text
 - **Feedback:** Banner, Loader, Toasty
 - **Data Visualization:** BubbleMap, Chart, ChoroplethMap, GlobeMap, SankeyChart, TimeseriesChart

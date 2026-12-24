@@ -42,12 +42,12 @@ import {
 
 ### Barrel
 
-<CodeBlock code={`import { Combobox } from "@account/kumo";`} lang="tsx" />
+<CodeBlock code={`import { Combobox } from "@notploy/kumo";`} lang="tsx" />
 
 ### Granular
 
   <CodeBlock
-    code={`import { Combobox } from "@account/kumo/components/combobox";`}
+    code={`import { Combobox } from "@notploy/kumo/components/combobox";`}
     lang="tsx"
   />
 </ComponentSection>
@@ -60,7 +60,7 @@ import {
 
 ```tsx
 import { useState } from "react";
-import { Combobox } from "@account/kumo";
+import { Combobox } from "@notploy/kumo";
 
 const fruits = ["Apple", "Banana", "Cherry", "Date", "Elderberry"];
 
@@ -158,7 +158,7 @@ export default function Example() {
 <p>
   Use <code>Combobox.Trigger</code> with a <code>render</code> prop to replace
   the default input-like trigger with your own element. Pair with
-  <code>Combobox.Value</code> to display the selected value. Useful for account
+  <code>Combobox.Value</code> to display the selected value. Useful for notploy
   switchers, sidebar navigation, or anywhere the default chrome doesn't fit.
 </p>
 <ComponentExample demo="ComboboxCustomTriggerDemo">
@@ -283,7 +283,7 @@ function LanguagePicker() {
 
 ```tsx
 import { useState } from "react";
-import { Combobox } from "@account/kumo";
+import { Combobox } from "@notploy/kumo";
 
 type Fruit = { id: string; label: string };
 

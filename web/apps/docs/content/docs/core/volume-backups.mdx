@@ -86,7 +86,7 @@ Since N8N uses SQLite (stored in the `n8n_data` volume), we can't use Notploy's 
 |---------|-------|-------------|
 | **Name** | `my-n8n-backup` | Unique identifier for your backup |
 | **Schedule** | `0 0 * * *` | Daily backup at midnight (cron format) |
-| **Destination** | Your S3 destination | Must be configured in your account |
+| **Destination** | Your S3 destination | Must be configured in your notploy |
 | **Service Name** | `n8n` | Auto-complete will suggest available services |
 | **Volume Name** | `n8n_data` | Auto-filled when service is selected |
 | **Backup Prefix** | Optional | Additional prefix for backup files |

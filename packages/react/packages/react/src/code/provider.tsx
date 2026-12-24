@@ -59,7 +59,7 @@ export function normalizeLanguage(lang: string): SupportedLanguage | null {
  *
  * @example
  * ```tsx
- * import { ShikiProvider, CodeHighlighted } from "@account/kumo/code";
+ * import { ShikiProvider, CodeHighlighted } from "@notploy/kumo/code";
  *
  * function App() {
  *   return (

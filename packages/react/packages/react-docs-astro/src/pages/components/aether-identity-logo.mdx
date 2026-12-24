@@ -1,29 +1,29 @@
 ---
 layout: ~/layouts/MdxDocLayout.astro
-title: "AccountLogo"
-description: "Official Account logo component with glyph and full logo variants."
-sourceFile: "components/account-logo"
+title: "notployLogo"
+description: "Official notploy logo component with glyph and full logo variants."
+sourceFile: "components/notploy-logo"
 ---
 
 import ComponentExample from "~/components/docs/ComponentExample.astro";
 import ComponentSection from "~/components/docs/ComponentSection.astro";
 import {
-  AccountLogoBasicDemo,
-  AccountLogoGlyphDemo,
-  AccountLogoColorVariantsDemo,
-  AccountLogoGlyphVariantsDemo,
-  AccountLogoSizesDemo,
-  AccountLogoCopyDemo,
-  PoweredByAccountBasicDemo,
-  PoweredByAccountVariantsDemo,
-  PoweredByAccountFooterDemo,
-} from "~/components/demos/AccountLogoDemo";
+  notployLogoBasicDemo,
+  notployLogoGlyphDemo,
+  notployLogoColorVariantsDemo,
+  notployLogoGlyphVariantsDemo,
+  notployLogoSizesDemo,
+  notployLogoCopyDemo,
+  PoweredBynotployBasicDemo,
+  PoweredBynotployVariantsDemo,
+  PoweredBynotployFooterDemo,
+} from "~/components/demos/notployLogoDemo";
 
 {/* Hero Demo */}
 
 <ComponentSection>
-  <ComponentExample demo="AccountLogoBasicDemo">
-    <AccountLogoBasicDemo client:visible />
+  <ComponentExample demo="notployLogoBasicDemo">
+    <notployLogoBasicDemo client:visible />
   </ComponentExample>
 </ComponentSection>
 
@@ -37,20 +37,20 @@ import {
 
 ```tsx
 import {
-  AccountLogo,
-  PoweredByAccount,
-  generateAccountLogoSvg,
-} from "@account/kumo";
+  notployLogo,
+  PoweredBynotploy,
+  generatenotployLogoSvg,
+} from "@notploy/kumo";
 ```
 
 ### Granular
 
 ```tsx
 import {
-  AccountLogo,
-  PoweredByAccount,
-  generateAccountLogoSvg,
-} from "@account/kumo/components/account-logo";
+  notployLogo,
+  PoweredBynotploy,
+  generatenotployLogoSvg,
+} from "@notploy/kumo/components/notploy-logo";
 ```
 
 </ComponentSection>
@@ -62,10 +62,10 @@ import {
 ## Usage
 
 ```tsx
-import { AccountLogo } from "@account/kumo";
+import { notployLogo } from "@notploy/kumo";
 
 export default function Example() {
-  return <AccountLogo className="w-36" />;
+  return <notployLogo className="w-36" />;
 }
 ```
 
@@ -83,21 +83,21 @@ export default function Example() {
   Use <code>variant="glyph"</code> to display just the cloud icon without the
   wordmark.
 </p>
-<ComponentExample demo="AccountLogoGlyphDemo">
-  <AccountLogoGlyphDemo client:visible />
+<ComponentExample demo="notployLogoGlyphDemo">
+  <notployLogoGlyphDemo client:visible />
 </ComponentExample>
 
 ### Color Variants
 
 <p>The logo supports three color schemes: brand colors, black, and white.</p>
-<ComponentExample demo="AccountLogoColorVariantsDemo">
-  <AccountLogoColorVariantsDemo client:visible />
+<ComponentExample demo="notployLogoColorVariantsDemo">
+  <notployLogoColorVariantsDemo client:visible />
 </ComponentExample>
 
 ### Glyph Color Variants
 
-<ComponentExample demo="AccountLogoGlyphVariantsDemo">
-  <AccountLogoGlyphVariantsDemo client:visible />
+<ComponentExample demo="notployLogoGlyphVariantsDemo">
+  <notployLogoGlyphVariantsDemo client:visible />
 </ComponentExample>
 
 ### Sizing
@@ -106,47 +106,47 @@ export default function Example() {
   Size the logo using CSS width classes. The height adjusts automatically to
   maintain aspect ratio.
 </p>
-<ComponentExample demo="AccountLogoSizesDemo">
-  <AccountLogoSizesDemo client:visible />
+<ComponentExample demo="notployLogoSizesDemo">
+  <notployLogoSizesDemo client:visible />
 </ComponentExample>
 
 ### Brand Assets Menu
 
   <p>
-    Combine with DropdownMenu to create a brand assets menu. Use <code>generateAccountLogoSvg()</code> to
+    Combine with DropdownMenu to create a brand assets menu. Use <code>generatenotployLogoSvg()</code> to
     get copy-paste ready SVG markup.
   </p>
-  <ComponentExample demo="AccountLogoCopyDemo">
-    <AccountLogoCopyDemo client:visible />
+  <ComponentExample demo="notployLogoCopyDemo">
+    <notployLogoCopyDemo client:visible />
   </ComponentExample>
 </ComponentSection>
 
-{/* PoweredByAccount */}
+{/* PoweredBynotploy */}
 
 <ComponentSection>
 
-## PoweredByAccount
+## PoweredBynotploy
 
   <p>
-    A pre-built "Powered by Account" badge component for footers and attribution.
+    A pre-built "Powered by notploy" badge component for footers and attribution.
   </p>
 
 ### Basic Usage
 
-<ComponentExample demo="PoweredByAccountBasicDemo">
-  <PoweredByAccountBasicDemo client:visible />
+<ComponentExample demo="PoweredBynotployBasicDemo">
+  <PoweredBynotployBasicDemo client:visible />
 </ComponentExample>
 
 ### Color Variants
 
-<ComponentExample demo="PoweredByAccountVariantsDemo">
-  <PoweredByAccountVariantsDemo client:visible />
+<ComponentExample demo="PoweredBynotployVariantsDemo">
+  <PoweredBynotployVariantsDemo client:visible />
 </ComponentExample>
 
 ### Footer Example
 
-  <ComponentExample demo="PoweredByAccountFooterDemo">
-    <PoweredByAccountFooterDemo client:visible />
+  <ComponentExample demo="PoweredBynotployFooterDemo">
+    <PoweredBynotployFooterDemo client:visible />
   </ComponentExample>
 </ComponentSection>
 
@@ -157,24 +157,24 @@ export default function Example() {
 ## SVG Generation
 
   <p>
-    Use <code>generateAccountLogoSvg()</code> to get copy-paste ready SVG markup for non-React contexts.
+    Use <code>generatenotployLogoSvg()</code> to get copy-paste ready SVG markup for non-React contexts.
   </p>
 
 ```tsx
-import { generateAccountLogoSvg } from "@account/kumo";
+import { generatenotployLogoSvg } from "@notploy/kumo";
 
 // Generate glyph SVG (cloud only)
-const glyphSvg = generateAccountLogoSvg({ variant: "glyph" });
+const glyphSvg = generatenotployLogoSvg({ variant: "glyph" });
 
 // Generate full logo SVG
-const fullSvg = generateAccountLogoSvg({ variant: "full" });
+const fullSvg = generatenotployLogoSvg({ variant: "full" });
 
 // Generate black logo
-const blackSvg = generateAccountLogoSvg({ color: "black" });
+const blackSvg = generatenotployLogoSvg({ color: "black" });
 
 // Copy to clipboard
 await navigator.clipboard.writeText(
-  generateAccountLogoSvg({ variant: "glyph", color: "color" }),
+  generatenotployLogoSvg({ variant: "glyph", color: "color" }),
 );
 ```
 
@@ -187,7 +187,7 @@ await navigator.clipboard.writeText(
 ## API Reference
 
   <p>
-    AccountLogo extends <code>SVGSVGElement</code> and accepts all standard SVG attributes.
+    notployLogo extends <code>SVGSVGElement</code> and accepts all standard SVG attributes.
   </p>
   <div class="overflow-x-auto">
     <table class="w-full text-left text-sm">
@@ -222,7 +222,7 @@ await navigator.clipboard.writeText(
     </table>
   </div>
 
-### PoweredByAccount
+### PoweredBynotploy
 
   <p>
     Extends <code>HTMLAnchorElement</code> and accepts all standard anchor attributes.
@@ -247,7 +247,7 @@ await navigator.clipboard.writeText(
         <tr>
           <td class="py-3 pr-4 font-mono text-kumo-default">href</td>
           <td class="py-3 pr-4 font-mono">string</td>
-          <td class="py-3 pr-4 font-mono">"https://github.com/skygenesisenterprise/account"</td>
+          <td class="py-3 pr-4 font-mono">"https://github.com/skygenesisenterprise/notploy"</td>
           <td class="py-3">Link destination. Opens in a new tab by default.</td>
         </tr>
       </tbody>

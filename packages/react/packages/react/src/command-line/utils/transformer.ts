@@ -37,7 +37,7 @@ function parseImports(content: string): ParsedImport[] {
 }
 
 /**
- * Checks if an import path should be transformed to @account/kumo
+ * Checks if an import path should be transformed to @notploy/kumo
  */
 function shouldTransformToKumo(path: string): boolean {
   if (!path.startsWith("../")) {
@@ -94,20 +94,20 @@ function buildConsolidatedImport(
     parts.push(`type ${item}`);
   }
 
-  return `import { ${parts.join(", ")} } from "@account/kumo";`;
+  return `import { ${parts.join(", ")} } from "@notploy/kumo";`;
 }
 
 /**
  * Transforms relative imports in block source code to package imports
  *
- * This function consolidates all imports from @account/kumo into a single
+ * This function consolidates all imports from @notploy/kumo into a single
  * import statement using inline `type` syntax to satisfy ESLint's
  * import/no-duplicates rule with prefer-inline: true.
  *
  * Examples:
  * - Multiple component imports → single consolidated import
- * - `../../components/tabs` + `../../utils/cn` → `import { Tabs, cn } from "@account/kumo";`
- * - Mixed value/type imports → `import { Button, type ButtonProps } from "@account/kumo";`
+ * - `../../components/tabs` + `../../utils/cn` → `import { Tabs, cn } from "@notploy/kumo";`
+ * - Mixed value/type imports → `import { Button, type ButtonProps } from "@notploy/kumo";`
  *
  * @param content - The source code content to transform
  * @returns Transformed source code with consolidated package imports

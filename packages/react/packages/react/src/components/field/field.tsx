@@ -84,7 +84,7 @@ export type FieldErrorMatch =
  *   <Input placeholder="you@example.com" />
  * </Field>
  *
- * <Field label="Phone" required={false} description="We'll only use this for account recovery.">
+ * <Field label="Phone" required={false} description="We'll only use this for notploy recovery.">
  *   <Input placeholder="+1 555-0000" />
  * </Field>
  * ```

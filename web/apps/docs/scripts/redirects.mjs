@@ -193,7 +193,7 @@ export const legacyDocRedirects = [
 	},
 	{
 		"source": "/docs/core/security",
-		"destination": "/docs/core/account-security",
+		"destination": "/docs/core/notploy-security",
 		"permanent": true
 	},
 	{

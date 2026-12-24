@@ -1,21 +1,21 @@
-# Account React
+# notploy React
 
-[![npm](https://img.shields.io/npm/v/@account/kumo.svg)](https://www.npmjs.com/package/@account/kumo)
+[![npm](https://img.shields.io/npm/v/@notploy/kumo.svg)](https://www.npmjs.com/package/@notploy/kumo)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://typescriptlang.org)
 
-> Account's accessible component library for building modern web applications.
+> notploy's accessible component library for building modern web applications.
 
-**React** provides accessible, design-system-compliant UI components built on [Documentation](https://docs.account.com/). It handles keyboard navigation, focus management and ARIA attributes so you can build accessible applications without thinking through every detail.
+**React** provides accessible, design-system-compliant UI components built on [Documentation](https://docs.notploy.com/). It handles keyboard navigation, focus management and ARIA attributes so you can build accessible applications without thinking through every detail.
 
-**Perfect for:** product teams building Account surfaces, developers who want accessible React primitives with semantic theming, and anyone who needs a component library that works with an AI agent through a CLI.
+**Perfect for:** product teams building notploy surfaces, developers who want accessible React primitives with semantic theming, and anyone who needs a component library that works with an AI agent through a CLI.
 
 <img width="2560" height="1456" alt="Kumo component showcase" src="https://github.com/user-attachments/assets/032f5a0e-b686-4440-b1ca-6182379479aa" />
 
 ## Contents
 
-- [Account React](#account-react)
+- [notploy React](#notploy-react)
   - [Contents](#contents)
   - [Why Kumo matters](#why-kumo-matters)
   - [What you can do](#what-you-can-do)
@@ -70,7 +70,7 @@
 ### Install
 
 ```bash
-pnpm add @account/react
+pnpm add @notploy/react
 ```
 
 ### Peer dependencies
@@ -82,14 +82,14 @@ pnpm add react react-dom @phosphor-icons/react
 ### Usage
 
 ```tsx
-import { Button, Input, Dialog } from "@account/react";
-import "@account/react/styles";
+import { Button, Input, Dialog } from "@notploy/react";
+import "@notploy/react/styles";
 ```
 
 ### Granular imports
 
 ```tsx
-import { Button } from "@account/react";
+import { Button } from "@notploy/react";
 ```
 
 ### Base UI primitives
@@ -97,7 +97,7 @@ import { Button } from "@account/react";
 Kumo re-exports all Base UI primitives for advanced use cases:
 
 ```tsx
-import { Popover } from "@account/react";
+import { Popover } from "@notploy/react";
 ```
 
 ## How Kumo is built
@@ -108,7 +108,7 @@ Kumo is a pnpm monorepo with an ESM-only component library, an Astro documentati
 
 | Path | Package | Role |
 | --- | --- | --- |
-| `packages/kumo/` | `@account/kumo` | Component library built on Base UI and Tailwind v4 |
+| `packages/kumo/` | `@notploy/kumo` | Component library built on Base UI and Tailwind v4 |
 | `packages/kumo-docs-astro/` | — | Astro documentation site |
 | `packages/kumo-figma/` | — | Figma plugin and generators |
 | `packages/kumo-screenshot-worker/` | — | Visual regression worker |
@@ -124,9 +124,9 @@ Components use semantic tokens such as `bg-kumo-base`, `text-kumo-default` and `
 Query component documentation from the command line:
 
 ```bash
-npx @account/react ls          # List all components
-npx @account/react doc Button  # Get component docs
-npx @account/react docs        # Get all docs
+npx @notploy/react ls          # List all components
+npx @notploy/react doc Button  # Get component docs
+npx @notploy/react docs        # Get all docs
 ```
 
 ## Development
@@ -138,7 +138,7 @@ See [AGENTS.md](./AGENTS.md) for comprehensive development documentation includi
 ```bash
 pnpm install
 pnpm dev                    # Start docs site at localhost:4321
-pnpm --filter @account/react test
+pnpm --filter @notploy/react test
 ```
 
 ### Figma plugin
@@ -148,7 +148,7 @@ pnpm --filter @account/react test
 # cp packages/react-figma/scripts/.env.example packages/react-figma/scripts/.env
 # $EDITOR packages/react-figma/scripts/.env  # set FIGMA_TOKEN (and optionally FIGMA_FILE_KEY)
 
-pnpm --filter @account/react-figma build
+pnpm --filter @notploy/react-figma build
 # In Figma: Plugins > Development > Import plugin from manifest...
 # Select: packages/react-figma/src/manifest.json
 ```
@@ -156,7 +156,7 @@ pnpm --filter @account/react-figma build
 ### Creating components
 
 ```bash
-pnpm --filter @account/react new-component
+pnpm --filter @notploy/react new-component
 ```
 
 ## FAQ
@@ -171,7 +171,7 @@ No. Use semantic `kumo-*` tokens. Raw colors such as `bg-blue-500` fail lint.
 
 ### Are Base UI primitives available?
 
-Yes. react re-exports them under `@account/react/*`.
+Yes. react re-exports them under `@notploy/react/*`.
 
 ### Where is the component API registry?
 
@@ -179,18 +179,18 @@ The registry lives at `packages/react/ai/component-registry.json` and is the sou
 
 ## Related resources
 
-- Live docs: [docs.account.com](https://docs.account.com)
+- Live docs: [docs.notploy.com](https://docs.notploy.com)
 - Agent guide: [AGENTS.md](./AGENTS.md)
-- Base UI: [docs.account.com](https://docs.account.com/)
-- Account repository: [github.com/skygenesisenterprise/account](https://github.com/skygenesisenterprise/account)
+- Base UI: [docs.notploy.com](https://docs.notploy.com/)
+- notploy repository: [github.com/skygenesisenterprise/notploy](https://github.com/skygenesisenterprise/notploy)
 
 ## Contributing
 
-Contributions and suggestions are welcome. Read the repository [contribution guide](https://github.com/skygenesisenterprise/account) before participating, and add a changeset for every user-facing change to the published package.
+Contributions and suggestions are welcome. Read the repository [contribution guide](https://github.com/skygenesisenterprise/notploy) before participating, and add a changeset for every user-facing change to the published package.
 
 ## Security
 
-Never commit Figma tokens, npm tokens or API keys. `.env` files are gitignored. Do not report security vulnerabilities in public issues; follow the private reporting instructions in the repository [`SECURITY.md`](https://github.com/skygenesisenterprise/account).
+Never commit Figma tokens, npm tokens or API keys. `.env` files are gitignored. Do not report security vulnerabilities in public issues; follow the private reporting instructions in the repository [`SECURITY.md`](https://github.com/skygenesisenterprise/notploy).
 
 ## License
 

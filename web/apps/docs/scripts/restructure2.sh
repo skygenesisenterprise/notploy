@@ -62,7 +62,7 @@ M operate/monitoring.mdx        core/monitoring.mdx
 # --- Server -----------------------------------------------------------------
 M applications/ai-assistant.mdx core/ai.mdx
 M operate/permissions.mdx       core/'(Users)'/permissions.mdx
-M operate/account-security.mdx  core/account-security.mdx
+M operate/notploy-security.mdx  core/notploy-security.mdx
 M operate/concurrent-builds.mdx core/concurrent-builds.mdx
 M operate/multi-tenancy.mdx     core/multi-tenancy.mdx
 M infrastructure/ssh-keys.mdx   core/ssh-keys.mdx

@@ -29,7 +29,7 @@ afterEach(async () => {
 describe("Keyboard focus in forced colors", () => {
   const controls = [
     ["Button", <Button>Save</Button>],
-    ["InlineCopyText", <InlineCopyText>account-id</InlineCopyText>],
+    ["InlineCopyText", <InlineCopyText>notploy-id</InlineCopyText>],
     ["LinkButton", <LinkButton href="#settings">Settings</LinkButton>],
     ["Input", <Input aria-label="Name" />],
     ["InputArea", <InputArea aria-label="Notes" />],

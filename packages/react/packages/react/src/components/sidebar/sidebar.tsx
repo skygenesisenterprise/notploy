@@ -1008,7 +1008,7 @@ SidebarRoot.displayName = "Sidebar";
  * @example
  * ```tsx
  * <Sidebar.Header>
- *   <AccountLogo />
+ *   <notployLogo />
  *   <span>Design Engineering</span>
  *   <Button shape="square" icon={CaretUpDownIcon} aria-label="Switch" />
  * </Sidebar.Header>
@@ -1316,7 +1316,7 @@ const MenuSubItemContext = createContext(false);
  * @example Simple usage
  * ```tsx
  * <Sidebar.Menu>
- *   <Sidebar.MenuButton icon={HouseIcon} active>Account home</Sidebar.MenuButton>
+ *   <Sidebar.MenuButton icon={HouseIcon} active>notploy home</Sidebar.MenuButton>
  *   <Sidebar.MenuButton icon={GlobeIcon}>Domains</Sidebar.MenuButton>
  * </Sidebar.Menu>
  * ```
@@ -1650,7 +1650,7 @@ SidebarMenuButton.displayName = "Sidebar.MenuButton";
 
 /**
  * Badge pill displayed inside a menu button (e.g., "Beta", "New").
- * Uses dashed border styling matching the Account design system.
+ * Uses dashed border styling matching the notploy design system.
  *
  * @example
  * ```tsx
@@ -2557,15 +2557,15 @@ export interface SidebarSlidingViewsProps extends ComponentPropsWithoutRef<"div"
 
 /**
  * Container for animated horizontal transitions between navigation surfaces
- * (e.g., account ↔ zone). Inactive views are marked `aria-hidden` and `inert`.
+ * (e.g., notploy ↔ zone). Inactive views are marked `aria-hidden` and `inert`.
  *
  * Animation respects `prefers-reduced-motion`.
  *
  * @example
  * ```tsx
  * <Sidebar.SlidingViews activeKey={surface} direction="left">
- *   <Sidebar.SlidingView value="account">
- *     <Sidebar.Content>...account nav...</Sidebar.Content>
+ *   <Sidebar.SlidingView value="notploy">
+ *     <Sidebar.Content>...notploy nav...</Sidebar.Content>
  *   </Sidebar.SlidingView>
  *   <Sidebar.SlidingView value="zone">
  *     <Sidebar.Content>...zone nav...</Sidebar.Content>

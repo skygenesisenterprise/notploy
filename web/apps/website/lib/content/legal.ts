@@ -35,7 +35,7 @@ export const legalDocuments: LegalDocument[] = [
 				],
 			},
 			{
-				heading: "Accounts and access",
+				heading: "notploys and access",
 				paragraphs: [
 					"Access to the console is provided through the dedicated identity service. You are responsible for protecting credentials issued to your organisation and for activity performed with them.",
 					"Public self-service onboarding is not open at the time of publication. Requesting access does not create a contract.",
@@ -132,7 +132,7 @@ export const legalDocuments: LegalDocument[] = [
 			{
 				heading: "Managing storage",
 				paragraphs: [
-					"You can clear local storage through your browser settings. Clearing it resets the theme preference; it does not affect any account.",
+					"You can clear local storage through your browser settings. Clearing it resets the theme preference; it does not affect any notploy.",
 				],
 			},
 		],

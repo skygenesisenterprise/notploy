@@ -81,7 +81,7 @@ describe("no-cross-package-imports", () => {
     });
 
     it("ignores package imports", () => {
-      expect(getCrossPackageImport("@account/kumo")).toBeNull();
+      expect(getCrossPackageImport("@notploy/kumo")).toBeNull();
     });
 
     it("ignores node_modules imports", () => {

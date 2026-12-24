@@ -17,7 +17,7 @@
  *   initCatalog,
  *   evaluateVisibility,
  *   resolveProps,
- * } from '@account/kumo/catalog';
+ * } from '@notploy/kumo/catalog';
  *
  * // Create catalog with actions
  * const catalog = createKumoCatalog({

@@ -118,7 +118,7 @@ export const FlowNode = forwardRef<HTMLElement, FlowNodeProps>(
           if (!nodeRef.current) return;
           const anchorRect = el.getBoundingClientRect();
           const nodeRect = nodeRef.current.getBoundingClientRect();
-          // Account for the node's margin when measuring its anchor.
+          // notploy for the node's margin when measuring its anchor.
           const marginTop =
             parseFloat(getComputedStyle(nodeRef.current).marginTop) || 0;
           writeOffsets(

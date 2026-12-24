@@ -8,7 +8,7 @@ const kumoRoot = resolve(__dirname, "../../../kumo");
 const kumoSrc = resolve(kumoRoot, "src");
 
 /**
- * Map every `@account/kumo` sub-path export to its source equivalent.
+ * Map every `@notploy/kumo` sub-path export to its source equivalent.
  *
  * In dev mode Vite will resolve these to the raw .ts/.tsx source files,
  * which means file-watcher-based HMR works instantly — no rebuild of
@@ -20,47 +20,47 @@ const kumoSrc = resolve(kumoRoot, "src");
  */
 const aliases: Record<string, string> = {
   // Main barrel — resolves to source index.ts
-  "@account/kumo": resolve(kumoSrc, "index.ts"),
+  "@notploy/kumo": resolve(kumoSrc, "index.ts"),
 
   // CSS styles — resolve to source CSS
-  "@account/kumo/styles/tailwind": resolve(kumoSrc, "styles/kumo.css"),
-  "@account/kumo/styles/standalone": resolve(
+  "@notploy/kumo/styles/tailwind": resolve(kumoSrc, "styles/kumo.css"),
+  "@notploy/kumo/styles/standalone": resolve(
     kumoSrc,
     "styles/kumo-standalone.css",
   ),
-  "@account/kumo/styles": resolve(kumoSrc, "styles/kumo.css"),
+  "@notploy/kumo/styles": resolve(kumoSrc, "styles/kumo.css"),
 
   // JSON registry — these live outside src/ and are NOT built, so same
   // path works in dev and prod.  We alias anyway so Vite can resolve
   // the workspace:* link correctly and watch the file.
-  "@account/kumo/ai/component-registry.json": resolve(
+  "@notploy/kumo/ai/component-registry.json": resolve(
     kumoRoot,
     "ai/component-registry.json",
   ),
 
   // Theme generator — resolve to source TS so the docs color page
   // always reflects the latest config without a kumo build step.
-  "@account/kumo/scripts/theme-generator/config": resolve(
+  "@notploy/kumo/scripts/theme-generator/config": resolve(
     kumoRoot,
     "scripts/theme-generator/config.ts",
   ),
-  "@account/kumo/scripts/theme-generator/types": resolve(
+  "@notploy/kumo/scripts/theme-generator/types": resolve(
     kumoRoot,
     "scripts/theme-generator/types.ts",
   ),
 
   // Code highlighting has separate client and server entry points.
-  "@account/kumo/code": resolve(kumoSrc, "code/index.ts"),
-  "@account/kumo/code/server": resolve(kumoSrc, "code/server.tsx"),
+  "@notploy/kumo/code": resolve(kumoSrc, "code/index.ts"),
+  "@notploy/kumo/code/server": resolve(kumoSrc, "code/server.tsx"),
 };
 
 /**
- * Vite plugin that rewires `@account/kumo` imports to the raw source
+ * Vite plugin that rewires `@notploy/kumo` imports to the raw source
  * files of the sibling package during `astro dev`.
  *
  * **Why not just use `resolve.alias`?**
  * `resolve.alias` is a simple prefix match — it can't distinguish
- * `@account/kumo` from `@account/kumo-figma` without a trailing
+ * `@notploy/kumo` from `@notploy/kumo-figma` without a trailing
  * slash, and it can't handle the overlapping sub-path exports cleanly.
  * A plugin gives us exact-match control.
  */
@@ -75,47 +75,47 @@ export function kumoHmrPlugin() {
         return aliases[source];
       }
 
-      // Sub-path component imports: @account/kumo/components/button
+      // Sub-path component imports: @notploy/kumo/components/button
       // → packages/kumo/src/components/button/index.ts
-      if (source.startsWith("@account/kumo/components/")) {
+      if (source.startsWith("@notploy/kumo/components/")) {
         const componentName = source.replace(
-          "@account/kumo/components/",
+          "@notploy/kumo/components/",
           "",
         );
         return resolve(kumoSrc, `components/${componentName}/index.ts`);
       }
 
-      // Primitives: @account/kumo/primitives/dialog
+      // Primitives: @notploy/kumo/primitives/dialog
       // → packages/kumo/src/primitives/dialog.ts
-      if (source.startsWith("@account/kumo/primitives/")) {
+      if (source.startsWith("@notploy/kumo/primitives/")) {
         const primitiveName = source.replace(
-          "@account/kumo/primitives/",
+          "@notploy/kumo/primitives/",
           "",
         );
         return resolve(kumoSrc, `primitives/${primitiveName}.ts`);
       }
-      if (source === "@account/kumo/primitives") {
+      if (source === "@notploy/kumo/primitives") {
         return resolve(kumoSrc, "primitives/index.ts");
       }
 
       // Utils barrel
-      if (source === "@account/kumo/utils") {
+      if (source === "@notploy/kumo/utils") {
         return resolve(kumoSrc, "utils/index.ts");
       }
 
       // Catalog barrel
-      if (source === "@account/kumo/catalog") {
+      if (source === "@notploy/kumo/catalog") {
         return resolve(kumoSrc, "catalog/index.ts");
       }
 
       // Registry barrel
-      if (source === "@account/kumo/registry") {
+      if (source === "@notploy/kumo/registry") {
         return resolve(kumoSrc, "registry/index.ts");
       }
 
-      // Catch-all for any other @account/kumo/styles/* CSS imports
-      if (source.startsWith("@account/kumo/styles/")) {
-        const styleName = source.replace("@account/kumo/styles/", "");
+      // Catch-all for any other @notploy/kumo/styles/* CSS imports
+      if (source.startsWith("@notploy/kumo/styles/")) {
+        const styleName = source.replace("@notploy/kumo/styles/", "");
         return resolve(kumoSrc, `styles/${styleName}.css`);
       }
 

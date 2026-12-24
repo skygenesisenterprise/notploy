@@ -1,8 +1,8 @@
-import { Surface, Code } from "@account/kumo";
+import { Surface, Code } from "@notploy/kumo";
 import { DatabaseIcon } from "@phosphor-icons/react";
 
 // Note: In a real project, ResourceListPage would be installed via CLI
-// npx @account/kumo add ResourceListPage
+// npx @notploy/kumo add ResourceListPage
 // For this demo, we're using a simplified inline version
 
 interface ResourceListPageProps {

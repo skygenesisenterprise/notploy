@@ -10,7 +10,7 @@ import {
   Select,
   Table,
   Tooltip,
-} from "@account/kumo";
+} from "@notploy/kumo";
 import {
   Article,
   ChatCircle,

@@ -1,6 +1,6 @@
 ---
 title: Prerequisites
-description: "Supported platforms, resources, network access and accounts you need before installing Notploy."
+description: "Supported platforms, resources, network access and notploys you need before installing Notploy."
 ---
 
 Read this before installing. Almost every failed install comes down to a missing prerequisite — a busy port, too little memory, or a firewall that blocks access.
@@ -51,10 +51,10 @@ The installation fails if any required port is already in use. Stop conflicting 
 
 Outbound network access is required to pull images and packages, to reach Git providers, and — for domains — to obtain TLS certificates from Let's Encrypt.
 
-## Access and accounts
+## Access and notploys
 
 - **SSH access** to the target server with a user that can run Docker (typically `root` or a `sudo`-capable user).
-- A **Git provider account** (GitHub, GitLab, Bitbucket or Gitea) or a container image, if you intend to deploy from a source.
+- A **Git provider notploy** (GitHub, GitLab, Bitbucket or Gitea) or a container image, if you intend to deploy from a source.
 - A **domain** and access to its DNS records if you want a public HTTPS endpoint. A generated `traefik.me` domain is available for HTTP-only tests.
 
 ## Software installed by the installer

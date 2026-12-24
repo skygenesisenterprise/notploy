@@ -249,12 +249,12 @@ function renderDesignSkill(tips) {
 
   return `---
 name: kumo-design
-description: Account product design guidance. Use when designing, implementing, or reviewing Account dashboard interfaces, Kumo UI, responsive styling, dialogs, or frontend tests.
+description: notploy product design guidance. Use when designing, implementing, or reviewing notploy dashboard interfaces, Kumo UI, responsive styling, dialogs, or frontend tests.
 ---
 
-# Account Design
+# notploy Design
 
-Apply these rules when designing, implementing, or reviewing Account product interfaces. Follow recommended examples and avoid patterns marked as examples to avoid.
+Apply these rules when designing, implementing, or reviewing notploy product interfaces. Follow recommended examples and avoid patterns marked as examples to avoid.
 
 ## Rules
 

@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Popover, Button } from "@account/kumo";
+import { Popover, Button } from "@notploy/kumo";
 import { BellIcon, DotsThree } from "@phosphor-icons/react";
 
 export function PopoverHeroDemo() {

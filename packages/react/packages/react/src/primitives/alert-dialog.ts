@@ -6,7 +6,7 @@
  *
  * @example
  * ```tsx
- * import { AlertDialog } from '@account/kumo/primitives/alert-dialog';
+ * import { AlertDialog } from '@notploy/kumo/primitives/alert-dialog';
  * ```
  */
 

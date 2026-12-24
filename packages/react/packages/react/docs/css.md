@@ -1,6 +1,6 @@
-# Account CSS Design System
+# notploy CSS Design System
 
-`@account/react` ships its own design system: tokens, light/dark themes, a
+`@notploy/react` ships its own design system: tokens, light/dark themes, a
 compiled stylesheet, and scoped component styles. Components are built with
 Tailwind CSS v4 internally, but **consuming applications do not need Tailwind**.
 
@@ -37,7 +37,7 @@ References:
 
 ```tsx
 // app entry point (Next.js root layout, Vite main.tsx, etc.)
-import "@account/react/styles.css";
+import "@notploy/react/styles.css";
 ```
 
 That single import contains:
@@ -92,12 +92,12 @@ color tokens. Run `pnpm codegen:themes` after changing it.
 
 | Import                                       | Content                                       |
 | -------------------------------------------- | --------------------------------------------- |
-| `@account/react/styles.css`               | Everything (recommended, no Tailwind needed)  |
-| `@account/react/tokens.css`               | Tokens only, no component styles or utilities |
-| `@account/react/themes/light.css`         | Light-mode token values                       |
-| `@account/react/themes/dark.css`          | Dark-mode token values                        |
-| `@account/react/styles/tailwind`          | Raw Tailwind v4 entry (no preflight)          |
-| `@account/react/styles/standalone`        | Deprecated alias of `styles.css`              |
+| `@notploy/react/styles.css`               | Everything (recommended, no Tailwind needed)  |
+| `@notploy/react/tokens.css`               | Tokens only, no component styles or utilities |
+| `@notploy/react/themes/light.css`         | Light-mode token values                       |
+| `@notploy/react/themes/dark.css`          | Dark-mode token values                        |
+| `@notploy/react/styles/tailwind`          | Raw Tailwind v4 entry (no preflight)          |
+| `@notploy/react/styles/standalone`        | Deprecated alias of `styles.css`              |
 
 All files are present in `dist/styles/` in the published package.
 
@@ -119,7 +119,7 @@ The legacy `data-mode="dark"` attribute is still supported.
 
 ### Applying the application surface
 
-The library never resets `html` or `body`. To get the Account canvas,
+The library never resets `html` or `body`. To get the notploy canvas,
 foreground color and typography, opt in with the root class:
 
 ```tsx
@@ -183,7 +183,7 @@ Sizing and motion:
 
 ```tsx
 // app/layout.tsx
-import "@account/react/styles.css";
+import "@notploy/react/styles.css";
 
 export default function RootLayout({
   children,
@@ -205,7 +205,7 @@ are styled by the same stylesheet, including dark mode.
 
 ```tsx
 // src/main.tsx
-import "@account/react/styles.css";
+import "@notploy/react/styles.css";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 
@@ -219,8 +219,8 @@ tokens (to reuse `bg-aether-*` utilities in app code), import the raw entry
 before `tailwindcss`:
 
 ```css
-@source "../node_modules/@account/react/dist/**/*.{js,jsx,ts,tsx}";
-@import "@account/react/styles/tailwind";
+@source "../node_modules/@notploy/react/dist/**/*.{js,jsx,ts,tsx}";
+@import "@notploy/react/styles/tailwind";
 @import "tailwindcss";
 ```
 
@@ -236,8 +236,8 @@ This is optional. `styles.css` is enough for every component.
 | `text-kumo-subtle`              | `text-aether-subtle`                |
 | `[data-kumo-component]`         | `[data-aether-component]`           |
 | `data-mode="dark"`              | `data-aether-mode="dark"` (supported) |
-| `@account/kumo/styles`       | `@account/react/styles.css`     |
-| `@account/kumo/styles/standalone` | `@account/react/styles.css` |
+| `@notploy/kumo/styles`       | `@notploy/react/styles.css`     |
+| `@notploy/kumo/styles/standalone` | `@notploy/react/styles.css` |
 
 Compatibility is intentional and temporary:
 

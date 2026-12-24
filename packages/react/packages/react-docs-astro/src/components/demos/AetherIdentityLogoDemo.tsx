@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  AccountLogo,
-  PoweredByAccount,
+  notployLogo,
+  PoweredBynotploy,
   DropdownMenu,
-  generateAccountLogoSvg,
-} from "@account/kumo";
+  generatenotployLogoSvg,
+} from "@notploy/kumo";
 import {
   CloudIcon,
   CodeIcon,
@@ -14,53 +14,53 @@ import {
 
 const COPIED_FEEDBACK_MS = 2000;
 
-export function AccountLogoBasicDemo() {
-  return <AccountLogo className="w-72" />;
+export function notployLogoBasicDemo() {
+  return <notployLogo className="w-72" />;
 }
 
-export function AccountLogoGlyphDemo() {
-  return <AccountLogo variant="glyph" className="w-24" />;
+export function notployLogoGlyphDemo() {
+  return <notployLogo variant="glyph" className="w-24" />;
 }
 
-export function AccountLogoColorVariantsDemo() {
+export function notployLogoColorVariantsDemo() {
   return (
     <div className="flex flex-wrap items-center gap-8">
-      <AccountLogo className="w-28" color="color" />
+      <notployLogo className="w-28" color="color" />
       <div className="rounded-lg bg-white p-4">
-        <AccountLogo className="w-28" color="black" />
+        <notployLogo className="w-28" color="black" />
       </div>
       <div className="rounded-lg bg-black p-4">
-        <AccountLogo className="w-28" color="white" />
+        <notployLogo className="w-28" color="white" />
       </div>
     </div>
   );
 }
 
-export function AccountLogoGlyphVariantsDemo() {
+export function notployLogoGlyphVariantsDemo() {
   return (
     <div className="flex flex-wrap items-center gap-8">
-      <AccountLogo variant="glyph" className="w-12" color="color" />
+      <notployLogo variant="glyph" className="w-12" color="color" />
       <div className="rounded-lg bg-white p-4">
-        <AccountLogo variant="glyph" className="w-12" color="black" />
+        <notployLogo variant="glyph" className="w-12" color="black" />
       </div>
       <div className="rounded-lg bg-black p-4">
-        <AccountLogo variant="glyph" className="w-12" color="white" />
+        <notployLogo variant="glyph" className="w-12" color="white" />
       </div>
     </div>
   );
 }
 
-export function AccountLogoSizesDemo() {
+export function notployLogoSizesDemo() {
   return (
     <div className="flex flex-wrap items-end gap-6">
-      <AccountLogo className="w-20" />
-      <AccountLogo className="w-28" />
-      <AccountLogo className="w-44" />
+      <notployLogo className="w-20" />
+      <notployLogo className="w-28" />
+      <notployLogo className="w-44" />
     </div>
   );
 }
 
-export function AccountLogoCopyDemo() {
+export function notployLogoCopyDemo() {
   const [copied, setCopied] = useState<string | null>(null);
   const resetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyAttemptRef = useRef(0);
@@ -108,7 +108,7 @@ export function AccountLogoCopyDemo() {
             type="button"
             className="flex items-center gap-2 rounded-lg bg-black px-4 py-3 text-white transition-opacity hover:opacity-80"
           >
-            <AccountLogo variant="glyph" color="white" className="w-8" />
+            <notployLogo variant="glyph" color="white" className="w-8" />
             <span className="font-medium">Logo</span>
           </button>
         </DropdownMenu.Trigger>
@@ -117,7 +117,7 @@ export function AccountLogoCopyDemo() {
             icon={CloudIcon}
             onClick={() =>
               copyToClipboard(
-                generateAccountLogoSvg({ variant: "glyph" }),
+                generatenotployLogoSvg({ variant: "glyph" }),
                 "glyph",
               )
             }
@@ -128,7 +128,7 @@ export function AccountLogoCopyDemo() {
             icon={CodeIcon}
             onClick={() =>
               copyToClipboard(
-                generateAccountLogoSvg({ variant: "full" }),
+                generatenotployLogoSvg({ variant: "full" }),
                 "full",
               )
             }
@@ -139,7 +139,7 @@ export function AccountLogoCopyDemo() {
             icon={DownloadSimpleIcon}
             onClick={() =>
               window.open(
-                "https://github.com/skygenesisenterprise/account",
+                "https://github.com/skygenesisenterprise/notploy",
                 "_blank",
                 "noopener",
               )
@@ -152,7 +152,7 @@ export function AccountLogoCopyDemo() {
             icon={ArrowSquareOutIcon}
             onClick={() =>
               window.open(
-                "https://github.com/skygenesisenterprise/account",
+                "https://github.com/skygenesisenterprise/notploy",
                 "_blank",
                 "noopener",
               )
@@ -171,32 +171,32 @@ export function AccountLogoCopyDemo() {
 }
 
 // =============================================================================
-// PoweredByAccount Demos
+// PoweredBynotploy Demos
 // =============================================================================
 
-export function PoweredByAccountBasicDemo() {
-  return <PoweredByAccount />;
+export function PoweredBynotployBasicDemo() {
+  return <PoweredBynotploy />;
 }
 
-export function PoweredByAccountVariantsDemo() {
+export function PoweredBynotployVariantsDemo() {
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <PoweredByAccount />
-      <PoweredByAccount color="black" />
+      <PoweredBynotploy />
+      <PoweredBynotploy color="black" />
       <div className="rounded-lg bg-black p-3">
-        <PoweredByAccount color="white" />
+        <PoweredBynotploy color="white" />
       </div>
     </div>
   );
 }
 
-export function PoweredByAccountFooterDemo() {
+export function PoweredBynotployFooterDemo() {
   return (
     <footer className="flex w-full items-center justify-between rounded-lg border border-kumo-hairline bg-kumo-elevated px-6 py-4">
       <span className="text-sm text-kumo-subtle">
         &copy; 2026 Your Company. All rights reserved.
       </span>
-      <PoweredByAccount />
+      <PoweredBynotploy />
     </footer>
   );
 }

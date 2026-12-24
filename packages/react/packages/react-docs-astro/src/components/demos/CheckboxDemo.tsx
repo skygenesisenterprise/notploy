@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Checkbox } from "@account/kumo";
+import { Checkbox } from "@notploy/kumo";
 
 export function CheckboxBasicDemo() {
   const [checked, setChecked] = useState(false);
@@ -145,7 +145,7 @@ export function CheckboxCardDemo() {
       <Checkbox.Item
         value="casb"
         label="SaaS and cloud storage"
-        description="Files stored in connected apps and cloud accounts."
+        description="Files stored in connected apps and cloud notploys."
       />
       <Checkbox.Item
         value="email"
@@ -180,7 +180,7 @@ export function CheckboxCardHorizontalDemo() {
       <Checkbox.Item
         value="casb"
         label="SaaS and cloud storage"
-        description="Files stored in connected apps and cloud accounts."
+        description="Files stored in connected apps and cloud notploys."
       />
       <Checkbox.Item
         value="email"

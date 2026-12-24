@@ -130,7 +130,7 @@ const catalogueData = {
 				"Domain registration through an accredited partner",
 			],
 			benefits: [
-				"DNS and registration reachable from the same account",
+				"DNS and registration reachable from the same notploy",
 				"Registrar of record disclosed in the contract",
 				"Records can target services outside notploy",
 			],
@@ -1252,7 +1252,7 @@ const catalogueData = {
 			tagline: "Billing, usage and cost visibility",
 			summary: "Billing, usage and cost visibility.",
 			description:
-				"Billing, usage and cost visibility for notploy accounts. Planned; invoice formats, cost allocation and exports are not published.",
+				"Billing, usage and cost visibility for notploy notploys. Planned; invoice formats, cost allocation and exports are not published.",
 			availability: "planned" as const,
 			deliveryModels: ["notploy_operated" as const],
 			tags: ["billing", "usage", "costs"],
@@ -1266,7 +1266,7 @@ const catalogueData = {
 			tagline: "Customer support and service requests",
 			summary: "Customer support and service requests.",
 			description:
-				"Customer support and service requests for notploy accounts. Support routes are documented; response commitments exist only where a contract states them.",
+				"Customer support and service requests for notploy notploys. Support routes are documented; response commitments exist only where a contract states them.",
 			availability: "coming_soon" as const,
 			deliveryModels: ["notploy_operated" as const],
 			tags: ["support", "service requests"],

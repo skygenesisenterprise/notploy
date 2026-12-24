@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Badge, Radio } from "@account/kumo";
+import { Badge, Radio } from "@notploy/kumo";
 
 /** Shows a basic controlled radio group */
 export function RadioBasicDemo() {
@@ -21,7 +21,7 @@ export function RadioBasicDemo() {
 export function RadioDefaultDemo() {
   const [value, setValue] = useState("personal");
   return (
-    <Radio.Group legend="Account type" value={value} onValueChange={setValue}>
+    <Radio.Group legend="notploy type" value={value} onValueChange={setValue}>
       <Radio.Item label="Personal" value="personal" />
       <Radio.Item label="Business" value="business" />
       <Radio.Item label="Enterprise" value="enterprise" />
@@ -181,7 +181,7 @@ export function RadioErrorDemo() {
         />
         <Radio.Item
           label="PayPal"
-          description="Pay with your PayPal account."
+          description="Pay with your PayPal notploy."
           value="paypal"
           variant="error"
         />
@@ -250,7 +250,7 @@ export function RadioControlPositionDemo() {
   );
 }
 
-/** Shows radio card appearance with Account plan options */
+/** Shows radio card appearance with notploy plan options */
 export function RadioCardDemo() {
   const [value, setValue] = useState("free");
   return (

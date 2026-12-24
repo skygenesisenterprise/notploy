@@ -4,15 +4,15 @@
  */
 
 // Import the registry JSON from the kumo package export
-import registry from "@account/kumo/ai/component-registry.json";
+import registry from "@notploy/kumo/ai/component-registry.json";
 
-// Import shared types from @account/kumo
+// Import shared types from @notploy/kumo
 import type {
   ComponentRegistry,
   ComponentSchema,
   PropSchema,
   SubComponentSchema,
-} from "@account/kumo";
+} from "@notploy/kumo";
 
 // Re-export types for convenience
 export type { PropSchema, SubComponentSchema as SubComponentData };

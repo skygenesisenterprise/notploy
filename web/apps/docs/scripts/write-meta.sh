@@ -237,7 +237,7 @@ w operate/meta.json <<'JSON'
 		"concurrent-builds",
 		"multi-tenancy",
 		"permissions",
-		"account-security",
+		"notploy-security",
 		"enterprise",
 		"troubleshooting",
 		"guides"

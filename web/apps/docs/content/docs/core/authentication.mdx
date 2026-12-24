@@ -1,13 +1,13 @@
 ---
 title: Authentication & authorization
-description: "Accounts, sessions and the role boundaries that decide what a member can do."
+description: "notploys, sessions and the role boundaries that decide what a member can do."
 ---
 
 **Purpose** — Explain who can access Notploy and how access is limited, so you can reason about the security boundary of your installation.
 
 ## Authentication
 
-Users authenticate with an **account** (email and password) and receive a **session**. Administrators should enable two-factor authentication — see [Account security](/docs/core/account-security). Enterprise editions can delegate authentication to an external identity provider via [SSO](/docs/core/enterprise/sso).
+Users authenticate with an **notploy** (email and password) and receive a **session**. Administrators should enable two-factor authentication — see [notploy security](/docs/core/notploy-security). Enterprise editions can delegate authentication to an external identity provider via [SSO](/docs/core/enterprise/sso).
 
 Programmatic clients authenticate with **API keys** instead of sessions. See [API keys](/docs/core/security/api-keys).
 
@@ -33,10 +33,10 @@ Exact permissions per role are described in [Permissions](/docs/core/permissions
 
 ## Security implications
 
-The panel is a privileged control plane with host Docker access. Compromise of an administrator account is equivalent to compromise of the host. Keep the number of Owners and Admins small, and prefer scoped roles for day-to-day work.
+The panel is a privileged control plane with host Docker access. Compromise of an administrator notploy is equivalent to compromise of the host. Keep the number of Owners and Admins small, and prefer scoped roles for day-to-day work.
 
 ## Related
 
 - [Permissions](/docs/core/permissions)
-- [Account security](/docs/core/account-security)
+- [notploy security](/docs/core/notploy-security)
 - [Enterprise → SSO](/docs/core/enterprise/sso)

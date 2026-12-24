@@ -1,9 +1,9 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { cn } from "@account/kumo";
-import { Text } from "@account/kumo";
+import { cn } from "@notploy/kumo";
+import { Text } from "@notploy/kumo";
 
-const GITHUB_COMMIT_URL = "https://github.com/skygenesisenterprise/account";
+const GITHUB_COMMIT_URL = "https://github.com/skygenesisenterprise/notploy";
 
 // Override prose defaults for rendered markdown inside changelog entries.
 const proseStyles = cn(

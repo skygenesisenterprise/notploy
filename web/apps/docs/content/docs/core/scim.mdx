@@ -82,7 +82,7 @@ The **Groups** resource is not supported. All provisioned users join the organiz
 
 | Action in your IdP | Effect in Notploy |
 |---|---|
-| Assign / provision a user | User account is created and added to your organization as **Member** |
+| Assign / provision a user | User notploy is created and added to your organization as **Member** |
 | Update profile (name, email) | The user's attributes are updated |
 | Suspend / deactivate (`active: false`) | User is marked **Deactivated** and all their sessions are revoked |
 | Reactivate (`active: true`) | Access is restored |
@@ -93,5 +93,5 @@ You can see each member's **Status** (Active / Deactivated) in the users table u
 ## Limitations
 
 - **No group provisioning** — the Groups resource is not supported, so group-to-role mapping is not available. Roles are managed in Notploy.
-- **Existing users are not linked** — SCIM only creates new users. If a user with the same email already exists in Notploy, provisioning them returns a `409 Conflict`. Keep managing existing accounts manually, or remove them so the IdP can provision them fresh.
+- **Existing users are not linked** — SCIM only creates new users. If a user with the same email already exists in Notploy, provisioning them returns a `409 Conflict`. Keep managing existing notploys manually, or remove them so the IdP can provision them fresh.
 - **Tokens are shown once** and cannot be rotated in place — delete the provider and generate a new one to rotate.

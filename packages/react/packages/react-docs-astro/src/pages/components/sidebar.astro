@@ -48,9 +48,9 @@ import {
   <ComponentSection>
     <Heading level={2}>Installation</Heading>
     <Heading level={3} class="mb-2 text-lg">Barrel</Heading>
-    <CodeBlock code={`import { Sidebar } from "@account/kumo";`} lang="tsx" />
+    <CodeBlock code={`import { Sidebar } from "@notploy/kumo";`} lang="tsx" />
     <h3 class="mt-4 mb-2 text-lg font-semibold">Granular</h3>
-    <CodeBlock code={`import { Sidebar } from "@account/kumo/components/sidebar";`} lang="tsx" />
+    <CodeBlock code={`import { Sidebar } from "@notploy/kumo/components/sidebar";`} lang="tsx" />
   </ComponentSection>
 
   <ComponentSection>
@@ -66,7 +66,7 @@ import {
       Use <code class="rounded bg-kumo-control px-1 py-0.5 text-xs">Group</code> +
       <code class="rounded bg-kumo-control px-1 py-0.5 text-xs">GroupLabel</code> to organize sections.
     </p>
-    <CodeBlock code={`import { Sidebar } from "@account/kumo";
+    <CodeBlock code={`import { Sidebar } from "@notploy/kumo";
 import { HouseIcon, CodeIcon, GearIcon } from "@phosphor-icons/react";
 
 function AppLayout({ children }) {
@@ -318,15 +318,15 @@ scrollToItem("zero-trust", { align: "center", behavior: "smooth" });`}>
         <Heading level={3}>Sliding Views</Heading>
         <p>
           Use <code class="rounded bg-kumo-control px-1 py-0.5 text-xs">Sidebar.SlidingViews</code> and <code class="rounded bg-kumo-control px-1 py-0.5 text-xs">Sidebar.SlidingView</code>
-          for animated horizontal transitions between navigation surfaces (e.g., account &harr; zone).
+          for animated horizontal transitions between navigation surfaces (e.g., notploy &harr; zone).
           Inactive views are automatically marked with <code class="rounded bg-kumo-control px-1 py-0.5 text-xs">aria-hidden</code> and <code class="rounded bg-kumo-control px-1 py-0.5 text-xs">inert</code>.
           Animation respects <code class="rounded bg-kumo-control px-1 py-0.5 text-xs">prefers-reduced-motion</code>.
         </p>
-        <ComponentExample code={`const [surface, setSurface] = useState("account");
+        <ComponentExample code={`const [surface, setSurface] = useState("notploy");
 
 <Sidebar.SlidingViews activeKey={surface} direction="left">
-  <Sidebar.SlidingView value="account">
-    <Sidebar.Content>...account nav...</Sidebar.Content>
+  <Sidebar.SlidingView value="notploy">
+    <Sidebar.Content>...notploy nav...</Sidebar.Content>
   </Sidebar.SlidingView>
   <Sidebar.SlidingView value="zone">
     <Sidebar.Content>...zone nav...</Sidebar.Content>
@@ -339,11 +339,11 @@ scrollToItem("zero-trust", { align: "center", behavior: "smooth" });`}>
       <div>
         <Heading level={3}>Full Example</Heading>
         <p>
-          Kitchen sink showcasing every subcomponent: header with account switcher, groups with labels, collapsible sections with nested expandable, badges, sliding views, and a footer trigger.
+          Kitchen sink showcasing every subcomponent: header with notploy switcher, groups with labels, collapsible sections with nested expandable, badges, sliding views, and a footer trigger.
         </p>
         <ComponentExample code={`<Sidebar>
   <Sidebar.Header>
-    <AccountSwitcher />
+    <notploySwitcher />
   </Sidebar.Header>
   <Sidebar.Content>
     <Sidebar.Group>

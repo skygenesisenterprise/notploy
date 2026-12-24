@@ -4,7 +4,7 @@ import {
   Select,
   Checkbox,
   KumoLocaleProvider,
-} from "@account/kumo";
+} from "@notploy/kumo";
 
 export function LabelBasicDemo() {
   return (

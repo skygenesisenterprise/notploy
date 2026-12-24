@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pagination } from "@account/kumo";
+import { Pagination } from "@notploy/kumo";
 
 export function PaginationBasicDemo() {
   const [page, setPage] = useState(1);

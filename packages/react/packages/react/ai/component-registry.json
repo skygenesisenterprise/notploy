@@ -1,11 +1,11 @@
 {
   "version": "1.0.0",
   "components": {
-    "AccountLogo": {
-      "name": "AccountLogo",
+    "notployLogo": {
+      "name": "notployLogo",
       "type": "component",
-      "description": "Account logo component.",
-      "importPath": "@account/kumo",
+      "description": "notploy logo component.",
+      "importPath": "@notploy/kumo",
       "category": "Other",
       "props": {
         "children": {
@@ -1079,7 +1079,7 @@
         "variant": {
           "type": "enum",
           "optional": true,
-          "description": "Logo variant\n- `glyph`: Cloud icon only\n- `full`: Cloud icon with \"ACCOUNT\" wordmark below",
+          "description": "Logo variant\n- `glyph`: Cloud icon only\n- `full`: Cloud icon with \"notploy\" wordmark below",
           "values": [
             "glyph",
             "full"
@@ -1102,7 +1102,7 @@
       "name": "Autocomplete",
       "type": "component",
       "description": "Autocomplete — free-form text input with an optional filtered suggestion list.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Other",
       "props": {
         "items": {
@@ -1260,7 +1260,7 @@
       "name": "Badge",
       "type": "component",
       "description": "Small status label for categorizing or highlighting content.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Display",
       "props": {
         "variant": {
@@ -1396,7 +1396,7 @@
       "name": "Banner",
       "type": "component",
       "description": "Full-width message bar with an optional trailing CTA slot.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Feedback",
       "props": {
         "className": {
@@ -1511,7 +1511,7 @@
       "name": "Breadcrumbs",
       "type": "component",
       "description": "Breadcrumbs component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Display",
       "props": {
         "size": {
@@ -1598,7 +1598,7 @@
       "name": "BubbleMap",
       "type": "component",
       "description": "BubbleMap component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Data Visualization",
       "props": {
         "echarts": {
@@ -1732,7 +1732,7 @@
       "name": "Button",
       "type": "component",
       "description": "Primary action trigger. Supports multiple variants, sizes, shapes, icons, and loading state.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Action",
       "props": {
         "shape": {
@@ -1904,7 +1904,7 @@
       "name": "ButtonGroup",
       "type": "component",
       "description": "Joins a small set of tightly-coupled buttons into a single control — most commonly a **split button**: a primary action next to a dropdown trigger for related, secondary actions.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Action",
       "props": {
         "className": {
@@ -1937,7 +1937,7 @@
       "name": "Chart",
       "type": "component",
       "description": "Chart — a low-level wrapper around [Apache ECharts](https://echarts.apache.org).",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Data Visualization",
       "props": {
         "className": {
@@ -1956,7 +1956,7 @@
       "name": "Checkbox",
       "type": "component",
       "description": "Checkbox component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Input",
       "props": {
         "variant": {
@@ -2182,7 +2182,7 @@
       "name": "ChoroplethMap",
       "type": "component",
       "description": "ChoroplethMap component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Data Visualization",
       "props": {
         "echarts": {
@@ -2296,7 +2296,7 @@
       "name": "ClipboardText",
       "type": "component",
       "description": "Read-only text field with a one-click copy-to-clipboard button.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Action",
       "props": {
         "size": {
@@ -2443,7 +2443,7 @@
       "name": "Code",
       "type": "component",
       "description": "Code component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Display",
       "props": {
         "lang": {
@@ -2531,7 +2531,7 @@
       "name": "Collapsible",
       "type": "component",
       "description": "Collapsible — a composable disclosure component for showing/hiding content.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Display",
       "props": {
         "className": {
@@ -2621,7 +2621,7 @@
       "name": "Combobox",
       "type": "component",
       "description": "Combobox — autocomplete input with filterable dropdown list.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Input",
       "props": {
         "size": {
@@ -2873,7 +2873,7 @@
       "name": "CommandPalette",
       "type": "component",
       "description": "CommandPalette — accessible command palette / spotlight search overlay.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Navigation",
       "props": {
         "open": {
@@ -2908,7 +2908,7 @@
       "name": "DatePicker",
       "type": "component",
       "description": "DatePicker — a date selection calendar.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Other",
       "props": {
         "className": {
@@ -2940,7 +2940,7 @@
       "name": "DateRangePicker",
       "type": "component",
       "description": "DateRangePicker — dual-calendar date range selector.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Input",
       "props": {
         "size": {
@@ -3061,7 +3061,7 @@
       "name": "Dialog",
       "type": "component",
       "description": "Dialog component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Overlay",
       "props": {
         "className": {
@@ -3214,7 +3214,7 @@
       "name": "DropdownMenu",
       "type": "component",
       "description": "DropdownMenu — accessible dropdown menu anchored to a trigger.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Overlay",
       "props": {
         "variant": {
@@ -3493,7 +3493,7 @@
       "name": "Empty",
       "type": "component",
       "description": "Placeholder shown when a list, table, or page has no content to display.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Display",
       "props": {
         "size": {
@@ -3563,7 +3563,7 @@
       "name": "Field",
       "type": "component",
       "description": "Form field wrapper that provides a label, optional description, and error display around any form control. Built on Base UI Field primitives.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Input",
       "props": {
         "controlFirst": {
@@ -3618,7 +3618,7 @@
       "name": "GlobeMap",
       "type": "component",
       "description": "GlobeMap — an SVG orthographic globe with hatched land and geographic markers. Rendering is SVG-only and does not use WebGL.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Data Visualization",
       "props": {
         "landColor": {
@@ -3702,7 +3702,7 @@
       "name": "Grid",
       "type": "component",
       "description": "Responsive CSS grid layout container with preset column configurations.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Layout",
       "props": {
         "children": {
@@ -3804,7 +3804,7 @@
       "name": "InlineCopyText",
       "type": "component",
       "description": "Compact, borderless copy control for IDs and other short values displayed inline or inside dense table cells.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Action",
       "props": {
         "labels": {
@@ -3926,7 +3926,7 @@
       "name": "Input",
       "type": "component",
       "description": "Input component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Input",
       "props": {
         "label": {
@@ -4069,7 +4069,7 @@
       "name": "InputGroup",
       "type": "component",
       "description": "InputGroup component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Input",
       "props": {
         "label": {
@@ -4225,7 +4225,7 @@
       "name": "Label",
       "type": "component",
       "description": "Label component for form fields.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Other",
       "props": {
         "children": {
@@ -4279,7 +4279,7 @@
       "name": "LayerCard",
       "type": "component",
       "description": "LayerCard component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Display",
       "props": {
         "render": {
@@ -4356,7 +4356,7 @@
       "name": "LayerDialog",
       "type": "component",
       "description": "LayerDialog component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Overlay",
       "props": {
         "dismissDisabled": {
@@ -4483,7 +4483,7 @@
       "name": "Link",
       "type": "component",
       "description": "Link component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Other",
       "props": {
         "variant": {
@@ -4594,7 +4594,7 @@
       "name": "Loader",
       "type": "component",
       "description": "Animated circular spinner for indicating loading states.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Feedback",
       "props": {
         "className": {
@@ -4626,7 +4626,7 @@
       "name": "MenuBar",
       "type": "component",
       "description": "MenuBar — horizontal icon-button toolbar with keyboard arrow-key navigation.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Navigation",
       "props": {
         "className": {
@@ -4677,7 +4677,7 @@
       "name": "Meter",
       "type": "component",
       "description": "Progress bar showing a measured value within a known range (e.g. quota usage).",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Display",
       "props": {
         "customValue": {
@@ -4729,7 +4729,7 @@
       "name": "Pagination",
       "type": "component",
       "description": "Pagination component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Navigation",
       "props": {
         "setPage": {
@@ -4882,7 +4882,7 @@
       "name": "Popover",
       "type": "component",
       "description": "Popover component for displaying accessible popup content anchored to a trigger.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Overlay",
       "props": {
         "side": {
@@ -4981,7 +4981,7 @@
       "name": "Radio",
       "type": "component",
       "description": "Radio — radio button group for single-select choices.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Input",
       "props": {
         "variant": {
@@ -5183,7 +5183,7 @@
       "name": "SankeyChart",
       "type": "component",
       "description": "SankeyChart component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Data Visualization",
       "props": {
         "className": {
@@ -5202,7 +5202,7 @@
       "name": "Select",
       "type": "component",
       "description": "Select component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Input",
       "props": {
         "align": {
@@ -5470,7 +5470,7 @@
       "name": "SensitiveInput",
       "type": "component",
       "description": "Password/secret input that masks its value by default and reveals on click. Includes a built-in copy-to-clipboard button on hover.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Other",
       "props": {
         "alt": {
@@ -5600,7 +5600,7 @@
       "name": "Sidebar",
       "type": "component",
       "description": "Sidebar — responsive navigation panel with expand/collapse support.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Other",
       "props": {
         "defaultOpen": {
@@ -6224,7 +6224,7 @@
       "name": "Slider",
       "type": "component",
       "description": "Slider component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Input",
       "props": {
         "size": {
@@ -6303,7 +6303,7 @@
       "name": "Surface",
       "type": "component",
       "description": "Surface component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Layout",
       "props": {
         "as": {
@@ -6343,7 +6343,7 @@
       "name": "Switch",
       "type": "component",
       "description": "Switch component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Input",
       "props": {
         "variant": {
@@ -6530,7 +6530,7 @@
       "name": "Table",
       "type": "component",
       "description": "Table — semantic HTML table with styled rows, cells, and selection support.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Other",
       "props": {
         "layout": {
@@ -6651,7 +6651,7 @@
       "name": "TableOfContents",
       "type": "component",
       "description": "TableOfContents — presentational compound component for section navigation.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Other",
       "props": {
         "children": {
@@ -6737,7 +6737,7 @@
       "name": "Tabs",
       "type": "component",
       "description": "Tab navigation component with segmented or underline style. Built on Base UI Tabs with animated active indicator.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Navigation",
       "props": {
         "tabs": {
@@ -6847,7 +6847,7 @@
       "name": "TagInput",
       "type": "component",
       "description": "TagInput component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Other",
       "props": {
         "alt": {
@@ -6982,7 +6982,7 @@
       "name": "Text",
       "type": "component",
       "description": "Text component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Display",
       "props": {
         "variant": {
@@ -7136,7 +7136,7 @@
       "name": "TimeseriesChart",
       "type": "component",
       "description": "TimeseriesChart — a time-series line or bar chart.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Data Visualization",
       "props": {
         "echarts": {
@@ -7294,7 +7294,7 @@
       "name": "Toasty",
       "type": "component",
       "description": "Toasty — toast notification provider and viewport.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Feedback",
       "props": {
         "variant": {
@@ -7395,7 +7395,7 @@
       "name": "Toolbar",
       "type": "component",
       "description": "Toolbar component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Other",
       "props": {
         "disabled": {
@@ -7497,7 +7497,7 @@
       "name": "Tooltip",
       "type": "component",
       "description": "Accessible popup that shows additional information on hover/focus. Wrap your app or section with `<TooltipProvider>` to enable delay grouping.",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Overlay",
       "props": {
         "side": {
@@ -7572,7 +7572,7 @@
       "name": "InputArea",
       "type": "component",
       "description": "Multi-line textarea input with Input variants and InputArea-specific dimensions",
-      "importPath": "@account/kumo (synthetic - uses Input component)",
+      "importPath": "@notploy/kumo (synthetic - uses Input component)",
       "category": "Input",
       "props": {
         "size": {
@@ -7675,7 +7675,7 @@
       "name": "DeleteResource",
       "type": "block",
       "description": "DeleteResource component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Other",
       "props": {
         "size": {
@@ -7758,7 +7758,7 @@
       "name": "PageHeader",
       "type": "block",
       "description": "PageHeader component",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Layout",
       "props": {
         "spacing": {
@@ -7827,7 +7827,7 @@
       "name": "ResourceListPage",
       "type": "block",
       "description": "ResourceListPage - A layout component for resource list pages",
-      "importPath": "@account/kumo",
+      "importPath": "@notploy/kumo",
       "category": "Layout",
       "props": {
         "title": {
@@ -7874,7 +7874,7 @@
   "search": {
     "byCategory": {
       "Other": [
-        "AccountLogo",
+        "notployLogo",
         "Autocomplete",
         "DatePicker",
         "Label",
@@ -7949,7 +7949,7 @@
       ]
     },
     "byName": [
-      "AccountLogo",
+      "notployLogo",
       "Autocomplete",
       "Badge",
       "Banner",
@@ -8008,7 +8008,7 @@
     ],
     "byType": {
       "component": [
-        "AccountLogo",
+        "notployLogo",
         "Autocomplete",
         "Badge",
         "Banner",

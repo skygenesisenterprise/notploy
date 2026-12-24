@@ -142,13 +142,13 @@ export const solutions: SolutionPage[] = [
 					"Hosting plans include routine updates and TLS. The limits of each plan are published with its price.",
 			},
 			{
-				title: "One account, several services",					description:
+				title: "One notploy, several services",					description:
 						"Domains and hosting are designed to be managed together rather than through separate portals.",
 			},
 			{
 				title: "An upgrade path",
 				description:
-					"When a managed plan is no longer enough, the same account can move to a compute instance with full control.",
+					"When a managed plan is no longer enough, the same notploy can move to a compute instance with full control.",
 			},
 		],
 		productIds: ["web-hosting", "domain-services", "compute-instances"],
@@ -476,7 +476,7 @@ export const resourcePages: DetailPage[] = [
 		sections: [
 			{
 				heading: "Start here",
-				body: "The documentation home covers account setup, the resource model and the shared concepts used across products.",
+				body: "The documentation home covers notploy setup, the resource model and the shared concepts used across products.",
 			},
 			{
 				heading: "Versioning",
@@ -565,11 +565,11 @@ export const resourcePages: DetailPage[] = [
 		sections: [
 			{
 				heading: "Self-service first",
-				body: "Documentation, the API reference and the status page answer most operational questions and are available without an account.",
+				body: "Documentation, the API reference and the status page answer most operational questions and are available without an notploy.",
 			},
 			{
-				heading: "Account and commercial questions",
-				body: "Use the contact form for account, billing and sales questions. Include the product and region so the request can be routed.",
+				heading: "notploy and commercial questions",
+				body: "Use the contact form for notploy, billing and sales questions. Include the product and region so the request can be routed.",
 			},
 			{
 				heading: "Security reports",
@@ -597,7 +597,7 @@ export const resourcePages: DetailPage[] = [
 			},
 			{
 				heading: "What it does not cover",
-				body: "Individual resources inside your account. Resource-level health is visible in the console.",
+				body: "Individual resources inside your notploy. Resource-level health is visible in the console.",
 			},
 		],
 		related: [
@@ -645,17 +645,17 @@ export const developerPages: DetailPage[] = [
 		eyebrow: "Developers",
 		title: "Getting Started with notploy",
 		description:
-			"Your first steps with notploy: from account setup to deploying your first application.",
+			"Your first steps with notploy: from notploy setup to deploying your first application.",
 		intro:
-			"Getting started with notploy is straightforward. This guide walks you through the essential steps: creating an account, understanding the resource model, provisioning your first resources, and deploying a simple application. Each step links to the relevant documentation.",
+			"Getting started with notploy is straightforward. This guide walks you through the essential steps: creating an notploy, understanding the resource model, provisioning your first resources, and deploying a simple application. Each step links to the relevant documentation.",
 		sections: [
 			{
 				heading: "Step 1: Understand the platform",
 				body: "notploy provides compute, storage, networking, and managed services through a unified API and console. Resources are organized into projects, with clear availability and commercial state published per product and region.",
 			},
 			{
-				heading: "Step 2: Create your account",
-				body: "Sign up for a notploy account through the console. You'll need to provide basic information and verify your email address. Once registered, you can explore the catalogue and start provisioning resources.",
+				heading: "Step 2: Create your notploy",
+				body: "Sign up for a notploy notploy through the console. You'll need to provide basic information and verify your email address. Once registered, you can explore the catalogue and start provisioning resources.",
 			},
 			{
 				heading: "Step 3: Explore the documentation",
@@ -813,7 +813,7 @@ export const developerPages: DetailPage[] = [
 			},
 			{
 				heading: "Webhooks",
-				body: "Configure webhooks to receive real-time notifications about events in your notploy account. Set up endpoints to be notified when resources are created, updated, or deleted, or when other events occur. Webhooks enable event-driven architectures and real-time integrations.",
+				body: "Configure webhooks to receive real-time notifications about events in your notploy notploy. Set up endpoints to be notified when resources are created, updated, or deleted, or when other events occur. Webhooks enable event-driven architectures and real-time integrations.",
 			},
 			{
 				heading: "Local development",
@@ -990,10 +990,10 @@ export const companyPages: DetailPage[] = [
 		description:
 			"Sales, support, partnership and security contact routes.",
 		intro:
-			"Choose the route that matches your request so it reaches the right team. Commercial enquiries use the sales form; existing customers use the console for account matters.",
+			"Choose the route that matches your request so it reaches the right team. Commercial enquiries use the sales form; existing customers use the console for notploy matters.",
 		sections: [
 			{
-				heading: "Sales and new accounts",
+				heading: "Sales and new notploys",
 				body: "Use the contact sales form. Include the products, expected capacity and the region you are targeting. A reply does not constitute a commercial offer.",
 			},
 			{

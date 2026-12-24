@@ -304,7 +304,7 @@ export const securityLayers: readonly { title: string; scope: string }[] = [
 	},
 	{
 		title: "Identity and access",
-		scope: "Account-level identity, scoped API tokens and role separation in the console.",
+		scope: "notploy-level identity, scoped API tokens and role separation in the console.",
 	},
 	{
 		title: "Backups and recovery",

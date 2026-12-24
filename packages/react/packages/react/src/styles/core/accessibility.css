@@ -1,5 +1,5 @@
 /**
- * Account — accessibility guarantees
+ * notploy — accessibility guarantees
  *
  * These rules stay effective even when the host application ships its own
  * styles, because they are scoped to library-owned data attributes.
@@ -35,7 +35,7 @@
     cursor: pointer;
   }
 
-  /* Keyboard focus is always visible and uses the Account focus token. */
+  /* Keyboard focus is always visible and uses the notploy focus token. */
   :where([data-aether-component], [data-aether-part]):focus-visible,
   :where(.aether-root, [data-aether-root]) :focus-visible {
     outline: 2px solid var(--color-aether-focus);

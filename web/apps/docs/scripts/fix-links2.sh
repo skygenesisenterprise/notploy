@@ -91,7 +91,7 @@ PAIRS='
 /docs/operate/concurrent-builds /docs/core/concurrent-builds
 /docs/operate/multi-tenancy /docs/core/multi-tenancy
 /docs/operate/permissions /docs/core/permissions
-/docs/operate/account-security /docs/core/account-security
+/docs/operate/notploy-security /docs/core/notploy-security
 /docs/operate/reset-password /docs/core/reset-password
 /docs/operate/enterprise /docs/core/enterprise
 /docs/operate/troubleshooting /docs/core/troubleshooting

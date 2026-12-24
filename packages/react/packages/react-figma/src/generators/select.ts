@@ -36,7 +36,7 @@ import {
 } from "./shared";
 import { getButtonIcon, bindIconColor } from "./icon-utils";
 import { logComplete } from "../logger";
-import registry from "@account/kumo/ai/component-registry.json";
+import registry from "@notploy/kumo/ai/component-registry.json";
 
 // Extract Select component data from registry
 const selectRegistryStyling = (registry.components.Select as any).styling;
@@ -133,8 +133,8 @@ const VARIANT_CONFIG: Record<
     description: "Choose your country of residence",
   },
   withError: {
-    label: "Account Type",
-    errorMessage: "Please select an account type to continue",
+    label: "notploy Type",
+    errorMessage: "Please select an notploy type to continue",
     useErrorRing: true,
   },
 };

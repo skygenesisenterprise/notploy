@@ -56,7 +56,7 @@ import {
 } from "./shared";
 import themeData from "../generated/theme-data.json";
 import { getButtonIcon, bindIconColor } from "./icon-utils";
-import registry from "@account/kumo/ai/component-registry.json";
+import registry from "@notploy/kumo/ai/component-registry.json";
 
 /**
  * Extract DropdownMenu component data from registry (for metadata)
@@ -473,7 +473,7 @@ async function createDropdownPanel(variant: string): Promise<FrameNode> {
     panel.appendChild(sep1);
     panel.appendChild(deleteItem);
   } else if (variant === "withGroups") {
-    const accountLabel = await createGroupLabel("Account");
+    const notployLabel = await createGroupLabel("notploy");
     const profileItem = await createMenuItem("Profile", { icon: "ph-user" });
     const settingsItem = await createMenuItem("Settings", { icon: "ph-gear" });
     const sep2 = createSeparator();
@@ -481,7 +481,7 @@ async function createDropdownPanel(variant: string): Promise<FrameNode> {
       icon: "ph-sign-out",
       variant: "danger",
     });
-    panel.appendChild(accountLabel);
+    panel.appendChild(notployLabel);
     panel.appendChild(profileItem);
     panel.appendChild(settingsItem);
     panel.appendChild(sep2);

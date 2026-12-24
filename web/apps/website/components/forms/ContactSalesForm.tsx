@@ -289,7 +289,7 @@ export function ContactSalesForm() {
 			<div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
 				<p className="text-xs leading-relaxed text-muted-foreground">
 					Required fields are validated on the server. A submission does not
-					create an account or reserve capacity.
+					create an notploy or reserve capacity.
 				</p>
 				<Button
 					type="submit"

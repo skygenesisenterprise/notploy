@@ -1,4 +1,4 @@
-import { Combobox, InputGroup, Select, Toolbar } from "@account/kumo";
+import { Combobox, InputGroup, Select, Toolbar } from "@notploy/kumo";
 import {
   BookOpenIcon,
   DownloadSimpleIcon,

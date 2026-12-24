@@ -15,7 +15,7 @@ MAP=(
   "core/secrets-providers infrastructure/secrets-providers"
   "core/concurrent-builds operate/concurrent-builds"
   "core/multi-tenancy operate/multi-tenancy"
-  "core/account-security operate/account-security"
+  "core/notploy-security operate/notploy-security"
   "core/reset-password operate/reset-password"
   "core/deployment-options infrastructure/deployment-options"
   "core/manual-installation get-started/manual-installation"

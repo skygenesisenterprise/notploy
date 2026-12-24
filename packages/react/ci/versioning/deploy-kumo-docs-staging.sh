@@ -6,17 +6,17 @@ set -euo pipefail
 
 echo "📚 Starting kumo-docs staging deployment..."
 
-# Verify Account credentials
-if [ -z "$ACCOUNT_API_TOKEN" ] || [ -z "$ACCOUNT_ACCOUNT_ID" ]; then
-  echo "❌ ACCOUNT_API_TOKEN and ACCOUNT_ACCOUNT_ID are required"
+# Verify notploy credentials
+if [ -z "$notploy_API_TOKEN" ] || [ -z "$notploy_notploy_ID" ]; then
+  echo "❌ notploy_API_TOKEN and notploy_notploy_ID are required"
   exit 1
 fi
 
-echo "🔨 Building @account/kumo library..."
-pnpm --filter @account/kumo build
+echo "🔨 Building @notploy/kumo library..."
+pnpm --filter @notploy/kumo build
 
 echo "🔨 Building kumo-docs..."
-pnpm --filter @account/kumo-docs-astro build
+pnpm --filter @notploy/kumo-docs-astro build
 
 echo "🚀 Deploying to staging..."
 cd packages/kumo-docs-astro

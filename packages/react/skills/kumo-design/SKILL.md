@@ -1,11 +1,11 @@
 ---
 name: kumo-design
-description: Account product design guidance. Use when designing, implementing, or reviewing Account dashboard interfaces, Kumo UI, responsive styling, dialogs, or frontend tests.
+description: notploy product design guidance. Use when designing, implementing, or reviewing notploy dashboard interfaces, Kumo UI, responsive styling, dialogs, or frontend tests.
 ---
 
-# Account Design
+# notploy Design
 
-Apply these rules when designing, implementing, or reviewing Account product interfaces. Follow recommended examples and avoid patterns marked as examples to avoid.
+Apply these rules when designing, implementing, or reviewing notploy product interfaces. Follow recommended examples and avoid patterns marked as examples to avoid.
 
 ## Rules
 
@@ -70,14 +70,14 @@ Use `font-semibold` for headings and `font-medium` for bold inline text.
 **Good**
 
 ```tsx
-<Text as="h3" variant="heading3">Account settings</Text>
+<Text as="h3" variant="heading3">notploy settings</Text>
 <Text as="strong" bold>required</Text>
 ```
 
 **Avoid**
 
 ```tsx
-<Text as="h3" DANGEROUS_className="font-bold">Account settings</Text>
+<Text as="h3" DANGEROUS_className="font-bold">notploy settings</Text>
 <Text as="strong" DANGEROUS_className="font-bold">required</Text>
 ```
 
@@ -109,7 +109,7 @@ Related text should have smaller spacing around it than the content it belongs t
 
 ### `text-spacing` Optically align spacing around text
 
-Spacing around text should take into account its line height. Typically this means vertical spacing should be slightly smaller than horizontal.
+Spacing around text should take into notploy its line height. Typically this means vertical spacing should be slightly smaller than horizontal.
 
 **Good**
 

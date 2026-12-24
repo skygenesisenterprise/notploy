@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DeleteResource, Button } from "@account/kumo";
+import { DeleteResource, Button } from "@notploy/kumo";
 
 export function DeleteResourceBasicDemo() {
   const [open, setOpen] = useState(false);

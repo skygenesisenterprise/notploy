@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CommandPalette, Button } from "@account/kumo";
+import { CommandPalette, Button } from "@notploy/kumo";
 import {
   GearIcon,
   FileIcon,

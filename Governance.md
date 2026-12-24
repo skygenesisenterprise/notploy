@@ -598,7 +598,7 @@ pnpm dev
 - **Community Impact**: Stories and testimonials
 - **Future Vision**: Strategic direction and goals
 
-### **Accountability Mechanisms**
+### **notployability Mechanisms**
 
 #### **Performance Reviews**
 
