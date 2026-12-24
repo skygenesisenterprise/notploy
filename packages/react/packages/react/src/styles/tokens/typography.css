@@ -1,0 +1,59 @@
+/**
+ * Account — typography tokens
+ *
+ * Aligned with Microsoft Fluent 2 global typography and the Teams font stack:
+ * - Sans: Teams font family stack (`teamsFontFamilies.ts`)
+ * - Mono: Fluent monospace stack (`global/fonts.ts`)
+ * - Sizes: Fluent base ramp (10 → 68px), with line heights in px
+ *
+ * Reference:
+ * https://fluent2.microsoft.design/typography
+ * https://github.com/microsoft/fluentui/blob/master/packages/tokens/src/global/fonts.ts
+ *
+ * `--text-aether-*` sizes are the public API. The legacy `--text-xs/sm/base/lg`
+ * scale stays available for backward compatibility with existing components.
+ */
+@theme {
+  --font-aether-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
+    "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+  --font-aether-mono: Consolas, "Courier New", Courier, monospace;
+  --font-aether-numeric:
+    Bahnschrift, "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui,
+    sans-serif;
+
+  /* Caption 1 — Base 200 */
+  --text-aether-xs: 12px;
+  --text-aether-xs--line-height: 16px;
+  /* Body 1 — Base 300 */
+  --text-aether-sm: 14px;
+  --text-aether-sm--line-height: 20px;
+  --text-aether-base: 14px;
+  --text-aether-base--line-height: 20px;
+  /* Subtitle 2 — Base 400 */
+  --text-aether-lg: 16px;
+  --text-aether-lg--line-height: 22px;
+  /* Subtitle 1 — Base 500 */
+  --text-aether-xl: 20px;
+  --text-aether-xl--line-height: 28px;
+  /* Title 3 — Base 600 */
+  --text-aether-2xl: 24px;
+  --text-aether-2xl--line-height: 32px;
+  /* Title 2 — Hero 700 */
+  --text-aether-3xl: 28px;
+  --text-aether-3xl--line-height: 36px;
+  /* Title 1 — Hero 800 */
+  --text-aether-4xl: 32px;
+  --text-aether-4xl--line-height: 40px;
+
+  --font-weight-aether-regular: 400;
+  --font-weight-aether-medium: 500;
+  --font-weight-aether-semibold: 600;
+  --font-weight-aether-bold: 700;
+
+  /* Segoe UI does not rely on negative tracking. */
+  --tracking-aether-tighter: 0em;
+  --tracking-aether-tight: 0em;
+  --tracking-aether-normal: 0em;
+  --tracking-aether-wide: 0.01em;
+}

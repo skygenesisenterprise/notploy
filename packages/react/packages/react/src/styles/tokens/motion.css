@@ -1,0 +1,29 @@
+/**
+ * Account — motion tokens
+ *
+ * Aligned with Fluent 2 duration and curve tokens. Motion is functional only:
+ * state feedback, overlay entry, loading. Every animation is disabled or
+ * shortened under `prefers-reduced-motion`.
+ *
+ * Reference:
+ * https://github.com/microsoft/fluentui/blob/master/packages/tokens/src/global/durations.ts
+ * https://github.com/microsoft/fluentui/blob/master/packages/tokens/src/global/curves.ts
+ */
+:root {
+  --motion-aether-duration-instant: 50ms; /* durationUltraFast */
+  --motion-aether-duration-fast: 100ms; /* durationFaster */
+  --motion-aether-duration-base: 150ms; /* durationFast */
+  --motion-aether-duration-slow: 250ms; /* durationGentle */
+  --motion-aether-duration-overlay: 200ms; /* durationNormal */
+
+  /* curveEasyEase */
+  --motion-aether-ease-standard: cubic-bezier(0.33, 0, 0.67, 1);
+  /* curveDecelerateMid */
+  --motion-aether-ease-out: cubic-bezier(0, 0, 0, 1);
+  /* curveAccelerateMid */
+  --motion-aether-ease-in: cubic-bezier(1, 0, 1, 1);
+  /* curveDecelerateMin — kept under the legacy spring name */
+  --motion-aether-ease-spring: cubic-bezier(0.33, 0, 0.1, 1);
+  --motion-aether-ease-decelerate-max: cubic-bezier(0.1, 0.9, 0.2, 1);
+  --motion-aether-ease-accelerate-max: cubic-bezier(0.9, 0.1, 1, 0.2);
+}

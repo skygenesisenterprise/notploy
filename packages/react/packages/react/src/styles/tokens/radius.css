@@ -1,0 +1,22 @@
+/**
+ * Account — radius tokens
+ *
+ * Aligned with Fluent 2 global border radius tokens:
+ * small 2px, medium 4px, large 6px, xLarge 8px, 2xLarge 12px, 3xLarge 16px,
+ * 4xLarge 24px, circular 10000px. Pills are reserved for badges and status
+ * chips.
+ *
+ * Reference:
+ * https://github.com/microsoft/fluentui/blob/master/packages/tokens/src/global/borderRadius.ts
+ */
+@theme {
+  --radius-aether-none: 0;
+  --radius-aether-xs: 0.125rem; /* 2px — borderRadiusSmall */
+  --radius-aether-sm: 0.25rem; /* 4px — borderRadiusMedium */
+  --radius-aether-md: 0.375rem; /* 6px — borderRadiusLarge */
+  --radius-aether-lg: 0.5rem; /* 8px — borderRadiusXLarge */
+  --radius-aether-xl: 0.75rem; /* 12px — borderRadius2XLarge */
+  --radius-aether-2xl: 1rem; /* 16px — borderRadius3XLarge */
+  --radius-aether-3xl: 1.5rem; /* 24px — borderRadius4XLarge */
+  --radius-aether-pill: 10000px; /* borderRadiusCircular */
+}

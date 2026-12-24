@@ -1,67 +1,73 @@
-import { AudiencePaths } from "@/components/marketing/AudiencePaths";
-import { CapabilityOverview } from "@/components/marketing/CapabilityOverview";
-import { EditionPaths } from "@/components/marketing/EditionPaths";
-import { FinalCta } from "@/components/marketing/FinalCta";
-import { Hero } from "@/components/marketing/Hero";
-import { Lifecycle } from "@/components/marketing/Lifecycle";
-import { OpenSource } from "@/components/marketing/OpenSource";
-import { Principles } from "@/components/marketing/Principles";
-import { Topology } from "@/components/marketing/Topology";
-import { PageFaq } from "@/components/pages/PagePrimitives";
-import { homeFaqs } from "@/lib/content/home";
-import { links, SITE_URL } from "@/lib/content/links";
 import type { Metadata } from "next";
+import { SignalHero } from "@/components/site/SignalHero";
+import {
+	FamiliesSection,
+	FeaturedProductsSection,
+	WorkloadsSection,
+} from "@/components/site/home/OfferSections";
+import {
+	ArchitectureSection,
+	DeploymentSection,
+	DeveloperSection,
+	FootprintSection,
+} from "@/components/site/home/PlatformSections";
+import {
+	FaqSection,
+	FinalCtaSection,
+	ResourcesSection,
+	SecuritySection,
+	WhySection,
+} from "@/components/site/home/TrustSections";
+import { organisation } from "@/lib/content/site";
+import {
+	FAMILIES,
+	SITE_NAME,
+	SITE_URL,
+	getAllProducts,
+	pageMetadata,
+} from "@/lib/domain/queries";
 
-const TITLE = "Notploy — European PaaS tools for people & businesses";
-const DESCRIPTION =
-	"Deploy, operate and control the services you depend on — on infrastructure you control with Notploy Self, or through the managed Notploy Cloud. From a personal server or homelab to a growing multi-node infrastructure.";
+export const metadata: Metadata = pageMetadata({
+	title: "notploy — Enterprise cloud infrastructure",
+	description:
+		"Cloud infrastructure, networking, platform and security services on notploy-operated and partner infrastructure. Explore products, deployment models and availability published per region.",
+	path: "/",
+});
 
-export const metadata: Metadata = {
-	title: { absolute: TITLE },
-	description: DESCRIPTION,
-	alternates: { canonical: SITE_URL },
-	openGraph: {
-		title: TITLE,
-		description: DESCRIPTION,
-		url: SITE_URL,
-		siteName: "Notploy",
-		locale: "en_GB",
-		type: "website",
-		images: "/og.png",
-	},
-	twitter: {
-		card: "summary_large_image",
-		title: TITLE,
-		description: DESCRIPTION,
-		images: ["/og.png"],
-	},
-};
+const products = getAllProducts();
 
 const structuredData = {
 	"@context": "https://schema.org",
 	"@graph": [
 		{
 			"@type": "Organization",
-			name: "Notploy",
+			name: SITE_NAME,
+			legalName: organisation.legalName,
 			url: SITE_URL,
 			logo: `${SITE_URL}/icon.svg`,
-			slogan: "European PaaS tools for people & businesses",
-			sameAs: [links.github.repo, links.community.discord],
+			slogan: organisation.positioning,
+			description: organisation.description,
 		},
 		{
-			"@type": "SoftwareApplication",
-			name: "Notploy",
-			applicationCategory: "DeveloperApplication",
-			operatingSystem: "Linux, Windows Server",
+			"@type": "WebSite",
+			name: SITE_NAME,
 			url: SITE_URL,
-			license: "https://www.apache.org/licenses/LICENSE-2.0",
-			offers: {
-				"@type": "Offer",
-				price: "0",
-				priceCurrency: "EUR",
-				description: "Notploy Self, free and open source (Apache-2.0)",
+			inLanguage: "en",
+			potentialAction: {
+				"@type": "SearchAction",
+				target: `${SITE_URL}/products?q={search_term_string}`,
+				"query-input": "required name=search_term_string",
 			},
-			description: DESCRIPTION,
+		},
+		{
+			"@type": "ItemList",
+			name: "notploy product catalogue",
+			itemListElement: products.map((product, index) => ({
+				"@type": "ListItem",
+				position: index + 1,
+				name: product.name,
+				url: `${SITE_URL}${product.route ?? FAMILIES[product.family].route}`,
+			})),
 		},
 	],
 };
@@ -69,33 +75,33 @@ const structuredData = {
 /**
  * Homepage composition.
  *
- * Follows the rhythm of the previous site — capabilities, product screenshots,
- * editions, FAQ, calls to action — with the new positioning sections in between
- * and the same design language as the rest of the site.
+ * The hero keeps the single saturated brand panel. Everything after it is
+ * catalogue-driven: families, products, regions and commercial states come from
+ * `lib/domain/queries`, while the editorial copy lives in `lib/content/home`.
  */
-export default function Home() {
+export default function HomePage() {
 	return (
-		<main>
+		<>
 			<script
 				type="application/ld+json"
-				// Static, server-rendered structured data.
 				dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
 			/>
-			<Hero />
-			<CapabilityOverview />
-			<Lifecycle />
-			<AudiencePaths />
-			<EditionPaths />
-			<Topology />
-			<Principles />
-			<OpenSource />
-			<PageFaq
-				id="home-faqs"
-				title="Questions before the first install"
-				description="The practical points that decide between Self and Cloud — and what Notploy does not do for you."
-				faqs={homeFaqs}
-			/>
-			<FinalCta />
-		</main>
+
+			<div className="bg-background text-foreground">
+				<SignalHero />
+				<FamiliesSection />
+				<FeaturedProductsSection />
+				<WorkloadsSection />
+				<ArchitectureSection />
+				<DeploymentSection />
+				<DeveloperSection />
+				<FootprintSection />
+				<SecuritySection />
+				<WhySection />
+				<ResourcesSection />
+				<FaqSection />
+				<FinalCtaSection />
+			</div>
+		</>
 	);
 }

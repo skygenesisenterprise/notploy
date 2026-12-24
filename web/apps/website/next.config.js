@@ -1,16 +1,11 @@
-// Internationalization removed
-
 // Static export target for GitHub Pages. The Docker image keeps the default
-// server output, so API routes (contact, OG image, GitHub stats) stay available
-// there while the Pages build is plain HTML.
+// server output, so API routes (contact, OG image) stay available there while
+// the Pages build is plain HTML.
 const isStaticExport = process.env.NEXT_OUTPUT === "export";
 const basePath = process.env.NEXT_BASE_PATH ?? "";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-	typescript: {
-		ignoreBuildErrors: true,
-	},
 	output: isStaticExport ? "export" : undefined,
 	basePath,
 	trailingSlash: isStaticExport,
@@ -18,53 +13,46 @@ const nextConfig = {
 		? {}
 		: {
 				async redirects() {
+					/**
+					 * Retired routes from the previous (PaaS) information architecture.
+					 * Every public URL keeps a destination in the new catalogue.
+					 * Static exports cannot serve redirects; see docs/operations/deployment.md.
+					 */
 					return [
-						{
-							source: "/dokploy-vs-:slug",
-							destination: "/notploy-vs-:slug",
-							permanent: true,
-						},
-						// Retired routes from the previous information architecture.
-						// Server builds redirect them; the static export has no redirects.
-						{
-							source: "/terms",
-							destination: "/terms-of-service",
-							permanent: true,
-						},
-						{
-							source: "/lp/deployment-platform",
-							destination: "/platform",
-							permanent: true,
-						},
+						{ source: "/self", destination: "/products", permanent: true },
+						{ source: "/cloud", destination: "/products/public-cloud", permanent: true },
+						{ source: "/products/security", destination: "/products/security-identity", permanent: true },
+						{ source: "/products/email-hosting", destination: "/products", permanent: true },
+						{ source: "/platform", destination: "/products", permanent: true },
+						{ source: "/capabilities", destination: "/products", permanent: true },
+						{ source: "/use-cases", destination: "/solutions", permanent: true },
+						{ source: "/enterprise", destination: "/solutions/enterprise", permanent: true },
+						{ source: "/contact", destination: "/company/contact", permanent: true },
+						{ source: "/partners", destination: "/company/partners", permanent: true },
+						{ source: "/jobs", destination: "/company/careers", permanent: true },
+						{ source: "/trust", destination: "/company/about", permanent: true },
+						{ source: "/privacy", destination: "/legal/privacy", permanent: true },
+						{ source: "/terms", destination: "/legal/terms", permanent: true },
+						{ source: "/terms-of-service", destination: "/legal/terms", permanent: true },
+						{ source: "/industries", destination: "/solutions", permanent: true },
+						{ source: "/industries/:slug", destination: "/solutions/enterprise", permanent: true },
+						{ source: "/features", destination: "/products", permanent: true },
+						{ source: "/features/:slug", destination: "/products", permanent: true },
+						{ source: "/comparison", destination: "/products", permanent: true },
+						{ source: "/integrations", destination: "/resources/api", permanent: true },
+						{ source: "/community", destination: "/company/contact", permanent: true },
+						{ source: "/deploy-ai", destination: "/solutions/ai-research", permanent: true },
+						{ source: "/sandbox-software", destination: "/solutions/developers", permanent: true },
+						{ source: "/self-hosted-paas", destination: "/products", permanent: true },
+						{ source: "/templates", destination: "/resources/tutorials", permanent: true },
+						{ source: "/templates/:slug", destination: "/resources/tutorials", permanent: true },
+						{ source: "/lp/deployment-platform", destination: "/products", permanent: true },
+						{ source: "/dokploy-vs-:slug", destination: "/products", permanent: true },
 					];
 				},
 			}),
 	images: {
 		...(isStaticExport ? { unoptimized: true } : {}),
-		remotePatterns: [
-			{
-				hostname: "static.ghost.org",
-			},
-			{
-				hostname: "testing-ghost-8423be-31-220-108-27.traefik.me",
-			},
-			{
-				hostname: "images.unsplash.com",
-			},
-			{
-				hostname: "www.gravatar.com",
-			},
-			{
-				hostname: "cms.notploy.com",
-			},
-		],
-		// domains: [
-		// 	"static.ghost.org",
-		// 	"testing-ghost-8423be-31-220-108-27.traefik.me",
-		// 	"images.unsplash.com",
-		// 	"www.gravatar.com",
-		// 	"cms.notploy.com",
-		// ],
 	},
 };
 

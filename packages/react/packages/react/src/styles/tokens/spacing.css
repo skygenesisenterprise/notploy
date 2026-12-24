@@ -1,0 +1,27 @@
+/**
+ * Account — spacing tokens
+ *
+ * Aligned with the Fluent 2 4px spacing ramp (size20 → size560). The numeric
+ * Tailwind scale (`--spacing` multiplier) remains available; these names exist
+ * so consumer applications can theme spacing deliberately.
+ *
+ * Reference: https://fluent2.microsoft.design/layout
+ */
+@theme {
+  --spacing-aether-none: 0;
+  --spacing-aether-3xs: 0.125rem; /* 2px */
+  --spacing-aether-2xs: 0.25rem; /* 4px */
+  --spacing-aether-xs: 0.375rem; /* 6px */
+  --spacing-aether-sm: 0.5rem; /* 8px */
+  --spacing-aether-md: 0.75rem; /* 12px */
+  --spacing-aether-lg: 1rem; /* 16px */
+  --spacing-aether-xl: 1.5rem; /* 24px */
+  --spacing-aether-2xl: 2rem; /* 32px */
+  --spacing-aether-3xl: 3rem; /* 48px */
+
+  /* Component sizing — Fluent compact controls (24 / 32 / 40 / 48px) */
+  --spacing-aether-control-xs: 1.5rem; /* 24px */
+  --spacing-aether-control-sm: 2rem; /* 32px */
+  --spacing-aether-control-md: 2.5rem; /* 40px */
+  --spacing-aether-control-lg: 3rem; /* 48px */
+}

@@ -1,8 +1,8 @@
-# Notploy
+# notploy
 
-> Notploy is a self-hostable Platform as a Service (PaaS) that simplifies the deployment and management of applications and databases. The core product is open source and free to self-host, making it a compelling alternative to platforms like Heroku, Vercel, and Netlify. It is built on Docker and Traefik, and is available as a self-hosted installation or as a managed cloud product. Enterprise features—including SSO, fine-grained RBAC, audit logs, and white labelling—require a commercial licence. Notploy is designed for individual developers, small teams, and large enterprises alike.
+> notploy is a self-hostable Platform as a Service (PaaS) that simplifies the deployment and management of applications and databases. The core product is open source and free to self-host, making it a compelling alternative to platforms like Heroku, Vercel, and Netlify. It is built on Docker and Traefik, and is available as a self-hosted installation or as a managed cloud product. Enterprise features—including SSO, fine-grained RBAC, audit logs, and white labelling—require a commercial licence. notploy is designed for individual developers, small teams, and large enterprises alike.
 
-Notploy lets teams deploy any application—using Nixpacks, Heroku Buildpacks, or a custom Dockerfile—alongside databases and Docker Compose stacks, across single or multiple servers. It supports Docker Swarm for clustering, real-time monitoring, automated backups, and granular role-based access control. AI-assisted deployments are supported via an MCP (Model Context Protocol) server, enabling AI agents and tools to interact with Notploy directly.
+notploy lets teams deploy any application—using Nixpacks, Heroku Buildpacks, or a custom Dockerfile—alongside databases and Docker Compose stacks, across single or multiple servers. It supports Docker Swarm for clustering, real-time monitoring, automated backups, and granular role-based access control. AI-assisted deployments are supported via an MCP (Model Context Protocol) server, enabling AI agents and tools to interact with notploy directly.
 
 Key facts:
 - Core product is open source (GitHub: github.com/skygenesisenterprise/notploy) and licensed under Apache-2.0; enterprise features require a commercial licence
@@ -15,10 +15,10 @@ Key facts:
 
 ## Docs
 
-- [Welcome to Notploy](https://docs.notploy.com/docs/core): Overview, philosophy, and getting started
-- [Architecture](https://docs.notploy.com/docs/core/architecture): How Notploy's core components fit together
+- [Welcome to notploy](https://docs.notploy.com/docs/core): Overview, philosophy, and getting started
+- [Architecture](https://docs.notploy.com/docs/core/architecture): How notploy's core components fit together
 - [Features](https://docs.notploy.com/docs/core/features): Full feature list
-- [Installation](https://docs.notploy.com/docs/core/installation): Install Notploy on a server with a single command
+- [Installation](https://docs.notploy.com/docs/core/installation): Install notploy on a server with a single command
 - [Manual Installation](https://docs.notploy.com/docs/core/manual-installation): Step-by-step manual setup
 - [Applications](https://docs.notploy.com/docs/core/applications): Deploy and manage applications
 - [Docker Compose](https://docs.notploy.com/docs/core/docker-compose): Native Docker Compose support
@@ -37,7 +37,7 @@ Key facts:
 - [Certificates](https://docs.notploy.com/docs/core/certificates): TLS certificate management
 - [Registry](https://docs.notploy.com/docs/core/registry): Docker registry configuration
 - [Troubleshooting](https://docs.notploy.com/docs/core/troubleshooting): Common issues and fixes
-- [Notploy Cloud vs Self-Hosted](https://docs.notploy.com/docs/core/differences): Feature and operational differences
+- [notploy Cloud vs Self-Hosted](https://docs.notploy.com/docs/core/differences): Feature and operational differences
 
 ## Enterprise docs
 
@@ -46,7 +46,7 @@ Key facts:
 - [SSO](https://docs.notploy.com/docs/core/enterprise/sso): Single sign-on with Okta, Azure, and more
 - [Custom Roles](https://docs.notploy.com/docs/core/enterprise/custom-roles): Fine-grained RBAC configuration
 - [Audit Logs](https://docs.notploy.com/docs/core/enterprise/audit-logs): Track changes across your organisation
-- [White Labelling](https://docs.notploy.com/docs/core/enterprise/whitelabeling): Brand Notploy for your organisation or customers
+- [White Labelling](https://docs.notploy.com/docs/core/enterprise/whitelabeling): Brand notploy for your organisation or customers
 
 ## Product pages
 
@@ -54,30 +54,30 @@ Key facts:
 - [Application Deployment Platform](https://notploy.com/features/application-deployment-platform): Deploy apps from any source
 - [Database Management](https://notploy.com/features/database-management-tool): Manage and back up databases
 - [Deploy AI](https://notploy.com/deploy-ai): Deploy AI-built apps in a governed sandbox with MCP, SSO, and multitenancy
-- [Self-Hosted PaaS](https://notploy.com/self-hosted-paas): Run Notploy on your own infrastructure
+- [Self-Hosted PaaS](https://notploy.com/self-hosted-paas): Run notploy on your own infrastructure
 - [Enterprise](https://notploy.com/enterprise): Enterprise-grade features and support
 - [RBAC](https://notploy.com/features/role-based-access-control): Role-based access control
 - [SSO](https://notploy.com/features/single-sign-on): Single sign-on integrations
 - [Audit Logs](https://notploy.com/features/audit-logs): Compliance and change tracking
-- [White Labelling](https://notploy.com/features/white-labeling): Rebrand Notploy for agency or reseller use
+- [White Labelling](https://notploy.com/features/white-labeling): Rebrand notploy for agency or reseller use
 
 ## Pricing
 
-- [Pricing](https://notploy.com/pricing): Notploy Self is open source (Apache-2.0) and free to self-host. Notploy Cloud is a managed service operated by Notploy Enterprise, and a commercial Enterprise edition (with premium support and additional features) is available. Contact sales for Enterprise.
+- [Pricing](https://notploy.com/pricing): notploy Self is open source (Apache-2.0) and free to self-host. notploy Cloud is a managed service operated by notploy Enterprise, and a commercial Enterprise edition (with premium support and additional features) is available. Contact sales for Enterprise.
 
 ## Compare & learn
 
-- [Notploy vs Coolify](https://notploy.com/notploy-vs-coolify)
-- [Notploy vs Portainer](https://notploy.com/notploy-vs-portainer)
-- [Notploy vs CapRover](https://notploy.com/notploy-vs-caprover)
-- [Notploy vs Dokku](https://notploy.com/notploy-vs-dokku)
+- [notploy vs Coolify](https://notploy.com/notploy-vs-coolify)
+- [notploy vs Portainer](https://notploy.com/notploy-vs-portainer)
+- [notploy vs CapRover](https://notploy.com/notploy-vs-caprover)
+- [notploy vs Dokku](https://notploy.com/notploy-vs-dokku)
 - [Feature Comparison](https://docs.notploy.com/docs/core/comparison)
 
 ## Resources
 
 - [Blog](https://notploy.com/blog): Deployment guides and product updates
 - [Documentation](https://docs.notploy.com/docs/core): Full technical documentation
-- [Guides: Cloudflare Tunnels](https://docs.notploy.com/docs/core/guides/cloudflare-tunnels)
+- [Guides: notploy Tunnels](https://github.com/skygenesisenterprise/notploy)
 - [Guides: EC2 Setup](https://docs.notploy.com/docs/core/guides/ec2-instructions)
 - [Partners / Agency Programme](https://notploy.com/partners)
 
@@ -85,5 +85,5 @@ Key facts:
 
 - [GitHub Repository](https://github.com/skygenesisenterprise/notploy): Source code, issues, and contributions
 - [Discord Community](https://discord.gg/GUkDugVh34): Community support and discussions
-- [Careers](https://notploy.com/jobs): Open roles at Notploy
+- [Careers](https://notploy.com/jobs): Open roles at notploy
 - [Contact / Sales](https://notploy.com/contact): Enterprise and agency enquiries

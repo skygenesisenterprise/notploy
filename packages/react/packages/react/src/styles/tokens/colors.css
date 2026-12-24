@@ -1,0 +1,159 @@
+/**
+ * Account — color primitives
+ *
+ * Aligned with Microsoft Fluent 2 global tokens and the official Microsoft
+ * Teams brand ramp:
+ * - Neutral ramp: Fluent UI `grey` (packages/tokens/src/global/colors.ts)
+ * - Brand ramp: Fluent UI `brandTeams` (packages/tokens/src/global/brandColors.ts)
+ * - Status hues: Fluent shared colors (red, orange, yellow, green, teal, purple)
+ *
+ * Raw values live here. Components must use the semantic `--color-aether-*` /
+ * `--text-color-aether-*` tokens generated into `theme-aether.css`.
+ *
+ * Reference:
+ * https://fluent2.microsoft.design/design-tokens
+ * https://github.com/microsoft/fluentui/blob/master/packages/tokens/src/global/brandColors.ts
+ */
+@theme {
+  --color-aether-white: #ffffff;
+  --color-aether-black: #000000;
+
+  /* Fluent UI global grey ramp */
+  --color-aether-grey-2: #050505;
+  --color-aether-grey-4: #0a0a0a;
+  --color-aether-grey-6: #0f0f0f;
+  --color-aether-grey-8: #141414;
+  --color-aether-grey-10: #1a1a1a;
+  --color-aether-grey-12: #1f1f1f;
+  --color-aether-grey-14: #242424;
+  --color-aether-grey-16: #292929;
+  --color-aether-grey-18: #2e2e2e;
+  --color-aether-grey-20: #333333;
+  --color-aether-grey-22: #383838;
+  --color-aether-grey-24: #3d3d3d;
+  --color-aether-grey-26: #424242;
+  --color-aether-grey-28: #474747;
+  --color-aether-grey-30: #4d4d4d;
+  --color-aether-grey-32: #525252;
+  --color-aether-grey-34: #575757;
+  --color-aether-grey-36: #5c5c5c;
+  --color-aether-grey-38: #616161;
+  --color-aether-grey-40: #666666;
+  --color-aether-grey-42: #6b6b6b;
+  --color-aether-grey-44: #707070;
+  --color-aether-grey-46: #757575;
+  --color-aether-grey-48: #7a7a7a;
+  --color-aether-grey-50: #808080;
+  --color-aether-grey-52: #858585;
+  --color-aether-grey-54: #8a8a8a;
+  --color-aether-grey-56: #8f8f8f;
+  --color-aether-grey-58: #949494;
+  --color-aether-grey-60: #999999;
+  --color-aether-grey-62: #9e9e9e;
+  --color-aether-grey-64: #a3a3a3;
+  --color-aether-grey-66: #a8a8a8;
+  --color-aether-grey-68: #adadad;
+  --color-aether-grey-70: #b3b3b3;
+  --color-aether-grey-72: #b8b8b8;
+  --color-aether-grey-74: #bdbdbd;
+  --color-aether-grey-76: #c2c2c2;
+  --color-aether-grey-78: #c7c7c7;
+  --color-aether-grey-80: #cccccc;
+  --color-aether-grey-82: #d1d1d1;
+  --color-aether-grey-84: #d6d6d6;
+  --color-aether-grey-86: #dbdbdb;
+  --color-aether-grey-88: #e0e0e0;
+  --color-aether-grey-90: #e6e6e6;
+  --color-aether-grey-92: #ebebeb;
+  --color-aether-grey-94: #f0f0f0;
+  --color-aether-grey-96: #f5f5f5;
+  --color-aether-grey-98: #fafafa;
+  --color-aether-grey-99: #fcfcfc;
+
+  /* Fluent UI `brandTeams` ramp */
+  --color-aether-brand-10: #2b2b40;
+  --color-aether-brand-20: #2f2f4a;
+  --color-aether-brand-30: #333357;
+  --color-aether-brand-40: #383966;
+  --color-aether-brand-50: #3d3e78;
+  --color-aether-brand-60: #444791;
+  --color-aether-brand-70: #4f52b2;
+  --color-aether-brand-80: #5b5fc7;
+  --color-aether-brand-90: #7579eb;
+  --color-aether-brand-100: #7f85f5;
+  --color-aether-brand-110: #9299f7;
+  --color-aether-brand-120: #aab1fa;
+  --color-aether-brand-130: #b6bcfa;
+  --color-aether-brand-140: #c5cbfa;
+  --color-aether-brand-150: #dce0fa;
+  --color-aether-brand-160: #e8ebfa;
+
+  /* Legacy neutral ramp (kept for compatibility), mapped to Fluent grey */
+  --color-aether-neutral-25: #fafafa;
+  --color-aether-neutral-50: #f5f5f5;
+  --color-aether-neutral-75: #ffffff;
+  --color-aether-neutral-100: #fafafa;
+  --color-aether-neutral-125: #f5f5f5;
+  --color-aether-neutral-150: #ebebeb;
+  --color-aether-neutral-200: #f0f0f0;
+  --color-aether-neutral-300: #d6d6d6;
+  --color-aether-neutral-400: #adadad;
+  --color-aether-neutral-450: #c2c2c2;
+  --color-aether-neutral-500: #808080;
+  --color-aether-neutral-600: #616161;
+  --color-aether-neutral-700: #424242;
+  --color-aether-neutral-750: #333333;
+  --color-aether-neutral-800: #292929;
+  --color-aether-neutral-850: #1f1f1f;
+  --color-aether-neutral-900: #1a1a1a;
+  --color-aether-neutral-925: #141414;
+  --color-aether-neutral-950: #0f0f0f;
+  --color-aether-neutral-975: #0a0a0a;
+  --color-aether-neutral-1000: #050505;
+
+  /* Legacy graphite surfaces */
+  --color-aether-graphite-950: #0f0f0f;
+  --color-aether-graphite-900: #242424;
+  --color-aether-graphite-700: #3d3d3d;
+
+  /* Legacy brand blue tokens, mapped to the Teams brand ramp */
+  --color-aether-blue-100: #e8ebfa;
+  --color-aether-blue-400: #7f85f5;
+  --color-aether-blue-500: #5b5fc7;
+  --color-aether-blue-550: #4f52b2;
+  --color-aether-blue-600: #7579eb;
+  --color-aether-blue-700: #4f52b2;
+  --color-aether-blue-800: #444791;
+
+  /* Fluent shared status hues */
+  --color-aether-orange-200: #fdcfb4;
+  --color-aether-orange-300: #faa06b;
+  --color-aether-orange-400: #f87528;
+  --color-aether-orange-500: #f7630c;
+  --color-aether-orange-600: #de590b;
+  --color-aether-orange-650: #ca5010;
+  --color-aether-orange-800: #8a3707;
+  --color-aether-yellow-100: #fff4ce;
+  --color-aether-yellow-500: #f2c661;
+
+  --color-aether-red-400: #e37d80;
+  --color-aether-red-500: #d13438;
+  --color-aether-red-600: #d13438;
+  --color-aether-red-650: #c50f1f;
+  --color-aether-red-700: #bc2f32;
+  --color-aether-red-750: #a4262c;
+
+  --color-aether-emerald-200: #c9eac9;
+  --color-aether-emerald-400: #54b054;
+  --color-aether-emerald-600: #107c10;
+  --color-aether-emerald-700: #0e700e;
+  --color-aether-emerald-800: #0c5e0c;
+
+  --color-aether-teal-200: #9bd9db;
+  --color-aether-teal-650: #038387;
+  --color-aether-teal-700: #037679;
+  --color-aether-teal-800: #02494c;
+
+  --color-aether-purple-600: #5c2e91;
+  --color-aether-purple-700: #46236e;
+}

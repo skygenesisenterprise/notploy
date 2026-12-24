@@ -1,7 +1,0 @@
-/**
- * @deprecated Use `@notploy/react/styles/tailwind` instead.
- *
- * Legacy binding entry kept for applications upgrading from
- * `@notploy/kumo/styles/tailwind`.
- */
-@import "./tailwind.css";

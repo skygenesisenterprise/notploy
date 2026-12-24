@@ -1,37 +1,28 @@
 "use client";
-import { type VariantProps, cva } from "class-variance-authority";
+
+import { Badge as ZenthBadge } from "@notploy/react";
 import type * as React from "react";
 
-import { cn } from "@/lib/utils";
+type BadgeVariant = "default" | "secondary" | "destructive" | "outline";
 
-const badgeVariants = cva(
-	"inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
-	{
-		variants: {
-			variant: {
-				default:
-					"border-transparent bg-primary text-primary-foreground hover:bg-primary/80",
-				secondary:
-					"border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
-				destructive:
-					"border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
-				outline: "text-foreground",
-			},
-		},
-		defaultVariants: {
-			variant: "default",
-		},
-	},
-);
+const VARIANT_MAP = {
+	default: "primary",
+	secondary: "secondary",
+	destructive: "error",
+	outline: "outline",
+} as const;
 
-export interface BadgeProps
-	extends React.HTMLAttributes<HTMLDivElement>,
-		VariantProps<typeof badgeVariants> {}
-
-function Badge({ className, variant, ...props }: BadgeProps) {
-	return (
-		<div className={cn(badgeVariants({ variant }), className)} {...props} />
-	);
+export interface BadgeProps {
+	variant?: BadgeVariant;
+	className?: string;
+	children: React.ReactNode;
 }
 
-export { Badge, badgeVariants };
+/** Site-facing alias for the design-system Badge. */
+export function Badge({ variant = "default", className, children }: BadgeProps) {
+	return (
+		<ZenthBadge variant={VARIANT_MAP[variant]} className={className}>
+			{children}
+		</ZenthBadge>
+	);
+}

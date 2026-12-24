@@ -82,7 +82,7 @@ export interface Post {
 
 /**
  * Job offers are published as Ghost posts marked with the `job` tag by the
- * Notploy console. The location and application link travel on prefixed tags,
+ * notploy console. The location and application link travel on prefixed tags,
  * so no separate datastore is needed.
  */
 const JOBS_TAG = "job";
