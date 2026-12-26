@@ -58,6 +58,12 @@ export interface TlsVerificationContext {
 	networkContext: TlsNetworkContext;
 	trustPolicy: TlsTrustPolicy;
 	authorizedIngressAddresses: string[];
+	/**
+	 * Authorized origin addresses of the managed ingress target. Used for
+	 * direct-origin verification when public DNS points at a CDN/proxy, so a
+	 * valid external certificate never hides an invalid origin certificate.
+	 */
+	originAddresses?: string[];
 	/** Optional administrator-managed CA bundle for the `custom-ca` policy. */
 	customCaPem?: string;
 }
@@ -204,6 +210,7 @@ interface IngressPolicy {
 	networkContext: TlsNetworkContext;
 	trustPolicy: TlsTrustPolicy;
 	authorized: string[];
+	origin: string[];
 	customCaPem?: string;
 	diagnostic: boolean;
 	organizationId?: string;
@@ -216,6 +223,7 @@ const resolvePolicy = (options: TlsProbeOptions): IngressPolicy => {
 			networkContext: ctx.networkContext,
 			trustPolicy: ctx.trustPolicy,
 			authorized: ctx.authorizedIngressAddresses.map(normalizeAddress),
+			origin: (ctx.originAddresses ?? []).map(normalizeAddress),
 			customCaPem: ctx.customCaPem ?? options.customCaPem,
 			diagnostic: !!options.diagnostic,
 			organizationId: ctx.organizationId,
@@ -227,6 +235,7 @@ const resolvePolicy = (options: TlsProbeOptions): IngressPolicy => {
 			options.networkContext ?? (staging ? "private" : "public"),
 		trustPolicy: options.trustPolicy ?? (staging ? "acme-staging" : "public-ca"),
 		authorized: (options.authorizedIngressAddresses ?? []).map(normalizeAddress),
+		origin: [],
 		customCaPem: options.customCaPem,
 		diagnostic: !!options.diagnostic,
 	};
@@ -337,7 +346,19 @@ function selectAuthorizedAddress(
 		}
 		return false;
 	});
-	if (!eligible.length) return { address: "", network: policy.networkContext };
+	if (!eligible.length) {
+		// Public DNS may point at a CDN/external proxy. Probe the authorized
+		// origin directly with the intended SNI so an external certificate can
+		// never mask an invalid managed origin certificate.
+		const origin = policy.origin.find(
+			(address) => !isBlockedDestination(address) && !eligible.includes(address),
+		);
+		if (!origin) return { address: "", network: policy.networkContext };
+		const network: TlsNetworkContext = isGlobalAddress(origin)
+			? policy.networkContext === "private" ? "public" : policy.networkContext
+			: "private";
+		return { address: origin, network };
+	}
 	const address = normalizeAddress(eligible[0]!);
 	const network: TlsNetworkContext = isGlobalAddress(address)
 		? policy.networkContext === "private" ? "public" : policy.networkContext

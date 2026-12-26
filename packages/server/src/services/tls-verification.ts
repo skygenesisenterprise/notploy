@@ -21,6 +21,32 @@ const parseAddressList = (value: string | undefined) =>
  * configuration and administrator-provided bindings. Never from a DNS result
  * alone: a private DNS answer is not an access authorization.
  */
+/**
+ * Origin addresses of the managed ingress target (the server itself). Kept
+ * separate from the general authorized ingress list so direct-origin probing
+ * only targets the configured origin.
+ */
+export const originIngressAddresses = async (params: {
+	organizationId: string;
+	serverId?: string | null;
+}): Promise<string[]> => {
+	const addresses = new Set<string>();
+	if (params.serverId) {
+		const row = await db.query.server.findFirst({
+			where: eq(serverTable.serverId, params.serverId),
+			columns: { ipAddress: true, organizationId: true },
+		});
+		if (!row || row.organizationId !== params.organizationId) {
+			throw new Error("CERTIFICATE_OWNERSHIP_CONFLICT");
+		}
+		if (row.ipAddress && isIP(row.ipAddress)) addresses.add(row.ipAddress);
+	} else {
+		const settings = await getWebServerSettings();
+		if (settings?.serverIp && isIP(settings.serverIp)) addresses.add(settings.serverIp);
+	}
+	return [...addresses];
+};
+
 export const authorizedIngressAddresses = async (params: {
 	organizationId: string;
 	serverId?: string | null;
@@ -74,6 +100,10 @@ export async function buildTlsVerificationContext(params: {
 		organizationId: params.organizationId,
 		serverId: params.serverId ?? null,
 	});
+	const originAddresses = await originIngressAddresses({
+		organizationId: params.organizationId,
+		serverId: params.serverId ?? null,
+	}).catch(() => [] as string[]);
 	let network: TlsNetworkContext = "public";
 	try {
 		const view = await networkContext(hostname, params.serverId ?? undefined);
@@ -97,6 +127,7 @@ export async function buildTlsVerificationContext(params: {
 		networkContext: network,
 		trustPolicy: params.trustPolicy ?? trustPolicyForTarget(customCaPem),
 		authorizedIngressAddresses: addresses,
+		originAddresses,
 		customCaPem,
 	};
 }

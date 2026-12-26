@@ -17,6 +17,12 @@ export interface ParsedCertificate {
 	notBefore: Date;
 	notAfter: Date;
 	publicKeyFingerprint: string;
+	/** SHA-256 fingerprint of the DER-encoded leaf certificate. */
+	fingerprintSha256: string;
+	/** Signature algorithm name reported by the certificate, e.g. sha256WithRSAEncryption. */
+	signatureAlgorithm: string;
+	/** Full subject distinguished name, when parseable. */
+	subjectDistinguishedName: string;
 	san: CertificateSubjectAltNames;
 	/** Every hostname the certificate can be served for, CN included. */
 	hostnames: string[];
@@ -96,9 +102,26 @@ export const parseCertificate = (pem: string): ParsedCertificate => {
  const ipAddresses = names.filter(n=>n.type === "ip").map(n=>n.value);
  const commonName = cert.subjectName.getField("CN")[0] ?? null;
  const fallback = commonNameAsHostname(commonName);
+ let signatureAlgorithm = "";
+ let subjectDistinguishedName = leaf.subject;
+ try {
+  const forgeCert = forge.pki.certificateFromPem(block);
+  signatureAlgorithm = forge.pki.oids[forgeCert.signatureOid] ?? String(forgeCert.signatureOid ?? "");
+  const attributes = forgeCert.subject.attributes;
+  if (attributes?.length) {
+   subjectDistinguishedName = attributes
+    .map((attribute) => `${attribute.shortName ?? attribute.type}=${attribute.value ?? ""}`)
+    .join(", ");
+  }
+ } catch {
+  // Keep the native subject string when the supplementary parser fails.
+ }
  return { subject:commonName ?? "",commonName,issuer:cert.issuerName.getField("CN")[0] ?? cert.issuer,
   serialNumber:cert.serialNumber, notBefore:cert.notBefore,notAfter:cert.notAfter,
   publicKeyFingerprint:createHash("sha256").update(leaf.publicKey.export({format:"der",type:"spki"})).digest("hex"),
+  fingerprintSha256:leaf.fingerprint256.replace(/:/g, "").toLowerCase(),
+  signatureAlgorithm,
+  subjectDistinguishedName,
   san:{dnsNames,ipAddresses},hostnames:names.length || !fallback ? [...new Set(dnsNames)] : [fallback] };
 };
 

@@ -1,0 +1,58 @@
+name: notploy-v146-integration
+services:
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:latest
+    command: ["-config", "/test/config/pebble-config.json", "-strict"]
+    environment:
+      PEBBLE_VA_NOSLEEP: "1"
+      PEBBLE_WFE_NONCEREJECT: "0"
+    volumes:
+      - ./pebble-config.json:/test/config/pebble-config.json:ro
+      - ./.runtime/certs:/test/certs:ro
+    ports:
+      - "127.0.0.1:14000:14000"
+      - "127.0.0.1:15000:15000"
+    networks:
+      - acme
+
+  traefik:
+    image: traefik:v3.3
+    command: ["--configFile=/etc/traefik/traefik.yml"]
+    environment:
+      SSL_CERT_FILE: /certs/pebble-ca.crt
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./.runtime/acme:/acme
+      - ./.runtime/pebble-ca.crt:/certs/pebble-ca.crt:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "127.0.0.1:8080:80"
+      - "127.0.0.1:8443:443"
+    depends_on:
+      - pebble
+    networks:
+      acme:
+        aliases:
+          - traefik.test
+
+  # Starts later in the run to simulate an existing v1.4.5 domain that
+  # initially presents the Traefik default certificate.
+  web:
+    image: busybox:latest
+    command: ["httpd", "-f", "-p", "80"]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "v146-integration"
+      traefik.http.routers.v146.rule: "Host(`traefik.test`)"
+      traefik.http.routers.v146.entrypoints: "websecure"
+      traefik.http.routers.v146.tls: "true"
+      traefik.http.routers.v146.tls.certresolver: "letsencrypt"
+      traefik.http.routers.v146.service: "v146"
+      traefik.http.services.v146.loadbalancer.server.port: "80"
+    networks:
+      - acme
+
+networks:
+  acme:
+    name: v146-integration
+    driver: bridge

@@ -8,6 +8,7 @@ const STATUS_CLASS: Record<CertificateLifecycleStatus, string> = {
 	active: "text-muted-foreground",
 	expiring: "text-yellow-500",
 	expired: "text-red-500",
+	unverified: "text-orange-500",
 };
 
 const formatDate = (value: string | Date | null | undefined) =>
@@ -42,6 +43,14 @@ export const describeExpiration = (certificate: {
 			return {
 				className: STATUS_CLASS.pending,
 				message: "Not valid yet",
+			};
+		case "unverified":
+			return {
+				className: STATUS_CLASS.unverified,
+				message:
+					certificate.daysUntilExpiration !== null
+						? `Runtime unverified · expires in ${certificate.daysUntilExpiration} days`
+						: "Runtime unverified",
 			};
 		default:
 			return {

@@ -3,27 +3,64 @@ import { isIP } from "node:net";
 import ipaddr from "ipaddr.js";
 import { analyzeHostname } from "../domain-scope";
 
-export type DnsStatus = "NOERROR" | "NODATA" | "NXDOMAIN" | "SERVFAIL" | "REFUSED" | "TIMEOUT" | "NETWORK_ERROR";
+export type DnsStatus =
+	| "NOERROR"
+	| "NODATA"
+	| "NXDOMAIN"
+	| "SERVFAIL"
+	| "REFUSED"
+	| "TIMEOUT"
+	| "NETWORK_ERROR"
+	| "NOT_CONFIGURED"
+	| "UNKNOWN";
+/** Where a DNS answer came from. A system resolver is never a verified public view. */
+export type DnsSource = "SYSTEM" | "PRIVATE" | "PUBLIC" | "AUTHORITATIVE";
+export type DnsConfidence = "verified" | "unverified" | "none";
 export interface DnsResolutionResult {
 	status: DnsStatus;
 	addresses: string[];
 	families?: DnsStatus[];
+	source?: DnsSource;
+	confidence?: DnsConfidence;
 }
 export interface DomainNetworkContext extends ReturnType<typeof analyzeHostname> {
 	publicDns: DnsResolutionResult;
 	privateDns: DnsResolutionResult;
 	detectedContext: "public" | "private" | "hybrid" | "unresolved" | "unknown";
+	/** Where each DNS view came from. A SYSTEM answer is unverified, not public. */
+	publicDnsSource?: DnsSource | "NONE";
+	privateDnsSource?: DnsSource;
+	publicDnsConfidence?: DnsConfidence;
+	privateDnsConfidence?: DnsConfidence;
 }
 
 export const isGlobalAddress = (ip: string) => !!isIP(ip) && ipaddr.process(ip).range() === "unicast";
 export const negative = (status: DnsStatus) => status === "NXDOMAIN" || status === "NODATA";
-export const temporary = (status: DnsStatus) => !negative(status) && status !== "NOERROR";
+export const temporary = (status: DnsStatus) =>
+	!negative(status) && status !== "NOERROR" && status !== "NOT_CONFIGURED";
 export const dnsStatus = (err: unknown): DnsStatus => {
 	const codes: Record<string, DnsStatus> = {
-		ENODATA: "NODATA", ENOTFOUND: "NXDOMAIN", ESERVFAIL: "SERVFAIL",
-		EREFUSED: "REFUSED", ETIMEOUT: "TIMEOUT", ETIMEDOUT: "TIMEOUT",
+		ENODATA: "NODATA",
+		ENOTFOUND: "NXDOMAIN",
+		ESERVFAIL: "SERVFAIL",
+		// RES_NOERROR without records.
+		ENOENT: "NXDOMAIN",
+		// Protocol REFUSED from a DNS server, never a transport-level error.
+		EREFUSED: "REFUSED",
+		ECONNREFUSED: "NETWORK_ERROR",
+		ECONNRESET: "NETWORK_ERROR",
+		EPIPE: "NETWORK_ERROR",
+		EHOSTUNREACH: "NETWORK_ERROR",
+		ENETUNREACH: "NETWORK_ERROR",
+		EAI_FAIL: "NETWORK_ERROR",
+		ETIMEOUT: "TIMEOUT",
+		ETIMEDOUT: "TIMEOUT",
+		EAI_AGAIN: "TIMEOUT",
+		ECANCELLED: "TIMEOUT",
 	};
-	return codes[(err as NodeJS.ErrnoException)?.code ?? ""] ?? "NETWORK_ERROR";
+	const code = (err as NodeJS.ErrnoException)?.code;
+	if (typeof code !== "string" || !code) return "UNKNOWN";
+	return codes[code] ?? "UNKNOWN";
 };
 
 /**
@@ -89,6 +126,18 @@ export function publicResolver() {
 	if (!process.env.NOTPLOY_PUBLIC_DNS?.trim()) throw new Error("PUBLIC_DNS_RESOLVER_REQUIRED");
 	if (!parseResolverServers(process.env.NOTPLOY_PUBLIC_DNS)) throw new Error("PUBLIC_DNS_RESOLVER_INVALID");
 	return resolver(process.env.NOTPLOY_PUBLIC_DNS);
+}
+
+/**
+ * Resolver for public-view discovery and propagation checks. Uses the
+ * configured public resolver when present, otherwise the system resolver.
+ * An unset optional environment variable must not disable DNS-01 issuance.
+ */
+export function publicDiscoveryResolver() {
+	const configured = process.env.NOTPLOY_PUBLIC_DNS?.trim();
+	if (!configured) return resolver();
+	if (!parseResolverServers(configured)) throw new Error("PUBLIC_DNS_RESOLVER_INVALID");
+	return resolver(configured);
 }
 
 export type ResolverSettingName = "public" | "private" | "upstream" | "acme" | "http01" | "dns01Hosts";
@@ -194,6 +243,14 @@ export async function resolveAddresses(r: Pick<Resolver,"resolve4"|"resolve6">, 
 	})));
 }
 
+export function withSource(
+	result: DnsResolutionResult,
+	source: DnsSource,
+	confidence: DnsConfidence,
+): DnsResolutionResult {
+	return { ...result, source, confidence };
+}
+
 // Run in the target's resolver namespace. Never substitute the panel's view on SSH failure.
 async function remoteView(serverId: string, name: string) {
 	const { execAsyncRemote } = await import("../process/execAsync");
@@ -230,20 +287,66 @@ export async function networkContext(host: string, serverId?: string|null): Prom
 	const name = info.hostname.replace(/^\*\./,"");
 	const localPrivateView = async () => {
 		if (process.env.NOTPLOY_PRIVATE_DNS?.trim()) {
-			return resolveAddresses(resolver(process.env.NOTPLOY_PRIVATE_DNS),name);
+			return withSource(
+				await resolveAddresses(resolver(process.env.NOTPLOY_PRIVATE_DNS),name),
+				"PRIVATE",
+				"verified",
+			);
 		}
 		// No explicit private resolver: the container resolver is libc
 		// getaddrinfo (honours /etc/hosts and /etc/resolv.conf).
 		const lookedUp = await lookupSystemAddresses(name);
-		if (lookedUp.length) return { status:"NOERROR" as const, addresses:lookedUp };
-		return resolveAddresses(resolver(),name);
+		if (lookedUp.length)
+			return withSource({ status:"NOERROR" as const, addresses:lookedUp }, "SYSTEM", "unverified");
+		return withSource(await resolveAddresses(resolver(),name), "SYSTEM", "unverified");
 	};
+	const systemView = async () => {
+		const lookedUp = await lookupSystemAddresses(name);
+		if (lookedUp.length)
+			return withSource({ status:"NOERROR" as const, addresses:lookedUp }, "SYSTEM", "unverified");
+		return withSource(await resolveAddresses(resolver(),name), "SYSTEM", "unverified");
+	};
+	const publicConfigured = !!process.env.NOTPLOY_PUBLIC_DNS?.trim();
+	const privateConfigured = !!process.env.NOTPLOY_PRIVATE_DNS?.trim();
 	const [publicDns,privateDns] = await Promise.all([
-		info.publicCertificateEligible && process.env.NOTPLOY_PUBLIC_DNS?.trim()
-			? resolveAddresses(publicResolver(),name) : { status:"NETWORK_ERROR" as const, addresses:[] },
-		serverId ? remoteView(serverId,name) : localPrivateView(),
+		info.publicCertificateEligible
+			? publicConfigured
+				? resolveAddresses(publicResolver(),name).then((result) =>
+						withSource(result, "PUBLIC", "verified"),
+					)
+				// No explicit public resolver: keep the system answer but mark it
+				// as SYSTEM/unverified, never as a verified PUBLIC perspective.
+				: systemView()
+			: { status:"NOT_CONFIGURED" as const, addresses:[] },
+		serverId
+			? remoteView(serverId,name).then((result) =>
+					withSource(result, "PRIVATE", "unverified"),
+				)
+			: localPrivateView(),
 	]);
-	return { ...info, publicDns, privateDns, detectedContext: classifyViews(publicDns,privateDns) };
+	return {
+		...info,
+		publicDns,
+		privateDns,
+		detectedContext: classifyViews(publicDns,privateDns),
+		publicDnsSource: !info.publicCertificateEligible
+			? "NONE"
+			: publicConfigured
+				? "PUBLIC"
+				: "SYSTEM",
+		publicDnsConfidence: !info.publicCertificateEligible
+			? "none"
+			: publicConfigured
+				? "verified"
+				: "unverified",
+		privateDnsSource: serverId
+			? "PRIVATE"
+			: privateConfigured
+				? "PRIVATE"
+				: "SYSTEM",
+		privateDnsConfidence:
+			serverId ? "unverified" : privateConfigured ? "verified" : "unverified",
+	};
 }
 
 /**
@@ -262,8 +365,7 @@ export async function diagnoseDomainResolution(host: string, serverId?: string |
 	});
 	let caa: string[] = [];
 	try {
-		const publicDns = process.env.NOTPLOY_PUBLIC_DNS?.trim();
-		const r = publicDns ? publicResolver() : resolver();
+		const r = publicDiscoveryResolver();
 		const records = await r.resolveCaa(context.hostname.replace(/^\*\./, ""));
 		caa = records.map((record) => [record.issue, record.issuewild, record.iodef].filter(Boolean).join(" ") || "caa");
 	} catch {
@@ -277,6 +379,25 @@ export async function diagnoseDomainResolution(host: string, serverId?: string |
 		private: view(context.privateDns),
 		caa,
 	};
+}
+
+export function describeDnsResolution(result: DnsResolutionResult, source?: string): string {
+	const normalizedSource = source?.toLowerCase();
+	if (result.status === "NOERROR" && result.addresses.length) {
+		return `resolved (${result.addresses.join(", ")})${normalizedSource === "system" ? " via system resolver (unverified public view)" : ""}`;
+	}
+	const detail: Record<DnsStatus, string> = {
+		NOERROR: "no addresses returned",
+		NODATA: "the name exists but has no A/AAAA record",
+		NXDOMAIN: "the name does not exist",
+		SERVFAIL: "the DNS server failed the query",
+		REFUSED: "the DNS server refused the query",
+		TIMEOUT: "the DNS server did not answer in time",
+		NETWORK_ERROR: "no DNS server was reachable from Notploy",
+		NOT_CONFIGURED: "no resolver is configured for this view",
+		UNKNOWN: "the DNS query failed with an unknown error",
+	};
+	return `${detail[result.status] ?? result.status} (${result.status})`;
 }
 
 export async function discoverChallenge(r: Pick<Resolver,"resolveCname"|"resolveSoa"|"resolveNs">, host: string) {

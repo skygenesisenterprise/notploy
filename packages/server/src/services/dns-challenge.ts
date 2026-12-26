@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Resolver } from "node:dns/promises";
 import { getDnsClient } from "../utils/dns";
-import { discoverChallenge, publicResolver, resolveAddresses } from "../utils/dns/resolution";
+import { discoverChallenge, publicDiscoveryResolver, resolveAddresses } from "../utils/dns/resolution";
 import { waitForTxt, type DnsChallengeAdapter } from "../utils/tls/order";
 import { findDnsProviderInOrganization, findDnsProvidersByOrganizationId } from "./dns-provider";
 import { checkpoint, listCheckpointIds, saveCheckpoint } from "./acme-state";
@@ -24,7 +24,7 @@ export const challengeReceiptId=(params:{organizationId:string;name:string;value
 	`challenge:${createHash("sha256").update(JSON.stringify([params.organizationId,params.name,params.value])).digest("hex")}`;
 
 export async function challengeTarget(organizationId:string,hostname:string) {
-	const found=await discoverChallenge(publicResolver(),hostname);
+	const found=await discoverChallenge(publicDiscoveryResolver(),hostname);
 	const {name,zone,ns}=found;
 	for(const provider of await findDnsProvidersByOrganizationId(organizationId)){
 		const client=getDnsClient(provider.providerType);
@@ -37,12 +37,28 @@ export async function challengeTarget(organizationId:string,hostname:string) {
 	throw new Error("DNS_CHALLENGE_PROVIDER_REQUIRED");
 }
 
+/** Propagate through the public resolver when configured, otherwise through the delegated authoritative nameservers. */
+async function propagationResolvers(ns: string[]) {
+	const authoritative = await authoritativeResolver(ns);
+	const publicConfigured = !!process.env.NOTPLOY_PUBLIC_DNS?.trim();
+	if (publicConfigured) {
+		return {
+			resolver: publicDiscoveryResolver(),
+			additional: authoritative ? [authoritative] : [],
+		};
+	}
+	return {
+		resolver: authoritative ?? publicDiscoveryResolver(),
+		additional: [] as Resolver[],
+	};
+}
+
 /** Prefer delegated authoritative nameservers for propagation checks. */
 async function authoritativeResolver(ns:string[]):Promise<Resolver|undefined> {
 	try {
 		const addresses: string[] = [];
 		for (const host of ns.slice(0,4)) {
-			const resolved=await resolveAddresses(publicResolver(),host.replace(/\.$/,""));
+			const resolved=await resolveAddresses(publicDiscoveryResolver(),host.replace(/\.$/,""));
 			addresses.push(...resolved.addresses);
 		}
 		if (!addresses.length) return undefined;
@@ -104,13 +120,14 @@ export function challengeAdapter(organizationId:string):DnsChallengeAdapter {
 			// Journal before the external write. A timeout can mean the provider
 			// committed the record but never returned its ID. Never adopt a value
 			// already present before this operation.
-			const records=client.removeTxtValue ? await publicResolver().resolveTxt(name).catch(e=>{
+			const records=client.removeTxtValue ? await publicDiscoveryResolver().resolveTxt(name).catch(e=>{
 				if(e.code!=="ENODATA" && e.code!=="ENOTFOUND") throw e;
 				return [] as string[][];
 			}).then(records=>records.map(parts=>parts.join(""))) :
 				(await client.listRecords(provider.config,zoneId)).filter(r=>r.type==="TXT" && r.name.toLowerCase().replace(/\.$/,"")===name).map(r=>r.content.replace(/^"|"$/g,""));
 			if(records.includes(value)) {
-				await waitForTxt(publicResolver(),name,value,24,[await authoritativeResolver(ns)].filter(Boolean) as Resolver[]);
+				const propagation = await propagationResolvers(ns);
+				await waitForTxt(propagation.resolver,name,value,24,propagation.additional);
 				return;
 			}
 			const activeUntil=Date.now()+15*60*1000;
@@ -119,8 +136,8 @@ export function challengeAdapter(organizationId:string):DnsChallengeAdapter {
 			try {
 				const recordId=await client.appendTxt!(provider.config,zoneId,name,value);
 				await saveCheckpoint(receiptId,{...receipt,recordId});
-				const authoritative=await authoritativeResolver(ns);
-				await waitForTxt(publicResolver(),name,value,24,authoritative ? [authoritative] : []);
+				const propagation = await propagationResolvers(ns);
+				await waitForTxt(propagation.resolver,name,value,24,propagation.additional);
 			} catch (error) {
 				await saveCheckpoint(receiptId,{...receipt,activeUntil:0});
 				throw error;

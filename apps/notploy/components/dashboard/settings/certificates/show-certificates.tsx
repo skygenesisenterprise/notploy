@@ -69,10 +69,11 @@ const STATUS_FILTERS: Array<{
 	label: string;
 }> = [
 	{ value: "all", label: "All statuses" },
-	{ value: "active", label: "Valid" },
+	{ value: "active", label: "Valid (runtime verified)" },
 	{ value: "expiring", label: "Expiring soon" },
 	{ value: "expired", label: "Expired" },
 	{ value: "pending", label: "Not valid yet" },
+	{ value: "unverified", label: "Runtime unverified" },
 ];
 
 const statusBadgeVariant = (
@@ -82,7 +83,7 @@ const statusBadgeVariant = (
 		? "green"
 		: status === "expired"
 			? "red"
-			: status === "expiring"
+			: status === "expiring" || status === "unverified"
 				? "secondary"
 				: "outline";
 
@@ -120,6 +121,7 @@ export const ShowCertificates = () => {
 			expiring: 0,
 			expired: 0,
 			pending: 0,
+			unverified: 0,
 		};
 		for (const certificate of certificates) {
 			result[certificate.status] += 1;
@@ -357,6 +359,10 @@ export const ShowCertificates = () => {
 										: undefined
 								}
 							/>
+							<SummaryMetric
+								label="Runtime unverified"
+								value={counts.unverified}
+							/>
 						</ConsoleSummary>
 						<ConsoleToolbar className="sm:grid-cols-[minmax(14rem,1fr)_12rem]">
 							<ConsoleSearch
@@ -530,24 +536,89 @@ export const CertificateSummary = ({
 					{certificate.name}
 				</DialogTitle>
 				<DialogDescription>
-					Stored certificate metadata. Private keys never leave the server.
+					Runtime certificate information verified against the served TLS
+					endpoint. Private keys never leave the server.
 				</DialogDescription>
 			</DialogHeader>
 			<div className="space-y-4">
+				{certificate.status === "unverified" && (certificate.remediation || certificate.runtimeIssue) && (
+					<AlertBlock type="error">
+						{certificate.remediation ?? "Runtime verification has not succeeded."}
+						{certificate.runtimeIssue ? ` (${certificate.runtimeIssue})` : ""}
+					</AlertBlock>
+				)}
 				<dl className="grid gap-4 rounded-md border p-4 text-sm sm:grid-cols-2">
 					<ConsoleDetailValue label="Status">
 						<Badge variant={statusBadgeVariant(certificate.status)}>
 							{statusLabel(certificate.status)}
 						</Badge>
 					</ConsoleDetailValue>
+					<ConsoleDetailValue label="Runtime trust status">
+						{certificate.runtime.trust
+							? certificate.runtime.trust.trusted || certificate.runtime.trust.stagingAccepted
+								? "Trusted / staging accepted"
+								: "Not trusted"
+							: "Not available"}
+					</ConsoleDetailValue>
+					<ConsoleDetailValue label="Origin verification">
+						{certificate.runtime.verified
+							? `Verified via ${certificate.runtime.endpoint ?? "unknown endpoint"}`
+							: certificate.runtime.issueCode ?? "Not verified"}
+					</ConsoleDetailValue>
+					<ConsoleDetailValue label="Last verification">
+						{certificate.lastVerification
+							? new Date(certificate.lastVerification).toLocaleString()
+							: "Not verified yet"}
+					</ConsoleDetailValue>
 					<ConsoleDetailValue label="Expiration">
 						{expiration.message}
+					</ConsoleDetailValue>
+					<ConsoleDetailValue label="Remaining validity">
+						{certificate.daysUntilExpiration !== null
+							? `${certificate.daysUntilExpiration} days`
+							: "Not available"}
+					</ConsoleDetailValue>
+					<ConsoleDetailValue label="Subject">
+						{certificate.subject ?? "Not available"}
 					</ConsoleDetailValue>
 					<ConsoleDetailValue label="Common name">
 						{certificate.commonName ?? "Not available"}
 					</ConsoleDetailValue>
 					<ConsoleDetailValue label="Issuer">
 						{certificate.issuer ?? "Not available"}
+					</ConsoleDetailValue>
+					<ConsoleDetailValue label="Serial number">
+						{certificate.serialNumber ?? "Not available"}
+					</ConsoleDetailValue>
+					<ConsoleDetailValue label="SHA-256 fingerprint">
+						<code className="break-all text-xs">
+							{certificate.fingerprintSha256 ?? "Not available"}
+						</code>
+					</ConsoleDetailValue>
+					<ConsoleDetailValue label="Signature algorithm">
+						{certificate.signatureAlgorithm ?? "Not available"}
+					</ConsoleDetailValue>
+					<ConsoleDetailValue label="Certificate chain">
+						{certificate.chainLength > 0
+							? `${certificate.chainLength} certificate(s) in stored chain`
+							: "Not available"}
+					</ConsoleDetailValue>
+					<ConsoleDetailValue label="Challenge strategy">
+						{certificate.certificatePath.startsWith("native-")
+							? "native-dns-01"
+							: certificate.server
+								? "Managed on target server"
+								: "Imported / existing certificate"}
+					</ConsoleDetailValue>
+					<ConsoleDetailValue label="Certificate owner">
+						{certificate.certificatePath.startsWith("native-")
+							? "Notploy native ACME"
+							: certificate.server
+								? `${certificate.server.name} (manual)`
+								: "Local (manual)"}
+					</ConsoleDetailValue>
+					<ConsoleDetailValue label="Last error">
+						{certificate.runtime.issueCode ?? "None"}
 					</ConsoleDetailValue>
 					<ConsoleDetailValue label="Valid from">
 						{certificate.notBefore

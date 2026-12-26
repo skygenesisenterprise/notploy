@@ -45,6 +45,7 @@ import {
 	updateDeploymentStatus,
 } from "./deployment";
 import { generateApplyPatchesCommand } from "./patch";
+import { confirmComposeDomainTlsDeployment } from "./compose-tls-confirm";
 import { validUniqueServerAppName } from "./project";
 
 export type Compose = typeof compose.$inferSelect;
@@ -329,6 +330,14 @@ export const deployCompose = async ({
 		await updateCompose(composeId, {
 			composeStatus: "done",
 		});
+		// Compose TLS labels are confirmed from the deployed file and runtime
+		// discovery only after the deployment itself succeeded.
+		await confirmComposeDomainTlsDeployment(composeId).catch((error) => {
+			console.warn(
+				"Compose TLS deployment confirmation failed",
+				error instanceof Error ? error.message : "unknown",
+			);
+		});
 
 		await sendBuildSuccessNotifications({
 			projectName: compose.environment.project.name,
@@ -454,6 +463,12 @@ export const rebuildCompose = async ({
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateCompose(composeId, {
 			composeStatus: "done",
+		});
+		await confirmComposeDomainTlsDeployment(composeId).catch((error) => {
+			console.warn(
+				"Compose TLS deployment confirmation failed",
+				error instanceof Error ? error.message : "unknown",
+			);
 		});
 	} catch (error) {
 		let command = "";

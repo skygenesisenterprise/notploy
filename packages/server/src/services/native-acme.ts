@@ -27,6 +27,7 @@ import {
 import { createCertificate, createCertificateFiles, updateCertificate, type Certificate } from "./certificate";
 import { challengeAdapter, challengeTarget, cleanupReceipts } from "./dns-challenge";
 import { buildTlsVerificationContext } from "./tls-verification";
+import { confirmPendingComposeTlsDeployments } from "./compose-tls-confirm";
 import { domainTarget, effectiveEmail, nativeRoutes, traefikOwns } from "./tls-plan";
 
 const directory=()=>process.env.NOTPLOY_ACME_STAGING==="true" ? acme.directory.letsencrypt.staging : acme.directory.letsencrypt.production;
@@ -341,6 +342,8 @@ export async function reconcileCertificates(){
 	let plans:TlsPlan[]=[];
 	try { plans=await nativeRoutes(); }
 	catch(error) { console.warn("Native ACME route reconciliation failed", error instanceof Error?error.message:"unknown"); return; }
+	try { await confirmPendingComposeTlsDeployments(); }
+	catch(error) { console.warn("Native ACME compose confirmation failed", error instanceof Error?error.message:"unknown"); }
 	// Renewal priority: due/retrying plans first, then earliest next wake-up.
 	const priorities=await Promise.all(plans.map(async plan=>({plan,state:normalizeLifecycle(await checkpoint<StoredLifecycle>(`status:${key(plan)}`))})));
 	priorities.sort((a,b)=>(a.state.next||0)-(b.state.next||0));

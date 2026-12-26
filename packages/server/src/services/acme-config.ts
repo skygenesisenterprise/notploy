@@ -142,25 +142,34 @@ export function resolveAcmeEmailFromValues(input: {
 }
 
 export async function resolveAcmeEmail(
-	serverId: string | null,
+	serverId: string | null | undefined,
 	provided?: string | null,
 ): Promise<ResolvedAcmeEmail> {
 	const { getStaticConfig } = await import("./traefik-runtime");
-	const { config } = await getStaticConfig(serverId);
+	const { config } = await getStaticConfig(serverId ?? null);
 	const traefikRaw = config?.certificatesResolvers?.letsencrypt?.acme?.email;
-	let dbRaw: string | null | undefined = serverId ? null : provided;
-	if (serverId === null && provided === undefined) {
+	const traefikEmail = typeof traefikRaw === "string" ? traefikRaw : null;
+	const explicit = inspectAcmeEmail(provided);
+
+	let dbEmail: string | null = null;
+	if (explicit.state === "configured") {
+		// Explicit authorized configuration has the highest precedence.
+		dbEmail = explicit.email;
+	} else if (explicit.state === "invalid") {
+		// A non-empty invalid value is an explicit configuration error; never
+		// replace it silently with another source.
+		dbEmail = typeof provided === "string" ? provided : null;
+	} else if (!serverId) {
+		// Instance/local scope. Null, empty or placeholder frontend values must
+		// never suppress a valid stored instance configuration.
 		const { db } = await import("../db");
 		const settings = await db.query.webServerSettings.findFirst({
 			columns: { letsEncryptEmail: true },
 			orderBy: (row, { asc }) => [asc(row.createdAt)],
 		});
-		dbRaw = settings?.letsEncryptEmail;
+		dbEmail = settings?.letsEncryptEmail ?? null;
 	}
-	return resolveAcmeEmailFromValues({
-		dbEmail: typeof dbRaw === "string" ? dbRaw : (dbRaw ?? null),
-		traefikEmail: typeof traefikRaw === "string" ? traefikRaw : null,
-	});
+	return resolveAcmeEmailFromValues({ dbEmail, traefikEmail });
 }
 
 export async function requireAcmeEmail(

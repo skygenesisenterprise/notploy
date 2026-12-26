@@ -1,4 +1,4 @@
-import { reconcileCertificates } from "../../services/native-acme";
+import { initCertificateReconciliation } from "../../services/certificate-reconcile-scheduler";
 import { CLEANUP_CRON_JOB } from "@notploy/server/constants";
 import { member } from "@notploy/server/db/schema";
 import type { BackupSchedule } from "@notploy/server/services/backup";
@@ -15,14 +15,21 @@ import { execAsync, execAsyncRemote } from "../process/execAsync";
 import { redactRcloneCredentials } from "./redact";
 import { getS3Credentials, normalizeS3Path, scheduleBackup } from "./utils";
 
+export { initCertificateReconciliation };
+
 export const initCronJobs = async (options?: { scheduleJobs?: boolean }) => {
 	const scheduleJobs = options?.scheduleJobs ?? true;
 	console.log("Setting up cron jobs....");
 
+	try {
+		initCertificateReconciliation({ scheduleJobs });
+	} catch (error) {
+		console.error("[Native ACME] Scheduler initialization error", error);
+	}
+
 	const webServerSettings = await getWebServerSettings();
 
 	if (scheduleJobs) {
-  scheduleJob("native-acme","* * * * *",()=>reconcileCertificates().catch(()=>console.error("Native ACME reconciliation failed")));
 		const admin = await db.query.member.findFirst({
 			where: eq(member.role, "owner"),
 			with: {

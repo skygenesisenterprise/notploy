@@ -11,6 +11,7 @@ import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { type apiCreateDomain, domains } from "../db/schema";
 import {
+	describeDnsResolution,
 	type DomainNetworkContext,
 	networkContext,
 } from "../utils/dns/resolution";
@@ -303,7 +304,7 @@ export const validateDomain = async (
 			return {
 				network,
 				isValid: false,
-				error: `DNS: public ${network.publicDns.status}, private ${network.privateDns.status}`,
+				error: `DNS resolution failed (public view source: ${network.publicDnsSource}, confidence: ${network.publicDnsConfidence}; private view source: ${network.privateDnsSource}). Public view: ${describeDnsResolution(network.publicDns, network.publicDnsSource)}. Private view: ${describeDnsResolution(network.privateDns, network.privateDnsSource)}. Check the domain's DNS records, and configure NOTPLOY_PUBLIC_DNS or NOTPLOY_PRIVATE_DNS if the instance uses specific resolvers.`,
 			};
 
 		const resolvedIps = ips.map((ip) => ip.toString());

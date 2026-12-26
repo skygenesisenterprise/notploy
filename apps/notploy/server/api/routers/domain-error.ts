@@ -82,11 +82,35 @@ const MAP: Array<{
 		code: "PRECONDITION_FAILED",
 		message: "A DNS challenge provider is required for this hostname.",
 	},
-	{
-		match: (m) => m.includes("DNS_CHALLENGE_PROPAGATION_FAILED"),
+		{
+		match: (m) =>
+			m.includes("DNS_LOOKUP_FAILED:DNS_SERVER_FAILURE"),
 		code: "PRECONDITION_FAILED",
 		message:
-			"DNS challenge propagation did not complete. Check DNS provider configuration.",
+			"The public DNS server failed or refused the query. Check DNS server health before requesting a certificate.",
+	},
+	{
+		match: (m) =>
+			m.includes("DNS_LOOKUP_FAILED:DNS_TEMPORARY_FAILURE") ||
+			m === "DNS_LOOKUP_FAILED",
+		code: "PRECONDITION_FAILED",
+		message:
+			"The DNS lookup failed temporarily. Retry after DNS is reachable.",
+	},
+	{
+		match: (m) =>
+			m.includes("DNS_ZONE_NOT_FOUND") ||
+			m.includes("DNS_DELEGATION_INVALID"),
+		code: "PRECONDITION_FAILED",
+		message:
+			"Authoritative DNS information for the challenge zone could not be found. Check the domain's NS/SOA delegation.",
+	},
+	{
+		match: (m) =>
+			m.includes("DNS_CHALLENGE_PROPAGATION_FAILED"),
+		code: "PRECONDITION_FAILED",
+		message:
+			"DNS challenge propagation did not complete. Check DNS provider configuration and authoritative nameservers.",
 	},
 	{
 		match: (m) =>

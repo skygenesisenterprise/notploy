@@ -24,11 +24,19 @@ export default defineConfig({
 		}),
 	],
 	resolve: {
-		alias: {
-			"@notploy/server": path.resolve(
-				__dirname,
-				"../../../packages/server/src",
-			),
-		},
+		alias: [
+			{
+				find: "@notploy/server",
+				replacement: path.resolve(__dirname, "../../../packages/server/src"),
+			},
+			{
+				// Subpath imports must also resolve to source, never to dist/.
+				find: /^@notploy\/server\/(.*)$/,
+				replacement: path.resolve(
+					__dirname,
+					"../../../packages/server/src/$1",
+				),
+			},
+		],
 	},
 });

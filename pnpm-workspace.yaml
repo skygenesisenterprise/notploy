@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - packages/react/packages/*
   - web
   - web/apps/*
   - templates/app
@@ -31,6 +32,7 @@ catalog:
   wrangler: ^4.171.1
 
 allowBuilds:
+  '@parcel/watcher': true
   '@scarf/scarf': true
   '@tree-sitter-grammars/tree-sitter-yaml': true
   '@vscode/vsce-sign': true
@@ -48,6 +50,7 @@ allowBuilds:
   ssh2: true
   tree-sitter: true
   tree-sitter-json: true
+  workerd: true
 
 overrides:
   '@better-fetch/fetch': 1.3.1

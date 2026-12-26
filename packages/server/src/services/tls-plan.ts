@@ -21,6 +21,7 @@ import {
 	type TlsPlan,
 } from "../utils/tls/strategy";
 import { withTraefikLock } from "../utils/traefik/lock";
+import { resolveSingleOrganization } from "../utils/tls/ownership";
 import { challengeTarget } from "./dns-challenge";
 import {
 	failedHttpAuthorization,
@@ -59,6 +60,20 @@ const organizationExists = async (
 		columns: { id: true },
 	});
 	return Boolean(row);
+};
+
+/**
+ * Resolve the organization that owns the instance-global dashboard route.
+ * Only a single-organization instance is unambiguous. In a multi-organization
+ * installation an owner membership is not proof that the dashboard domain
+ * belongs to that organization; a persisted, verified plan owner is required.
+ */
+const resolveInstanceOrganization = async (): Promise<string | null> => {
+	const organizations = await db.query.organization.findMany({
+		columns: { id: true },
+		limit: 2,
+	});
+	return resolveSingleOrganization(organizations.map((row) => row.id));
 };
 
 export async function domainTarget(route: Target) {
@@ -300,8 +315,6 @@ export async function planTls(
 				certificatePath: null,
 			};
 		}
-		if (!process.env.NOTPLOY_PUBLIC_DNS?.trim())
-			throw new Error("PUBLIC_DNS_RESOLVER_REQUIRED");
 		await challengeTarget(organizationId, hostname);
 		return planResult;
 	} else await validate();
@@ -457,21 +470,28 @@ export async function reconcileTlsPlans(
 				return;
 			const hostname = analyzeHostname(settings.host).hostname;
 			const current = settings.tlsPlan;
-			if (
-				current?.serverId !== null ||
-				!current.organizationId ||
-				!(await organizationExists(current.organizationId))
-			) {
-				throw new Error("TLS_PLAN_OWNERSHIP_UNRESOLVED");
-			}
-			const valid = current.hostname === hostname;
-			if (valid && current.strategy === "native-dns-01") {
-				plans.push(current);
+			const persistedOwner =
+				current?.organizationId &&
+				(await organizationExists(current.organizationId))
+					? current.organizationId
+					: null;
+			// Legacy dashboard routes may not have a persisted TLS plan. Recover
+			// ownership only from unambiguous instance information.
+			const owner = persistedOwner ?? (await resolveInstanceOrganization());
+			if (!owner) throw new Error("TLS_PLAN_OWNERSHIP_UNRESOLVED");
+			const valid =
+				Boolean(current) &&
+				current!.serverId === null &&
+				current!.organizationId === owner &&
+				current!.hostname === hostname;
+			const priorPlan = valid ? current : null;
+			if (priorPlan && priorPlan.strategy === "native-dns-01") {
+				plans.push(priorPlan);
 				return;
 			}
 			const next = await planTls(
-				{ ...settings, host: hostname, tlsPlan: valid ? current : null },
-				{ organizationId: current.organizationId, serverId: null },
+				{ ...settings, host: hostname, tlsPlan: priorPlan },
+				{ organizationId: owner, serverId: null },
 			);
 			if (persist && !samePlan(current, next)) {
 				const { updateServerTraefik } = await import(
@@ -603,3 +623,4 @@ export async function reconcileTlsPlans(
 export async function nativeRoutes() {
 	return await reconcileTlsPlans({ persist: true });
 }
+

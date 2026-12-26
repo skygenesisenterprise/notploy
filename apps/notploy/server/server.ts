@@ -8,6 +8,7 @@ import {
 	IS_CLOUD,
 	initCancelDeployments,
 	initCronJobs,
+	initCertificateReconciliation,
 	initializeNetwork,
 	initializeSwarm,
 	initSchedules,
@@ -214,6 +215,17 @@ void app.prepare().then(async () => {
 		if (!IS_CLOUD) await recoverDashboardAssignment();
 		server.listen(PORT, HOST);
 		console.log(`Server Started on: http://${HOST}:${PORT}`);
+
+		// Certificate reconciliation must not depend on unrelated cron or
+		// network setup finishing first: startup failures elsewhere must never
+		// permanently disable certificate recovery.
+		if (!IS_CLOUD) {
+			try {
+				initCertificateReconciliation();
+			} catch (error) {
+				console.error("Certificate reconciliation scheduler error", error);
+			}
+		}
 
 		// Serves the Notploy Internal DNS zones to the local network and forwards
 		// everything else upstream. Disabled with NOTPLOY_DNS_SERVER=false.

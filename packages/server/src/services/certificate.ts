@@ -12,6 +12,12 @@ import {
 import { removeDirectoryIfExistsContent } from "@notploy/server/utils/filesystem/directory";
 import type { ParsedCertificate } from "@notploy/server/utils/tls/certificate";
 import { parseCertificate, privateKeyMatchesCertificate } from "@notploy/server/utils/tls/certificate";
+import {
+	type CertificateRuntimeObservation,
+	maxVerificationAgeMs,
+	observeCertificateRuntime,
+	unverifiedObservation,
+} from "./certificate-runtime";
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 import { quote } from "shell-quote";
@@ -26,15 +32,30 @@ export type Certificate = typeof certificates.$inferSelect;
 /** Days before expiration at which a certificate is considered expiring. */
 export const CERTIFICATE_EXPIRING_DAYS = 30;
 
-export type CertificateStatus = "pending" | "active" | "expiring" | "expired";
+export type CertificateMetadataStatus = "pending" | "active" | "expiring" | "expired";
+export type CertificateStatus =
+	| CertificateMetadataStatus
+	| "unverified";
 
 /**
  * Certificate metadata safe to expose through the API. `privateKey` is
  * deliberately absent: it is secret material and never leaves the server.
+ * `status` is ACTIVE only after a fresh runtime verification succeeded.
  */
 export type CertificatePublic = Omit<Certificate, "privateKey"> & {
 	status: CertificateStatus;
+	/** Status derived from X.509 metadata alone, before runtime verification. */
+	metadataStatus: CertificateMetadataStatus;
 	daysUntilExpiration: number | null;
+	runtime: CertificateRuntimeObservation;
+	lastVerification: string | null;
+	runtimeIssue: string | null;
+	remediation: string | null;
+	serialNumber: string | null;
+	fingerprintSha256: string | null;
+	signatureAlgorithm: string | null;
+	subject: string | null;
+	chainLength: number;
 };
 
 /** Inventory row: a public certificate plus its target server label. */
@@ -50,7 +71,7 @@ export type CertificateInventoryItem = CertificatePublic & {
 export const getCertificateStatus = (
 	certificate: Pick<Certificate, "notBefore" | "notAfter">,
 	now = new Date(),
-): CertificateStatus => {
+): CertificateMetadataStatus => {
 	if (!certificate.notBefore || !certificate.notAfter) return "pending";
 	const notAfter = certificate.notAfter.getTime();
 	const notBefore = certificate.notBefore.getTime();
@@ -60,17 +81,68 @@ export const getCertificateStatus = (
 	return daysLeft <= CERTIFICATE_EXPIRING_DAYS ? "expiring" : "active";
 };
 
+const parseInventoryMetadata = (certificateData: string) => {
+	try {
+		const parsed = parseCertificate(certificateData);
+		return {
+			serialNumber: parsed.serialNumber,
+			fingerprintSha256: parsed.fingerprintSha256,
+			signatureAlgorithm: parsed.signatureAlgorithm || null,
+			subject: parsed.subjectDistinguishedName || parsed.subject || null,
+			chainLength: (certificateData.match(/-----BEGIN CERTIFICATE-----/g) ?? []).length,
+		};
+	} catch {
+		return {
+			serialNumber: null,
+			fingerprintSha256: null,
+			signatureAlgorithm: null,
+			subject: null,
+			chainLength: (certificateData.match(/-----BEGIN CERTIFICATE-----/g) ?? []).length,
+		};
+	}
+};
+
 export const toPublicCertificate = (
 	certificate: Certificate,
+	runtime?: CertificateRuntimeObservation,
 ): CertificatePublic => {
 	const { privateKey: _privateKey, ...rest } = certificate;
 	const now = Date.now();
+	const metadataStatus = getCertificateStatus(certificate);
+	const observation =
+		runtime ??
+		unverifiedObservation(
+			metadataStatus === "expired"
+				? "CERTIFICATE_EXPIRED"
+				: metadataStatus === "pending"
+					? "CERTIFICATE_NOT_YET_VALID"
+					: "RUNTIME_NOT_VERIFIED",
+			null,
+		);
+	const verifiedAt = observation.checkedAt ? Date.parse(observation.checkedAt) : NaN;
+	const fresh =
+		observation.verified &&
+		!observation.stale &&
+		Number.isFinite(verifiedAt) &&
+		now - verifiedAt <= maxVerificationAgeMs();
+	const status: CertificateStatus =
+		metadataStatus === "expired" || metadataStatus === "pending"
+			? metadataStatus
+			: fresh
+				? metadataStatus
+				: "unverified";
 	return {
 		...rest,
-		status: getCertificateStatus(certificate),
+		status,
+		metadataStatus,
+		...parseInventoryMetadata(certificate.certificateData),
 		daysUntilExpiration: certificate.notAfter
 			? Math.floor((certificate.notAfter.getTime() - now) / 1000 / 60 / 60 / 24)
 			: null,
+		runtime: { ...observation, stale: observation.checkedAt ? now - verifiedAt > maxVerificationAgeMs() : false },
+		lastVerification: observation.checkedAt,
+		runtimeIssue: observation.issueCode,
+		remediation: observation.remediation,
 	};
 };
 
@@ -477,20 +549,54 @@ export const findCertificatesByOrganization = async (
 		.leftJoin(server, eq(certificates.serverId, server.serverId))
 		.where(eq(certificates.organizationId, organizationId));
 
-	return rows.map((row) => {
-		const { serverName, serverIpAddress, ...certificateRow } = row;
-		return {
-			...toPublicCertificate(
-				certificateRow as unknown as PublicCertificateRow as Certificate,
-			),
-			server:
-				serverName && serverIpAddress
-					? { name: serverName, ipAddress: serverIpAddress }
-					: null,
-		};
-	});
+	return Promise.all(
+		rows.map(async (row) => {
+			const { serverName, serverIpAddress, ...certificateRow } = row;
+			const certificate =
+				certificateRow as unknown as PublicCertificateRow as Certificate;
+			const metadataStatus = getCertificateStatus(certificate);
+			const runtime =
+				metadataStatus === "expired" || metadataStatus === "pending"
+					? unverifiedObservation(
+							metadataStatus === "expired"
+								? "CERTIFICATE_EXPIRED"
+								: "CERTIFICATE_NOT_YET_VALID",
+							null,
+						)
+					: await observeCertificateRuntime({
+							certificateId: certificate.certificateId,
+							organizationId: certificate.organizationId,
+							serverId: certificate.serverId,
+							certificateData: certificate.certificateData,
+						});
+			return {
+				...toPublicCertificate(certificate, runtime),
+				server:
+					serverName && serverIpAddress
+						? { name: serverName, ipAddress: serverIpAddress }
+						: null,
+			};
+		}),
+	);
 };
 
-export const findPublicCertificateById = async (certificateId: string) =>
-	toPublicCertificate(await findCertificateById(certificateId));
+export const findPublicCertificateById = async (certificateId: string) => {
+	const certificate = await findCertificateById(certificateId);
+	const metadataStatus = getCertificateStatus(certificate);
+	const runtime =
+		metadataStatus === "expired" || metadataStatus === "pending"
+			? unverifiedObservation(
+					metadataStatus === "expired"
+						? "CERTIFICATE_EXPIRED"
+						: "CERTIFICATE_NOT_YET_VALID",
+					null,
+				)
+			: await observeCertificateRuntime({
+					certificateId: certificate.certificateId,
+					organizationId: certificate.organizationId,
+					serverId: certificate.serverId,
+					certificateData: certificate.certificateData,
+				});
+	return toPublicCertificate(certificate, runtime);
+};
 
