@@ -2,17 +2,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock the permission + server helpers the wss authorizer composes.
 const mockHasPermission = vi.hoisted(() => vi.fn());
-const mockFindMember = vi.hoisted(() => vi.fn());
 const mockCheckServiceAccess = vi.hoisted(() => vi.fn());
 vi.mock("@notploy/server/services/permission", () => ({
 	hasPermission: mockHasPermission,
-	findMemberByUserId: mockFindMember,
 	checkServiceAccess: mockCheckServiceAccess,
 }));
 
 const mockGetAccessibleServerIds = vi.hoisted(() => vi.fn());
+const mockIsInstanceAdmin = vi.hoisted(() => vi.fn());
 vi.mock("@notploy/server", () => ({
 	getAccessibleServerIds: mockGetAccessibleServerIds,
+}));
+vi.mock("@notploy/server/services/instance-admin", () => ({
+	isInstanceAdmin: mockIsInstanceAdmin,
 }));
 
 import {
@@ -33,14 +35,18 @@ describe("canAccessDockerOverWss", () => {
 		expect(await canAccessDockerOverWss(USER, null)).toBe(false);
 	});
 
-	it("denies a member without docker permission", async () => {
-		mockHasPermission.mockResolvedValue(false);
+	it("denies a non-instance-admin the local Docker overview", async () => {
+		mockHasPermission.mockResolvedValue(true);
+		mockIsInstanceAdmin.mockResolvedValue(false);
 		expect(await canAccessDockerOverWss(USER, SESSION)).toBe(false);
+		expect(await canAccessDockerOverWss(USER, SESSION, "local")).toBe(false);
+		expect(mockHasPermission).not.toHaveBeenCalled();
 	});
 
-	it("allows when the caller has docker permission (no server)", async () => {
-		mockHasPermission.mockResolvedValue(true);
+	it("allows the local Docker overview only to an instance administrator", async () => {
+		mockIsInstanceAdmin.mockResolvedValue(true);
 		expect(await canAccessDockerOverWss(USER, SESSION)).toBe(true);
+		expect(await canAccessDockerOverWss(USER, SESSION, "local")).toBe(true);
 	});
 
 	it("denies a remote server the caller cannot access, even with docker permission", async () => {
@@ -79,18 +85,14 @@ describe("canAccessDockerOverWss", () => {
 });
 
 describe("canAccessTerminalOverWss", () => {
-	it("denies the local host terminal to a plain member", async () => {
-		mockFindMember.mockResolvedValue({ role: "member" });
+	it("denies the local host terminal to an organization owner or admin without instance privileges", async () => {
+		mockIsInstanceAdmin.mockResolvedValue(false);
 		expect(await canAccessTerminalOverWss(USER, SESSION, "local")).toBe(false);
+		expect(mockHasPermission).not.toHaveBeenCalled();
 	});
 
-	it("allows the local host terminal to an owner", async () => {
-		mockFindMember.mockResolvedValue({ role: "owner" });
-		expect(await canAccessTerminalOverWss(USER, SESSION, "local")).toBe(true);
-	});
-
-	it("allows the local host terminal to an admin", async () => {
-		mockFindMember.mockResolvedValue({ role: "admin" });
+	it("allows the local host terminal only to an instance administrator", async () => {
+		mockIsInstanceAdmin.mockResolvedValue(true);
 		expect(await canAccessTerminalOverWss(USER, SESSION, "local")).toBe(true);
 	});
 
@@ -99,8 +101,8 @@ describe("canAccessTerminalOverWss", () => {
 		mockGetAccessibleServerIds.mockResolvedValue(new Set(["srv-1"]));
 		expect(await canAccessTerminalOverWss(USER, SESSION, "srv-1")).toBe(true);
 		expect(await canAccessTerminalOverWss(USER, SESSION, "srv-2")).toBe(false);
-		// the remote path must never fall through to the owner/admin local branch
-		expect(mockFindMember).not.toHaveBeenCalled();
+		// the remote path must never fall through to the local instance branch
+		expect(mockIsInstanceAdmin).not.toHaveBeenCalled();
 	});
 
 	it("denies a remote server terminal without the server.terminal permission", async () => {

@@ -1,12 +1,7 @@
-import {
-	findServerById,
-	getImageConfig,
-	getImages,
-	removeImage,
-} from "@notploy/server";
-import { TRPCError } from "@trpc/server";
+import { getImageConfig, getImages, removeImage } from "@notploy/server";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
+import { assertDockerServerTarget } from "../utils/docker-authorization";
 import { createTRPCRouter, withPermission } from "../trpc";
 
 export const dockerImageRouter = createTRPCRouter({
@@ -17,12 +12,7 @@ export const dockerImageRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertDockerServerTarget(ctx, input.serverId);
 			return await getImages(input.serverId);
 		}),
 
@@ -34,12 +24,7 @@ export const dockerImageRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertDockerServerTarget(ctx, input.serverId);
 			return await getImageConfig(input.imageRef, input.serverId);
 		}),
 
@@ -54,12 +39,7 @@ export const dockerImageRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertDockerServerTarget(ctx, input.serverId);
 			await removeImage(
 				{
 					repository: input.repository,

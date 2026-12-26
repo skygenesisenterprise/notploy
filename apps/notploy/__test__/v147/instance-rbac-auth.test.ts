@@ -136,16 +136,24 @@ suite("v1.4.7 real authentication context separates instance and organization ro
 		).resolves.toMatchObject({ serverIp: "198.51.100.77" });
 	});
 
-	it("applies the same separation to API-key authenticated requests", async () => {
+	it("never lets an API key inherit its creator's instance privileges", async () => {
 		const context = await buildApiKeyAuthContext(KEY_ID);
 		expect(context.user).toMatchObject({
 			id: USER_ADMIN,
 			role: "member",
-			isInstanceAdmin: true,
+			isInstanceAdmin: false,
+			viaApiKey: true,
 		});
 		expect(context.apiKey).toMatchObject({ id: KEY_ID });
 
-		// The API-key path derives role and instance flag from persisted rows.
+		// Even when the owning user is a persisted instance administrator, the
+		// API key cannot exercise instance-level settings operations.
+		await expect(
+			settingsRouter
+				.createCaller({ ...(context as any), db, req: {}, res: {} })
+				.updateServerIp({ serverIp: "198.51.100.77" }),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+
 		await db
 			.update(schema.user)
 			.set({ isInstanceAdmin: false })
@@ -155,6 +163,7 @@ suite("v1.4.7 real authentication context separates instance and organization ro
 			id: USER_ADMIN,
 			role: "member",
 			isInstanceAdmin: false,
+			viaApiKey: true,
 		});
 	});
 });

@@ -25,6 +25,7 @@ import {
 	verifySshKeyConnection,
 } from "@notploy/server";
 import { db } from "@notploy/server/db";
+import { isInstanceAdmin } from "@notploy/server/services/instance-admin";
 import { findMemberByUserId } from "@notploy/server/services/permission";
 import { getWebServerSettings } from "@notploy/server/services/web-server-settings";
 import { TRPCError } from "@trpc/server";
@@ -562,7 +563,15 @@ export const serverRouter = createTRPCRouter({
 			}));
 
 			if (workspace.type === "global") {
-				const webServerSettings = await getWebServerSettings();
+				// Local instance metrics use the global monitoring token; only an
+				// instance administrator may query them.
+				const canReadInstanceMetrics = await isInstanceAdmin({
+					id: ctx.user.id,
+					viaApiKey: Boolean(ctx.apiKey),
+				});
+				const webServerSettings = canReadInstanceMetrics
+					? await getWebServerSettings()
+					: null;
 				if (webServerSettings) {
 					metricTargets.unshift({
 						serverId: "notploy-instance",

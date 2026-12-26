@@ -100,6 +100,7 @@ export const buildExpectedControlPlaneComponents = (params: {
 	];
 	if (!params.isCloud) {
 		expected.push(
+			{ name: "instance-admin-bootstrap", critical: false },
 			{ name: "dashboard-recovery", critical: false },
 			{ name: "certificate-reconciliation", critical: true },
 		);

@@ -43,6 +43,7 @@ interface CreateContextOptions {
 				role: "member" | "admin" | "owner";
 				ownerId: string;
 				isInstanceAdmin?: boolean;
+				viaApiKey?: boolean;
 		  })
 		| null;
 	session:
@@ -120,6 +121,7 @@ export const createTRPCContext = async (opts: CreateNextContextOptions) => {
 						id: user.id,
 						isInstanceAdmin: (user as { isInstanceAdmin?: boolean })
 							.isInstanceAdmin === true,
+						viaApiKey: (user as { viaApiKey?: boolean }).viaApiKey === true,
 						ownerId: user.ownerId,
 					}
 				: null,

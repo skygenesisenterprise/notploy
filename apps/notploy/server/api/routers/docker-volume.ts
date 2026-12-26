@@ -1,6 +1,5 @@
 import {
 	deleteVolumeFile,
-	findServerById,
 	getVolumeConfig,
 	getVolumes,
 	getVolumesSize,
@@ -9,9 +8,9 @@ import {
 	removeVolume,
 	writeVolumeFile,
 } from "@notploy/server";
-import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
+import { assertDockerServerTarget } from "../utils/docker-authorization";
 import { createTRPCRouter, withPermission } from "../trpc";
 
 export const volumeNameRegex = /^[a-zA-Z0-9.\-_]+$/;
@@ -33,12 +32,7 @@ export const dockerVolumeRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertDockerServerTarget(ctx, input.serverId);
 			return await getVolumes(input.serverId);
 		}),
 
@@ -49,12 +43,7 @@ export const dockerVolumeRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertDockerServerTarget(ctx, input.serverId);
 			return await getVolumesSize(input.serverId);
 		}),
 
@@ -70,12 +59,7 @@ export const dockerVolumeRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertDockerServerTarget(ctx, input.serverId);
 			return await listVolumeFiles(
 				input.volumeName,
 				input.path,
@@ -95,12 +79,7 @@ export const dockerVolumeRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertDockerServerTarget(ctx, input.serverId);
 			return await readVolumeFile(input.volumeName, input.path, input.serverId);
 		}),
 
@@ -117,12 +96,7 @@ export const dockerVolumeRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertDockerServerTarget(ctx, input.serverId);
 			await writeVolumeFile(
 				input.volumeName,
 				input.path,
@@ -152,12 +126,7 @@ export const dockerVolumeRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertDockerServerTarget(ctx, input.serverId);
 			await deleteVolumeFile(input.volumeName, input.path, input.serverId);
 			await audit(ctx, {
 				action: "delete",
@@ -178,12 +147,7 @@ export const dockerVolumeRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertDockerServerTarget(ctx, input.serverId);
 			return await getVolumeConfig(input.volumeName, input.serverId);
 		}),
 
@@ -198,12 +162,7 @@ export const dockerVolumeRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertDockerServerTarget(ctx, input.serverId);
 			await removeVolume(input.volumeName, input.serverId);
 			await audit(ctx, {
 				action: "delete",

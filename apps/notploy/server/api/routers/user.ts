@@ -30,6 +30,7 @@ import {
 	hasPermission,
 	resolvePermissions,
 } from "@notploy/server/services/permission";
+import { toWebServerSettingsDto } from "@notploy/server/services/web-server-settings";
 import { TRPCError } from "@trpc/server";
 import * as bcrypt from "bcrypt";
 import { and, asc, desc, eq, gt, ne } from "drizzle-orm";
@@ -205,7 +206,21 @@ export const userRouter = createTRPCRouter({
 					eq(member.organizationId, ctx.session?.activeOrganizationId || ""),
 				),
 				with: {
-					user: true,
+					user: {
+						columns: {
+							id: true,
+							firstName: true,
+							lastName: true,
+							email: true,
+							image: true,
+							banned: true,
+							createdAt: true,
+							allowImpersonation: true,
+							twoFactorEnabled: true,
+							twoFactorMethod: true,
+							serversQuantity: true,
+						},
+					},
 				},
 			});
 
@@ -255,7 +270,9 @@ export const userRouter = createTRPCRouter({
 			}
 
 			try {
-				const result = await updateUser(ctx.user.id, input);
+				const { password: _password, currentPassword: _currentPassword, ...profileData } =
+					input;
+				const result = await updateUser(ctx.user.id, profileData);
 				await audit(ctx, {
 					action: "update",
 					resourceType: "user",
@@ -368,10 +385,15 @@ export const userRouter = createTRPCRouter({
 		async ({ ctx }) => {
 			const user = await findUserById(ctx.user.ownerId);
 			const settings = await getWebServerSettings();
+			// Explicit DTO projection: the global monitoring token is an
+			// instance-level secret and must never be returned to an
+			// organization-scoped caller.
+			const safeSettings = toWebServerSettingsDto(settings);
 			return {
 				serverIp: settings?.serverIp,
 				enabledFeatures: user.enablePaidFeatures,
-				metricsConfig: settings?.metricsConfig,
+				metricsConfig: safeSettings?.metricsConfig ?? null,
+				monitoringTokenConfigured: safeSettings?.monitoringTokenConfigured ?? false,
 			};
 		},
 	),

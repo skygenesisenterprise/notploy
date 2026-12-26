@@ -15,10 +15,13 @@ export interface AuthorizationContext {
 		email?: string | null;
 		role?: string | null;
 		isInstanceAdmin?: boolean;
+		viaApiKey?: boolean;
 	} | null;
 	session?: {
 		activeOrganizationId?: string;
 	} | null;
+	/** Present when the request authenticated with an API key (org/CI-CD scope). */
+	apiKey?: unknown;
 }
 
 export const isOrganizationAdminRole = (role?: string | null): boolean =>
@@ -49,10 +52,19 @@ export const assertOrganizationAdmin = (ctx: AuthorizationContext) => {
  */
 export const assertInstanceAdmin = async (ctx: AuthorizationContext) => {
 	assertAuthenticated(ctx);
+	// API keys belong to an organization/CI-CD integration and can never
+	// exercise instance-level operations, even if their creator is an instance
+	// administrator.
+	if (ctx.apiKey || ctx.user?.viaApiKey === true) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "Instance administrator privileges are required.",
+		});
+	}
 	const allowed = await isInstanceAdmin({
 		id: ctx.user?.id,
-		email: ctx.user?.email,
 		isInstanceAdmin: ctx.user?.isInstanceAdmin,
+		viaApiKey: false,
 	});
 	if (!allowed) {
 		throw new TRPCError({

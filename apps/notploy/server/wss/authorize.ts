@@ -1,7 +1,7 @@
 import { getAccessibleServerIds } from "@notploy/server";
+import { isInstanceAdmin } from "@notploy/server/services/instance-admin";
 import {
 	checkServiceAccess,
-	findMemberByUserId,
 	hasPermission,
 } from "@notploy/server/services/permission";
 
@@ -45,25 +45,30 @@ export const canAccessDockerOverWss = async (
 		}
 	}
 
-	// Generic Docker overview (no service context): mirror the docker tRPC router
-	// — require the docker permission and access to the target server.
-	if (!(await hasPermission(ctx, { docker: ["read"] }))) return false;
-
-	if (serverId && serverId !== "local") {
-		const accessible = await getAccessibleServerIds({
-			userId: user.id,
-			activeOrganizationId: session.activeOrganizationId,
+	// Generic Docker overview (no service context): mirror the docker tRPC
+	// router. The local Notploy instance engine is host-wide (global scope), so
+	// it requires instance administrator privileges; a remote server requires
+	// the docker permission and real server accessibility.
+	if (!serverId || serverId === "local") {
+		return await isInstanceAdmin({
+			id: user.id,
+			viaApiKey: (user as { viaApiKey?: boolean }).viaApiKey === true,
 		});
-		if (!accessible.has(serverId)) return false;
 	}
 
-	return true;
+	if (!(await hasPermission(ctx, { docker: ["read"] }))) return false;
+
+	const accessible = await getAccessibleServerIds({
+		userId: user.id,
+		activeOrganizationId: session.activeOrganizationId,
+	});
+	return accessible.has(serverId);
 };
 
 // Authorizes the host/server SSH terminal opened over a WebSocket. The local
-// host terminal is a root shell on the control-plane host, so it is restricted
-// to owner/admin. A remote server terminal needs server access plus
-// server.terminal.
+// host terminal is a root shell on the control-plane host (a global
+// operation), so it is restricted to instance administrators. A remote server
+// terminal needs server access plus server.terminal.
 export const canAccessTerminalOverWss = async (
 	user: WssUser,
 	session: WssSession,
@@ -83,13 +88,8 @@ export const canAccessTerminalOverWss = async (
 		});
 	}
 
-	try {
-		const member = await findMemberByUserId(
-			user.id,
-			session.activeOrganizationId,
-		);
-		return member?.role === "owner" || member?.role === "admin";
-	} catch {
-		return false;
-	}
+	return await isInstanceAdmin({
+		id: user.id,
+		viaApiKey: (user as { viaApiKey?: boolean }).viaApiKey === true,
+	});
 };

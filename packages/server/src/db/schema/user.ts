@@ -231,14 +231,26 @@ export const apiReadStatsLogs = z.object({
 		.optional(),
 });
 
-export const apiUpdateUser = createSchema.partial().extend({
-	email: z
-		.string()
-		.email("Please enter a valid email address")
-		.min(1, "Email is required")
-		.optional(),
-	password: z.string().optional(),
-	currentPassword: z.string().optional(),
-	firstName: z.string().optional(),
-	lastName: z.string().optional(),
-});
+/**
+ * Explicit allow-list of self-service profile properties.
+ *
+ * Never derive this from `createSchema.partial()`: the `user` table contains
+ * instance-level and account-level privileged columns (`isInstanceAdmin`,
+ * `role`, `enablePaidFeatures`, `emailVerified`, `banned`, `stripe*`, …) that
+ * must not be writable through the profile endpoint.
+ */
+export const apiUpdateUser = z
+	.object({
+		email: z
+			.string()
+			.email("Please enter a valid email address")
+			.min(1, "Email is required")
+			.optional(),
+		password: z.string().optional(),
+		currentPassword: z.string().optional(),
+		firstName: z.string().optional(),
+		lastName: z.string().optional(),
+		image: z.string().optional(),
+		allowImpersonation: z.boolean().optional(),
+	})
+	.strict();

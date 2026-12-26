@@ -633,8 +633,9 @@ const emptyAuthContext = () => ({
  * Builds the tRPC context from a validated API key id.
  *
  * The organization role comes from `member.role` for the organization stored
- * in the key metadata. The instance flag comes from the persisted
- * `user.isInstanceAdmin` column and never from that organization role.
+ * in the key metadata. An API key is an organizational/CI-CD credential: it
+ * NEVER inherits the creator's instance-level privileges, even when the
+ * underlying user is an instance administrator.
  */
 export const buildApiKeyAuthContext = async (keyId: string) => {
 	const apiKeyRecord = await db.query.apikey.findFirst({
@@ -683,7 +684,10 @@ export const buildApiKeyAuthContext = async (keyId: string) => {
 			updatedAt: userFromDb.updatedAt,
 			twoFactorEnabled: userFromDb.twoFactorEnabled,
 			role: member?.role || "member",
-			isInstanceAdmin: userFromDb.isInstanceAdmin === true,
+			// API keys are organization-scoped credentials. Never copy the
+			// owning user's global flag onto an API-key context.
+			isInstanceAdmin: false,
+			viaApiKey: true,
 			ownerId: member?.organization.ownerId || apiKeyRecord.user.id,
 		},
 		apiKey: {
@@ -704,7 +708,7 @@ export const buildApiKeyAuthContext = async (keyId: string) => {
  */
 export const buildSessionAuthContext = async (session: {
 	session: { userId?: string; activeOrganizationId?: string | null };
-	user: Record<string, any>;
+	user: { id: string } & Record<string, any>;
 }) => {
 	const member = await db.query.member.findFirst({
 		where: and(

@@ -11,8 +11,37 @@ import * as bcrypt from "bcrypt";
 import { and, eq } from "drizzle-orm";
 import type { CicdTokenScope } from "../lib/cicd-scope";
 import { auth } from "../lib/auth";
+import { hasInstanceAdminEmailGrant } from "./instance-admin";
 
 export type User = typeof user.$inferSelect;
+
+/**
+ * Explicit server-side allow-list for `updateUser`.
+ *
+ * Protects against mass assignment from any caller (including constructed
+ * objects that bypass the tRPC schema). Privileged and identity/account
+ * security columns - `isInstanceAdmin`, `role`, `enablePaidFeatures`,
+ * `allowImpersonation` changes from non-profile flows, `emailVerified`,
+ * `banned`, `twoFactorEnabled`, `trustedOrigins`, billing identifiers, etc. -
+ * can never be written through this service.
+ */
+const MUTABLE_USER_FIELDS = [
+	"email",
+	"firstName",
+	"lastName",
+	"image",
+	"allowImpersonation",
+	// Trusted internal server callers (billing/onboarding) need these columns.
+	"onboardingCompletedAt",
+	"stripeCustomerId",
+	"stripeSubscriptionId",
+	"serversQuantity",
+	"sendInvoiceNotifications",
+] as const;
+
+const MUTABLE_USER_FIELD_SET = new Set<string>(MUTABLE_USER_FIELDS);
+
+type MutableUserPatch = Partial<Pick<User, (typeof MUTABLE_USER_FIELDS)[number]>>;
 
 export const addNewProject = async (
 	userId: string,
@@ -485,24 +514,45 @@ export const createOrganizationUserWithCredentials = async ({
 };
 
 export const updateUser = async (userId: string, userData: Partial<User>) => {
+	const patch: MutableUserPatch = {};
+	for (const [key, value] of Object.entries(userData)) {
+		if (!MUTABLE_USER_FIELD_SET.has(key)) {
+			throw new Error(`Field "${key}" cannot be modified through updateUser`);
+		}
+		(patch as Record<string, unknown>)[key] = value;
+	}
+
 	// Validate email if it's being updated
-	if (userData.email !== undefined) {
-		if (!userData.email || userData.email.trim() === "") {
+	if (patch.email !== undefined) {
+		if (!patch.email || patch.email.trim() === "") {
 			throw new Error("Email is required and cannot be empty");
 		}
 
 		// Basic email format validation
 		const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-		if (!emailRegex.test(userData.email)) {
+		if (!emailRegex.test(patch.email)) {
 			throw new Error("Please enter a valid email address");
+		}
+
+		// An identity change must never let a non-privileged user claim an email
+		// explicitly allow-listed for instance operators via the environment.
+		const current = await db.query.user.findFirst({
+			where: eq(user.id, userId),
+			columns: { id: true, isInstanceAdmin: true },
+		});
+		if (!current) {
+			throw new Error("User not found");
+		}
+		if (current.isInstanceAdmin !== true && hasInstanceAdminEmailGrant(patch.email)) {
+			throw new Error(
+				"This email address is reserved by the instance operator allow-list",
+			);
 		}
 	}
 
 	const userResult = await db
 		.update(user)
-		.set({
-			...userData,
-		})
+		.set(patch)
 		.where(eq(user.id, userId))
 		.returning()
 		.then((res) => res[0]);

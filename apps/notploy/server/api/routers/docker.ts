@@ -5,7 +5,6 @@ import {
 	containerStart,
 	containerStop,
 	deleteContainerFile,
-	findServerById,
 	getAccessibleServerIds,
 	getConfig,
 	getContainers,
@@ -17,6 +16,7 @@ import {
 	getServiceContainersByAppName,
 	getStackContainersByAppName,
 	IS_CLOUD,
+	isInstanceAdmin,
 	listContainerFiles,
 	readContainerFile,
 	uploadFileToContainer,
@@ -30,6 +30,12 @@ import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
 import { server } from "@/server/db/schema";
 import { uploadFileToContainerSchema } from "@/utils/schema";
+import {
+	assertDockerServerTarget,
+	assertOrgServerTarget,
+	assertOwnedAppName,
+	assertOwnedContainer,
+} from "../utils/docker-authorization";
 import { createTRPCRouter, protectedProcedure, withPermission } from "../trpc";
 
 export const containerIdRegex = /^[a-zA-Z0-9.\-_]+$/;
@@ -47,12 +53,7 @@ export const dockerRouter = createTRPCRouter({
 	getEngineInfo: withPermission("docker", "read")
 		.input(z.object({ serverId: z.string().optional() }))
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertDockerServerTarget(ctx, input.serverId);
 
 			const docker = await getRemoteDocker(input.serverId);
 			const [info, version, containers, images, networks, volumes] =
@@ -115,12 +116,7 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertDockerServerTarget(ctx, input.serverId);
 			return await getContainers(input.serverId);
 		}),
 
@@ -136,8 +132,16 @@ export const dockerRouter = createTRPCRouter({
 				where: eq(server.organizationId, ctx.session.activeOrganizationId),
 				orderBy: desc(server.createdAt),
 			});
+			// The local Notploy instance Docker engine is global: only an
+			// instance administrator may enumerate it in the fleet view.
+			const canReadLocalEngine =
+				!IS_CLOUD &&
+				(await isInstanceAdmin({
+					id: ctx.user.id,
+					viaApiKey: Boolean(ctx.apiKey),
+				}));
 			const targets = [
-				...(!IS_CLOUD
+				...(canReadLocalEngine
 					? [{ serverId: null, name: "Notploy instance", local: true }]
 					: []),
 				...configuredServers
@@ -180,10 +184,9 @@ export const dockerRouter = createTRPCRouter({
 		.query(async ({ input, ctx }) => {
 			await checkPermission(ctx, { docker: ["read"], server: ["read"] });
 			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
+				await assertOrgServerTarget(ctx, input.serverId);
+			} else {
+				await assertDockerServerTarget(ctx);
 			}
 			return await getServerHealthData(
 				ctx.session.activeOrganizationId,
@@ -203,12 +206,7 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertOwnedContainer(ctx, input.containerId, input.serverId);
 			await containerRestart(input.containerId, input.serverId);
 			await audit(ctx, {
 				action: "start",
@@ -229,12 +227,7 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertOwnedContainer(ctx, input.containerId, input.serverId);
 			await containerStart(input.containerId, input.serverId);
 			await audit(ctx, {
 				action: "start",
@@ -255,12 +248,7 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertOwnedContainer(ctx, input.containerId, input.serverId);
 			await containerStop(input.containerId, input.serverId);
 			await audit(ctx, {
 				action: "stop",
@@ -281,12 +269,7 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertOwnedContainer(ctx, input.containerId, input.serverId);
 			await containerKill(input.containerId, input.serverId);
 			await audit(ctx, {
 				action: "stop",
@@ -307,12 +290,7 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertOwnedContainer(ctx, input.containerId, input.serverId);
 			await containerRemove(input.containerId, input.serverId);
 			await audit(ctx, {
 				action: "delete",
@@ -333,12 +311,7 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertOwnedContainer(ctx, input.containerId, input.serverId);
 			return await getConfig(input.containerId, input.serverId);
 		}),
 
@@ -351,12 +324,7 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertOwnedAppName(ctx, input.appName, input.serverId);
 			return await getContainersByAppNameMatch(
 				input.appName,
 				input.appType,
@@ -373,12 +341,7 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertOwnedAppName(ctx, input.appName, input.serverId);
 			return await getContainersByAppLabel(
 				input.appName,
 				input.type,
@@ -394,12 +357,7 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertOwnedAppName(ctx, input.appName, input.serverId);
 			return await getStackContainersByAppName(input.appName, input.serverId);
 		}),
 
@@ -411,24 +369,14 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertOwnedAppName(ctx, input.appName, input.serverId);
 			return await getServiceContainersByAppName(input.appName, input.serverId);
 		}),
 
 	uploadFileToContainer: withPermission("docker", "read")
 		.input(uploadFileToContainerSchema)
 		.mutation(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertOwnedContainer(ctx, input.containerId, input.serverId);
 
 			const file = input.file;
 			if (!(file instanceof File)) {
@@ -465,12 +413,7 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertOwnedContainer(ctx, input.containerId, input.serverId);
 			return await listContainerFiles(
 				input.containerId,
 				input.path,
@@ -490,12 +433,7 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertOwnedContainer(ctx, input.containerId, input.serverId);
 			return await readContainerFile(
 				input.containerId,
 				input.path,
@@ -516,12 +454,7 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertOwnedContainer(ctx, input.containerId, input.serverId);
 			await writeContainerFile(
 				input.containerId,
 				input.path,
@@ -551,12 +484,7 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertOwnedContainer(ctx, input.containerId, input.serverId);
 			await deleteContainerFile(input.containerId, input.path, input.serverId);
 			await audit(ctx, {
 				action: "delete",
@@ -574,12 +502,7 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertDockerServerTarget(ctx, input.serverId);
 			return await getDockerEvents(input.serverId, input.minutes);
 		}),
 });

@@ -13,6 +13,7 @@ import {
 	initializeSwarm,
 	initSchedules,
 	initVolumeBackupsCronJobs,
+	ensureInstanceAdminBootstrap,
 	sendNotployRestartNotifications,
 	setupDirectories,
 	setupGatewayErrors,
@@ -222,6 +223,14 @@ void app.prepare().then(async () => {
 		// Gateway Errors, Traefik convergence, cron or a remote plugin must never
 		// prevent the API, certificate reconciliation or deployment worker from
 		// initializing. Each component records ready/failed state for readiness.
+		// One-shot self-hosted administrator bootstrap before accepting requests.
+		// Deterministic and non-re-runnable after voluntary privilege revocation.
+		if (!IS_CLOUD) {
+			await runStartupComponent("instance-admin-bootstrap", () =>
+				ensureInstanceAdminBootstrap(),
+			);
+		}
+
 		setControlPlaneComponent("api", "initializing", { critical: true });
 		await runStartupComponent(
 			"api",
