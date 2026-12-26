@@ -1,0 +1,84 @@
+name: notploy-v146-dns01
+
+services:
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:latest@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef
+    # Pebble resolves all DNS-01 challenges through the controlled CoreDNS
+    # public authoritative view; no public resolver is ever contacted.
+    command:
+      [
+        "-config",
+        "/test/config/pebble-config.json",
+        "-strict",
+        "-dnsserver",
+        "coredns:53",
+      ]
+    environment:
+      PEBBLE_VA_NOSLEEP: "1"
+      PEBBLE_WFE_NONCEREJECT: "0"
+    volumes:
+      - ./pebble-config.json:/test/config/pebble-config.json:ro
+      - ./.runtime/certs:/test/certs:ro
+    ports:
+      - "127.0.0.1:14001:14000"
+      - "127.0.0.1:15001:15000"
+    networks:
+      - dnsnet
+
+  coredns:
+    image: coredns/coredns:1.11.3
+    command: ["-conf", "/dns/Corefile.public"]
+    volumes:
+      - ./.runtime/dns:/dns:ro
+    ports:
+      - "127.0.0.1:15353:53/udp"
+      - "127.0.0.1:15353:53/tcp"
+    networks:
+      dnsnet:
+        aliases:
+          - coredns
+
+  coredns-private:
+    image: coredns/coredns:1.11.3
+    command: ["-conf", "/dns/Corefile.private"]
+    volumes:
+      - ./.runtime/dns:/dns:ro
+    ports:
+      - "127.0.0.1:15354:53/udp"
+      - "127.0.0.1:15354:53/tcp"
+    networks:
+      - dnsnet
+
+  traefik:
+    image: traefik:v3.3
+    command: ["--configFile=/etc/traefik/traefik.yml"]
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./.runtime/certs:/certs
+      - ./.runtime/dynamic:/dynamic
+    ports:
+      - "127.0.0.1:18443:443"
+      - "127.0.0.1:18080:80"
+    depends_on:
+      - web
+    networks:
+      - appnet
+
+  web:
+    image: busybox:1.36.1
+    command: ["httpd", "-f", "-p", "80", "-h", "/www"]
+    volumes:
+      - ./.runtime/www:/www:ro
+    networks:
+      - appnet
+
+networks:
+  # Authoritative DNS network shared by Pebble and the controlled CoreDNS views.
+  dnsnet:
+    name: v146-dns01-dns
+    driver: bridge
+  # Private application network. The backend is only attached here, never to
+  # the DNS network or a public ingress network.
+  appnet:
+    name: v146-dns01-app
+    driver: bridge

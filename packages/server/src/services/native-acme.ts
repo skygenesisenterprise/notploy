@@ -28,6 +28,7 @@ import { createCertificate, createCertificateFiles, updateCertificate, type Cert
 import { challengeAdapter, challengeTarget, cleanupReceipts } from "./dns-challenge";
 import { buildTlsVerificationContext } from "./tls-verification";
 import { confirmPendingComposeTlsDeployments } from "./compose-tls-confirm";
+import { reconcilePersistedCertificateRecovery } from "./certificate-recovery";
 import { domainTarget, effectiveEmail, nativeRoutes, traefikOwns } from "./tls-plan";
 
 const directory=()=>process.env.NOTPLOY_ACME_STAGING==="true" ? acme.directory.letsencrypt.staging : acme.directory.letsencrypt.production;
@@ -344,6 +345,31 @@ export async function reconcileCertificates(){
 	catch(error) { console.warn("Native ACME route reconciliation failed", error instanceof Error?error.message:"unknown"); return; }
 	try { await confirmPendingComposeTlsDeployments(); }
 	catch(error) { console.warn("Native ACME compose confirmation failed", error instanceof Error?error.message:"unknown"); }
+	// Traefik-owned and legacy routes have no native ACME plan to process.
+	// Evaluate their recovery requirements every tick so a valid stored but
+	// unserved certificate is reinstalled/reloaded and blocked prerequisites
+	// are reported instead of silently leaving HTTPS broken.
+	try {
+		const report = await reconcilePersistedCertificateRecovery();
+		for (const result of report.results) {
+			if (result.action === "NO_ACTION") continue;
+			if (result.blockedCode) {
+				console.warn("Certificate recovery", result.hostname, result.blockedCode);
+			} else if (result.action !== "VERIFY_RUNTIME") {
+				console.info(
+					"Certificate recovery",
+					result.hostname,
+					result.action,
+					result.issueCode ?? "",
+				);
+			}
+		}
+	} catch (error) {
+		console.warn(
+			"Certificate recovery failed",
+			error instanceof Error ? error.message : "unknown",
+		);
+	}
 	// Renewal priority: due/retrying plans first, then earliest next wake-up.
 	const priorities=await Promise.all(plans.map(async plan=>({plan,state:normalizeLifecycle(await checkpoint<StoredLifecycle>(`status:${key(plan)}`))})));
 	priorities.sort((a,b)=>(a.state.next||0)-(b.state.next||0));

@@ -20,6 +20,7 @@ import {
 	selectChallenge,
 	type TlsPlan,
 } from "../utils/tls/strategy";
+import { canTransitionCertificateOwnership } from "../utils/tls/recovery";
 import { withTraefikLock } from "../utils/traefik/lock";
 import { resolveSingleOrganization } from "../utils/tls/ownership";
 import { assessTraefikCertificate } from "./certificate-assessment";
@@ -281,9 +282,13 @@ export async function planTls(
 		http,
 		!!process.env.NOTPLOY_PUBLIC_DNS?.trim(),
 	);
+	const httpAuthorizationFailed = await failedHttpAuthorization(
+		hostname,
+		serverId,
+	);
 	if (
 		strategy === "traefik-http-01" &&
-		(await failedHttpAuthorization(hostname, serverId)) &&
+		httpAuthorizationFailed &&
 		// Fall back to DNS-01 only when the route actually has a DNS provider.
 		// A missing provider must not replace HTTP-01 with an unusable strategy.
 		(await hasDnsChallengeProvider(organizationId, hostname))
@@ -319,14 +324,82 @@ export async function planTls(
 			certificatePath: ownedPath,
 		};
 		// Ownership is not validity: an expired or invalid Traefik entry still
-		// stays under Traefik so no competing native ACME order is created.
-		if (await traefikOwns(serverId, hostname)) {
+		// stays under Traefik so no competing native ACME order is created. A
+		// controlled transition is allowed only through the explicit policy
+		// gate: the existing certificate is not safely valid, HTTP-01 is proven
+		// unavailable (explicitly disabled or persistently failed) and an
+		// authorized DNS challenge provider is available.
+		const assessment = await assessTraefikCertificate({
+			serverId,
+			hostname,
+		});
+		// Unreadable ACME storage is not proof that no owner exists. Preserve
+		// the current resolver and report an actionable blocked state instead
+		// of creating a competing ACME order.
+		if (assessment.presence === "unreadable") {
 			return {
 				...planResult,
 				strategy: "existing-certificate",
 				renewalOwner: "traefik-acme",
 				certificateId: null,
 				certificatePath: null,
+				recoveryBlockedCode: "TRAEFIK_STORAGE_UNREADABLE",
+			};
+		}
+		if (assessment.ownership === "traefik-acme") {
+			const previous = route.tlsPlan;
+			const notBefore = assessment.notBefore;
+			const renewalDue =
+				assessment.notAfter !== null &&
+				assessment.validity === "valid" &&
+				Date.now() +
+					Math.min(
+						30 * 86400000,
+						notBefore && assessment.notAfter
+							? (Date.parse(assessment.notAfter) - Date.parse(notBefore)) / 3
+							: 30 * 86400000,
+					) >=
+					Date.parse(assessment.notAfter);
+			const transition = canTransitionCertificateOwnership({
+				validity: assessment.validity,
+				renewalDue,
+				renewalCapability: assessment.renewalCapability,
+				httpUnavailable: http === "unavailable" || httpAuthorizationFailed,
+				dnsProviderAvailable: await hasDnsChallengeProvider(
+					organizationId,
+					hostname,
+				),
+				policyEnabled: process.env.NOTPLOY_OWNERSHIP_TRANSITION !== "disabled",
+				presence: assessment.presence,
+				ownership: assessment.ownership,
+			});
+			if (!transition.allowed) {
+				return {
+					...planResult,
+					strategy: "existing-certificate",
+					renewalOwner: "traefik-acme",
+					certificateId: null,
+					certificatePath: null,
+					recoveryBlockedCode: transition.code ?? null,
+				};
+			}
+			// Verify authorized DNS provider access before committing to the
+			// transition. Traefik ACME storage is never modified directly.
+			await challengeTarget(organizationId, hostname);
+			return {
+				...planResult,
+				ownershipTransition: {
+					from: "traefik-acme",
+					to: "native-acme",
+					authorizedAt: Date.now(),
+					reason: transition.reason,
+					previous: {
+						strategy: previous?.strategy ?? "traefik-http-01",
+						renewalOwner: previous?.renewalOwner ?? "traefik-acme",
+						certificateId: previous?.certificateId ?? null,
+						certificatePath: previous?.certificatePath ?? null,
+					},
+				},
 			};
 		}
 		await challengeTarget(organizationId, hostname);
@@ -357,7 +430,10 @@ const samePlan = (a: TlsPlan | undefined | null, b: TlsPlan | null) => {
 		(a.renewalOwner ?? null) === (b.renewalOwner ?? null) &&
 		(a.certificateId ?? null) === (b.certificateId ?? null) &&
 		(a.certificatePath ?? null) === (b.certificatePath ?? null) &&
-		(a.redeployRequired ?? false) === (b.redeployRequired ?? false)
+		(a.redeployRequired ?? false) === (b.redeployRequired ?? false) &&
+		(a.recoveryBlockedCode ?? null) === (b.recoveryBlockedCode ?? null) &&
+		JSON.stringify(a.ownershipTransition ?? null) ===
+			JSON.stringify(b.ownershipTransition ?? null)
 	);
 };
 

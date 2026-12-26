@@ -68,8 +68,8 @@ export async function acquireLease(
 	const rows = await db.execute(sql`insert into native_acme (id,payload) values (${leaseId},${payload})
 		on conflict (id) do update set payload=excluded.payload
 		where case
-			when payload ~ '^[0-9]+$' then payload::bigint < ${now}
-			when left(payload,1) = '{' then coalesce(nullif(payload::jsonb->>'expiresAt','')::bigint,0) < ${now}
+			when native_acme.payload ~ '^[0-9]+$' then native_acme.payload::bigint < ${now}
+			when left(native_acme.payload,1) = '{' then coalesce(nullif(native_acme.payload::jsonb->>'expiresAt','')::bigint,0) < ${now}
 			else true
 		end
 		returning id`);

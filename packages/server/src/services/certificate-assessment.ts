@@ -34,6 +34,7 @@ export interface CertificateAssessment {
 	recoveryRequirements: string[];
 	resolver: string | null;
 	domains: string[];
+	notBefore: string | null;
 	notAfter: string | null;
 	issues: string[];
 }
@@ -87,10 +88,11 @@ const emptyAssessment = (
 	runtimePresentation: "unverified",
 	renewalCapability: "unavailable",
 	recoveryRequirements: ["VERIFY_RUNTIME"],
-	resolver: null,
-	domains: [],
-	notAfter: null,
-	issues,
+			resolver: null,
+		domains: [],
+		notBefore: null,
+		notAfter: null,
+		issues,
 });
 
 /**
@@ -177,6 +179,7 @@ export async function assessTraefikCertificate(params: {
 		}),
 		resolver: chosen.resolver ?? null,
 		domains: chosen.domains,
+		notBefore: chosen.notBefore ?? null,
 		notAfter: chosen.notAfter ?? null,
 		issues,
 	};

@@ -14,6 +14,25 @@ export interface TlsPlan {
 	certificatePath?: string | null;
 	/** Routes whose labels/config changed and need an explicit redeploy. */
 	redeployRequired?: boolean;
+	/**
+	 * Durable record of a controlled ownership transfer (HTTP-01 Traefik ->
+	 * native DNS-01) with rollback information. Kept in the plan JSON so the
+	 * transition is recoverable after process interruption and never oscillates.
+	 */
+	ownershipTransition?: {
+		from: "traefik-acme" | "manual";
+		to: "native-acme";
+		authorizedAt: number;
+		reason: string;
+		previous: {
+			strategy: TlsPlan["strategy"];
+			renewalOwner?: TlsRenewalOwner;
+			certificateId?: string | null;
+			certificatePath?: string | null;
+		};
+	};
+	/** Explicit actionable blocked state when recovery cannot proceed safely. */
+	recoveryBlockedCode?: string | null;
 }
 
 export interface RouteTls {

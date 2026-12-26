@@ -1,76 +1,362 @@
+import type Dockerode from "dockerode";
 import { createDomainLabels } from "../utils/docker/domain";
-import { loadDockerCompose, loadDockerComposeRemote } from "../utils/docker/domain";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
 import { db, deployments, domains } from "../db";
 import { and, eq, sql } from "drizzle-orm";
 import { getTraefikRuntimeOverview } from "./traefik-runtime";
 
-const composeServiceLabels = (
-	service: { labels?: unknown; deploy?: { labels?: unknown } } | undefined,
-	composeType: string,
-): string[] => {
-	const raw =
-		composeType === "docker-compose"
-			? service?.labels
-			: service?.deploy?.labels;
-	if (Array.isArray(raw)) return raw.map((entry) => String(entry));
-	if (raw && typeof raw === "object") {
-		return Object.entries(raw as Record<string, unknown>).map(
-			([key, value]) => `${key}=${String(value)}`,
-		);
-	}
-	return [];
+type RuntimeDiagnostic = {
+	code: string;
+	detail?: string;
 };
 
-interface RuntimeService {
-	labels: string[];
-	networks: string[];
+type RuntimeEvidence =
+	| { ok: true; source: "docker-compose" | "docker-swarm" }
+	| { ok: false; source: "docker-compose" | "docker-swarm" | "unavailable"; diagnostic: RuntimeDiagnostic };
+
+interface ContainerLike {
+	State?: string;
+	Labels?: Record<string, string> | null;
+	NetworkSettings?: { Networks?: Record<string, unknown> } | null;
 }
 
+interface ServiceNetworkLike {
+	Target?: string;
+}
+
+interface ServiceLike {
+	ID?: string;
+	Spec?: {
+		Name?: string;
+		Labels?: Record<string, string> | null;
+		TaskTemplate?: { Networks?: ServiceNetworkLike[] | null } | null;
+	};
+	Endpoint?: {
+		Spec?: { Name?: string } | null;
+		VirtualIPs?: Array<{ NetworkID?: string }> | null;
+	};
+	UpdateStatus?: { State?: string } | null;
+	ServiceStatus?: { RunningTasks?: number; DesiredTasks?: number } | null;
+}
+
+interface TaskLike {
+	DesiredState?: string;
+	Status?: { State?: string } | null;
+}
+
+interface NetworkLike {
+	Id?: string;
+	Name?: string;
+}
+
+const labelsToRecord = (labels: string[]): Record<string, string> =>
+	Object.fromEntries(
+		labels.map((label) => {
+			const index = label.indexOf("=");
+			return index === -1
+				? [label, ""]
+				: [label.slice(0, index), label.slice(index + 1)];
+		}),
+	);
+
+const hasAllExpectedLabels = (
+	labels: Record<string, string>,
+	expected: string[],
+) =>
+	expected.every((label) => {
+		const index = label.indexOf("=");
+		const key = index === -1 ? label : label.slice(0, index);
+		const value = index === -1 ? "" : label.slice(index + 1);
+		return labels[key] === value;
+	});
+
+const evaluateLabels = (
+	labels: Record<string, string>,
+	expected: string[],
+	networkLabel: string,
+	networkName: string,
+	identity: Record<string, string>,
+): { labelsOk: boolean; diagnostic: RuntimeDiagnostic | null } => {
+	for (const [key, value] of Object.entries(identity)) {
+		if (labels[key] !== value)
+			return {
+				labelsOk: false,
+				diagnostic: {
+					code: "RUNTIME_SERVICE_IDENTITY_MISMATCH",
+					detail: `${key}=${labels[key] ?? "(missing)"} expected ${value}`,
+				},
+			};
+	}
+	if (labels["traefik.enable"] !== "true")
+		return {
+			labelsOk: false,
+			diagnostic: { code: "RUNTIME_TRAEFIK_DISABLED" },
+		};
+	if (labels[networkLabel] !== networkName)
+		return {
+			labelsOk: false,
+			diagnostic: {
+				code: "RUNTIME_NETWORK_LABEL_MISMATCH",
+				detail: `${networkLabel}=${labels[networkLabel] ?? "(missing)"} expected ${networkName}`,
+			},
+		};
+	if (!hasAllExpectedLabels(labels, expected)) {
+		const missing = expected.filter((label) => {
+			const index = label.indexOf("=");
+			const key = index === -1 ? label : label.slice(0, index);
+			const value = index === -1 ? "" : label.slice(index + 1);
+			return labels[key] !== value;
+		});
+		return {
+			labelsOk: false,
+			diagnostic: {
+				code: "RUNTIME_ROUTER_LABELS_STALE",
+				detail: `missing or outdated: ${missing.join(", ")}`,
+			},
+		};
+	}
+	return { labelsOk: true, diagnostic: null };
+};
+
 /**
- * Inspect the actual Docker runtime through the existing authorized Docker
- * client. Used when the Traefik API or the generated Compose file is not
- * readable. Never relies on a stale Compose file as proof of deployment.
+ * Compose confirmation inspects the real running containers. A generated
+ * Compose file only proves configuration intent, never that the running
+ * workload matches it, so it is never accepted as evidence.
  */
-const inspectRuntimeService = async (
-	serverId: string | null | undefined,
+const inspectComposeRuntime = async (
+	docker: Dockerode,
 	appName: string,
 	serviceName: string,
-): Promise<RuntimeService | null> => {
+	expected: string[],
+	networkLabel: string,
+	networkName: string,
+): Promise<RuntimeEvidence> => {
 	try {
-		const docker = await getRemoteDocker(serverId ?? undefined);
-		const containers = await docker.listContainers({
+		const containers = (await docker.listContainers({
 			all: false,
-			filters: { label: [`com.docker.compose.project=${appName}`] },
-		});
-		for (const container of containers) {
-			const labelsMap: Record<string, string> = container.Labels ?? {};
-			const composeService = labelsMap["com.docker.compose.service"];
-			if (composeService && composeService !== serviceName) continue;
-			const networks = Object.keys(
-				(container.NetworkSettings as { Networks?: Record<string, unknown> } | undefined)
-					?.Networks ?? {},
+			filters: {
+				label: [
+					`com.docker.compose.project=${appName}`,
+					`com.docker.compose.service=${serviceName}`,
+				],
+			},
+		})) as unknown as ContainerLike[];
+		const candidates = containers.filter((container) => {
+			const labels = container.Labels ?? {};
+			return (
+				labels["com.docker.compose.project"] === appName &&
+				labels["com.docker.compose.service"] === serviceName
 			);
+		});
+		if (candidates.length === 0)
 			return {
-				labels: Object.entries(labelsMap).map(([key, value]) => `${key}=${value}`),
-				networks,
+				ok: false,
+				source: "docker-compose",
+				diagnostic: { code: "RUNTIME_SERVICE_NOT_RUNNING" },
 			};
+		for (const container of candidates) {
+			if (container.State && container.State !== "running")
+				return {
+					ok: false,
+					source: "docker-compose",
+					diagnostic: {
+						code: "RUNTIME_CONTAINER_NOT_RUNNING",
+						detail: `state=${container.State}`,
+					},
+				};
+			const labels = container.Labels ?? {};
+			const identity = {
+				"com.docker.compose.project": appName,
+				"com.docker.compose.service": serviceName,
+			};
+			const labelResult = evaluateLabels(
+				labels,
+				expected,
+				networkLabel,
+				networkName,
+				identity,
+			);
+			if (!labelResult.labelsOk)
+				return {
+					ok: false,
+					source: "docker-compose",
+					diagnostic: labelResult.diagnostic ?? {
+						code: "RUNTIME_ROUTER_LABELS_STALE",
+					},
+				};
+			const networks = container.NetworkSettings?.Networks ?? {};
+			if (!(networkName in networks))
+				return {
+					ok: false,
+					source: "docker-compose",
+					diagnostic: {
+						code: "RUNTIME_NETWORK_NOT_ATTACHED",
+						detail: networkName,
+					},
+				};
 		}
-		return null;
-	} catch {
-		return null;
+		return { ok: true, source: "docker-compose" };
+	} catch (error) {
+		return {
+			ok: false,
+			source: "docker-compose",
+			diagnostic: {
+				code: "RUNTIME_DOCKER_UNAVAILABLE",
+				detail: error instanceof Error ? error.message : "unknown error",
+			},
+		};
 	}
 };
 
+/**
+ * Swarm confirmation inspects the deployed service specification, its labels,
+ * network attachments and running tasks. It never relies on Compose-style
+ * container labels and rejects a service that is still rolling or not
+ * converged.
+ */
+const inspectSwarmRuntime = async (
+	docker: Dockerode,
+	appName: string,
+	serviceName: string,
+	expected: string[],
+	networkLabel: string,
+	networkName: string,
+): Promise<RuntimeEvidence> => {
+	try {
+		const services = (await docker.listServices({
+			filters: { label: [`com.docker.stack.namespace=${appName}`] },
+		})) as unknown as ServiceLike[];
+		const service = services.find((candidate) => {
+			const name = candidate.Spec?.Name ?? "";
+			return (
+				name === `${appName}_${serviceName}` ||
+				name.endsWith(`_${serviceName}`)
+			);
+		});
+		if (!service)
+			return {
+				ok: false,
+				source: "docker-swarm",
+				diagnostic: { code: "RUNTIME_SWARM_SERVICE_NOT_FOUND" },
+			};
+		if (service.UpdateStatus?.State === "updating")
+			return {
+				ok: false,
+				source: "docker-swarm",
+				diagnostic: { code: "RUNTIME_SWARM_SERVICE_UPDATING" },
+			};
+		const labels = service.Spec?.Labels ?? {};
+		const identity = { "com.docker.stack.namespace": appName };
+		const labelResult = evaluateLabels(
+			labels,
+			expected,
+			networkLabel,
+			networkName,
+			identity,
+		);
+		if (!labelResult.labelsOk)
+			return {
+				ok: false,
+				source: "docker-swarm",
+				diagnostic: labelResult.diagnostic ?? {
+					code: "RUNTIME_SWARM_LABELS_STALE",
+				},
+			};
+		const networkTargets = new Set<string>();
+		for (const network of service.Spec?.TaskTemplate?.Networks ?? []) {
+			if (network?.Target) networkTargets.add(network.Target);
+		}
+		for (const vip of service.Endpoint?.VirtualIPs ?? []) {
+			if (vip?.NetworkID) networkTargets.add(vip.NetworkID);
+		}
+		let attached = false;
+		if (networkTargets.has(networkName)) {
+			attached = true;
+		} else if (networkTargets.size > 0) {
+			const networks = (await docker
+				.listNetworks()
+				.catch(() => [])) as unknown as NetworkLike[];
+			const names = new Map<string, string>();
+			for (const entry of networks)
+				if (entry.Id && entry.Name) names.set(entry.Id, entry.Name);
+			attached = [...networkTargets].some(
+				(target) => names.get(target) === networkName,
+			);
+		}
+		if (!attached)
+			return {
+				ok: false,
+				source: "docker-swarm",
+				diagnostic: {
+					code: "RUNTIME_NETWORK_NOT_ATTACHED",
+					detail: networkName,
+				},
+			};
+		if (
+			service.ServiceStatus &&
+			typeof service.ServiceStatus.DesiredTasks === "number" &&
+			typeof service.ServiceStatus.RunningTasks === "number" &&
+			(service.ServiceStatus.DesiredTasks === 0 ||
+				service.ServiceStatus.RunningTasks <
+					service.ServiceStatus.DesiredTasks)
+		)
+			return {
+				ok: false,
+				source: "docker-swarm",
+				diagnostic: {
+					code: "RUNTIME_SWARM_TASKS_NOT_CONVERGED",
+					detail: `${service.ServiceStatus.RunningTasks}/${service.ServiceStatus.DesiredTasks}`,
+				},
+			};
+		const serviceId = service.ID;
+		if (serviceId) {
+			const tasks = (await docker.listTasks({
+				filters: { service: serviceId },
+			})) as unknown as TaskLike[];
+			const desired = tasks.filter(
+				(task) => (task.DesiredState ?? "running") === "running",
+			);
+			if (desired.length === 0)
+				return {
+					ok: false,
+					source: "docker-swarm",
+					diagnostic: { code: "RUNTIME_SWARM_TASKS_MISSING" },
+				};
+			if (desired.some((task) => task.Status?.State !== "running"))
+				return {
+					ok: false,
+					source: "docker-swarm",
+					diagnostic: { code: "RUNTIME_SWARM_TASKS_NOT_RUNNING" },
+				};
+		}
+		return { ok: true, source: "docker-swarm" };
+	} catch (error) {
+		return {
+			ok: false,
+			source: "docker-swarm",
+			diagnostic: {
+				code: "RUNTIME_DOCKER_UNAVAILABLE",
+				detail: error instanceof Error ? error.message : "unknown error",
+			},
+		};
+	}
+};
+
+interface VerifiedDeployment {
+	deploymentId: string;
+	createdAt: string;
+}
+
 type DeploymentCheck =
-	| { ok: true }
+	| { ok: true; deployment: VerifiedDeployment }
 	| { ok: false; reason: string };
 
 /**
  * A configuration generation is applied only when the latest deployment of
  * this Compose service completed successfully. An older deployment can never
  * clear a newer pending configuration: the caller may pass the expected
- * deployment id, and the newest deployment row must match it.
+ * deployment id, and the newest deployment row (with deployment id as the
+ * deterministic tie-breaker) must match it.
  */
 const verifyDeploymentGeneration = async (
 	composeId: string,
@@ -79,42 +365,59 @@ const verifyDeploymentGeneration = async (
 ): Promise<DeploymentCheck> => {
 	if (composeStatus !== "done")
 		return { ok: false, reason: `deployment status is ${composeStatus}` };
-	const findFirst = (db.query as any)?.deployments?.findFirst;
+	const findFirst = (db.query as { deployments?: { findFirst?: Function } })
+		?.deployments?.findFirst;
 	if (typeof findFirst !== "function")
 		return { ok: false, reason: "deployment records are not available" };
-	const latest = await findFirst({
+	const latest = (await findFirst({
 		where: eq(deployments.composeId, composeId),
-		orderBy: (row: any, helpers: any) => [helpers.desc(row.createdAt)],
-		columns: { deploymentId: true, status: true },
-	});
-	if (!latest)
-		return { ok: false, reason: "no deployment record exists" };
+		orderBy: (
+			row: Record<string, unknown>,
+			helpers: { desc: (column: unknown) => unknown },
+		) => [helpers.desc(row.createdAt), helpers.desc(row.deploymentId)],
+		columns: { deploymentId: true, status: true, createdAt: true },
+	})) as { deploymentId?: string; status?: string; createdAt?: string } | null;
+	if (!latest) return { ok: false, reason: "no deployment record exists" };
 	if (latest.status !== "done")
 		return { ok: false, reason: `latest deployment is ${latest.status}` };
+	if (!latest.deploymentId || typeof latest.createdAt !== "string")
+		return { ok: false, reason: "latest deployment revision is unavailable" };
 	if (expectedDeploymentId && latest.deploymentId !== expectedDeploymentId)
 		return { ok: false, reason: "newer deployment generation exists" };
-	return { ok: true };
+	return {
+		ok: true,
+		deployment: {
+			deploymentId: latest.deploymentId,
+			createdAt: latest.createdAt,
+		},
+	};
 };
 
 /**
  * Clear `redeployRequired` only after the latest completed deployment
- * generation is verified against effective service/router/network labels
- * (deployed file or Docker runtime) and, when available, the Traefik runtime
+ * generation is verified against effective running Docker evidence (Compose
+ * containers or Swarm service) and, when available, the Traefik runtime
  * router. Certificate readiness is deliberately separate.
  */
 export async function confirmComposeDomainTlsDeployment(
 	composeId: string,
 	options: { deploymentId?: string } = {},
-): Promise<{ confirmed: string[]; pending: string[] }> {
+): Promise<{
+	confirmed: string[];
+	pending: string[];
+	diagnostics: Record<string, RuntimeDiagnostic>;
+}> {
 	const composeRow = await db.query.compose.findFirst({
 		where: (c, { eq }) => eq(c.composeId, composeId),
 		with: { domains: true },
 	});
-	if (!composeRow) return { confirmed: [], pending: [] };
+	if (!composeRow)
+		return { confirmed: [], pending: [], diagnostics: {} };
 	const pendingDomains = (composeRow.domains ?? []).filter(
 		(domain) => domain.enabled && domain.tlsPlan?.redeployRequired,
 	);
-	if (!pendingDomains.length) return { confirmed: [], pending: [] };
+	if (!pendingDomains.length)
+		return { confirmed: [], pending: [], diagnostics: {} };
 	const pendingIds = pendingDomains.map((domain) => domain.domainId);
 	const deployment = await verifyDeploymentGeneration(
 		composeId,
@@ -125,20 +428,20 @@ export async function confirmComposeDomainTlsDeployment(
 		console.info(
 			`[TLS] Compose ${composeId}: keeping redeployRequired, ${deployment.reason}`,
 		);
-		return { confirmed: [], pending: pendingIds };
-	}
-	let deployed:
-		| (Awaited<ReturnType<typeof loadDockerCompose>> & { services?: Record<string, any> })
-		| null = null;
-	try {
-		deployed = composeRow.serverId
-			? await loadDockerComposeRemote(composeRow)
-			: await loadDockerCompose(composeRow);
-	} catch {
-		deployed = null;
+		return {
+			confirmed: [],
+			pending: pendingIds,
+			diagnostics: Object.fromEntries(
+				pendingIds.map((id) => [
+					id,
+					{ code: "DEPLOYMENT_GENERATION_NOT_CURRENT", detail: deployment.reason },
+				]),
+			),
+		};
 	}
 	let runtimeAvailable = false;
-	let routers: Array<{ name: string; status?: string; service?: string | null }> = [];
+	let routers: Array<{ name: string; status?: string; service?: string | null }> =
+		[];
 	try {
 		const overview = await getTraefikRuntimeOverview(
 			composeRow.serverId ?? null,
@@ -149,37 +452,35 @@ export async function confirmComposeDomainTlsDeployment(
 	} catch {
 		runtimeAvailable = false;
 	}
+	let docker: Dockerode | null = null;
+	try {
+		docker = await getRemoteDocker(composeRow.serverId ?? undefined);
+	} catch {
+		docker = null;
+	}
 	const confirmed: string[] = [];
 	const pending: string[] = [];
+	const diagnostics: Record<string, RuntimeDiagnostic> = {};
 	for (const domain of pendingDomains) {
 		const serviceName = domain.serviceName ?? "";
 		const expected = createDomainLabels(
 			composeRow.appName,
-			{ ...domain, tlsPlan: domain.tlsPlan } as any,
+			{ ...domain, tlsPlan: domain.tlsPlan } as Parameters<
+				typeof createDomainLabels
+			>[1],
 			domain.customEntrypoint || "web",
 		);
 		if (!domain.customEntrypoint && domain.https) {
 			expected.push(
 				...createDomainLabels(
 					composeRow.appName,
-					{ ...domain, tlsPlan: domain.tlsPlan } as any,
+					{ ...domain, tlsPlan: domain.tlsPlan } as Parameters<
+						typeof createDomainLabels
+					>[1],
 					"websecure",
 				),
 			);
 		}
-		const declaredService = (deployed?.services as any)?.[serviceName];
-		const runtimeService = declaredService
-			? null
-			: await inspectRuntimeService(
-					composeRow.serverId,
-					composeRow.appName,
-					serviceName,
-				);
-		const labels = declaredService
-			? composeServiceLabels(declaredService, composeRow.composeType)
-			: (runtimeService?.labels ?? []);
-		const labelsOk =
-			labels.length > 0 && expected.every((label) => labels.includes(label));
 		const networkName = composeRow.isolatedDeployment
 			? composeRow.suffix || composeRow.appName
 			: "notploy-network";
@@ -187,19 +488,31 @@ export async function confirmComposeDomainTlsDeployment(
 			composeRow.composeType === "docker-compose"
 				? "traefik.docker.network"
 				: "traefik.swarm.network";
-		const serviceNetworks =
-			declaredService?.networks ?? runtimeService?.networks;
-		const hasNetwork = Array.isArray(serviceNetworks)
-			? serviceNetworks.includes(networkName)
-			: Boolean(
-					serviceNetworks &&
-						typeof serviceNetworks === "object" &&
-						networkName in (serviceNetworks as Record<string, unknown>),
-				);
-		const networkOk =
-			labels.includes(`${networkLabel}=${networkName}`) &&
-			(composeRow.isolatedDeployment || hasNetwork);
-		const serviceOk = Boolean(declaredService || runtimeService);
+		let evidence: RuntimeEvidence;
+		if (!docker)
+			evidence = {
+				ok: false,
+				source: "unavailable",
+				diagnostic: { code: "RUNTIME_DOCKER_UNAVAILABLE" },
+			};
+		else if (composeRow.composeType === "docker-compose")
+			evidence = await inspectComposeRuntime(
+				docker,
+				composeRow.appName,
+				serviceName,
+				expected,
+				networkLabel,
+				networkName,
+			);
+		else
+			evidence = await inspectSwarmRuntime(
+				docker,
+				composeRow.appName,
+				serviceName,
+				expected,
+				networkLabel,
+				networkName,
+			);
 		const routerSuffix = `${composeRow.appName}-${domain.uniqueConfigKey}-${
 			domain.customEntrypoint || (domain.https ? "websecure" : "web")
 		}`;
@@ -212,10 +525,44 @@ export async function confirmComposeDomainTlsDeployment(
 				runtimeRouter?.status !== "disabled" &&
 				(!runtimeRouter?.service ||
 					runtimeRouter.service.startsWith(routerSuffix)));
-		if (labelsOk && networkOk && serviceOk && routerOk) {
+		const routerDiagnostic: RuntimeDiagnostic | null = routerOk
+			? null
+			: {
+					code: runtimeRouter ? "RUNTIME_ROUTER_DISABLED_OR_MISMATCHED" : "RUNTIME_ROUTER_MISSING",
+				};
+		if (evidence.ok && routerOk) {
+			// Re-check the deployment generation after runtime inspection to
+			// catch a deployment that started while evidence was collected.
+			const current = await verifyDeploymentGeneration(
+				composeId,
+				composeRow.composeStatus,
+				evidence.source === "docker-compose"
+					? deployment.deployment.deploymentId
+					: deployment.deployment.deploymentId,
+			);
+			if (
+				!current.ok ||
+				current.deployment.deploymentId !==
+					deployment.deployment.deploymentId ||
+				current.deployment.createdAt !== deployment.deployment.createdAt
+			) {
+				pending.push(domain.domainId);
+				diagnostics[domain.domainId] = {
+					code: "DEPLOYMENT_GENERATION_CHANGED",
+					detail: current.ok
+						? `verified ${deployment.deployment.deploymentId}, current ${current.deployment.deploymentId}`
+						: current.reason,
+				};
+				continue;
+			}
 			const snapshot = domain.tlsPlan!;
-			// Conditional, concurrency-safe update: clear only the exact plan
-			// generation we verified, never a concurrently modified plan.
+			// Atomic database-level conditional update:
+			// - the exact TLS plan generation verified here must still be stored;
+			// - the domain routing fields verified must be unchanged;
+			// - the verified deployment must still be the latest completed
+			//   generation, with no equal-or-newer running/done deployment (an
+			//   equal timestamp with another generation is ambiguous and blocks);
+			// - the verified deployment row itself must still be done.
 			const updated = await db
 				.update(domains)
 				.set({
@@ -224,42 +571,69 @@ export async function confirmComposeDomainTlsDeployment(
 				.where(
 					and(
 						eq(domains.domainId, domain.domainId),
+						eq(domains.enabled, true),
+						eq(domains.host, domain.host),
+						eq(domains.https, domain.https),
+						sql`coalesce(${domains.serviceName},'') = ${domain.serviceName ?? ""}`,
+						sql`coalesce(${domains.port}::text,'') = ${String(domain.port ?? "")}`,
+						sql`coalesce(${domains.customEntrypoint},'') = ${domain.customEntrypoint ?? ""}`,
 						sql`${domains.tlsPlan}->>'redeployRequired' = 'true'`,
 						sql`${domains.tlsPlan}->>'hostname' = ${snapshot.hostname}`,
 						sql`${domains.tlsPlan}->>'strategy' = ${snapshot.strategy}`,
 						sql`coalesce(${domains.tlsPlan}->>'certificateId','') = ${snapshot.certificateId ?? ""}`,
 						sql`coalesce(${domains.tlsPlan}->>'certificatePath','') = ${snapshot.certificatePath ?? ""}`,
 						sql`coalesce(${domains.tlsPlan}->>'renewalOwner','') = ${snapshot.renewalOwner ?? ""}`,
+						sql`coalesce(${domains.tlsPlan}->>'recoveryBlockedCode','') = ${snapshot.recoveryBlockedCode ?? ""}`,
+						sql`EXISTS (
+							SELECT 1 FROM "deployment" d
+							WHERE d."deploymentId" = ${deployment.deployment.deploymentId}
+								AND d."composeId" = ${composeId}
+								AND d."status" = 'done'
+						)`,
+						sql`NOT EXISTS (
+							SELECT 1 FROM "deployment" d
+							WHERE d."composeId" = ${composeId}
+								AND d."deploymentId" <> ${deployment.deployment.deploymentId}
+								AND d."status" IN ('running','done')
+								AND d."createdAt" >= ${deployment.deployment.createdAt}
+						)`,
 					),
 				)
 				.returning({ domainId: domains.domainId });
 			if (Array.isArray(updated) && updated.length === 0) {
 				pending.push(domain.domainId);
+				diagnostics[domain.domainId] = {
+					code: "CONCURRENT_CHANGE_OR_STALE_GENERATION",
+				};
 				console.info(
-					`[TLS] Compose ${composeId} domain ${domain.host}: plan changed concurrently, keeping redeployRequired`,
+					`[TLS] Compose ${composeId} domain ${domain.host}: plan or deployment generation changed concurrently, keeping redeployRequired`,
 				);
 				continue;
 			}
 			confirmed.push(domain.domainId);
 			console.info(
-				`[TLS] Compose ${composeId} domain ${domain.host}: deployment confirmed, redeployRequired cleared`,
+				`[TLS] Compose ${composeId} domain ${domain.host}: runtime deployment confirmed (${evidence.source}), redeployRequired cleared`,
 			);
 			continue;
 		}
+		const diagnostic =
+			!evidence.ok
+				? evidence.diagnostic
+				: (routerDiagnostic ?? { code: "RUNTIME_EVIDENCE_INCONCLUSIVE" });
 		pending.push(domain.domainId);
+		diagnostics[domain.domainId] = diagnostic;
 		console.info(
 			`[TLS] Compose ${composeId} domain ${domain.host}: keeping redeployRequired`,
 			{
-				serviceOk,
-				labelsOk,
-				networkOk,
+				code: diagnostic.code,
+				detail: diagnostic.detail ?? null,
 				runtimeAvailable,
 				routerOk,
-				source: declaredService ? "compose-file" : runtimeService ? "docker-runtime" : "unavailable",
+				source: evidence.source,
 			},
 		);
 	}
-	return { confirmed, pending };
+	return { confirmed, pending, diagnostics };
 }
 
 export async function confirmPendingComposeTlsDeployments(): Promise<void> {

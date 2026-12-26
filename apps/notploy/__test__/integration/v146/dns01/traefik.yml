@@ -1,0 +1,11 @@
+entryPoints:
+  web:
+    address: ":80"
+  websecure:
+    address: ":443"
+providers:
+  file:
+    directory: /dynamic
+    watch: true
+log:
+  level: INFO

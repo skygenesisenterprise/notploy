@@ -1,144 +1,252 @@
 # Notploy v1.4.6 — HTTPS, ACME, Domains & Email Reliability
 
-## Root cause corrections (Phase 1)
+## Root cause corrections
 
-- **ACME email resolution**: a `null`, empty or placeholder email from the frontend no
-  longer suppresses a valid stored instance ACME contact email. Explicit authorized
-  values keep the highest precedence. Remote servers stay isolated from the instance
-  database and use their own Traefik static configuration.
-- **Dashboard certificate ownership**: legacy dashboard routes without a persisted TLS
-  plan are only recovered automatically in a single-organization installation. In a
-  multi-organization installation an owner membership is not accepted as proof; the
-  route reports `TLS_PLAN_OWNERSHIP_UNRESOLVED` until a verified persisted owner exists.
-- **DNS diagnostics**: when `NOTPLOY_PUBLIC_DNS` is unset, the public view uses the
-  system resolver but is marked `SYSTEM / unverified`, never a verified `PUBLIC` view.
-  Validation errors describe each view and give remediation hints.
-- **Challenge selection**: HTTP-01 is never selected when no address resolved. Challenge
-  diagnosis now separates private-only domains, missing public records, temporary
-  failures, DNS server failures, authoritative delegation failures and unverified
-  public views.
-- **DNS-01 discovery/propagation**: uses the configured public resolver when present,
-  otherwise the delegated authoritative nameservers or system discovery. DNS-01 no
-  longer requires `NOTPLOY_PUBLIC_DNS`.
-- **Direct-origin TLS verification**: runtime probes can target the authorized origin
-  address even when public DNS points at a CDN/proxy, so an external certificate cannot
-  mask an invalid managed origin certificate.
+- **ACME email resolution**: a `null`, empty or placeholder email from the
+  frontend no longer suppresses a valid stored instance ACME contact email.
+  Explicit authorized values keep the highest precedence. Remote servers stay
+  isolated from the instance database and use their own Traefik static
+  configuration. ACME configuration resolution is independent from SMTP
+  availability.
+- **Dashboard certificate ownership**: legacy dashboard routes without a
+  persisted TLS plan are only recovered automatically in a
+  single-organization installation. In a multi-organization installation an
+  owner membership is not accepted as proof; the route reports
+  `TLS_PLAN_OWNERSHIP_UNRESOLVED` until a verified persisted owner exists.
+- **DNS diagnostics**: when `NOTPLOY_PUBLIC_DNS` is unset, the public view uses
+  the system resolver but is marked `SYSTEM / unverified`, never a verified
+  `PUBLIC` view. Validation errors describe each view and give remediation
+  hints. Private and public views are evaluated separately for split-horizon
+  DNS.
+- **Challenge selection**: HTTP-01 is never selected when no address resolved.
+  Challenge diagnosis separates private-only domains, missing public records,
+  temporary failures, DNS server failures, authoritative delegation failures
+  and unverified public views.
+- **DNS-01 discovery/propagation**: uses the configured public resolver when
+  present, otherwise the delegated authoritative nameservers or system
+  discovery. DNS-01 no longer requires `NOTPLOY_PUBLIC_DNS`, while explicit
+  resolvers are still honored for split-horizon diagnostics and propagation.
+- **Direct-origin TLS verification**: runtime probes can target the authorized
+  origin address even when public DNS points at a CDN/proxy, so an external
+  certificate cannot mask an invalid managed origin certificate.
 
-## Final TLS recovery and hardening (v1.4.6 corrective pass)
+## Legacy certificate recovery and ownership transitions
 
-- **Integration configuration**: the Traefik v3 integration configuration is now
-  version-controlled (anchored `.gitignore` rule). It uses explicit `web`/`websecure`
-  entrypoints, the isolated Pebble directory, HTTP-01, persistent `/acme/acme.json`,
-  `exposedByDefault: false`, the isolated network and a `com.docker.compose.project`
-  constraint so unrelated Docker workloads are never discovered.
-- **Integration false positives removed**: the backend serves the deterministic marker
-  `NOTPLOY_V146_INTEGRATION_OK`. The verifier rejects redirects, 4xx, 5xx, empty bodies
-  and foreign responses, and requires HTTP 200 with the exact marker. It checks the
-  intended SNI/hostname, SAN coverage, validity window, chain presence, explicit trust
-  of the isolated Pebble root, and absence of `TRAEFIK DEFAULT CERT`. `acme.json` is
-  parsed and checked for the expected certificate; after a Traefik restart the same
-  certificate serial/fingerprint must be served and stored (no reissuance).
-- **Ownership separated from validity**: `assessTraefikCertificate()` reports ownership,
-  presence, validity, installation, runtime presentation, renewal capability and
-  recovery requirements separately. Expired, unparsable or unloaded Traefik entries keep
-  their owner and never create competing native ACME orders. Traefik-owned plans keep
-  their `letsencrypt` resolver so Traefik can renew and reload the certificate.
-- **Adaptive HTTP-01 restored**: public hostnames with unknown or compatible HTTP-01
-  capability get a controlled HTTP-01 attempt and do not require a DNS provider.
-  Private-only, wildcard, explicitly disabled HTTP-01 and explicit DNS-01 still use
-  DNS-01. Fallback after repeated HTTP-01 authorization failure only occurs when an
-  authorized DNS provider exists.
-- **Runtime verification**: certificates with wildcards or multiple SANs are probed on
-  each authorized concrete managed hostname (never invented subdomains). Aggregated
-  results are `VERIFIED`, `PARTIALLY_VERIFIED`, `FAILED` or `UNVERIFIED`; any failing
-  known route prevents `ACTIVE`. The cache key includes the certificate fingerprint,
-  hostnames, origin/policy context; observations are invalidated on certificate
-  creation/replacement/deletion, route reassignment and Traefik/trust changes, dedupe
-  concurrent probes, evict bounded entries and run probes with bounded concurrency.
-- **Compose confirmation**: `redeployRequired` is cleared only when the latest
-  deployment generation is `done` (and matches the caller's deployment id), labels,
-  service, network and (when available) Traefik runtime router match. When the Compose
-  file is unreadable, authorized Docker runtime labels are inspected. The update is
-  conditional so a concurrent plan modification or newer deployment stays pending.
-- **Certificate diagnostics/UI**: runtime fields, remediation, unverified state and
-  parsed X.509 metadata stay in the existing console components. Missing fields are
-  shown as not available.
-- **HTTPS defaults**: enabling managed HTTPS on eligible public domains in application,
-  Compose and instance URL forms defaults to Let's Encrypt for new configurations while
-  preserving explicit `none`, `custom`, resolver and HTTPS-disabled settings.
-- **ACME/SMTP independence**: ACME contact resolution reads only web server/ACME
-  configuration and Traefik. SMTP/notification success or failure never blocks ACME
-  operations and ACME configuration never overwrites SMTP credentials. Aether Mailer
-  and Aether Identity remain deferred.
+- **Assessment separated from recovery**: `assessTraefikCertificate()` reports
+  ownership, presence, validity, installation, runtime presentation, renewal
+  capability and recovery requirements separately. Every applicable
+  requirement (`RENEW_CERTIFICATE`, `WAIT_FOR_VALIDITY`,
+  `REINSTALL_OR_RENEW_CERTIFICATE`, `VERIFY_CERTIFICATE`, `VERIFY_RUNTIME`,
+  `AUTHORIZE_RENEWAL_METHOD`) maps to an operational action or an explicit
+  blocked code. Diagnostic classification alone is not treated as recovery.
+- **Recovery lifecycle**: a new pure planner and recovery service evaluate
+  persisted Traefik/legacy-owned certificates every reconciliation tick,
+  independently of TLS plan configuration reconciliation. Valid stored but
+  unserved certificates are reinstalled/reloaded first and verified through
+  the trusted runtime probe without unnecessary reissuance. Existing
+  dashboard/application/Compose/Swarm/remote and eligible ForwardAuth routes
+  are resolved from persisted configuration, including legacy domains with no
+  TLS plan. Durable checkpoints bound repeated repair attempts.
+- **Unreadable ACME storage safety**: unreadable Traefik ACME storage is never
+  interpreted as proof that no owner exists. A competing native order is
+  blocked with `TRAEFIK_STORAGE_UNREADABLE`; valid certificates, custom
+  certificates, ACME accounts and `acme.json` are preserved. `acme.json` is
+  never deleted or reset as recovery.
+- **Safe ownership transition**: legacy Traefik HTTP-01 ownership can move to
+  DNS-01 only through an explicit policy gate based on persisted evidence:
+  the certificate must not be safely valid, HTTP-01 must be explicitly
+  unavailable or persistently failed, an authorized DNS provider must exist,
+  and `NOTPLOY_OWNERSHIP_TRANSITION` must not be `disabled`. Temporary DNS
+  failures or a single timeout never trigger migration, a private-only DNS
+  answer alone is not proof that HTTP-01 is permanently unusable, and
+  transitions preserve rollback metadata and avoid repeated oscillation.
+  Unsupported/unsafe cases stay on the existing certificate with an explicit
+  actionable blocked state instead of claiming automatic recovery.
+- **Traefik-owned renewal behavior**: Traefik-owned plans keep their resolver
+  so Traefik can renew/reload certificates; native ownership is acquired only
+  through the transition gate. Locking uses existing distributed leases.
+
+## Compose, Swarm and deployment-generation confirmation
+
+- **Runtime-first confirmation**: when the Traefik API is unavailable, the
+  authorized Docker client inspects actual running Compose containers or
+  actual Swarm service specifications (service labels, network attachments,
+  tasks, update/convergence state). A generated Compose file is never accepted
+  as proof of a running deployment. The intended project/service identity,
+  network, port, router, entrypoint and resolver are checked; unrelated,
+  obsolete or rolling containers are not accepted.
+- **Structured inconclusive states**: missing or ambiguous runtime evidence
+  keeps `redeployRequired`, returns structured diagnostics and retries on
+  later reconciliation. Certificate readiness stays independent from
+  deployment readiness.
+- **Deployment generation guard**: the conditional database update verifies
+  the confirmed deployment is still the latest eligible `done` generation and
+  re-checks the latest deployment id/generation and domain fields before
+  clearing `redeployRequired`. Equal timestamps from distinct generations do
+  not bypass the check; a zero-row update preserves pending state. Newer
+  deployments, domain/strategy/certificate/port/network changes, rollbacks
+  and failed/cancelled deployments cannot be overwritten by an older snapshot.
+- **Lease SQL correction**: the PostgreSQL-backed test exposed an ambiguous
+  `payload` reference in `acquireLease`'s `ON CONFLICT ... WHERE` predicate.
+  It is now table-qualified, so lease takeover works on PostgreSQL.
+
+## Runtime verification, integration and tests
+
+- **Runtime verification**: certificates with wildcards or multiple SANs are
+  probed on each authorized concrete managed hostname (never invented
+  subdomains). Aggregated results are `VERIFIED`, `PARTIALLY_VERIFIED`,
+  `FAILED` or `UNVERIFIED`; any failing known route prevents `ACTIVE`. Cache
+  keys include certificate fingerprint, hostnames, origin/policy context;
+  observations are invalidated on certificate/route/Traefik/trust changes,
+  concurrent probes are deduped, and bounded caches/concurrency are used.
+- **HTTP-01 integration**: real Traefik + Pebble + Compose with explicit
+  isolated root trust, default-cert detection, issuance, trusted handshake,
+  `acme.json` persistence, restart reuse without reissuance, and HTTP 200
+  marker matching. The verifier rejects redirects, 403/404/502, empty/foreign
+  bodies, default/expired/mismatched/chainless certificates.
+- **DNS-01 private integration**: separate reproducible environment with
+  real Pebble (`-dnsserver coredns:53`), controlled public/private CoreDNS
+  authoritative views for `example.test`, Traefik file-provider TLS and a
+  private backend network. Executed scenarios cover private application
+  issuance without public A records, split-horizon diagnosis, wildcard
+  multi-SNI with partial-failure detection, concurrent TXT values, failed
+  validation cleanup, unrelated TXT preservation and restart persistence.
+  This harness uses an isolated test adapter and Notploy's native
+  `completeOrder`/DNS diagnostics; it does not boot the full backend worker
+  with a persisted DNS provider row.
+- **PostgreSQL-backed upgrade**: actual v1.4.5 migration history extracted
+  from commit `492b2ce2` is applied to an isolated `postgres:17-alpine`
+  database, then real v1.4.6 TLS planning, recovery/blocking outcomes and
+  lease contention run against seeded legacy fixtures. Existing records,
+  ACME email and custom certificates are preserved; valid certificates are
+  reused; expired certificates enter recovery; missing DNS prerequisites
+  block and then resume automatically; repeated startup is idempotent and
+  concurrent workers cannot acquire the same lease.
+- **Regression suites**: `apps/notploy/__test__/v146/` covers assessment and
+  strategy, recovery lifecycle and transition gates, runtime verification and
+  inventory, Compose/Swarm confirmation generation races, v1.4.5 mocked
+  upgrade fixtures, domain creation/ACME email, certificate lifecycle,
+  scheduler reliability and verification helpers. Existing v1.4.5, adaptive
+  TLS, certificate and DNS suites remain in place.
 
 ## Environment variables
 
-- `NOTPLOY_PUBLIC_DNS`: optional, comma-separated IPs. Unset = system resolver
-  (reported as unverified, never as a verified public view).
-- `NOTPLOY_PRIVATE_DNS`: optional. Unset = system/container resolver.
-- `NOTPLOY_CERTIFICATE_VERIFY_TTL_MS`: optional runtime inventory probe cache TTL
-  in milliseconds (default 60000 ms, minimum 1000 ms).
+- `NOTPLOY_OWNERSHIP_TRANSITION`: optional. Set to `disabled` to prevent
+  automatic legacy HTTP-01 → DNS-01 ownership transitions; blocked cases then
+  expose an explicit manual requirement.
+- `NOTPLOY_PUBLIC_DNS`: optional, comma-separated IPs (optionally with port).
+  Unset = system resolver reported as unverified, never as a verified public
+  view.
+- `NOTPLOY_PRIVATE_DNS`: optional, comma-separated IPs (optionally with port).
+  Unset = system/container resolver.
+- `NOTPLOY_CERTIFICATE_VERIFY_TTL_MS`: optional runtime inventory probe cache
+  TTL in milliseconds (default 60000 ms, minimum 1000 ms).
+- `NOTPLOY_TLS_RECOVERY_RETRY_MS`: optional minimum interval in milliseconds
+  between bounded route recovery repair attempts (default 60000 ms).
 - `NOTPLOY_ACME_STAGING`, `NOTPLOY_DNS01_HOSTS`, `NOTPLOY_HTTP01`,
-  `NOTPLOY_INGRESS_ADDRESSES`, `NOTPLOY_LOCAL_INGRESS_ADDRESSES`: unchanged, optional.
+  `NOTPLOY_INGRESS_ADDRESSES`, `NOTPLOY_LOCAL_INGRESS_ADDRESSES`: unchanged,
+  optional.
+
+## Administrator prerequisites
+
+- DNS-01 requires an authorized DNS provider for the organization that can
+  write the challenge zone. Public ACME still requires the challenge TXT
+  record to be resolvable by the CA; the application's own A/AAAA records can
+  remain private.
+- For split-horizon networks, configure `NOTPLOY_PUBLIC_DNS` and
+  `NOTPLOY_PRIVATE_DNS` (or rely on the system/container resolver for the
+  private view). Existing domains, custom certificates, ACME accounts and
+  `acme.json` are not deleted or recreated; no reinstall is required.
+- For Compose/Swarm routes, the authorized Docker/Traefik runtime must be
+  reachable for evidence; otherwise the route remains marked `redeployRequired`
+  with diagnostics until verified.
 
 ## Upgrade from v1.4.5
 
-1. Deploy the v1.4.6 image; database migrations run automatically at API startup.
-2. On startup, reconciliation evaluates every enabled HTTPS route, including the
-   dashboard. Existing valid certificates are reused/reinstalled before any new order;
-   Compose routes only mark `redeployRequired` instead of restarting workloads.
-3. If a DNS challenge provider is missing or ownership cannot be resolved, the UI reports
-   the exact code. No domain recreation or reinstall is required.
-4. DNS-01 still requires authorized public DNS validation for the challenge record even
-   when the application's own DNS records stay private. No firewall port is opened.
+1. Back up the PostgreSQL database and the Traefik ACME storage
+   (`acme.json`) plus any custom certificate files/keys before upgrading.
+2. Deploy v1.4.6. No new schema migration is required for this pass; v1.4.5
+   migrations remain the current schema (v1.4.6 adds JSONB fields only inside
+   existing `tlsPlan` documents and `native_acme` checkpoints).
+3. On startup, reconciliation evaluates every enabled HTTPS route, including
+   the dashboard. Existing valid certificates are reused/reinstalled before
+   any new order; Compose routes only mark `redeployRequired` instead of
+   restarting workloads.
+4. If a DNS challenge provider is missing, storage is unreadable or ownership
+   cannot be resolved, the UI exposes the exact code/blocked state. No domain
+   recreation or reinstall is required. Transitions follow the explicit
+   policy gate; set `NOTPLOY_OWNERSHIP_TRANSITION=disabled` to require manual
+   approval.
+5. Recovery repair attempts are bounded and durable; missing prerequisites
+   resume automatically when they become available.
 
-## Rollback
+## Rollback to v1.4.5
 
-Redeploy the previous v1.4.5 image. No destructive schema or ACME storage change is made;
-`acme.json` and stored certificates are preserved. Runtime verification observations are
-in-process cache only and are discarded on rollback. Custom certificates and existing
-ACME accounts are never rewritten by rollback.
+1. Stop v1.4.6 workers and redeploy the previous v1.4.5 image with the same
+   database, `acme.json` and certificate files.
+2. No destructive schema changes or ACME storage rewrites were introduced;
+   existing custom certificates, domains, ACME accounts and valid stored
+   certificates are preserved.
+3. Limitations: v1.4.6 may persist optional JSONB fields inside `tlsPlan`
+   (`ownershipTransition`, `recoveryBlockedCode`) and `recovery:*` /
+   `status:*` checkpoints in `native_acme`. v1.4.5 ignores unknown JSONB
+   fields and checkpoint prefixes, but it may rewrite a plan without the new
+   transition metadata; recovery-specific guarantees and new runtime
+   verification/recovery behavior are not available after rollback. Restore
+   the database/ACME backup if a clean pre-upgrade state is required.
+4. Runtime verification observations are in-process cache only and are
+   discarded on rollback.
 
-## Automated test coverage
+## Automated test evidence (executed)
 
-- `apps/notploy/__test__/v146/assessment-strategy.test.ts`: ownership vs validity,
-  expired/invalid/unloaded certificates, resolver retention, adaptive HTTP-01 matrix,
-  integration file tracking/safety.
-- `apps/notploy/__test__/v146/runtime-verification.test.ts`: wildcard-only, multi-SAN,
-  partial verification, fingerprint/origin/policy cache keys, invalidation, dedupe.
-- `apps/notploy/__test__/v146/runtime-inventory.test.ts`: metadata-only and partial
-  certificates never report `ACTIVE`.
-- `apps/notploy/__test__/v146/compose-confirmation.test.ts`: generation checks, stale
-  and failed deployments, concurrent plan changes, Docker runtime fallback, runtime
-  router gating.
-- `apps/notploy/__test__/v146/upgrade-v145.test.ts`: representative v1.4.5 fixture
-  (legacy dashboard, existing app/Compose/remote/custom domains, missing DNS provider
-  then recovery, repeated startup, multi-org dashboard ownership).
-- `apps/notploy/__test__/v146/verify-helpers.test.ts`: verifier rejects HTTP 404/403/502,
-  redirects, empty/foreign bodies, default/expired/mismatched/chainless certificates,
-  and detects reissuance after restart.
-- `apps/notploy/__test__/v146/domain-create-compose.test.ts`,
-  `certificate-lifecycle.test.ts`, `phase2-reliability.test.ts`, `email-independence.test.ts`
-  and the existing v1.4.5, TLS and DNS suites.
+- `apps/notploy/__test__/v146/recovery-lifecycle.test.ts` (11 tests): recovery
+  requirement mapping, blocked states, transition policy, bounded repairs.
+- `apps/notploy/__test__/v146/compose-confirmation.test.ts` (15 tests):
+  Compose/Swarm runtime evidence, stale labels/generations, rolling/failed/
+  cancelled deployments, concurrency guard, retry.
+- `apps/notploy/__test__/v146/upgrade-v145.test.ts`: legacy fixture,
+  dashboard recovery, custom certificates, transition allowed/denied/
+  valid-cert/unreadable-storage cases.
+- `apps/notploy/__test__/v146/upgrade-v145-postgres.test.ts` (2 tests, run via
+  `bash apps/notploy/__test__/integration/v146/postgres-upgrade/run.sh`):
+  real PostgreSQL migration/reconciliation and worker lease contention.
+- `bash apps/notploy/__test__/integration/v146/run.sh`: real HTTP-01
+  Traefik/Pebble issuance, persistence, restart reuse and verifier rejections.
+- `bash apps/notploy/__test__/integration/v146/dns01/run.sh`: isolated
+  DNS-01 CoreDNS/Pebble/Traefik scenarios A–G described above.
+- Existing `assessment-strategy`, `runtime-verification`, `runtime-inventory`,
+  `verify-helpers`, `certificate-lifecycle`, `phase2-reliability`,
+  `domain-create-compose`, `email-independence`, adaptive TLS, certificate and
+  DNS suites.
 
-## Executed integration evidence
+## Classification of claims and limitations
 
-`bash apps/notploy/__test__/integration/v146/run.sh` uses real `traefik:v3.3`, real
-Pebble, Docker Compose and HTTP-01 with explicit isolated root trust. It verifies
-default-cert presentation, issuance, trusted TLS handshake, ACME persistence parsing,
-restart reuse without reissuance, and HTTP 200 marker matching.
-
-## Remaining limitations
-
-- Full-stack integration that boots the complete Notploy backend with an isolated
-  PostgreSQL database and native DNS-01 (controlled authoritative DNS + provider
-  credentials) was not executed. Unit and mocked-database tests cover those paths, and
-  the integration directory documents the scope.
-- Real production Let's Encrypt issuance was not executed here; only isolated Pebble
-  issuance was run.
-- Traefik (`v3.3`) and busybox (`1.36.1`) integration images are pinned; the Pebble
-  image tag remains `latest` in this environment.
-- The UI runtime certificate panel and HTTPS-default form changes were typechecked and
-  built, but not visually reviewed in a browser in this environment.
-- Transactional email provider abstraction (Aether Mailer) and Aether Identity SSO
-  integration remain future Cloud work. Notploy Self does not require either.
+- **Implemented and executed end-to-end (isolated infrastructure)**: HTTP-01
+  issuance/persistence/restart on real Traefik+Pebble; DNS-01 private issuance,
+  split-horizon diagnosis, wildcard multi-SNI, concurrent/failed/cleanup and
+  restart persistence on real Pebble+CoreDNS+Traefik with native `completeOrder`;
+  actual v1.4.5 migrations → v1.4.6 reconciliation and PostgreSQL lease
+  contention; production typechecks/builds/lint.
+- **Implemented and tested with mocks/unit fixtures**: full backend tRPC
+  domain creation and ACME email path, Compose/Swarm confirmation callbacks
+  and deployment-generation races, full worker recovery/tick orchestration and
+  provider selection, legacy ownership transition persistence/rollback in the
+  service layer.
+- **Not executed / unverified here**: full Notploy backend worker boot against
+  PostgreSQL + a real persisted DNS provider during DNS-01 issuance;
+  production Let's Encrypt issuance (never contacted; no public DNS or real
+  credentials were used); browser/visual UI review (no browser available in
+  this environment); remote Docker daemon integration for Compose/Swarm
+  (mocked remote execution only); real Aether Mailer/Aether Identity integration
+  (deferred future Cloud work; Notploy Self does not require either).
+- **Known limitations**: public ACME CAs always require domain ownership
+  validation and cannot issue public certificates without the challenge TXT
+  being resolvable; private applications must not expose A records publicly;
+  some legacy ownership cases require explicit administrator migration rather
+  than automatic transfer; Pebble success does not certify production CA
+  behavior or rate-limit conditions; `.test` namespaces are treated as
+  non-public-eligible by hostname analysis, so diagnostics report
+  `NOT_CONFIGURED` for public views there while DNS-01 challenge TXT
+  propagation is verified directly.
+- Traefik (`v3.3`), busybox (`1.36.1`), CoreDNS (`1.11.3`) and PostgreSQL
+  (`17-alpine` digest) are pinned; Pebble is pinned to the verified digest.

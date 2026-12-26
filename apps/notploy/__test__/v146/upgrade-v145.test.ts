@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => ({
 	organizations: [{ id: "org-1" }] as Array<{ id: string }>,
 	webSettings: null as any,
 	inventory: [] as any[],
+	errors: [] as any[],
+	failedHttp: [] as string[],
 	certificates: [] as any[],
 	manualCertificates: new Map<string, any>(),
 	updates: [] as Array<{ table: string; value: any; where: any }>,
@@ -158,10 +160,12 @@ vi.mock("@notploy/server/services/traefik-runtime", () => ({
 	]),
 	readAcmeCertificates: vi.fn(async () => ({
 		certificates: mocks.inventory,
-		errors: [],
+		errors: mocks.errors,
 	})),
 	validateTraefikRoutingConfig: vi.fn(async () => ({ ok: true, issues: [] })),
-	failedHttpAuthorization: vi.fn(async () => false),
+	failedHttpAuthorization: vi.fn(async (host: string) =>
+		mocks.failedHttp.includes(host),
+	),
 }));
 
 vi.mock("@notploy/server/services/certificate-runtime", () => ({
@@ -237,6 +241,26 @@ const privateContext = (hostname: string) => ({
 	privateDnsConfidence: "verified",
 });
 
+const inventoryEntry = (hostname: string, overrides: Record<string, unknown> = {}) => ({
+	id: `acme:letsencrypt:${hostname}`,
+	source: "acme",
+	resolver: "letsencrypt",
+	storePath: "/acme/acme.json",
+	subject: `CN=${hostname}`,
+	issuer: "Pebble",
+	commonName: hostname,
+	sans: [hostname],
+	notBefore: new Date(Date.now() - 86_400_000).toISOString(),
+	notAfter: new Date(Date.now() + 86_400_000).toISOString(),
+	fingerprint: "abc",
+	domains: [hostname],
+	usedByRouters: [],
+	status: "valid",
+	daysUntilExpiration: 60,
+	managedCertificateId: null,
+	...overrides,
+});
+
 const domainRow = (overrides: Record<string, unknown>) => ({
 	enabled: true,
 	https: true,
@@ -284,6 +308,8 @@ beforeEach(() => {
 	mocks.updates.length = 0;
 	mocks.organizations = [{ id: "org-1" }];
 	mocks.inventory = [];
+	mocks.errors = [];
+	mocks.failedHttp = [];
 	mocks.certificates = [];
 	mocks.manualCertificates.clear();
 	const customCert = createLeaf(["custom.example.com"]);
@@ -429,5 +455,117 @@ describe("v1.4.5 to v1.4.6 upgrade fixture (v1.4.6)", () => {
 		// Other existing domains still reconcile independently.
 		expect(mocks.rows["app-domain"].tlsPlan).toBeTruthy();
 		expect(mocks.deletes).not.toHaveBeenCalled();
+	});
+
+	it("transfers an expired Traefik-owned private certificate to native DNS-01 only when HTTP-01 is proven unusable", async () => {
+		mocks.rows = {
+			"private-domain": domainRow({
+				domainId: "private-domain",
+				host: "private.example.com",
+				applicationId: "app-2",
+			}),
+		};
+		mocks.inventory = [
+			inventoryEntry("private.example.com", {
+				status: "expired",
+				notAfter: new Date(Date.now() - 86_400_000).toISOString(),
+			}),
+		];
+		mocks.failedHttp = ["private.example.com"];
+		mocks.challengeTarget.mockImplementation(async (_org: string, hostname: string) => ({
+			name: `_acme-challenge.${hostname}`,
+			zone: "example.com",
+			ns: ["ns.example.com"],
+		}));
+
+		const plans = await reconcileTlsPlans();
+		const transitioned = mocks.rows["private-domain"].tlsPlan;
+		expect(transitioned).toMatchObject({
+			strategy: "native-dns-01",
+			renewalOwner: "native-acme",
+			ownershipTransition: {
+				from: "traefik-acme",
+				to: "native-acme",
+				previous: { renewalOwner: "traefik-acme" },
+			},
+		});
+		expect(plans.some((plan: any) => plan.hostname === "private.example.com")).toBe(
+			true,
+		);
+		// The old Traefik ACME storage is never deleted or rewritten.
+		expect(mocks.deletes).not.toHaveBeenCalled();
+		// Authorized provider access is verified before the transition commits.
+		expect(
+			mocks.challengeTarget.mock.calls.some(
+				(call: any[]) => call[1] === "private.example.com",
+			),
+		).toBe(true);
+	});
+
+	it("keeps Traefik ownership when HTTP-01 is not proven unusable or the certificate is still valid", async () => {
+		mocks.rows = {
+			"private-domain": domainRow({
+				domainId: "private-domain",
+				host: "private.example.com",
+				applicationId: "app-2",
+			}),
+		};
+		mocks.inventory = [
+			inventoryEntry("private.example.com", {
+				status: "expired",
+				notAfter: new Date(Date.now() - 86_400_000).toISOString(),
+			}),
+		];
+		// No persistent HTTP-01 authorization failure evidence: a private DNS
+		// context alone must not trigger an ownership transition.
+		mocks.failedHttp = [];
+		await reconcileTlsPlans();
+		expect(mocks.rows["private-domain"].tlsPlan).toMatchObject({
+			strategy: "existing-certificate",
+			renewalOwner: "traefik-acme",
+			recoveryBlockedCode: "HTTP01_STILL_VIABLE",
+		});
+
+		// A still-valid certificate keeps its current owner even when HTTP-01
+		// is unavailable.
+		mocks.inventory = [
+			inventoryEntry("private.example.com", {
+				status: "valid",
+				notBefore: new Date(Date.now() - 86_400_000).toISOString(),
+				notAfter: new Date(Date.now() + 60 * 86_400_000).toISOString(),
+			}),
+		];
+		mocks.failedHttp = ["private.example.com"];
+		await reconcileTlsPlans();
+		expect(mocks.rows["private-domain"].tlsPlan).toMatchObject({
+			strategy: "existing-certificate",
+			renewalOwner: "traefik-acme",
+			recoveryBlockedCode: "CERTIFICATE_STILL_VALID",
+		});
+	});
+
+	it("blocks unknown ownership when the ACME store is unreadable instead of creating a competing order", async () => {
+		mocks.rows = {
+			"private-domain": domainRow({
+				domainId: "private-domain",
+				host: "private.example.com",
+				applicationId: "app-2",
+			}),
+		};
+		mocks.errors = [
+			{ severity: "error", message: "acme.json is unreadable: not valid JSON" },
+		];
+		mocks.failedHttp = ["private.example.com"];
+		await reconcileTlsPlans();
+		expect(mocks.rows["private-domain"].tlsPlan).toMatchObject({
+			strategy: "existing-certificate",
+			renewalOwner: "traefik-acme",
+			recoveryBlockedCode: "TRAEFIK_STORAGE_UNREADABLE",
+		});
+		expect(
+			mocks.challengeTarget.mock.calls.some(
+				(call: any[]) => call[1] === "private.example.com",
+			),
+		).toBe(false);
 	});
 });

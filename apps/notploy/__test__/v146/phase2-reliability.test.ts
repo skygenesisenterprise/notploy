@@ -111,7 +111,9 @@ describe("challenge diagnosis (v1.4.6)", () => {
 
 describe("certificate reconciliation scheduling (v1.4.6)", () => {
 	it("schedules one job and performs a startup reconciliation", async () => {
-		vi.useFakeTimers();
+		// Pin the fake clock away from a minute boundary so the cron job cannot
+		// fire during the 1000ms startup delay and make the assertion flaky.
+		vi.useFakeTimers({ now: new Date("2026-01-01T00:00:00.000Z") });
 		const reconcile = vi.fn().mockResolvedValue(undefined);
 		const logger = { info: vi.fn(), error: vi.fn() };
 		expect(

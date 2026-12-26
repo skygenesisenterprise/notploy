@@ -1,7 +1,8 @@
 name: notploy-v146-integration
 services:
   pebble:
-    image: ghcr.io/letsencrypt/pebble:latest
+    # Pinned to the verified image digest (same image as Pebble v2.7 series).
+    image: ghcr.io/letsencrypt/pebble:latest@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef
     command: ["-config", "/test/config/pebble-config.json", "-strict"]
     environment:
       PEBBLE_VA_NOSLEEP: "1"
