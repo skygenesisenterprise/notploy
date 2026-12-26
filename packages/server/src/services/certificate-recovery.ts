@@ -304,15 +304,10 @@ export async function loadRecoveryRoutes(): Promise<RecoveryRouteRecord[]> {
 		}
 	}
 	try {
-		const settings = await db.query.webServerSettings.findFirst({
-			columns: {
-				id: true,
-				host: true,
-				https: true,
-				certificateType: true,
-				tlsPlan: true,
-			},
-		});
+		const { getWebServerSettingsResolution } = await import(
+			"./web-server-settings"
+		);
+		const { settings } = await getWebServerSettingsResolution();
 		if (
 			settings?.https &&
 			settings.host &&

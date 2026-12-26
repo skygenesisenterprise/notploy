@@ -1,12 +1,16 @@
+import crypto from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
+import { createTRPCClient, httpLink } from "@trpc/client";
+import { createHTTPServer } from "@trpc/server/adapters/standalone";
+import superjson from "superjson";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@notploy/server/db", async (importOriginal) => await importOriginal());
 
-const mocks = vi.hoisted(() => ({
-	remoteConfig: `entryPoints:
+const REMOTE_WITH_EMAIL = `entryPoints:
   web:
     address: ":80"
   websecure:
@@ -18,9 +22,25 @@ certificatesResolvers:
       storage: /acme/acme.json
       httpChallenge:
         entryPoint: web
-`,
+`;
+const REMOTE_WITHOUT_EMAIL = `entryPoints:
+  web:
+    address: ":80"
+  websecure:
+    address: ":443"
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      storage: /acme/acme.json
+      httpChallenge:
+        entryPoint: web
+`;
+
+const mocks = vi.hoisted(() => ({
+	remoteConfig: "",
 	execRemote: vi.fn(),
 	execLocal: vi.fn(),
+	writeRemote: vi.fn(),
 }));
 
 vi.mock("@notploy/server/utils/process/execAsync", async (importOriginal) => {
@@ -29,6 +49,7 @@ vi.mock("@notploy/server/utils/process/execAsync", async (importOriginal) => {
 		...actual,
 		execAsyncRemote: mocks.execRemote,
 		execAsync: mocks.execLocal,
+		writeFileRemote: mocks.writeRemote,
 	};
 });
 
@@ -65,6 +86,9 @@ import {
 	webServerSettings,
 } from "@notploy/server/db/schema";
 import { domainRouter } from "@/server/api/routers/domain";
+import { createTRPCRouter } from "@/server/api/trpc";
+import { resolveAcmeEmail } from "@notploy/server/services/acme-config";
+import { getWebServerSettings } from "@notploy/server/services/web-server-settings";
 
 const suite = process.env.NOTPLOY_TEST_DATABASE_URL ? describe : describe.skip;
 
@@ -78,8 +102,9 @@ const REMOTE_SERVER = "v147-remote-server";
 
 const configPath = process.env.NOTPLOY_CONFIG_PATH!;
 
-const writeLocalTraefik = () => {
+const writeLocalTraefik = (email?: string | null) => {
 	mkdirSync(path.join(configPath, "traefik"), { recursive: true });
+	mkdirSync(path.join(configPath, "traefik", "dynamic"), { recursive: true });
 	writeFileSync(
 		path.join(configPath, "traefik", "traefik.yml"),
 		`entryPoints:
@@ -90,8 +115,7 @@ const writeLocalTraefik = () => {
 certificatesResolvers:
   letsencrypt:
     acme:
-      email: ops@example.org
-      storage: /acme/acme.json
+${email ? `      email: ${email}\n` : ""}      storage: /acme/acme.json
       httpChallenge:
         entryPoint: web
 `,
@@ -117,9 +141,25 @@ const caller = () =>
 	} as never);
 
 beforeEach(async () => {
+	vi.clearAllMocks();
 	vi.stubEnv("NOTPLOY_HTTP01", "verified");
+	vi.stubEnv("NOTPLOY_REMOTE_ACME_INHERITANCE", "");
+	mocks.remoteConfig = REMOTE_WITH_EMAIL;
+	// Scenario A fixture: Traefik has no ACME email configured. The effective
+	// email must come from PostgreSQL, not from a static fallback.
 	writeLocalTraefik();
+	mocks.writeRemote.mockImplementation(
+		async (_serverId: string, _file: string, content: string) => {
+			mocks.remoteConfig = content;
+		},
+	);
 	mocks.execRemote.mockImplementation(async (_serverId: string, command: string) => {
+		if (command.includes("sha256sum")) {
+			return {
+				stdout: `${crypto.createHash("sha256").update(mocks.remoteConfig).digest("hex")}  /etc/traefik/traefik.yml`,
+				stderr: "",
+			};
+		}
 		if (command.includes("traefik.yml")) {
 			return { stdout: mocks.remoteConfig, stderr: "" };
 		}
@@ -197,10 +237,15 @@ beforeEach(async () => {
 	]);
 });
 
+afterEach(() => {
+	vi.unstubAllEnvs();
+});
+
 suite("v1.4.7 real tRPC + PostgreSQL domain/ACME integration", () => {
 	it("creates and updates local and remote Compose domains without HTTP 412", async () => {
 		const api = caller();
 
+		// Scenario A: payload without an email (null / empty) must resolve from DB.
 		const created = await api.create({
 			host: "app.example.com",
 			composeId: LOCAL_COMPOSE,
@@ -209,7 +254,8 @@ suite("v1.4.7 real tRPC + PostgreSQL domain/ACME integration", () => {
 			certificateType: "letsencrypt",
 			port: 3000,
 			serviceName: "web",
-		});
+			letsEncryptEmail: null,
+		} as never);
 
 		expect(created.tlsPlan).toMatchObject({
 			strategy: "traefik-http-01",
@@ -233,7 +279,8 @@ suite("v1.4.7 real tRPC + PostgreSQL domain/ACME integration", () => {
 		const updated = await api.update({
 			domainId: created.domainId,
 			host: "app-updated.example.com",
-		});
+			letsEncryptEmail: "",
+		} as never);
 		expect(updated.tlsPlan).toMatchObject({
 			strategy: "traefik-http-01",
 			hostname: "app-updated.example.com",
@@ -292,5 +339,282 @@ suite("v1.4.7 real tRPC + PostgreSQL domain/ACME integration", () => {
 		expect(JSON.stringify({ created, updated, remote })).not.toContain(
 			"ops@example.org",
 		);
+	});
+
+	it("Scenario B: conflicting rows use the documented canonical priority with an explicit diagnostic", async () => {
+		await db.delete(webServerSettings);
+		await db.insert(webServerSettings).values([
+			{
+				id: "ws-one",
+				letsEncryptEmail: "one@example.org",
+				serverIp: "10.10.10.164",
+				createdAt: new Date("2026-01-01T00:00:00Z"),
+				updatedAt: new Date("2026-01-01T00:00:00Z"),
+			},
+			{
+				id: "ws-two",
+				letsEncryptEmail: "two@example.org",
+				serverIp: "10.10.10.164",
+				createdAt: new Date("2026-01-02T00:00:00Z"),
+				updatedAt: new Date("2026-02-01T00:00:00Z"),
+			},
+		]);
+		writeLocalTraefik("two@example.org");
+		const api = caller();
+		const created = await api.create({
+			host: "canonical.example.com",
+			composeId: LOCAL_COMPOSE,
+			domainType: "compose",
+			https: true,
+			certificateType: "letsencrypt",
+			port: 3000,
+			serviceName: "web",
+		});
+		expect(created.tlsPlan).toMatchObject({
+			strategy: "traefik-http-01",
+			hostname: "canonical.example.com",
+		});
+
+		const resolved = await resolveAcmeEmail(null);
+		expect(resolved).toMatchObject({
+			state: "conflicting",
+			email: "two@example.org",
+		});
+		expect(resolved.message).toContain("Multiple Web Server configurations");
+
+		// Pointing Traefik at the older conflicting row must be an explicit
+		// conflict, not a silent fallback to the first valid row.
+		writeLocalTraefik("one@example.org");
+		await expect(
+			api.update({
+				domainId: created.domainId,
+				host: "canonical-updated.example.com",
+			}),
+		).rejects.toMatchObject({
+			code: "CONFLICT",
+		});
+
+		const diagnose = await api.diagnoseDomain({ domainId: created.domainId });
+		expect(diagnose.acmeConfig).toMatchObject({
+			state: "conflicting",
+			source: "database",
+		});
+		expect(diagnose.acmeConfig?.message).toContain("Multiple Web Server configurations");
+	});
+
+	it("Scenario C: no email anywhere returns HTTP 412-equivalent with a usable diagnostic", async () => {
+		await db.delete(webServerSettings);
+		await db.insert(webServerSettings).values({
+			id: "ws-empty-only",
+			letsEncryptEmail: "",
+			serverIp: "10.10.10.164",
+		});
+		writeLocalTraefik();
+		let message = "";
+		try {
+			await caller().create({
+				host: "missing-email.example.com",
+				composeId: LOCAL_COMPOSE,
+				domainType: "compose",
+				https: true,
+				certificateType: "letsencrypt",
+				port: 3000,
+				serviceName: "web",
+			});
+		} catch (error) {
+			message = error instanceof Error ? error.message : String(error);
+			expect(error).toMatchObject({ code: "PRECONDITION_FAILED" });
+		}
+		expect(message).toContain("ACME contact email is not configured");
+		expect(message).toContain("target=local");
+		expect(message).toContain("state=missing");
+		expect(message).toContain("instance-settings:ws-empty-only");
+	});
+
+	it("Scenario C (real HTTP tRPC transport): returns HTTP 412 with diagnostic", async () => {
+		await db.delete(webServerSettings);
+		await db.insert(webServerSettings).values({
+			id: "ws-http-empty",
+			letsEncryptEmail: "",
+			serverIp: "10.10.10.164",
+		});
+		writeLocalTraefik();
+		const httpRouter = createTRPCRouter({ domain: domainRouter });
+		const server = createHTTPServer({
+			router: httpRouter,
+			createContext: () =>
+				({
+					user: {
+						id: USER_ID,
+						email: "admin@example.org",
+						role: "owner",
+						ownerId: ORG_ID,
+					},
+					session: {
+						id: "v147-session-http",
+						userId: USER_ID,
+						activeOrganizationId: ORG_ID,
+					},
+					db,
+					req: {} as never,
+					res: {} as never,
+				}) as never,
+		});
+		await new Promise<void>((resolve, reject) => {
+			server.once("error", reject);
+			server.listen(0, "127.0.0.1", () => resolve());
+		});
+		try {
+			const port = (server.address() as AddressInfo).port;
+			const client: any = createTRPCClient<any>({
+				links: [
+					httpLink({
+						url: `http://127.0.0.1:${port}`,
+						transformer: superjson,
+					}),
+				],
+			});
+			let caught: any;
+			try {
+				await client.domain.create.mutate({
+					host: "http-412.example.com",
+					composeId: LOCAL_COMPOSE,
+					domainType: "compose",
+					https: true,
+					certificateType: "letsencrypt",
+					port: 3000,
+					serviceName: "web",
+				});
+			} catch (error) {
+				caught = error;
+			}
+			expect(caught).toBeTruthy();
+			expect(caught?.data?.httpStatus).toBe(412);
+			expect(caught?.data?.code).toBe("PRECONDITION_FAILED");
+			expect(String(caught?.message ?? caught)).toContain(
+				"ACME contact email is not configured",
+			);
+		} finally {
+			await new Promise<void>((resolve) => server.close(() => resolve()));
+		}
+	});
+
+	it("Scenario D: remote servers stay isolated, inherit only explicitly, and never inherit when unavailable", async () => {
+		const api = caller();
+		// Remote Traefik has no email and inheritance is disabled by default.
+		mocks.remoteConfig = REMOTE_WITHOUT_EMAIL;
+		await expect(
+			api.create({
+				host: "remote-isolated.example.com",
+				composeId: REMOTE_COMPOSE,
+				domainType: "compose",
+				https: true,
+				certificateType: "letsencrypt",
+				port: 8080,
+				serviceName: "web",
+			}),
+		).rejects.toMatchObject({
+			code: "PRECONDITION_FAILED",
+			message: expect.stringContaining(`target=${REMOTE_SERVER}`),
+		});
+
+		// Explicit inheritance resolves the instance email for the remote server.
+		vi.stubEnv("NOTPLOY_REMOTE_ACME_INHERITANCE", "instance");
+		const inherited = await resolveAcmeEmail(
+			REMOTE_SERVER,
+			undefined,
+			ORG_ID,
+		);
+		expect(inherited).toMatchObject({
+			state: "configured",
+			email: "ops@example.org",
+			scope: "remote",
+			provenance: "inherited-instance",
+			inheritedFrom: "instance",
+		});
+
+		// When the remote Traefik configuration cannot actually be updated,
+		// creation must fail with an explicit unsynchronized diagnostic.
+		mocks.remoteConfig = REMOTE_WITHOUT_EMAIL;
+		mocks.writeRemote.mockRejectedValueOnce(new Error("REMOTE_WRITE_FAILED"));
+		await expect(
+			api.create({
+				host: "remote-unsynced.example.com",
+				composeId: REMOTE_COMPOSE,
+				domainType: "compose",
+				https: true,
+				certificateType: "letsencrypt",
+				port: 8080,
+				serviceName: "web",
+			}),
+		).rejects.toMatchObject({
+			code: "PRECONDITION_FAILED",
+			message: expect.stringContaining("remote Traefik ACME configuration"),
+		});
+
+		// Unreadable remote server: inheritance fails closed.
+		mocks.execRemote.mockRejectedValue(new Error("SSH_UNREACHABLE"));
+		const unavailable = await resolveAcmeEmail(
+			REMOTE_SERVER,
+			undefined,
+			ORG_ID,
+		);
+		expect(unavailable.state).toBe("missing");
+		expect(unavailable.sources).toContain("remote-policy:inheritance-unavailable");
+
+		// Cross-organization isolation: same ACME mechanism, server owned by
+		// another organization must not be used as local or inheritable.
+		await db.insert(organization).values({
+			id: "other-org",
+			name: "other org",
+			slug: "other-org",
+			createdAt: new Date(),
+			ownerId: USER_ID,
+		});
+		await db
+			.update(server)
+			.set({ organizationId: "other-org" })
+			.where(eq(server.serverId, REMOTE_SERVER));
+		const foreign = await resolveAcmeEmail(
+			REMOTE_SERVER,
+			undefined,
+			ORG_ID,
+		);
+		expect(foreign.sources).toContain(
+			`server:${REMOTE_SERVER}:organization-mismatch`,
+		);
+		expect(foreign.email).toBeNull();
+	});
+
+	it("Scenario E: legacy dashboard configuration is recovered without deleting data or inventing a plan", async () => {
+		await db.delete(webServerSettings);
+		await db.insert(webServerSettings).values({
+			id: "legacy-dashboard",
+			host: "panel.example.test",
+			serverIp: "10.0.0.9",
+			https: true,
+			certificateType: "letsencrypt",
+			letsEncryptEmail: "ops@example.org",
+			tlsPlan: null,
+		});
+		writeLocalTraefik("ops@example.org");
+		const recovered = await getWebServerSettings();
+		expect(recovered).toMatchObject({
+			id: "legacy-dashboard",
+			host: "panel.example.test",
+			serverIp: "10.0.0.9",
+			https: true,
+			certificateType: "letsencrypt",
+			letsEncryptEmail: "ops@example.org",
+		});
+		// Missing legacy plan stays missing until reconciliation; the row is
+		// recovered in place and no historical record is removed.
+		expect((recovered as { tlsPlan?: unknown })?.tlsPlan ?? null).toBeNull();
+		const rows = await db.query.webServerSettings.findMany();
+		expect(rows.map((row) => row.id)).toContain("legacy-dashboard");
+		await expect(resolveAcmeEmail(null)).resolves.toMatchObject({
+			state: "configured",
+			targetServerId: null,
+		});
 	});
 });

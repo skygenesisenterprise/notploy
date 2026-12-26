@@ -1,6 +1,7 @@
 import { parseCertificate, hostnameMatchesCertificate } from "../utils/tls/certificate";
 import {
 	probeTlsEndpoint,
+	type TlsProbeCertificate,
 	type TlsProbeResult,
 } from "../utils/tls/runtime-probe";
 import { buildTlsVerificationContext } from "./tls-verification";
@@ -13,6 +14,8 @@ export type CertificateRuntimeStatus =
 
 export interface CertificateRuntimeHostResult {
 	hostname: string;
+	/** Details of the certificate actually presented by the probed endpoint. */
+	presentedCertificate?: TlsProbeCertificate | null;
 	status: "VERIFIED" | "FAILED";
 	issueCode: string | null;
 	issues: string[];
@@ -51,6 +54,8 @@ export interface CertificateRuntimeObservation {
 	/** Hostnames actually probed and their individual results. */
 	hostnames?: string[];
 	results?: CertificateRuntimeHostResult[];
+	/** Certificate actually served at the origin (distinct from the stored one). */
+	presentedCertificate?: TlsProbeCertificate | null;
 }
 
 interface CacheEntry {
@@ -143,6 +148,7 @@ export const unverifiedObservation = (
 	source: "none",
 	hostnames: [],
 	results: [],
+	presentedCertificate: null,
 });
 
 const toHostResult = (
@@ -154,6 +160,7 @@ const toHostResult = (
 	const issueCode = verified ? null : (probe.issues[0] ?? "CERTIFICATE_NOT_SERVED");
 	return {
 		hostname,
+		presentedCertificate: probe.certificate ?? null,
 		status: verified ? "VERIFIED" : "FAILED",
 		issueCode,
 		issues: probe.issues,
@@ -315,6 +322,7 @@ const aggregateObservation = (
 		source: "runtime-probe",
 		hostnames,
 		results,
+		presentedCertificate: representative?.presentedCertificate ?? null,
 	};
 };
 

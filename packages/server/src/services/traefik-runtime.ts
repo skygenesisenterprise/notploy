@@ -1021,6 +1021,7 @@ export const findTraefikRuntimeRouterForHost = async (
 
 export const validateTraefikRoutingConfig = async (params: {
 	serverId?: string | null;
+	organizationId?: string | null;
 	entrypoint?: string | null;
 	certResolver?: string | null;
 	certificateType?: string | null;
@@ -1062,11 +1063,12 @@ export const validateTraefikRoutingConfig = async (params: {
 		if (!resolvers.includes("letsencrypt")) {
 			issues.push("ACME_RESOLVER_NOT_CONFIGURED");
 		} else {
-			const acme = (config?.certificatesResolvers as any)?.letsencrypt?.acme;
+			let acme = (config?.certificatesResolvers as any)?.letsencrypt?.acme;
 			const { resolveAcmeEmail } = await import("./acme-config");
 			const resolved = await resolveAcmeEmail(
 				params.serverId ?? null,
 				params.letsEncryptEmail,
+				params.organizationId,
 			);
 			acmeEmailDiagnostic = {
 				targetServerId: resolved.targetServerId ?? params.serverId ?? null,
@@ -1080,9 +1082,40 @@ export const validateTraefikRoutingConfig = async (params: {
 			} else if (resolved.state === "invalid") {
 				issues.push("ACME_EMAIL_INVALID");
 			} else if (
-				!resolved.traefikEmail ||
+				resolved.scope === "remote" &&
+				resolved.inheritedFrom === "instance" &&
+				resolved.email
+			) {
+				// Explicit remote inheritance policy: resolving the email in the
+				// backend is not enough. The remote Traefik resolver must actually
+				// carry the inherited email to be able to issue certificates.
+				const currentEmail = (acme?.email ?? "").trim().toLowerCase();
+				if (!currentEmail) {
+					try {
+						const { reconcileAcmeEmail } = await import(
+							"./acme-reconcile"
+						);
+						await reconcileAcmeEmail(resolved.email, params.serverId ?? null);
+						const reread = await getStaticConfig(params.serverId ?? null);
+						acme = (reread.config?.certificatesResolvers as any)?.letsencrypt?.acme;
+					} catch {
+						issues.push("ACME_REMOTE_ACME_CONFIG_UNSYNCED");
+					}
+				}
+				const syncedEmail = (acme?.email ?? "").trim().toLowerCase();
+				if (
+					!issues.includes("ACME_REMOTE_ACME_CONFIG_UNSYNCED") &&
+					syncedEmail !== resolved.email.toLowerCase()
+				) {
+					issues.push("ACME_REMOTE_ACME_CONFIG_UNSYNCED");
+				}
+			} else if (
+				resolved.traefikEmail &&
 				resolved.traefikEmail.toLowerCase() !== resolved.email?.toLowerCase()
 			) {
+				// A valid but different Traefik email is an explicit conflict; an
+				// absent Traefik email with a valid database email is allowed and
+				// resolved for the plan (reconciliation writes it when saving).
 				issues.push("ACME_EMAIL_CONFIGURATION_MISMATCH");
 			}
 			if (

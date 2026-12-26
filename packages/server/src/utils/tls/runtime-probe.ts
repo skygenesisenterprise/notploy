@@ -322,7 +322,7 @@ async function resolveForPolicy(
 	return [...new Set(resolved)];
 }
 
-function selectAuthorizedAddress(
+export function selectAuthorizedAddress(
 	addresses: string[],
 	policy: IngressPolicy,
 	options: TlsProbeOptions,
@@ -359,7 +359,15 @@ function selectAuthorizedAddress(
 			: "private";
 		return { address: origin, network };
 	}
-	const address = normalizeAddress(eligible[0]!);
+	// Prefer an authorized origin address over any other authorized address
+	// (for example a CDN or intermediary that appears earlier in DNS answers).
+	// The origin comes from the managed server configuration, so a CDN
+	// certificate can never mask an incorrect certificate at the origin.
+	// Fall back to any eligible authorized address, then to the trusted origin.
+	const preferred =
+		policy.origin.find((address) => eligible.includes(address)) ??
+		eligible[0]!;
+	const address = normalizeAddress(preferred);
 	const network: TlsNetworkContext = isGlobalAddress(address)
 		? policy.networkContext === "private" ? "public" : policy.networkContext
 		: "private";

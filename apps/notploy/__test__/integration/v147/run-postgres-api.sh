@@ -13,7 +13,7 @@ PORT="${NOTPLOY_PG_API_TEST_PORT:-15437}"
 PG_IMAGE="postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325"
 
 rm -rf "$DIR/.runtime"
-mkdir -p "$DIR/.runtime/config/traefik"
+mkdir -p "$DIR/.runtime/config/traefik/dynamic"
 
 cleanup() {
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
@@ -27,10 +27,11 @@ entryPoints:
     address: ":80"
   websecure:
     address: ":443"
+# Scenario A: Traefik has no ACME email configured. The effective email must
+# come from PostgreSQL (first row empty, second row valid).
 certificatesResolvers:
   letsencrypt:
     acme:
-      email: ops@example.org
       storage: /acme/acme.json
       httpChallenge:
         entryPoint: web
@@ -56,11 +57,18 @@ DATABASE_URL="postgres://notploy:v147-api-test-password@127.0.0.1:${PORT}/notplo
 echo "Applying current Notploy migrations..."
 (cd "$APP_DIR" && DATABASE_URL="$DATABASE_URL" pnpm exec tsx "__test__/integration/v146/postgres-upgrade/migrate.mts" "$APP_DIR/drizzle")
 
-echo "Running PostgreSQL-backed v1.4.7 domain API integration test..."
-(cd "$APP_DIR" && \
-  DATABASE_URL="$DATABASE_URL" \
-  NOTPLOY_TEST_DATABASE_URL=1 \
-  NOTPLOY_CONFIG_PATH="$DIR/.runtime/config" \
-  BETTER_AUTH_SECRET="v147-api-test-secret-not-for-production" \
-  ENCRYPTION_KEY="v147-api-test-encryption-key" \
-  pnpm exec vitest run --config __test__/vitest.config.ts __test__/v147/domain-acme-postgres.test.ts)
+echo "Running PostgreSQL-backed v1.4.7 domain API integration tests..."
+# Both suites use the same isolated database and Traefik config directory, so
+# they must run sequentially (file-parallel execution would reset each other's
+# fixtures and config files).
+for test_file in \
+  __test__/v147/domain-acme-postgres.test.ts \
+  __test__/v147/instance-web-server-multiorg.test.ts; do
+  (cd "$APP_DIR" && \
+    DATABASE_URL="$DATABASE_URL" \
+    NOTPLOY_TEST_DATABASE_URL=1 \
+    NOTPLOY_CONFIG_PATH="$DIR/.runtime/config" \
+    BETTER_AUTH_SECRET="v147-api-test-secret-not-for-production" \
+    ENCRYPTION_KEY="v147-api-test-encryption-key" \
+    pnpm exec vitest run --config __test__/vitest.config.ts "$test_file")
+done

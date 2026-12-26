@@ -37,71 +37,105 @@ export type ResolvedPermissions = {
  * single UNION query so the fallback does not multiply database round-trips
  * for each request.
  */
-const findProjectIdForService = async (
+interface ResourceOwnership {
+	projectId: string;
+	organizationId: string;
+}
+
+/**
+ * Resolve the owning project and organization of a service through its
+ * environment. Tenant isolation requires this check even for organization
+ * owners/admins: a privileged role in organization A must never act on a
+ * service, domain, certificate or DNS record owned by organization B.
+ */
+const findServiceOwnership = async (
 	serviceId: string,
-): Promise<string | null> => {
+): Promise<ResourceOwnership | null> => {
 	const rows = (await db.execute(sql`
-		select e."projectId" as "projectId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId"
 		from "application" s
 		join "environment" e on e."environmentId" = s."environmentId"
+		join "project" p on p."projectId" = e."projectId"
 		where s."applicationId" = ${serviceId}
 		union all
-		select e."projectId" as "projectId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId"
 		from "compose" s
 		join "environment" e on e."environmentId" = s."environmentId"
+		join "project" p on p."projectId" = e."projectId"
 		where s."composeId" = ${serviceId}
 		union all
-		select e."projectId" as "projectId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId"
 		from "game_server" s
 		join "environment" e on e."environmentId" = s."environmentId"
+		join "project" p on p."projectId" = e."projectId"
 		where s."gameServerId" = ${serviceId}
 		union all
-		select e."projectId" as "projectId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId"
 		from "postgres" s
 		join "environment" e on e."environmentId" = s."environmentId"
+		join "project" p on p."projectId" = e."projectId"
 		where s."postgresId" = ${serviceId}
 		union all
-		select e."projectId" as "projectId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId"
 		from "mysql" s
 		join "environment" e on e."environmentId" = s."environmentId"
+		join "project" p on p."projectId" = e."projectId"
 		where s."mysqlId" = ${serviceId}
 		union all
-		select e."projectId" as "projectId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId"
 		from "mariadb" s
 		join "environment" e on e."environmentId" = s."environmentId"
+		join "project" p on p."projectId" = e."projectId"
 		where s."mariadbId" = ${serviceId}
 		union all
-		select e."projectId" as "projectId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId"
 		from "mongo" s
 		join "environment" e on e."environmentId" = s."environmentId"
+		join "project" p on p."projectId" = e."projectId"
 		where s."mongoId" = ${serviceId}
 		union all
-		select e."projectId" as "projectId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId"
 		from "libsql" s
 		join "environment" e on e."environmentId" = s."environmentId"
+		join "project" p on p."projectId" = e."projectId"
 		where s."libsqlId" = ${serviceId}
 		union all
-		select e."projectId" as "projectId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId"
 		from "redis" s
 		join "environment" e on e."environmentId" = s."environmentId"
+		join "project" p on p."projectId" = e."projectId"
 		where s."redisId" = ${serviceId}
 		limit 1
-	`)) as unknown as Array<{ projectId: string }>;
+	`)) as unknown as ResourceOwnership[];
 
-	return rows[0]?.projectId ?? null;
+	return rows[0] ?? null;
 };
 
-const findProjectIdForEnvironment = async (
-	environmentId: string,
+const findProjectOrganization = async (
+	projectId: string,
 ): Promise<string | null> => {
 	const rows = (await db.execute(sql`
-		select "projectId" as "projectId"
-		from "environment"
-		where "environmentId" = ${environmentId}
+		select "organizationId" as "organizationId"
+		from "project"
+		where "projectId" = ${projectId}
 		limit 1
-	`)) as unknown as Array<{ projectId: string }>;
+	`)) as unknown as Array<{ organizationId: string }>;
 
-	return rows[0]?.projectId ?? null;
+	return rows[0]?.organizationId ?? null;
+};
+
+const findEnvironmentOwnership = async (
+	environmentId: string,
+): Promise<ResourceOwnership | null> => {
+	const rows = (await db.execute(sql`
+		select e."projectId" as "projectId", p."organizationId" as "organizationId"
+		from "environment" e
+		join "project" p on p."projectId" = e."projectId"
+		where e."environmentId" = ${environmentId}
+		limit 1
+	`)) as unknown as ResourceOwnership[];
+
+	return rows[0] ?? null;
 };
 
 const isPrivilegedRole = (roleName: string) =>
@@ -116,29 +150,29 @@ const isPrivilegedRole = (roleName: string) =>
 const hasServiceAccess = async (
 	memberRecord: Awaited<ReturnType<typeof findMemberByUserId>>,
 	serviceId: string,
+	projectId: string | null,
 ): Promise<boolean> => {
 	if (memberRecord.accessedServices.includes(serviceId)) {
 		return true;
 	}
-	if (memberRecord.accessedProjects.length === 0) {
+	if (memberRecord.accessedProjects.length === 0 || !projectId) {
 		return false;
 	}
-	const projectId = await findProjectIdForService(serviceId);
-	return projectId ? memberRecord.accessedProjects.includes(projectId) : false;
+	return memberRecord.accessedProjects.includes(projectId);
 };
 
 const hasEnvironmentAccess = async (
 	memberRecord: Awaited<ReturnType<typeof findMemberByUserId>>,
 	environmentId: string,
+	projectId: string | null,
 ): Promise<boolean> => {
 	if (memberRecord.accessedEnvironments.includes(environmentId)) {
 		return true;
 	}
-	if (memberRecord.accessedProjects.length === 0) {
+	if (memberRecord.accessedProjects.length === 0 || !projectId) {
 		return false;
 	}
-	const projectId = await findProjectIdForEnvironment(environmentId);
-	return projectId ? memberRecord.accessedProjects.includes(projectId) : false;
+	return memberRecord.accessedProjects.includes(projectId);
 };
 
 const staticRoles: Record<string, ReturnType<typeof ac.newRole>> = {
@@ -341,15 +375,21 @@ export const checkServicePermissionAndAccess = async (
 	const organizationId = ctx.session.activeOrganizationId;
 	const memberRecord = await findMemberByUserId(userId, organizationId);
 	await checkPermission(ctx, permissions);
-	if (
-		!isPrivilegedRole(memberRecord.role) &&
-		!(await hasServiceAccess(memberRecord, serviceId))
-	) {
+	const ownership = await findServiceOwnership(serviceId);
+	if (!ownership || ownership.organizationId !== organizationId) {
 		throw new TRPCError({
 			code: "UNAUTHORIZED",
 			message: "You don't have access to this service",
 		});
 	}
+	if (isPrivilegedRole(memberRecord.role)) return;
+	if (await hasServiceAccess(memberRecord, serviceId, ownership.projectId)) {
+		return;
+	}
+	throw new TRPCError({
+		code: "UNAUTHORIZED",
+		message: "You don't have access to this service",
+	});
 };
 
 /**
@@ -368,12 +408,20 @@ export const checkServiceAccess = async (
 
 	await checkPermission(ctx, { service: [action] });
 
-	if (isPrivilegedRole(memberRecord.role)) {
-		return;
-	}
-
 	if (action === "create") {
-		if (!memberRecord.accessedProjects.includes(projectOrServiceId)) {
+		const projectOrganizationId = await findProjectOrganization(
+			projectOrServiceId,
+		);
+		if (projectOrganizationId !== organizationId) {
+			throw new TRPCError({
+				code: "UNAUTHORIZED",
+				message: "You don't have access to this project",
+			});
+		}
+		if (
+			!isPrivilegedRole(memberRecord.role) &&
+			!memberRecord.accessedProjects.includes(projectOrServiceId)
+		) {
 			throw new TRPCError({
 				code: "UNAUTHORIZED",
 				message: "You don't have access to this project",
@@ -382,12 +430,21 @@ export const checkServiceAccess = async (
 		return;
 	}
 
-	if (!(await hasServiceAccess(memberRecord, projectOrServiceId))) {
+	const ownership = await findServiceOwnership(projectOrServiceId);
+	if (!ownership || ownership.organizationId !== organizationId) {
 		throw new TRPCError({
 			code: "UNAUTHORIZED",
 			message: "You don't have access to this service",
 		});
 	}
+	if (isPrivilegedRole(memberRecord.role)) return;
+	if (await hasServiceAccess(memberRecord, projectOrServiceId, ownership.projectId)) {
+		return;
+	}
+	throw new TRPCError({
+		code: "UNAUTHORIZED",
+		message: "You don't have access to this service",
+	});
 };
 
 export const checkEnvironmentAccess = async (
@@ -401,14 +458,22 @@ export const checkEnvironmentAccess = async (
 
 	await checkPermission(ctx, { environment: [action] });
 
-	if (action !== "create" && !isPrivilegedRole(memberRecord.role)) {
-		if (!(await hasEnvironmentAccess(memberRecord, environmentId))) {
-			throw new TRPCError({
-				code: "UNAUTHORIZED",
-				message: "You don't have access to this environment",
-			});
-		}
+	if (action === "create") return;
+	const ownership = await findEnvironmentOwnership(environmentId);
+	if (!ownership || ownership.organizationId !== organizationId) {
+		throw new TRPCError({
+			code: "UNAUTHORIZED",
+			message: "You don't have access to this environment",
+		});
 	}
+	if (isPrivilegedRole(memberRecord.role)) return;
+	if (await hasEnvironmentAccess(memberRecord, environmentId, ownership.projectId)) {
+		return;
+	}
+	throw new TRPCError({
+		code: "UNAUTHORIZED",
+		message: "You don't have access to this environment",
+	});
 };
 
 export const checkEnvironmentCreationPermission = async (
@@ -420,6 +485,13 @@ export const checkEnvironmentCreationPermission = async (
 	const memberRecord = await findMemberByUserId(userId, organizationId);
 
 	await checkPermission(ctx, { environment: ["create"] });
+	const projectOrganizationId = await findProjectOrganization(projectId);
+	if (projectOrganizationId !== organizationId) {
+		throw new TRPCError({
+			code: "UNAUTHORIZED",
+			message: "You don't have access to this project",
+		});
+	}
 
 	if (memberRecord.role !== "owner" && memberRecord.role !== "admin") {
 		if (!memberRecord.accessedProjects.includes(projectId)) {
@@ -440,6 +512,13 @@ export const checkEnvironmentDeletionPermission = async (
 	const memberRecord = await findMemberByUserId(userId, organizationId);
 
 	await checkPermission(ctx, { environment: ["delete"] });
+	const projectOrganizationId = await findProjectOrganization(projectId);
+	if (projectOrganizationId !== organizationId) {
+		throw new TRPCError({
+			code: "UNAUTHORIZED",
+			message: "You don't have access to this project",
+		});
+	}
 
 	if (memberRecord.role !== "owner" && memberRecord.role !== "admin") {
 		if (!memberRecord.accessedProjects.includes(projectId)) {

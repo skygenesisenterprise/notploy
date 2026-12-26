@@ -215,6 +215,63 @@ const sanCovers = (san: string, host: string) => {
 	});
 };
 
+const diagnosticHandshake = (host: string, port = 18443) =>
+	new Promise<{
+		authorized: boolean;
+		subjectCN?: string;
+		issuerCN?: string;
+		san: string;
+	}>((resolve, reject) => {
+		import("node:tls").then(({ default: tls }) => {
+			const socket = tls.connect(
+				{
+					host: "127.0.0.1",
+					port,
+					servername: host,
+					rejectUnauthorized: false,
+					minVersion: "TLSv1.2",
+					timeout: 5000,
+				},
+				() => {
+					const cert = socket.getPeerCertificate();
+					socket.end();
+					resolve({
+						authorized: socket.authorized,
+						subjectCN: cert.subject?.CN,
+						issuerCN: cert.issuer?.CN,
+						san: cert.subjectaltname ?? "",
+					});
+				},
+			);
+			socket.once("error", reject);
+			socket.once("timeout", () => {
+				socket.destroy();
+				reject(new Error("TLS_TIMEOUT"));
+			});
+		});
+	});
+
+const writeDefaultCertDashboardRoute = (host: string) => {
+	const yaml = `http:
+  routers:
+    dashboard-self:
+      rule: ${JSON.stringify(`Host(\`${host}\`)`)}
+      entryPoints:
+        - websecure
+      service: backend
+      tls: {}
+  services:
+    backend:
+      loadBalancer:
+        servers:
+          - url: "http://web:80"
+`;
+	const target = path.join(RUNTIME, "dynamic", "tls.yml");
+	const tmp = `${target}.tmp`;
+	fs.writeFileSync(tmp, yaml);
+	fs.renameSync(tmp, target);
+};
+
 const waitForTrustedHandshake = async (host: string, rootPem: string) => {
 	let lastError: unknown;
 	for (let attempt = 0; attempt < 40; attempt++) {
@@ -583,6 +640,122 @@ const main = async () => {
 	);
 	console.log(
 		"PASS certificate-persistence: same fingerprint/serial after restart without reissuance",
+	);
+
+	// Scenario H: Notploy Self dashboard on a private network with split DNS.
+	// The dashboard hostname is publicly eligible, has a private address, is
+	// only resolvable in the private DNS view, is served with the Traefik
+	// default certificate before recovery, is validated with real DNS-01
+	// through the controlled authoritative zone, and is trusted by the test
+	// client after installation. No public exposure of the dashboard is used.
+	const dashboardHost = "panel.example.test";
+	writeDefaultCertDashboardRoute(dashboardHost);
+	let defaultCertObserved = false;
+	for (let attempt = 0; attempt < 30; attempt++) {
+		try {
+			const observed = await diagnosticHandshake(dashboardHost);
+			const text = `${observed.subjectCN ?? ""} ${observed.issuerCN ?? ""}`;
+			if (/TRAEFIK DEFAULT CERT/i.test(text)) {
+				defaultCertObserved = true;
+				break;
+			}
+		} catch {
+			// Traefik may still be loading the file provider.
+		}
+		await sleep(500);
+	}
+	assert(defaultCertObserved, "Dashboard did not present the Traefik default certificate before recovery");
+
+	const dashboardDns = await diagnoseDomainResolution(dashboardHost);
+	assert(
+		dashboardDns.private.addresses.includes("10.0.0.9"),
+		`Private dashboard DNS did not resolve to its private address: ${JSON.stringify(dashboardDns)}`,
+	);
+	assert(
+		dashboardDns.public.addresses.length === 0,
+		`Public DNS unexpectedly resolves the dashboard: ${JSON.stringify(dashboardDns)}`,
+	);
+	assert(
+		dashboardDns.detectedContext === "private",
+		`Expected private dashboard context, got ${dashboardDns.detectedContext}`,
+	);
+
+	// No authorized DNS provider: keep the domain, block issuance at the
+	// challenge provider boundary, and create zero ACME orders. Once the
+	// provider becomes available, the same domain recovers automatically
+	// without manual recreation.
+	adapter.providerEnabled = false;
+	const ordersBeforeDashboard = ordersCreated;
+	let dashboardBlocked = false;
+	try {
+		await adapter.presentChallenge(dashboardHost, "blocked-dashboard");
+	} catch (error) {
+		dashboardBlocked =
+			(error instanceof Error ? error.message : String(error)) ===
+			"DNS_CHALLENGE_PROVIDER_REQUIRED";
+	}
+	assert(dashboardBlocked, "Dashboard issuance was not blocked without a DNS provider");
+	assert(
+		ordersCreated === ordersBeforeDashboard,
+		"ACME order was created for the dashboard without an authorized DNS provider",
+	);
+	assert(
+		(await resolveTxtValues(`_acme-challenge.${dashboardHost}`)).length === 0,
+		"Blocked dashboard issuance wrote a TXT record",
+	);
+
+	adapter.providerEnabled = true;
+	const dashboardMaterial = await completeOrder(
+		client,
+		[dashboardHost],
+		adapter,
+		undefined,
+		async () => undefined,
+	);
+	assert(
+		ordersCreated === ordersBeforeDashboard + 1,
+		"Dashboard recovery did not create exactly one ACME order",
+	);
+	const storedDashboard = finishMaterial(
+		"dashboard-self",
+		dashboardMaterial,
+		[dashboardHost],
+		`Host(\`${dashboardHost}\`)`,
+		rootPem,
+	);
+	const dashboardObservation = await waitForTrustedHandshake(dashboardHost, rootPem);
+	assert(
+		dashboardObservation.authorized,
+		"Dashboard certificate was not trusted by the test client",
+	);
+	assert(
+		dashboardObservation.fingerprint256 === storedDashboard.fingerprint,
+		"Traefik did not serve the issued dashboard certificate",
+	);
+	const dashboardResponse = await httpsRequest(dashboardHost, rootPem);
+	assertBackendOk(dashboardResponse);
+	assert(
+		(await resolveTxtValues(`_acme-challenge.${dashboardHost}`)).length === 0,
+		"Temporary dashboard TXT record was not cleaned after issuance",
+	);
+	const dashboardDnsAfter = await diagnoseDomainResolution(dashboardHost);
+	assert(
+		dashboardDnsAfter.private.addresses.includes("10.0.0.9") &&
+			dashboardDnsAfter.public.addresses.length === 0,
+		"Dashboard DNS views changed after issuance",
+	);
+	console.log(
+		"PASS dashboard-self-private-dns01:",
+		JSON.stringify({
+			defaultCertBefore: true,
+			publicAExposed: false,
+			privateAddress: "10.0.0.9",
+			blockedWithoutProvider: true,
+			ordersCreatedForDashboard: 1,
+			trustedByClient: true,
+			fingerprint: storedDashboard.fingerprint.slice(0, 16),
+			httpStatus: dashboardResponse.status,
+		}),
 	);
 
 	console.log("PASS all DNS-01 integration scenarios");

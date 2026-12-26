@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/tooltip";
 import type { RouterOutputs } from "@/utils/api";
 import { DnsHelperModal } from "./dns-helper-modal";
+import { DomainHttpsDetails } from "./domain-https-details";
 import { AddDomain } from "./handle-domain";
 import type { ValidationStates } from "./show-domains";
 
@@ -264,6 +265,7 @@ export const createColumns = ({
 							{domain.certificateType}
 						</Badge>
 					)}
+					<DomainHttpsDetails domainId={domain.domainId} host={domain.host} />
 					{requiresPublicDns && !domain.host.includes("sslip.io") && (
 						<TooltipProvider>
 							<Tooltip>

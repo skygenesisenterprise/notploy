@@ -34,7 +34,10 @@ beforeEach(() => {
 it("blocks non-admin access before looking up a server", async () => {
 	await expect(caller("member").getAcmeEmailStatus({ serverId: "remote" }))
 		.rejects.toMatchObject({ code: "UNAUTHORIZED" });
+	await expect(caller("member").updateAcmeEmail({ letsEncryptEmail: email }))
+		.rejects.toMatchObject({ code: "UNAUTHORIZED" });
 	expect(mocks.server).not.toHaveBeenCalled();
+	expect(mocks.reconcile).not.toHaveBeenCalled();
 });
 
 it("blocks cross-organization reads and writes", async () => {

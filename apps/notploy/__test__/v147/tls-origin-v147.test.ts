@@ -1,7 +1,10 @@
 import tls from "node:tls";
 import forge from "node-forge";
 import { afterEach, describe, expect, it } from "vitest";
-import { probeTlsEndpoint } from "@notploy/server/utils/tls/runtime-probe";
+import {
+	probeTlsEndpoint,
+	selectAuthorizedAddress,
+} from "@notploy/server/utils/tls/runtime-probe";
 
 const createLeaf = (options: {
 	commonName: string;
@@ -143,5 +146,37 @@ describe("Direct-origin TLS presentation (v1.4.7)", () => {
 		expect(result.certificate).not.toBeNull();
 		expect(result.issues).toContain("CERTIFICATE_HOSTNAME_MISMATCH");
 		expect(result.issues).not.toContain("NO_AUTHORIZED_INGRESS_ENDPOINT");
+	});
+
+	it("prefers an authorized origin over an earlier CDN address among several authorized addresses", () => {
+		const selected = selectAuthorizedAddress(
+			["10.9.9.9", "93.184.216.34"],
+			{
+				networkContext: "public",
+				trustPolicy: "public-ca",
+				authorized: ["10.9.9.9", "93.184.216.34"],
+				origin: ["93.184.216.34"],
+				diagnostic: false,
+				organizationId: "org-1",
+			},
+			{ hostname: "example.com" },
+		);
+		expect(selected.address).toBe("93.184.216.34");
+	});
+
+	it("refuses blocked and unauthorized destinations", () => {
+		const selected = selectAuthorizedAddress(
+			["169.254.169.254"],
+			{
+				networkContext: "private",
+				trustPolicy: "public-ca",
+				authorized: ["169.254.169.254"],
+				origin: [],
+				diagnostic: false,
+				organizationId: "org-1",
+			},
+			{ hostname: "example.com" },
+		);
+		expect(selected.address).toBe("");
 	});
 });

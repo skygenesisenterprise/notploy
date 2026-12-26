@@ -71,6 +71,7 @@ $TTL 30
 ns IN A 10.0.0.2
 private IN A 10.0.0.7
 application IN A 10.0.0.8
+panel IN A 10.0.0.9
 EOF
 
 # Empty file-provider dynamic config starts Traefik with its default cert.

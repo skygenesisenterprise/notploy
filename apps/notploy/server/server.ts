@@ -23,6 +23,8 @@ import {
 	writeGatewayErrorsConfig,
 } from "@notploy/server";
 import {
+	buildExpectedControlPlaneComponents,
+	declareControlPlaneComponents,
 	runStartupComponent,
 	setControlPlaneComponent,
 } from "@notploy/server/services/control-plane-runtime";
@@ -40,6 +42,20 @@ config({ path: ".env" });
 const PORT = Number.parseInt(process.env.PORT || "3000", 10);
 const HOST = process.env.HOST || "0.0.0.0";
 const dev = process.env.NODE_ENV !== "production";
+const DNS_SERVER_ENABLED = process.env.NOTPLOY_DNS_SERVER !== "false";
+const WORKER_ENABLED = !IS_CLOUD || process.env.NODE_ENV !== "production";
+
+// Declare every expected startup component BEFORE the HTTP listener opens.
+// A critical component that is still pending or initializing therefore keeps
+// readiness at 503 instead of being implicitly considered available. The list
+// follows the instance role (Self, Cloud/Console, development, workers).
+declareControlPlaneComponents(
+	buildExpectedControlPlaneComponents({
+		isCloud: IS_CLOUD,
+		nodeEnv: process.env.NODE_ENV ?? "development",
+		dnsServerEnabled: DNS_SERVER_ENABLED,
+	}),
+);
 
 // Initialize critical directories and Traefik config BEFORE Next.js starts.
 // This prevents race conditions with the install script and, in development,
@@ -238,8 +254,11 @@ void app.prepare().then(async () => {
 		}
 
 		// Serves the Notploy Internal DNS zones to the local network and forwards
-		// everything else upstream. Disabled with NOTPLOY_DNS_SERVER=false.
-		await runStartupComponent("internal-dns", () => startInternalDnsServer());
+		// everything else upstream. Disabled with NOTPLOY_DNS_SERVER=false and
+		// reported as an intentional "disabled" component, not a failure.
+		if (DNS_SERVER_ENABLED) {
+			await runStartupComponent("internal-dns", () => startInternalDnsServer());
+		}
 		// Community Console: refresh the cached GitHub activity of the followed
 		// repositories. Registered in every environment so the console is never
 		// showing data the scheduler forgot to update; it is a no-op when no
@@ -282,7 +301,7 @@ void app.prepare().then(async () => {
 		// IS_CLOUD=true), otherwise Deploy acknowledges the job and nothing
 		// ever executes. The worker is only marked ready after initialization
 		// resolves; a failed worker is never advertised as available.
-		if (!IS_CLOUD || process.env.NODE_ENV !== "production") {
+		if (WORKER_ENABLED) {
 			const worker = await runStartupComponent(
 				"deployment-worker",
 				async () => {

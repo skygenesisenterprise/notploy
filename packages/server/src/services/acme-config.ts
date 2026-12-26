@@ -1,5 +1,6 @@
 import os from "node:os";
 import { z } from "zod";
+import { resolveCanonicalWebServerEmail } from "./web-server-canonical";
 
 export type AcmeEmailState =
 	| "configured"
@@ -219,34 +220,19 @@ interface StoredInstanceConfig {
 }
 
 const inspectSettingsRows = (
-	rows: Array<{ id?: string | null; letsEncryptEmail?: string | null }>,
+	rows: Array<{ id?: string | null; letsEncryptEmail?: string | null; serverIp?: string | null }>,
 ): StoredInstanceConfig => {
-	const validEmails: string[] = [];
-	let invalidRaw: string | null = null;
-	const sources = rows.map((row, index) => `instance-settings:${row.id ?? index}`);
-	if (!sources.length) sources.push("instance-settings:none");
-	for (const row of rows) {
-		const inspected = inspectAcmeEmail(row.letsEncryptEmail ?? null);
-		if (inspected.state === "configured" && inspected.email) {
-			if (!validEmails.some((e) => e.toLowerCase() === inspected.email!.toLowerCase())) {
-				validEmails.push(inspected.email);
-			}
-		} else if (inspected.state === "invalid" && invalidRaw === null) {
-			invalidRaw = inspected.email;
-		}
-	}
-	if (validEmails.length > 1) {
-		return {
-			email: validEmails[0]!,
-			valid: true,
-			sources,
-			conflict: `Multiple Web Server configurations define different ACME emails (${validEmails.length} records). Using the first valid record.`,
-		};
-	}
-	if (validEmails.length === 1) {
-		return { email: validEmails[0]!, valid: true, sources };
-	}
-	return { email: invalidRaw, valid: false, sources };
+	// Canonical resolution shared with settings reads, TLS planning and the
+	// dashboard. Conflicting rows use the documented "most recently updated"
+	// priority and always produce an explicit conflict diagnostic.
+	const resolved = resolveCanonicalWebServerEmail(rows);
+	return {
+		email: resolved.email,
+		valid: resolved.valid,
+		sources: resolved.sources,
+		conflict: resolved.conflictMessage ?? undefined,
+		serverIp: resolved.serverIp,
+	};
 };
 
 const readStoredInstanceConfig = async (): Promise<StoredInstanceConfig> => {
@@ -255,29 +241,26 @@ const readStoredInstanceConfig = async (): Promise<StoredInstanceConfig> => {
 		findMany?: (args: unknown) => Promise<any[]>;
 		findFirst?: (args: unknown) => Promise<any | null>;
 	};
-	const orderBy = (row: any, { asc }: any) => [asc(row.createdAt)];
+	const orderBy = (row: any, { asc }: any) => [asc(row.createdAt), asc(row.id)];
+	const columns = {
+		id: true,
+		letsEncryptEmail: true,
+		serverIp: true,
+		createdAt: true,
+		updatedAt: true,
+		host: true,
+		https: true,
+		certificateType: true,
+		customCertResolver: true,
+		tlsPlan: true,
+	};
 	if (typeof query?.findMany === "function") {
-		const rows = await query.findMany({
-			columns: { id: true, letsEncryptEmail: true, serverIp: true },
-			orderBy,
-		});
-		const inspected = inspectSettingsRows(rows ?? []);
-		const serverIp = rows?.[0]?.serverIp ?? null;
-		return { ...inspected, serverIp: typeof serverIp === "string" ? serverIp : null };
+		const rows = await query.findMany({ columns, orderBy });
+		return inspectSettingsRows(rows ?? []);
 	}
 	if (typeof query?.findFirst === "function") {
-		const row = await query.findFirst({
-			columns: { id: true, letsEncryptEmail: true, serverIp: true },
-			orderBy,
-		});
-		const inspected = inspectSettingsRows(row ? [row] : []);
-		return {
-			...inspected,
-			serverIp:
-				typeof row?.serverIp === "string" && row.serverIp.trim()
-					? row.serverIp.trim()
-					: null,
-		};
+		const row = await query.findFirst({ columns, orderBy });
+		return inspectSettingsRows(row ? [row] : []);
 	}
 	return { email: null, valid: false, sources: ["instance-settings:unavailable"] };
 };
@@ -300,25 +283,35 @@ const localInterfaceAddresses = (): Set<string> => {
  */
 const classifyTarget = async (
 	serverId: string | null,
+	organizationId?: string | null,
 ): Promise<{
 	scope: "local" | "remote";
 	sources: string[];
 	serverFound: boolean;
+	organizationMismatch: boolean;
 }> => {
 	if (!serverId) {
-		return { scope: "local", sources: ["instance-settings"], serverFound: true };
+		return {
+			scope: "local",
+			sources: ["instance-settings"],
+			serverFound: true,
+			organizationMismatch: false,
+		};
 	}
 	try {
 		const { db } = await import("../db");
-		const findServer = (db.query as any)?.server?.findFirst;
-		if (typeof findServer !== "function") {
+		// Keep the relational query object as the receiver: Drizzle's findFirst
+		// reads its schema from `this`, so extracting the method unbound fails.
+		const serverQuery = (db.query as any)?.server;
+		if (typeof serverQuery?.findFirst !== "function") {
 			return {
 				scope: "remote",
 				sources: [`server:${serverId}:unavailable`],
 				serverFound: false,
+				organizationMismatch: false,
 			};
 		}
-		const serverRow = await findServer({
+		const serverRow = await serverQuery.findFirst({
 			where: (row: any, { eq }: any) => eq(row.serverId, serverId),
 			columns: { ipAddress: true, organizationId: true },
 		});
@@ -327,6 +320,21 @@ const classifyTarget = async (
 				scope: "remote",
 				sources: [`server:${serverId}:not-found`],
 				serverFound: false,
+				organizationMismatch: false,
+			};
+		}
+		// An IP match alone is not an authorization across organizations. When
+		// the caller supplies its organization, a server row owned by another
+		// organization must never be treated as local or allowed to inherit.
+		const organizationMismatch =
+			Boolean(organizationId) &&
+			serverRow.organizationId !== organizationId;
+		if (organizationMismatch) {
+			return {
+				scope: "remote",
+				sources: [`server:${serverId}:organization-mismatch`],
+				serverFound: true,
+				organizationMismatch: true,
 			};
 		}
 		const ip = typeof serverRow.ipAddress === "string" ? serverRow.ipAddress.trim().toLowerCase() : "";
@@ -335,6 +343,7 @@ const classifyTarget = async (
 				scope: "remote",
 				sources: [`server:${serverId}:ip-unknown`],
 				serverFound: true,
+				organizationMismatch: false,
 			};
 		}
 		let matchesLocal = localInterfaceAddresses().has(ip);
@@ -356,12 +365,14 @@ const classifyTarget = async (
 					: `server:${serverId}:remote-ip`,
 			],
 			serverFound: true,
+			organizationMismatch: false,
 		};
 	} catch {
 		return {
 			scope: "remote",
 			sources: [`server:${serverId}:lookup-failed`],
 			serverFound: false,
+			organizationMismatch: false,
 		};
 	}
 };
@@ -375,13 +386,14 @@ const remoteInheritanceEnabled = (): boolean =>
 export async function resolveAcmeEmail(
 	serverId: string | null | undefined,
 	provided?: string | null,
+	organizationId?: string | null,
 ): Promise<ResolvedAcmeEmail> {
 	const targetServerId = serverId ?? null;
 	const { getStaticConfig } = await import("./traefik-runtime");
-	const target = await classifyTarget(targetServerId);
+	const target = await classifyTarget(targetServerId, organizationId);
 	const scope = target.scope;
 	const configServerId = scope === "local" ? null : targetServerId;
-	const { config } = await getStaticConfig(configServerId);
+	const { config, raw: rawStaticConfig } = await getStaticConfig(configServerId);
 	const traefikRaw = config?.certificatesResolvers?.letsencrypt?.acme?.email;
 	const traefikEmail = typeof traefikRaw === "string" ? traefikRaw : null;
 	const explicit = inspectAcmeEmail(provided);
@@ -416,13 +428,22 @@ export async function resolveAcmeEmail(
 		sources.push(...stored.sources);
 		if (stored.valid) provenance = "instance-settings";
 		conflictMessage = stored.conflict;
+	} else if (target.organizationMismatch) {
+		// Cross-organization target: read only its own Traefik configuration.
+		// Never inherit the instance database configuration.
+		sources.push("remote-policy:organization-mismatch");
 	} else if (remoteInheritanceEnabled()) {
 		// Explicit opt-in inheritance policy for remote servers. Only a missing
 		// remote Traefik email inherits the instance email; an invalid remote
-		// configuration stays an explicit error. No cross-organization config
-		// is ever read: Web Server settings are instance-global.
+		// configuration stays an explicit error. A server whose row could not
+		// be read or verified (inaccessible/not found/lookup failure) fails
+		// closed: no inheritance is assumed from partial evidence.
 		const remoteInspect = inspectAcmeEmail(traefikEmail);
-		if (remoteInspect.state === "missing") {
+		if (!target.serverFound || (scope === "remote" && !rawStaticConfig)) {
+			// Missing or unreadable remote configuration: never inherit from
+			// partial evidence. The caller receives an explicit diagnostic.
+			sources.push("remote-policy:inheritance-unavailable");
+		} else if (remoteInspect.state === "missing") {
 			try {
 				const stored = await readStoredInstanceConfig();
 				sources.push(...stored.sources);
@@ -430,13 +451,14 @@ export async function resolveAcmeEmail(
 					dbEmail = stored.email;
 					provenance = "inherited-instance";
 					inheritedFrom = "instance";
+					conflictMessage = stored.conflict;
 				}
 			} catch {
 				sources.push("instance-settings:unavailable");
 			}
 		}
 	} else {
-		sources.push(`remote-policy:${remoteInheritanceEnabled() ? "instance" : "isolated"}`);
+		sources.push("remote-policy:isolated");
 	}
 
 	if (provenance === "none" && dbEmail === null && scope === "local") {
@@ -453,7 +475,10 @@ export async function resolveAcmeEmail(
 		sources,
 		inheritedFrom,
 	});
-	if (conflictMessage && resolved.state === "configured") {
+	if (
+		conflictMessage &&
+		(resolved.state === "configured" || resolved.state === "conflicting")
+	) {
 		return {
 			...resolved,
 			state: "conflicting",
@@ -473,8 +498,9 @@ export async function resolveAcmeEmail(
 export async function requireAcmeEmail(
 	serverId: string | null,
 	provided?: string | null,
+	organizationId?: string | null,
 ): Promise<string> {
-	const resolved = await resolveAcmeEmail(serverId, provided);
+	const resolved = await resolveAcmeEmail(serverId, provided, organizationId);
 	if (resolved.state === "configured") return resolved.email!;
 	if (resolved.state === "conflicting") {
 		// Admin correction path: prefer an explicitly configured valid DB email.

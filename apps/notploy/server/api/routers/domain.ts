@@ -185,6 +185,15 @@ export const domainRouter = createTRPCRouter({
 	generateDomain: withPermission("domain", "create")
 		.input(z.object({ appName: z.string(), serverId: z.string().optional() }))
 		.mutation(async ({ input, ctx }) => {
+			if (input.serverId) {
+				const server = await findServerById(input.serverId);
+				if (server.organizationId !== ctx.session.activeOrganizationId) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "You are not authorized to access this server",
+					});
+				}
+			}
 			return generateTraefikMeDomain(
 				input.appName,
 				ctx.user.ownerId,
@@ -193,9 +202,15 @@ export const domainRouter = createTRPCRouter({
 		}),
 	canGenerateTraefikMeDomains: withPermission("domain", "read")
 		.input(z.object({ serverId: z.string() }))
-		.query(async ({ input }) => {
+		.query(async ({ input, ctx }) => {
 			if (input.serverId) {
 				const server = await findServerById(input.serverId);
+				if (server.organizationId !== ctx.session.activeOrganizationId) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "You are not authorized to access this server",
+					});
+				}
 				return server.ipAddress;
 			}
 			const settings = await getWebServerSettings();
@@ -591,7 +606,11 @@ export const domainRouter = createTRPCRouter({
 					const { resolveAcmeEmail } = await import(
 						"@notploy/server/services/acme-config"
 					);
-					const resolved = await resolveAcmeEmail(serverId);
+					const resolved = await resolveAcmeEmail(
+						serverId,
+						undefined,
+						organizationId,
+					);
 					return {
 						targetServerId: resolved.targetServerId ?? serverId,
 						scope: resolved.scope ?? (serverId ? "remote" : "local"),
@@ -606,14 +625,75 @@ export const domainRouter = createTRPCRouter({
 					return null;
 				}
 			})();
+			const presented = tlsProbe?.certificate ?? null;
+			const presentedIsDefault = Boolean(presented?.defaultCertificate);
+			// Only report the authority actually observed. A legacy or failed probe
+			// must never be labelled "Let's Encrypt" just because the requested
+			// certificate type is Let's Encrypt.
+			const observedCertificateAuthority = presented
+				? presentedIsDefault
+					? "TRAEFIK DEFAULT CERT (not a CA certificate)"
+					: presented.issuer
+				: null;
+			const configuredCertificateAuthority =
+				domain.certificateType === "letsencrypt"
+					? "Let's Encrypt"
+					: domain.certificateType === "custom"
+						? domain.customCertResolver ?? "Custom certificate resolver"
+						: null;
+			const certificateOperational =
+				domain.https && presented
+					? tlsProbe?.ok === true && !presentedIsDefault
+					: domain.https
+						? false
+						: null;
+			const blockingReason =
+				issues[0] ?? lifecycle?.failureCode ?? lifecycle?.code ?? null;
+			const certificatePresented = presented
+				? {
+						subject: presented.subject,
+						commonName: presented.commonName,
+						issuer: presented.issuer,
+						sans: presented.sans,
+						notBefore: presented.notBefore,
+						notAfter: presented.notAfter,
+						fingerprint: presented.fingerprint,
+						serialNumber: presented.serialNumber,
+						defaultCertificate: presentedIsDefault,
+						hostnameValid: presented.hostnameValid,
+						trusted: presented.trusted,
+					}
+				: null;
 			return {
 				domain,
 				acmeConfig,
-				certificate: tlsProbe?.certificate ?? null,
+				certificate: presented,
 				certificateType: domain.certificateType,
-				certificateAuthority:
-					tlsProbe?.certificate?.issuer ??
-					(domain.certificateType === "letsencrypt" ? "Let's Encrypt" : null),
+				configuredCertificateAuthority,
+				observedCertificateAuthority,
+				certificateAuthority: observedCertificateAuthority,
+				certificatePresented,
+				certificateOperational,
+				tlsDetails: {
+					configuredCertificateAuthority,
+					observedCertificateAuthority,
+					certificateRequested: domain.certificateType,
+					certificateInstalled: runtimeRouter?.tls
+						? {
+								router: runtimeRouter.name ?? null,
+								loaded: true,
+							}
+						: null,
+					certificatePresented,
+					operational: certificateOperational,
+					challengeMethod: domain.tlsPlan?.strategy ?? null,
+					targetServerId: acmeConfig?.targetServerId ?? serverId,
+					verificationState: tlsProbe?.state ?? "UNVERIFIED",
+					verificationOk: tlsProbe?.ok ?? null,
+					trust: tlsProbe?.trust ?? null,
+					blockingReason,
+					redeployRequired: Boolean(domain.tlsPlan?.redeployRequired),
+				},
 				serverId,
 				dns,
 				network: domainDns,

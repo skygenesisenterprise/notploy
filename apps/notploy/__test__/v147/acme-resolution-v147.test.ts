@@ -5,7 +5,13 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-	settingsRows: [] as Array<{ id?: string; letsEncryptEmail?: string | null; serverIp?: string | null }>,
+	settingsRows: [] as Array<{
+		id?: string;
+		letsEncryptEmail?: string | null;
+		serverIp?: string | null;
+		createdAt?: Date | string | null;
+		updatedAt?: Date | string | null;
+	}>,
 	serverRow: null as { ipAddress?: string; organizationId?: string } | null,
 	remoteYaml: "",
 	findMany: vi.fn(),
@@ -126,17 +132,94 @@ describe("ACME effective configuration (v1.4.7)", () => {
 		}
 	});
 
-	it("reports conflicting multiple settings rows but still returns a usable email", async () => {
+	it("reports conflicting multiple settings rows and uses the documented most-recently-updated priority", async () => {
 		writeStatic("one@example.org");
 		state.settingsRows = [
-			{ id: "ws-1", letsEncryptEmail: "one@example.org" },
-			{ id: "ws-2", letsEncryptEmail: "two@example.org" },
+			{
+				id: "ws-1",
+				letsEncryptEmail: "one@example.org",
+				createdAt: new Date("2026-01-01T00:00:00Z"),
+				updatedAt: new Date("2026-01-01T00:00:00Z"),
+			},
+			{
+				id: "ws-2",
+				letsEncryptEmail: "two@example.org",
+				createdAt: new Date("2026-01-02T00:00:00Z"),
+				updatedAt: new Date("2026-02-01T00:00:00Z"),
+			},
 		];
 		const resolved = await resolveAcmeEmail(null);
 		expect(resolved.state).toBe("conflicting");
-		expect(resolved.email).toBe("one@example.org");
+		expect(resolved.email).toBe("two@example.org");
 		expect(resolved.message).toContain("Multiple Web Server configurations");
-		await expect(requireAcmeEmail(null)).resolves.toBe("one@example.org");
+		await expect(requireAcmeEmail(null)).resolves.toBe("two@example.org");
+	});
+
+	it("uses the oldest identical row and ignores an empty legacy row", async () => {
+		writeStatic("ops@example.org");
+		state.settingsRows = [
+			{
+				id: "ws-empty",
+				letsEncryptEmail: "",
+				createdAt: new Date("2025-01-01T00:00:00Z"),
+			},
+			{
+				id: "ws-old",
+				letsEncryptEmail: "ops@example.org",
+				createdAt: new Date("2026-01-01T00:00:00Z"),
+			},
+			{
+				id: "ws-new",
+				letsEncryptEmail: "ops@example.org",
+				createdAt: new Date("2026-02-01T00:00:00Z"),
+			},
+		];
+		const resolved = await resolveAcmeEmail(null);
+		expect(resolved).toMatchObject({
+			state: "configured",
+			email: "ops@example.org",
+		});
+	});
+
+	it("fails closed for remote inheritance when the server row cannot be read", async () => {
+		writeStatic("instance@example.org");
+		state.settingsRows = [
+			{ id: "ws-valid", letsEncryptEmail: "instance@example.org" },
+		];
+		state.serverRow = null;
+		state.remoteYaml = remoteStatic();
+		vi.stubEnv("NOTPLOY_REMOTE_ACME_INHERITANCE", "instance");
+
+		const resolved = await resolveAcmeEmail("missing-server");
+
+		expect(resolved.state).toBe("missing");
+		expect(resolved.email).toBeNull();
+		expect(resolved.sources).toContain("remote-policy:inheritance-unavailable");
+	});
+
+	it("never treats a server from another organization as local or inheritable", async () => {
+		writeStatic("instance@example.org");
+		state.settingsRows = [
+			{ id: "ws-valid", letsEncryptEmail: "instance@example.org" },
+		];
+		// Same IP as the local host, but owned by another organization.
+		state.serverRow = {
+			ipAddress: localAddress,
+			organizationId: "org-other",
+		};
+		state.remoteYaml = remoteStatic();
+		vi.stubEnv("NOTPLOY_REMOTE_ACME_INHERITANCE", "instance");
+
+		const resolved = await resolveAcmeEmail(
+			"foreign-server",
+			undefined,
+			"org-main",
+		);
+
+		expect(resolved.state).toBe("missing");
+		expect(resolved.scope).toBe("remote");
+		expect(resolved.sources).toContain("server:foreign-server:organization-mismatch");
+		expect(resolved.sources).not.toContain("instance-settings:ws-valid");
 	});
 
 	it("resolves the main server even when it is registered as a managed server row", async () => {
@@ -236,6 +319,25 @@ describe("ACME effective configuration (v1.4.7)", () => {
 			inheritedFrom: "instance",
 		});
 		expect(resolved.sources).toContain("instance-settings:ws-valid");
+	});
+
+	it("fails closed for remote inheritance when the remote configuration cannot be read", async () => {
+		writeStatic("instance@example.org");
+		state.settingsRows = [
+			{ id: "ws-valid", letsEncryptEmail: "instance@example.org" },
+		];
+		state.serverRow = {
+			ipAddress: "203.0.113.50",
+			organizationId: "org-remote",
+		};
+		state.remoteYaml = "";
+		vi.stubEnv("NOTPLOY_REMOTE_ACME_INHERITANCE", "instance");
+
+		const resolved = await resolveAcmeEmail("remote-1");
+
+		expect(resolved.state).toBe("missing");
+		expect(resolved.email).toBeNull();
+		expect(resolved.sources).toContain("remote-policy:inheritance-unavailable");
 	});
 
 	it("does not replace an invalid remote configuration with inherited settings", async () => {

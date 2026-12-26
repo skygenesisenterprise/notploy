@@ -170,7 +170,7 @@ async function recoverDeployment(
 }
 
 async function account(plan:TlsPlan) {
-	const email=await effectiveEmail(plan.serverId);
+	const email=await effectiveEmail(plan.serverId, undefined, plan.organizationId);
 	const accountHash=hash(directory(),plan.organizationId,plan.serverId);
 	const id=`account:${accountHash}`;
 	const lockId=`account:${accountHash}`;

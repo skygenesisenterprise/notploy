@@ -140,9 +140,10 @@ export async function domainTarget(route: Target) {
 export async function effectiveEmail(
 	serverId: string | null,
 	provided?: string | null,
+	organizationId?: string | null,
 ) {
 	const { requireAcmeEmail } = await import("./acme-config");
-	return requireAcmeEmail(serverId, provided);
+	return requireAcmeEmail(serverId, provided, organizationId);
 }
 
 /**
@@ -185,6 +186,7 @@ export async function planTls(
 	const validate = async (fileCertificate = false) => {
 		const result = await validateTraefikRoutingConfig({
 			serverId,
+			organizationId,
 			entrypoint,
 			https: !!route.https,
 			certificateType: route.certificateType,
@@ -323,7 +325,7 @@ export async function planTls(
 		route.tlsPlan.renewalOwner !== "traefik-acme"
 	)
 		strategy = "native-dns-01";
-	await effectiveEmail(serverId, email);
+	await effectiveEmail(serverId, email, organizationId);
 	if (strategy === "native-dns-01") {
 		await validate(true);
 		const prior = route.tlsPlan;

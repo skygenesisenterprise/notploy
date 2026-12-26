@@ -13,30 +13,86 @@ import {
 	updateServerTraefik,
 	writeMainConfig,
 } from "../utils/traefik/web-server";
+import {
+	resolveWebServerSettingsRows,
+	type WebServerSettingsResolution,
+} from "./web-server-canonical";
 
-/**
- * Get the web server settings (singleton - only one row should exist)
- */
-export const getWebServerSettings = async () => {
-	const settings = await db.query.webServerSettings.findFirst({
-		orderBy: (settings, { asc }) => [asc(settings.createdAt)],
+type Settings = typeof webServerSettings.$inferSelect;
+
+const SINGLETON_ID = "notploy-web-server";
+
+const orderRows = (rows: Settings[]): Settings[] =>
+	[...rows].sort((a, b) => {
+		const created =
+			(a.createdAt ? new Date(a.createdAt).getTime() : 0) -
+			(b.createdAt ? new Date(b.createdAt).getTime() : 0);
+		if (created !== 0) return created;
+		return String(a.id ?? "").localeCompare(String(b.id ?? ""));
 	});
 
-	if (!settings) {
-		// Create default settings if none exist
-		const [newSettings] = await db
-			.insert(webServerSettings)
-			.values({})
-			.returning();
-
-		return newSettings;
+/**
+ * Read every Web Server settings row and resolve the canonical row with the
+ * shared deterministic policy. Used by settings reads/writes, ACME resolution,
+ * TLS planning and admin diagnostics so they can never disagree.
+ */
+export async function getWebServerSettingsResolution(): Promise<
+	WebServerSettingsResolution<Settings> & { rows: Settings[] }
+> {
+	const query = db.query.webServerSettings as unknown as {
+		findMany?: (args: unknown) => Promise<Settings[]>;
+		findFirst?: (args: unknown) => Promise<Settings | null>;
+	};
+	let rows: Settings[] = [];
+	if (typeof query?.findMany === "function") {
+		rows = await query.findMany({
+			orderBy: (row: any, { asc }: any) => [asc(row.createdAt), asc(row.id)],
+		});
+	} else if (typeof query?.findFirst === "function") {
+		const row = await query.findFirst({
+			orderBy: (row: any, { asc }: any) => [asc(row.createdAt), asc(row.id)],
+		});
+		rows = row ? [row] : [];
 	}
+	const resolution = resolveWebServerSettingsRows(orderRows(rows));
+	return { ...resolution, rows: orderRows(rows) };
+}
 
-	return settings;
+const createSingletonSettings = async (): Promise<Settings | null> => {
+	const values = { id: SINGLETON_ID };
+	const insert = db.insert(webServerSettings).values(values) as unknown as {
+		onConflictDoNothing?: () => { returning: () => Promise<Settings[]> };
+		returning?: () => Promise<Settings[]>;
+	};
+	if (typeof insert?.onConflictDoNothing === "function") {
+		const created = await insert.onConflictDoNothing().returning();
+		return created[0] ?? null;
+	}
+	if (typeof insert?.returning === "function") {
+		const created = await insert.returning();
+		return created[0] ?? null;
+	}
+	return null;
 };
 
 /**
- * Update web server settings
+ * Get the canonical web server settings. A deterministic singleton id plus
+ * ON CONFLICT DO NOTHING prevents concurrent first-start calls from creating
+ * duplicate configuration rows. No historical row is ever deleted.
+ */
+export const getWebServerSettings = async () => {
+	const resolution = await getWebServerSettingsResolution();
+	if (resolution.settings) return resolution.settings;
+
+	// No row exists: create the default singleton safely. If another process
+	// won the race, re-read and return the canonical row it created.
+	await createSingletonSettings();
+	const reread = await getWebServerSettingsResolution();
+	return reread.settings;
+};
+
+/**
+ * Update the canonical web server settings row.
  */
 export const updateWebServerSettings = async (
 	updates: Partial<typeof webServerSettings.$inferInsert>,
@@ -55,7 +111,9 @@ export const updateWebServerSettings = async (
 	return updated;
 };
 
-type Settings = typeof webServerSettings.$inferSelect;
+export { resolveWebServerSettingsRows } from "./web-server-canonical";
+export type { WebServerSettingsResolution } from "./web-server-canonical";
+
 type DashboardInput = Pick<Settings, "host"> &
 	Partial<
 		Pick<
@@ -124,7 +182,7 @@ async function recoverPending(current: Settings) {
 			await reloadDockerResource("notploy-traefik");
 		}
 	}
-	rmSync(files.journal);
+	rmSync(files.journal, { force: true });
 }
 
 export async function recoverDashboardAssignment() {
@@ -144,6 +202,8 @@ export async function assignDashboardDomain(
 ) {
 	return withTraefikLock({ resource: "file:notploy" }, (lock) =>
 		withTraefikLock({ resource: "static:traefik.yml" }, async (staticLock) => {
+			// Re-read the canonical row under the lock so a concurrent settings
+			// change cannot be silently overwritten by a stale snapshot.
 			const current = await getWebServerSettings();
 			if (!current) throw new Error("SETTINGS_NOT_FOUND");
 			await recoverPending(current);
@@ -196,6 +256,13 @@ export async function assignDashboardDomain(
 					{ serverId: null, organizationId },
 					candidate.letsEncryptEmail,
 				);
+				// Re-check the canonical row before applying side effects: if an
+				// administrator saved another routing field while planning, abort
+				// this stale write and let the caller retry.
+				const fresh = await getWebServerSettings();
+				if (!fresh || revision(fresh) !== revision(current)) {
+					throw new Error("TRAEFIK_CONFIG_STALE");
+				}
 				await updateServerTraefik(candidate, host);
 				await lock.assertOwned();
 				await staticLock.assertOwned();
@@ -206,7 +273,7 @@ export async function assignDashboardDomain(
 					tlsPlan: candidate.tlsPlan,
 				});
 				if (!result) throw new Error("SETTINGS_NOT_FOUND");
-				rmSync(files.journal);
+				rmSync(files.journal, { force: true });
 				return result;
 			} catch (error) {
 				await lock.assertOwned();

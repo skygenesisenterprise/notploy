@@ -23,6 +23,8 @@ import {
 	getUpdateData,
 	getUpdateStatus,
 	getWebServerSettings,
+	getWebServerSettingsResolution,
+	getControlPlaneRuntimeStatus,
 	IS_CLOUD,
 	isExternalJobsEnabled,
 	isManagedCloud,
@@ -130,6 +132,11 @@ function dashboardError(error: unknown) {
 			/^ACME_EMAIL_CONFIGURATION_MISMATCH(?:\b|$)/,
 			"CONFLICT",
 			"Reconcile the ACME email with Traefik before saving.",
+		],
+		[
+			/^ACME_REMOTE_ACME_CONFIG_UNSYNCED(?:\b|$)/,
+			"PRECONDITION_FAILED",
+			"The remote Traefik ACME configuration could not be synchronized with the inherited contact email.",
 		],
 		[
 			/^TRAEFIK_CONFIGURATION_FAILED$/,
@@ -243,7 +250,11 @@ export const settingsRouter = createTRPCRouter({
 			const { resolveAcmeEmail } = await import(
 				"@notploy/server/services/acme-config"
 			);
-			return resolveAcmeEmail(target).catch((error) => {
+			return resolveAcmeEmail(
+				target,
+				undefined,
+				ctx.session.activeOrganizationId,
+			).catch((error) => {
 				throw dashboardError(error);
 			});
 		}),
@@ -277,19 +288,12 @@ export const settingsRouter = createTRPCRouter({
 		if (isManagedCloud()) {
 			return null;
 		}
-		const settings = await db.query.webServerSettings.findFirst({
-			orderBy: (webServerSettings, { asc }) => [
-				asc(webServerSettings.createdAt),
-			],
-			columns: {
-				serverIp: true,
-				host: true,
-				https: true,
-				certificateType: true,
-				customCertResolver: true,
-				letsEncryptEmail: true,
-			},
-		});
+		// Authenticated administrative diagnostics. Use the same canonical Web
+		// Server resolution as settings, ACME and TLS planning, and expose only
+		// sanitized runtime diagnostics (never raw errors or secrets).
+		const resolution = await getWebServerSettingsResolution();
+		const settings = resolution.settings;
+		const runtime = getControlPlaneRuntimeStatus();
 
 		return {
 			bindAddress: process.env.HOST || "0.0.0.0",
@@ -302,6 +306,14 @@ export const settingsRouter = createTRPCRouter({
 			certificateType: settings?.certificateType ?? "none",
 			customCertResolver: settings?.customCertResolver ?? null,
 			letsEncryptEmail: settings?.letsEncryptEmail ?? null,
+			webServerResolution: {
+				state: resolution.state,
+				rowId: resolution.rowId,
+				rowCount: resolution.rowIds.length,
+				policy: resolution.policy,
+				conflict: resolution.conflict,
+			},
+			runtime,
 		};
 	}),
 	reloadServer: adminProcedure.mutation(async ({ ctx }) => {

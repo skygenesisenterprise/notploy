@@ -215,9 +215,8 @@ export const findResolverUsage = async (
 			),
 		);
 
-	const settings = await db.query.webServerSettings.findFirst({
-		columns: { certificateType: true, customCertResolver: true },
-	});
+	const { getWebServerSettings } = await import("./web-server-settings");
+	const settings = await getWebServerSettings();
 
 	if (
 		settings?.certificateType === "custom" &&

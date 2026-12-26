@@ -70,6 +70,7 @@ import {
 	toOnionDomainRow,
 } from "./columns";
 import { DnsHelperModal } from "./dns-helper-modal";
+import { DomainHttpsDetails } from "./domain-https-details";
 import { AddDomain } from "./handle-domain";
 import { HandleForwardAuth } from "./handle-forward-auth";
 import { COMPOSE_REDEPLOY_TOAST, ComposeRedeployAlert } from "./redeploy-hint";
@@ -678,6 +679,11 @@ export const ShowDomains = ({ id, type }: Props) => {
 															Redeploy required
 														</Badge>
 													)}
+
+													<DomainHttpsDetails
+														domainId={item.domainId}
+														host={item.host}
+													/>
 
 													{item.middlewares?.map((middleware, index) => (
 														<TooltipProvider key={`${middleware}-${index}`}>

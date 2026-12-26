@@ -71,6 +71,16 @@ jobs:
         run: |
           docker pull busybox:latest
           pnpm --filter @notploy/app exec vitest run --config __test__/vitest.config.ts __test__/v145
+      - name: v1.4.6 and v1.4.7 targeted tests
+        run: |
+          pnpm --filter @notploy/app exec vitest run --config __test__/vitest.config.ts __test__/v146 __test__/v147
+      - name: v1.4.7 PostgreSQL API integration (real tRPC + HTTP 412)
+        run: bash apps/notploy/__test__/integration/v147/run-postgres-api.sh
+      - name: v1.4.6 HTTPS, DNS-01 and upgrade integrations (isolated Pebble only)
+        run: |
+          bash apps/notploy/__test__/integration/v146/run.sh
+          bash apps/notploy/__test__/integration/v146/dns01/run.sh
+          bash apps/notploy/__test__/integration/v146/postgres-upgrade/run.sh
       - name: Dashboard routing and recovery with Traefik
         env:
           NOTPLOY_DOCKER_TEST: "1"

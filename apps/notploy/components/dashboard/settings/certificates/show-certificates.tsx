@@ -548,6 +548,33 @@ export const CertificateSummary = ({
 					</AlertBlock>
 				)}
 				<dl className="grid gap-4 rounded-md border p-4 text-sm sm:grid-cols-2">
+					<ConsoleDetailValue label="Presented at origin">
+						{certificate.runtime.presentedCertificate
+							? certificate.runtime.presentedCertificate.defaultCertificate
+								? "TRAEFIK DEFAULT CERT (not a managed certificate)"
+								: certificate.runtime.presentedCertificate.issuer
+							: "Not observed"}
+					</ConsoleDetailValue>
+					<ConsoleDetailValue label="Presented subject / SAN">
+						{certificate.runtime.presentedCertificate
+							? [
+									certificate.runtime.presentedCertificate.subject,
+									...(certificate.runtime.presentedCertificate.sans ?? []),
+								]
+									.filter(Boolean)
+									.join(" · ") || "Not available"
+							: "Not observed"}
+					</ConsoleDetailValue>
+					<ConsoleDetailValue label="Presented validity">
+						{certificate.runtime.presentedCertificate
+							? `${new Date(certificate.runtime.presentedCertificate.notBefore).toLocaleString()} → ${new Date(certificate.runtime.presentedCertificate.notAfter).toLocaleString()}`
+							: "Not observed"}
+					</ConsoleDetailValue>
+					<ConsoleDetailValue label="Presented SHA-256 fingerprint">
+						<code className="break-all text-xs">
+							{certificate.runtime.presentedCertificate?.fingerprint ?? "Not observed"}
+						</code>
+					</ConsoleDetailValue>
 					<ConsoleDetailValue label="Status">
 						<Badge variant={statusBadgeVariant(certificate.status)}>
 							{statusLabel(certificate.status)}

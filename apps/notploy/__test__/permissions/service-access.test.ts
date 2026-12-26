@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+
 const mockMemberData = (
 	role: string,
 	accessedServices: string[] = [],
@@ -29,7 +30,8 @@ const mockMemberData = (
 let memberToReturn: ReturnType<typeof mockMemberData> =
 	mockMemberData("member");
 
-let serviceProjectRows: Array<{ projectId: string }> = [];
+let serviceProjectRows: Array<{ projectId: string; organizationId: string }> =
+	[];
 
 vi.mock("@notploy/server/db", () => ({
 	db: {
@@ -61,7 +63,7 @@ const ctx = {
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	serviceProjectRows = [];
+	serviceProjectRows = [{ projectId: "project-1", organizationId: "org-1" }];
 });
 
 describe("checkServicePermissionAndAccess", () => {
@@ -112,7 +114,9 @@ describe("checkServicePermissionAndAccess", () => {
 
 	it("member inherits access to a service from project access", async () => {
 		memberToReturn = mockMemberData("member", [], ["project-1"]);
-		serviceProjectRows = [{ projectId: "project-1" }];
+		serviceProjectRows = [
+			{ projectId: "project-1", organizationId: "org-1" },
+		];
 
 		await expect(
 			checkServicePermissionAndAccess(ctx, "service-123", {
@@ -123,7 +127,9 @@ describe("checkServicePermissionAndAccess", () => {
 
 	it("member without project access still fails when the service belongs elsewhere", async () => {
 		memberToReturn = mockMemberData("member", [], ["project-1"]);
-		serviceProjectRows = [{ projectId: "project-2" }];
+		serviceProjectRows = [
+			{ projectId: "project-2", organizationId: "org-1" },
+		];
 
 		await expect(
 			checkServicePermissionAndAccess(ctx, "service-123", {
@@ -134,7 +140,9 @@ describe("checkServicePermissionAndAccess", () => {
 
 	it("revoking project access removes the inherited service access", async () => {
 		memberToReturn = mockMemberData("member", [], []);
-		serviceProjectRows = [{ projectId: "project-1" }];
+		serviceProjectRows = [
+			{ projectId: "project-1", organizationId: "org-1" },
+		];
 
 		await expect(
 			checkServicePermissionAndAccess(ctx, "service-123", {
@@ -143,16 +151,27 @@ describe("checkServicePermissionAndAccess", () => {
 		).rejects.toThrow("You don't have access to this service");
 	});
 
-	it("does not resolve the project when the service is explicitly granted", async () => {
+	it("still verifies tenant ownership when the service is explicitly granted", async () => {
 		memberToReturn = mockMemberData("member", ["service-123"]);
-		serviceProjectRows = [{ projectId: "project-1" }];
 
 		await expect(
 			checkServicePermissionAndAccess(ctx, "service-123", {
 				deployment: ["read"],
 			}),
 		).resolves.toBeUndefined();
-		expect(db.execute).not.toHaveBeenCalled();
+		expect(db.execute).toHaveBeenCalled();
+	});
+
+	it("owner cannot access a service owned by another organization", async () => {
+		memberToReturn = mockMemberData("owner", [], ["project-1"]);
+		serviceProjectRows = [
+			{ projectId: "project-1", organizationId: "org-2" },
+		];
+		await expect(
+			checkServicePermissionAndAccess(ctx, "service-123", {
+				domain: ["create"],
+			}),
+		).rejects.toThrow("You don't have access to this service");
 	});
 });
 
@@ -196,17 +215,41 @@ describe("checkServiceAccess", () => {
 
 	it("member inherits read access from the service project", async () => {
 		memberToReturn = mockMemberData("member", [], ["project-1"]);
-		serviceProjectRows = [{ projectId: "project-1" }];
+		serviceProjectRows = [
+			{ projectId: "project-1", organizationId: "org-1" },
+		];
 		await expect(
 			checkServiceAccess(ctx, "app-1", "read"),
 		).resolves.toBeUndefined();
+	});
+
+	it("owner cannot create a service in another organization's project", async () => {
+		memberToReturn = mockMemberData("owner", [], []);
+		serviceProjectRows = [
+			{ projectId: "project-1", organizationId: "org-2" },
+		];
+		await expect(
+			checkServiceAccess(ctx, "project-1", "create"),
+		).rejects.toThrow("You don't have access to this project");
+	});
+
+	it("owner cannot read a service owned by another organization", async () => {
+		memberToReturn = mockMemberData("owner", [], []);
+		serviceProjectRows = [
+			{ projectId: "project-1", organizationId: "org-2" },
+		];
+		await expect(checkServiceAccess(ctx, "app-1", "read")).rejects.toThrow(
+			"You don't have access to this service",
+		);
 	});
 });
 
 describe("checkEnvironmentAccess", () => {
 	it("member inherits environment access from project access", async () => {
 		memberToReturn = mockMemberData("member", [], ["project-1"]);
-		serviceProjectRows = [{ projectId: "project-1" }];
+		serviceProjectRows = [
+			{ projectId: "project-1", organizationId: "org-1" },
+		];
 
 		await expect(
 			checkEnvironmentAccess(ctx, "env-1", "read"),
@@ -215,7 +258,20 @@ describe("checkEnvironmentAccess", () => {
 
 	it("member without project access fails environment check", async () => {
 		memberToReturn = mockMemberData("member", [], ["project-2"]);
-		serviceProjectRows = [{ projectId: "project-1" }];
+		serviceProjectRows = [
+			{ projectId: "project-1", organizationId: "org-1" },
+		];
+
+		await expect(
+			checkEnvironmentAccess(ctx, "env-1", "read"),
+		).rejects.toThrow("You don't have access to this environment");
+	});
+
+	it("owner cannot access an environment owned by another organization", async () => {
+		memberToReturn = mockMemberData("owner", [], []);
+		serviceProjectRows = [
+			{ projectId: "project-1", organizationId: "org-2" },
+		];
 
 		await expect(
 			checkEnvironmentAccess(ctx, "env-1", "read"),

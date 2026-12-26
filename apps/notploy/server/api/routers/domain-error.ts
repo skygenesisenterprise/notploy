@@ -49,6 +49,12 @@ const MAP: Array<{
 			"ACME contact email configuration is conflicting. Review the dashboard ACME email and Traefik configuration.",
 	},
 	{
+		match: (m) => /^ACME_REMOTE_ACME_CONFIG_UNSYNCED(?:\b|$)/.test(m),
+		code: "PRECONDITION_FAILED",
+		message:
+			"The remote Traefik ACME configuration could not be synchronized with the inherited contact email.",
+	},
+	{
 		match: (m) => /^ACME_RESOLVER_NOT_CONFIGURED(?:\b|$)/.test(m),
 		code: "PRECONDITION_FAILED",
 		message: "The Let's Encrypt resolver is not configured in Traefik.",
@@ -135,7 +141,16 @@ const MAP: Array<{
 ];
 
 export const mapDomainError = (error: unknown, fallback: string): TRPCError => {
-	if (error instanceof TRPCError) return error;
+	// Preserve TRPC errors from any bundled copy of @trpc/server (the server
+	// package and the app can resolve separate instances in tests/bundles).
+	if (
+		error instanceof TRPCError ||
+		(error instanceof Error &&
+			error.name === "TRPCError" &&
+			typeof (error as { code?: unknown }).code === "string")
+	) {
+		return error as TRPCError;
+	}
 	const message = error instanceof Error ? error.message : String(error);
 	for (const item of MAP) {
 		if (item.match(message)) {
@@ -143,7 +158,7 @@ export const mapDomainError = (error: unknown, fallback: string): TRPCError => {
 			// checked sources) for ACME configuration errors without exposing
 			// any secret material.
 			const diagnostic =
-				item.match(message) && /^ACME_EMAIL_/.test(message)
+				item.match(message) && /^ACME_(?:EMAIL_|REMOTE_)/.test(message)
 					? message.slice(message.search(/[:(]/) >= 0 ? message.search(/[:(]/) : message.length)
 					: "";
 			return new TRPCError({
