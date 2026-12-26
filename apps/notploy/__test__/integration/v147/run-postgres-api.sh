@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Isolated PostgreSQL-backed v1.4.7 API integration test.
+# Starts a throwaway PostgreSQL container, applies the real current Notploy
+# migrations, then calls the real tRPC domain.create/domain.update procedures
+# against real persisted data. Only external network/Docker reads are mocked.
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$DIR/../../../../.." && pwd)"
+APP_DIR="$REPO_ROOT/apps/notploy"
+CONTAINER="notploy-v147-pg-api-$$"
+PORT="${NOTPLOY_PG_API_TEST_PORT:-15437}"
+PG_IMAGE="postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325"
+
+rm -rf "$DIR/.runtime"
+mkdir -p "$DIR/.runtime/config/traefik"
+
+cleanup() {
+  docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+  rm -rf "$DIR/.runtime"
+}
+trap cleanup EXIT
+
+cat > "$DIR/.runtime/config/traefik/traefik.yml" <<'YAML'
+entryPoints:
+  web:
+    address: ":80"
+  websecure:
+    address: ":443"
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      email: ops@example.org
+      storage: /acme/acme.json
+      httpChallenge:
+        entryPoint: web
+YAML
+
+echo "Starting isolated PostgreSQL on 127.0.0.1:$PORT..."
+docker run -d --name "$CONTAINER" \
+  -e POSTGRES_USER=notploy \
+  -e POSTGRES_PASSWORD=v147-api-test-password \
+  -e POSTGRES_DB=notploy_v147_api \
+  -p "127.0.0.1:${PORT}:5432" \
+  "$PG_IMAGE" >/dev/null
+
+for _ in $(seq 1 60); do
+  if docker exec "$CONTAINER" pg_isready -U notploy -d notploy_v147_api >/dev/null 2>&1; then
+    break
+  fi
+  sleep 1
+done
+docker exec "$CONTAINER" pg_isready -U notploy -d notploy_v147_api >/dev/null
+
+DATABASE_URL="postgres://notploy:v147-api-test-password@127.0.0.1:${PORT}/notploy_v147_api"
+echo "Applying current Notploy migrations..."
+(cd "$APP_DIR" && DATABASE_URL="$DATABASE_URL" pnpm exec tsx "__test__/integration/v146/postgres-upgrade/migrate.mts" "$APP_DIR/drizzle")
+
+echo "Running PostgreSQL-backed v1.4.7 domain API integration test..."
+(cd "$APP_DIR" && \
+  DATABASE_URL="$DATABASE_URL" \
+  NOTPLOY_TEST_DATABASE_URL=1 \
+  NOTPLOY_CONFIG_PATH="$DIR/.runtime/config" \
+  BETTER_AUTH_SECRET="v147-api-test-secret-not-for-production" \
+  ENCRYPTION_KEY="v147-api-test-encryption-key" \
+  pnpm exec vitest run --config __test__/vitest.config.ts __test__/v147/domain-acme-postgres.test.ts)

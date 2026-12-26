@@ -32,24 +32,24 @@ const MAP: Array<{
 		message: "Check the configured Traefik entrypoints and resolvers.",
 	},
 	{
-		match: (m) => m === "ACME_EMAIL_NOT_CONFIGURED",
+		match: (m) => /^ACME_EMAIL_NOT_CONFIGURED(?:\b|$)/.test(m),
 		code: "PRECONDITION_FAILED",
 		message:
-			"ACME contact email is not configured. Set a valid Let's Encrypt email before requesting certificates.",
+			"ACME contact email is not configured for the target server. Set a valid Let's Encrypt email before requesting certificates.",
 	},
 	{
-		match: (m) => m === "ACME_EMAIL_INVALID",
+		match: (m) => /^ACME_EMAIL_INVALID(?:\b|$)/.test(m),
 		code: "BAD_REQUEST",
 		message: "The configured ACME contact email is invalid.",
 	},
 	{
-		match: (m) => m === "ACME_EMAIL_CONFIGURATION_MISMATCH",
+		match: (m) => /^ACME_EMAIL_CONFIGURATION_MISMATCH(?:\b|$)/.test(m),
 		code: "CONFLICT",
 		message:
 			"ACME contact email configuration is conflicting. Review the dashboard ACME email and Traefik configuration.",
 	},
 	{
-		match: (m) => m === "ACME_RESOLVER_NOT_CONFIGURED",
+		match: (m) => /^ACME_RESOLVER_NOT_CONFIGURED(?:\b|$)/.test(m),
 		code: "PRECONDITION_FAILED",
 		message: "The Let's Encrypt resolver is not configured in Traefik.",
 	},
@@ -138,12 +138,20 @@ export const mapDomainError = (error: unknown, fallback: string): TRPCError => {
 	if (error instanceof TRPCError) return error;
 	const message = error instanceof Error ? error.message : String(error);
 	for (const item of MAP) {
-		if (item.match(message))
+		if (item.match(message)) {
+			// Preserve the structured diagnostic suffix (target/scope/state and
+			// checked sources) for ACME configuration errors without exposing
+			// any secret material.
+			const diagnostic =
+				item.match(message) && /^ACME_EMAIL_/.test(message)
+					? message.slice(message.search(/[:(]/) >= 0 ? message.search(/[:(]/) : message.length)
+					: "";
 			return new TRPCError({
 				code: item.code,
-				message: item.message,
+				message: diagnostic ? `${item.message} ${diagnostic}`.trim() : item.message,
 				cause: error,
 			});
+		}
 	}
 	// Unknown/unexpected errors must remain internal (do not mask as bad client input).
 	return new TRPCError({

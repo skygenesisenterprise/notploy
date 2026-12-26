@@ -28,6 +28,7 @@ export * from "./services/cloud-domain-dns";
 export * from "./services/cluster";
 export * from "./services/community";
 export * from "./services/compose";
+export * from "./services/control-plane-runtime";
 export * from "./services/deployment";
 export * from "./services/deployment-target";
 export * from "./services/destination";

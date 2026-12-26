@@ -27,7 +27,16 @@ export type Domain = Omit<StoredDomain, "tlsPlan"> &
 	Partial<Pick<StoredDomain, "tlsPlan">>;
 
 export const createDomain = async (input: z.infer<typeof apiCreateDomain>) => {
-	const tlsPlan = await planDomain(input);
+	let tlsPlan = await planDomain(input);
+	// Compose routes are Docker labels applied only on the next deployment.
+	// Mark a fresh plan as requiring redeploy so the UI/API never reports the
+	// domain as already applied to the running stack.
+	if (
+		tlsPlan &&
+		(input.domainType === "compose" || Boolean(input.composeId))
+	) {
+		tlsPlan = { ...tlsPlan, redeployRequired: true };
+	}
 	const result = await db.transaction(async (tx) => {
 		const domain = await tx
 			.insert(domains)
@@ -212,8 +221,10 @@ export const updateDomainById = async (
 		host: safeDomainData.host?.trim() ?? current.host,
 	} as Domain & typeof safeDomainData;
 	let tlsPlan = current.tlsPlan ?? null;
+	let replanned = false;
 	if (tlsRelevantChanged(current, safeDomainData)) {
 		tlsPlan = await planDomain({ ...next, tlsPlan: null });
+		replanned = true;
 	} else if (tlsPlan && next.https) {
 		const target = await domainTarget(next);
 		if (
@@ -222,7 +233,15 @@ export const updateDomainById = async (
 			tlsPlan.serverId !== target.serverId
 		) {
 			tlsPlan = await planDomain({ ...next, tlsPlan: null });
+			replanned = true;
 		}
+	}
+	if (
+		tlsPlan &&
+		next.domainType === "compose" &&
+		(replanned || hasOwn(safeDomainData, "enabled"))
+	) {
+		tlsPlan = { ...tlsPlan, redeployRequired: true };
 	}
 	const domain = await db
 		.update(domains)

@@ -25,7 +25,7 @@ import {
 	type AcmeLease,
 } from "./acme-state";
 import { createCertificate, createCertificateFiles, updateCertificate, type Certificate } from "./certificate";
-import { challengeAdapter, challengeTarget, cleanupReceipts } from "./dns-challenge";
+import { challengeAdapter, challengeTarget, cleanupReceipts, hasDnsChallengeProvider } from "./dns-challenge";
 import { buildTlsVerificationContext } from "./tls-verification";
 import { confirmPendingComposeTlsDeployments } from "./compose-tls-confirm";
 import { reconcilePersistedCertificateRecovery } from "./certificate-recovery";
@@ -37,6 +37,16 @@ const key=(p:TlsPlan)=>hash(directory(),p.organizationId,p.serverId,p.hostname);
 interface Account {accountKey:string;accountUrl?:string;email:string}
 type StoredLifecycle=CertificateLifecycle;
 export const nativeStatus=(p:TlsPlan)=>checkpoint<StoredLifecycle>(`status:${key(p)}`);
+
+/**
+ * A plan previously blocked on DNS_CHALLENGE_PROVIDER_REQUIRED can retry as
+ * soon as an authorized provider is configured, bypassing the normal backoff.
+ * Other failures keep their backoff window. Exposed for regression tests.
+ */
+export const shouldBypassBackoffForProvider = (
+	failureCode: string | null | undefined,
+	providerAvailable: boolean,
+): boolean => failureCode === "DNS_CHALLENGE_PROVIDER_REQUIRED" && providerAvailable;
 
 const toLegacy=(lifecycle:CertificateLifecycle):CertificateLifecycle=>{
 	const scheduled=nextSchedule(lifecycle);
@@ -410,7 +420,17 @@ export async function reconcileCertificates(){
 		const cooldown=`cooldown:${hash(directory(),plan.organizationId,plan.serverId)}`;
 		try {
 			state=normalizeLifecycle(await checkpoint<StoredLifecycle>(statusId));
-			if(state && state.next>Date.now() && state.status!=="DEGRADED") continue;
+			if(state && state.next>Date.now() && state.status!=="DEGRADED") {
+				// A DNS provider was required when this plan failed. If an authorized
+				// provider is now available, resume immediately instead of waiting
+				// for the backoff window; otherwise keep suppressing ACME attempts.
+				const blockedOnProvider =
+					state.failureCode==="DNS_CHALLENGE_PROVIDER_REQUIRED" ||
+					state.code==="DNS_CHALLENGE_PROVIDER_REQUIRED";
+				const providerAvailable = blockedOnProvider &&
+					(await hasDnsChallengeProvider(plan.organizationId,plan.hostname).catch(()=>false));
+				if(!shouldBypassBackoffForProvider(state.failureCode ?? state.code, providerAvailable)) continue;
+			}
 			if(state.status==="DEGRADED" && state.nextVerificationAt && state.nextVerificationAt>Date.now()) continue;
 			const until=await checkpoint<number>(cooldown);
 			if(until && until>Date.now()){

@@ -436,20 +436,27 @@ describe.skipIf(!process.env.NOTPLOY_TEST_DATABASE_URL)(
 				renewalOwner: "traefik-acme",
 			});
 
-			// Missing DNS prerequisite is reported and leaves the configuration.
-			expect(await tlsPlanFor("d-private")).toBeNull();
+			// Missing DNS prerequisite is persisted as an explicit waiting plan.
+			expect(await tlsPlanFor("d-private")).toMatchObject({
+				strategy: "native-dns-01",
+				renewalOwner: "native-acme",
+				recoveryBlockedCode: "DNS_CHALLENGE_PROVIDER_REQUIRED",
+			});
 			const privateDomain = await row<{ https: boolean }>(
 				sql`SELECT "https" FROM "domain" WHERE "domainId" = 'd-private'`,
 			);
 			expect(privateDomain.https).toBe(true);
 
-			// Prerequisite becoming available resumes recovery automatically.
+			// Prerequisite becoming available resumes recovery automatically and
+			// clears the waiting marker.
 			mocks.missingDnsHosts.delete("private.example.com");
 			await reconcileTlsPlans();
-			expect(await tlsPlanFor("d-private")).toMatchObject({
+			const recoveredPlan = await tlsPlanFor("d-private");
+			expect(recoveredPlan).toMatchObject({
 				strategy: "native-dns-01",
 				renewalOwner: "native-acme",
 			});
+			expect(recoveredPlan.recoveryBlockedCode ?? null).toBeNull();
 
 			// Repeated startup does not duplicate rows or plans.
 			await reconcileTlsPlans();

@@ -147,7 +147,18 @@ export const domainRouter = createTRPCRouter({
 				domain: ["read"],
 			});
 			return (await findDomainsByApplicationId(input.applicationId)).map(
-				({ tlsPlan: _, ...row }) => row,
+				({ tlsPlan, ...row }) => ({
+					...row,
+					tls: tlsPlan
+						? {
+								strategy: tlsPlan.strategy,
+								renewalOwner: tlsPlan.renewalOwner ?? null,
+								recoveryBlockedCode: tlsPlan.recoveryBlockedCode ?? null,
+								redeployRequired: tlsPlan.redeployRequired ?? false,
+								hostname: tlsPlan.hostname,
+							}
+						: null,
+				}),
 			);
 		}),
 	byComposeId: protectedProcedure
@@ -157,7 +168,18 @@ export const domainRouter = createTRPCRouter({
 				domain: ["read"],
 			});
 			return (await findDomainsByComposeId(input.composeId)).map(
-				({ tlsPlan: _, ...row }) => row,
+				({ tlsPlan, ...row }) => ({
+					...row,
+					tls: tlsPlan
+						? {
+								strategy: tlsPlan.strategy,
+								renewalOwner: tlsPlan.renewalOwner ?? null,
+								recoveryBlockedCode: tlsPlan.recoveryBlockedCode ?? null,
+								redeployRequired: tlsPlan.redeployRequired ?? false,
+								hostname: tlsPlan.hostname,
+							}
+						: null,
+				}),
 			);
 		}),
 	generateDomain: withPermission("domain", "create")
@@ -564,8 +586,34 @@ export const domainRouter = createTRPCRouter({
 			const strategy =
 				domain.tlsPlan?.strategy ??
 				(domain.https ? domain.certificateType : "none");
+			const acmeConfig = await (async () => {
+				try {
+					const { resolveAcmeEmail } = await import(
+						"@notploy/server/services/acme-config"
+					);
+					const resolved = await resolveAcmeEmail(serverId);
+					return {
+						targetServerId: resolved.targetServerId ?? serverId,
+						scope: resolved.scope ?? (serverId ? "remote" : "local"),
+						state: resolved.state,
+						source: resolved.source,
+						provenance: resolved.provenance ?? "none",
+						inheritedFrom: resolved.inheritedFrom ?? null,
+						sources: resolved.sources ?? [],
+						message: resolved.message ?? null,
+					};
+				} catch {
+					return null;
+				}
+			})();
 			return {
 				domain,
+				acmeConfig,
+				certificate: tlsProbe?.certificate ?? null,
+				certificateType: domain.certificateType,
+				certificateAuthority:
+					tlsProbe?.certificate?.issuer ??
+					(domain.certificateType === "letsencrypt" ? "Let's Encrypt" : null),
 				serverId,
 				dns,
 				network: domainDns,

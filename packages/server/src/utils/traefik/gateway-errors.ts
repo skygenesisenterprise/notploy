@@ -22,6 +22,10 @@ export const buildGatewayErrorsConfig = (): FileConfig => ({
 				priority: 1,
 				service: GATEWAY_ERRORS_SERVICE_NAME,
 				entryPoints: ["websecure"],
+				// Keep TLS support explicitly enabled for error pages. This
+				// catch-all has no hostname and must never request an ACME
+				// certificate; Traefik serves its default certificate here.
+				tls: {},
 			},
 		},
 		services: {

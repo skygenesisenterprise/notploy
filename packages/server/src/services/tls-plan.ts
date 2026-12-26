@@ -52,6 +52,20 @@ const reportReconciliationFailure = (route: string, error: unknown) => {
 	console.warn("TLS reconciliation failed", route, safeErrorCode(error));
 };
 
+const BLOCKING_CHALLENGE_CODES = new Set([
+	"DNS_CHALLENGE_PROVIDER_REQUIRED",
+	"DNS_ZONE_NOT_FOUND",
+	"DNS_DELEGATION_INVALID",
+	"PUBLIC_DNS_RESOLVER_REQUIRED",
+]);
+
+const challengeBlockCode = (error: unknown): string | null => {
+	const code = safeErrorCode(error);
+	if (BLOCKING_CHALLENGE_CODES.has(code)) return code;
+	if (code.startsWith("DNS_LOOKUP_FAILED")) return code;
+	return null;
+};
+
 const organizationExists = async (
 	organizationId: string | null | undefined,
 ) => {
@@ -178,7 +192,12 @@ export async function planTls(
 			letsEncryptEmail: email,
 			fileCertificate,
 		});
-		if (!result.ok) throw new Error(result.issues.join(" "));
+		if (!result.ok) {
+			const diagnostic = result.acmeEmail
+				? `:target=${result.acmeEmail.targetServerId ?? "local"};scope=${result.acmeEmail.scope};state=${result.acmeEmail.state};checked=${result.acmeEmail.sources.join(",") || "none"}`
+				: "";
+			throw new Error(`${result.issues.join(" ")}${diagnostic}`);
+		}
 	};
 	if (
 		!route.https ||
@@ -385,7 +404,22 @@ export async function planTls(
 			}
 			// Verify authorized DNS provider access before committing to the
 			// transition. Traefik ACME storage is never modified directly.
-			await challengeTarget(organizationId, hostname);
+			try {
+				await challengeTarget(organizationId, hostname);
+			} catch (error) {
+				const blocked = challengeBlockCode(error);
+				if (blocked) {
+					return {
+						...planResult,
+						strategy: "existing-certificate",
+						renewalOwner: "traefik-acme",
+						certificateId: null,
+						certificatePath: null,
+						recoveryBlockedCode: blocked,
+					};
+				}
+				throw error;
+			}
 			return {
 				...planResult,
 				ownershipTransition: {
@@ -402,7 +436,19 @@ export async function planTls(
 				},
 			};
 		}
-		await challengeTarget(organizationId, hostname);
+		try {
+			await challengeTarget(organizationId, hostname);
+		} catch (error) {
+			// DNS-01 is required but not currently satisfiable (for example no
+			// authorized DNS provider). Persist an explicit waiting plan with a
+			// stable blocked code instead of failing domain creation; the
+			// scheduler re-plans and resumes automatically once configured.
+			const blocked = challengeBlockCode(error);
+			if (blocked) {
+				return { ...planResult, recoveryBlockedCode: blocked };
+			}
+			throw error;
+		}
 		return planResult;
 	} else await validate();
 	return {
@@ -509,7 +555,11 @@ export async function reconcileTlsPlans(
 			current.hostname === hostname &&
 			current.organizationId === target.organizationId &&
 			current.serverId === target.serverId;
-		if (validCurrent && current.strategy === "native-dns-01") {
+		if (
+			validCurrent &&
+			current.strategy === "native-dns-01" &&
+			!current.recoveryBlockedCode
+		) {
 			plans.push(current);
 			continue;
 		}
@@ -579,7 +629,11 @@ export async function reconcileTlsPlans(
 				current!.organizationId === owner &&
 				current!.hostname === hostname;
 			const priorPlan = valid ? current : null;
-			if (priorPlan && priorPlan.strategy === "native-dns-01") {
+			if (
+				priorPlan &&
+				priorPlan.strategy === "native-dns-01" &&
+				!priorPlan.recoveryBlockedCode
+			) {
 				plans.push(priorPlan);
 				return;
 			}
@@ -673,7 +727,11 @@ export async function reconcileTlsPlans(
 					current.serverId === (route.serverId ?? null) &&
 					current.organizationId === owner,
 			);
-			if (valid && current?.strategy === "native-dns-01") {
+			if (
+				valid &&
+				current?.strategy === "native-dns-01" &&
+				!current.recoveryBlockedCode
+			) {
 				plans.push(current);
 				continue;
 			}

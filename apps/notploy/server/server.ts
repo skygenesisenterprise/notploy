@@ -22,6 +22,10 @@ import {
 	validateInstallation,
 	writeGatewayErrorsConfig,
 } from "@notploy/server";
+import {
+	runStartupComponent,
+	setControlPlaneComponent,
+} from "@notploy/server/services/control-plane-runtime";
 import { config } from "dotenv";
 import next from "next";
 import packageInfo from "../package.json";
@@ -49,20 +53,6 @@ if (!IS_CLOUD) {
 	console.log("✅ initialization complete");
 }
 
-/**
- * Deployments attach their services (and Traefik) to the shared
- * `notploy-network`, so it must exist before the first deploy. Production calls
- * this from the bootstrap block below; development needs it too because the
- * Compose dev stack starts the app without running `pnpm setup`.
- */
-const ensureNotployNetwork = async () => {
-	try {
-		await initializeSwarm();
-		await initializeNetwork();
-	} catch (error) {
-		console.error("Failed to initialize notploy-network", error);
-	}
-};
 
 // Surface the instance identity state at startup: a missing, expired or
 // unauthorized identity must produce a clear diagnostic rather than a silent
@@ -212,54 +202,107 @@ void app.prepare().then(async () => {
 			setupDockerStatsMonitoringSocketServer(server);
 		}
 
-		if (!IS_CLOUD) await recoverDashboardAssignment();
-		server.listen(PORT, HOST);
-		console.log(`Server Started on: http://${HOST}:${PORT}`);
-
-		// Certificate reconciliation must not depend on unrelated cron or
-		// network setup finishing first: startup failures elsewhere must never
-		// permanently disable certificate recovery.
+		// Every startup component below runs in isolation. An exception from
+		// Gateway Errors, Traefik convergence, cron or a remote plugin must never
+		// prevent the API, certificate reconciliation or deployment worker from
+		// initializing. Each component records ready/failed state for readiness.
+		setControlPlaneComponent("api", "initializing", { critical: true });
+		await runStartupComponent(
+			"api",
+			async () => {
+				await new Promise<void>((resolve, reject) => {
+					server.once("error", reject);
+					server.listen(PORT, HOST, () => {
+						server.off("error", reject);
+						resolve();
+					});
+				});
+				console.log(`Server Started on: http://${HOST}:${PORT}`);
+			},
+			{ critical: true },
+		);
 		if (!IS_CLOUD) {
-			try {
-				initCertificateReconciliation();
-			} catch (error) {
-				console.error("Certificate reconciliation scheduler error", error);
-			}
+			await runStartupComponent("dashboard-recovery", () =>
+				recoverDashboardAssignment(),
+			);
+		}
+
+		if (!IS_CLOUD) {
+			await runStartupComponent(
+				"certificate-reconciliation",
+				() => {
+					initCertificateReconciliation();
+				},
+				{ critical: true },
+			);
 		}
 
 		// Serves the Notploy Internal DNS zones to the local network and forwards
 		// everything else upstream. Disabled with NOTPLOY_DNS_SERVER=false.
-		startInternalDnsServer();
+		await runStartupComponent("internal-dns", () => startInternalDnsServer());
 		// Community Console: refresh the cached GitHub activity of the followed
 		// repositories. Registered in every environment so the console is never
 		// showing data the scheduler forgot to update; it is a no-op when no
 		// source is configured.
-		await startCommunitySync();
+		await runStartupComponent("community-sync", () => startCommunitySync());
 		if (!IS_CLOUD) {
-			await ensureNotployNetwork();
-			await setupGatewayErrors();
-			await writeGatewayErrorsConfig();
+			await runStartupComponent("network", async () => {
+				await initializeSwarm();
+				await initializeNetwork();
+			});
+			await runStartupComponent("gateway-errors", () => setupGatewayErrors());
+			await runStartupComponent("gateway-errors-config", () =>
+				writeGatewayErrorsConfig(),
+			);
 		}
 		if (process.env.NODE_ENV === "production" && !IS_CLOUD) {
-			createDefaultMiddlewares();
-			await initCronJobs();
-			await initSchedules();
-			await initCancelDeployments();
-			await initVolumeBackupsCronJobs();
+			await runStartupComponent("middlewares", () => createDefaultMiddlewares());
+			await runStartupComponent("cron", () => initCronJobs(), {
+				critical: true,
+			});
+			await runStartupComponent("schedules", () => initSchedules(), {
+				critical: true,
+			});
+			await runStartupComponent("cancel-deployments", () =>
+				initCancelDeployments(),
+			);
+			await runStartupComponent("volume-backups", () =>
+				initVolumeBackupsCronJobs(),
+			);
 			// Traffic Manager: incremental Traefik access-log collection plus the
 			// retention job of the traffic aggregates.
-			await startTrafficCollector();
-			await sendNotployRestartNotifications();
+			await runStartupComponent("traffic", () => startTrafficCollector());
+			await runStartupComponent("restart-notifications", () =>
+				sendNotployRestartNotifications(),
+			);
 		}
 
 		// Same condition as the queue backend: the local worker must run
 		// whenever jobs are queued locally (including dev runs with
 		// IS_CLOUD=true), otherwise Deploy acknowledges the job and nothing
-		// ever executes.
+		// ever executes. The worker is only marked ready after initialization
+		// resolves; a failed worker is never advertised as available.
 		if (!IS_CLOUD || process.env.NODE_ENV !== "production") {
-			console.log("Starting Deployment Worker");
-			const { startDeploymentWorker } = await import("./queues/queueSetup");
-			await startDeploymentWorker();
+			const worker = await runStartupComponent(
+				"deployment-worker",
+				async () => {
+					console.log("Starting Deployment Worker");
+					const { startDeploymentWorker } = await import(
+						"./queues/queueSetup"
+					);
+					await startDeploymentWorker();
+				},
+				{ critical: true },
+			);
+			if (!worker.ok) {
+				console.error(
+					"[startup] deployment worker is unavailable; deployments will not be processed",
+				);
+			}
+		} else {
+			setControlPlaneComponent("deployment-worker", "disabled", {
+				critical: true,
+			});
 		}
 	} catch (e) {
 		console.error("Main Server Error", e);

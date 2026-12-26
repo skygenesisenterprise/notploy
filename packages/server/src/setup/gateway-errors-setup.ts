@@ -9,6 +9,44 @@ export const GATEWAY_ERRORS_RESOURCE_NAME = "notploy-gateway-errors";
 export const GATEWAY_ERRORS_INTERNAL_PORT = 8080;
 export const GATEWAY_ERRORS_NETWORK = "notploy-network";
 
+/**
+ * The gateway-errors container runs the same Notploy image, whose Dockerfile
+ * healthcheck probes the API port 4000. The sidecar serves /healthz on 8080,
+ * so without an explicit healthcheck Docker reports it unhealthy even while
+ * the process is healthy. Probe the real internal port and endpoint instead.
+ */
+export const buildGatewayErrorsHealthcheck = (
+	port: number = GATEWAY_ERRORS_INTERNAL_PORT,
+) => ({
+	Test: [
+		"CMD",
+		"node",
+		"-e",
+		`fetch('http://127.0.0.1:${port}/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))`,
+	],
+	Interval: 10_000_000_000,
+	Timeout: 5_000_000_000,
+	Retries: 3,
+	StartPeriod: 10_000_000_000,
+});
+
+const readHealthcheck = (spec: unknown): unknown => {
+	const record = spec as
+		| { Healthcheck?: unknown; HealthCheck?: unknown }
+		| null
+		| undefined;
+	// The Docker Engine API field is `Healthcheck`; the dockerode typings
+	// historically spell it `HealthCheck`. Accept both when inspecting.
+	return record?.Healthcheck ?? record?.HealthCheck;
+};
+
+const healthcheckMatches = (healthcheck: unknown): boolean => {
+	const test = (healthcheck as { Test?: string[] } | null | undefined)?.Test;
+	if (!Array.isArray(test)) return false;
+	const expected = buildGatewayErrorsHealthcheck().Test;
+	return arraysEqual(test, expected);
+};
+
 const DEFAULT_IMAGE = "ghcr.io/skygenesisenterprise/notploy:latest";
 const DEFAULT_VERSION_TAG = "latest";
 
@@ -182,7 +220,8 @@ const upsertContainer = async (
 			arraysEqual(toStringArray(config.Entrypoint), command.entrypoint) &&
 			arraysEqual(config.Cmd ?? [], command.args) &&
 			arraysEqual(config.Env ?? [], env) &&
-			(config.WorkingDir ?? "") === (command.workingDir ?? "");
+			(config.WorkingDir ?? "") === (command.workingDir ?? "") &&
+			healthcheckMatches(readHealthcheck(config));
 		if (matches && inspect.State.Running) return;
 		if (matches && !inspect.State.Running) {
 			await existing.start();
@@ -198,6 +237,7 @@ const upsertContainer = async (
 		Cmd: command.args,
 		WorkingDir: command.workingDir,
 		Env: env,
+		Healthcheck: buildGatewayErrorsHealthcheck(),
 		Labels: {
 			"traefik.enable": "false",
 			"notploy.gateway-errors": "true",
@@ -246,16 +286,28 @@ const upsertService = async (
 		},
 	};
 
+		// Use the real Docker Engine API field name `Healthcheck` (the typings
+	// expose `HealthCheck`, which the daemon would silently ignore).
+	const taskTemplate = settings.TaskTemplate as unknown as {
+		ContainerSpec?: Record<string, unknown>;
+	};
+	if (taskTemplate.ContainerSpec) {
+		taskTemplate.ContainerSpec.Healthcheck = buildGatewayErrorsHealthcheck();
+	}
+
 	try {
 		const service = docker.getService(GATEWAY_ERRORS_RESOURCE_NAME);
 		const inspect = await service.inspect();
-		const spec = inspect.Spec.TaskTemplate.ContainerSpec;
+		const spec = inspect.Spec.TaskTemplate.ContainerSpec as typeof inspect.Spec.TaskTemplate.ContainerSpec & {
+			HealthCheck?: unknown;
+		};
 		const matches =
 			spec.Image === image &&
 			arraysEqual(spec.Command ?? [], command.entrypoint) &&
 			arraysEqual(spec.Args ?? [], command.args) &&
 			arraysEqual(spec.Env ?? [], env) &&
-			(spec.Dir ?? "") === (command.workingDir ?? "");
+			(spec.Dir ?? "") === (command.workingDir ?? "") &&
+			healthcheckMatches(readHealthcheck(spec));
 		if (matches) return;
 
 		await service.update({

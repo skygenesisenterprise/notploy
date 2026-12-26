@@ -79,6 +79,7 @@ export const toOnionDomainRow = (
 	middlewares: [],
 	forwardAuthEnabled: false,
 	enabled: true,
+	tls: null,
 	kind: "onion",
 	onion,
 });

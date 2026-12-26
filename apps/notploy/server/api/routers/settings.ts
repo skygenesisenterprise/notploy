@@ -122,12 +122,12 @@ function dashboardError(error: unknown) {
 	const reason = error instanceof Error ? error.message : "";
 	const diagnostics: Array<[RegExp, TRPCError["code"], string]> = [
 		[
-			/^ACME_EMAIL_INVALID$/,
+			/^ACME_EMAIL_INVALID(?:\b|$)/,
 			"BAD_REQUEST",
 			"Enter a valid ACME contact email.",
 		],
 		[
-			/^ACME_EMAIL_CONFIGURATION_MISMATCH$/,
+			/^ACME_EMAIL_CONFIGURATION_MISMATCH(?:\b|$)/,
 			"CONFLICT",
 			"Reconcile the ACME email with Traefik before saving.",
 		],

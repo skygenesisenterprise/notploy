@@ -425,16 +425,25 @@ describe("v1.4.5 to v1.4.6 upgrade fixture (v1.4.6)", () => {
 			expect.objectContaining({ host: "compose.example.com" }),
 		);
 
-		// Missing DNS prerequisite stays pending with no plan persisted.
-		expect(mocks.rows["private-domain"].tlsPlan).toBeNull();
+		// Missing DNS prerequisite stays configured in an explicit waiting state
+		// instead of failing domain creation (v1.4.7).
+		expect(mocks.rows["private-domain"].tlsPlan).toMatchObject({
+			strategy: "native-dns-01",
+			renewalOwner: "native-acme",
+			recoveryBlockedCode: "DNS_CHALLENGE_PROVIDER_REQUIRED",
+		});
 		expect(mocks.rows["private-domain"].https).toBe(true);
 
-		// Reconciling again resumes the private route once the prerequisite exists.
+		// Reconciling again resumes the private route once the prerequisite exists
+		// and clears the waiting marker.
 		await reconcileTlsPlans();
 		expect(mocks.rows["private-domain"].tlsPlan).toMatchObject({
 			strategy: "native-dns-01",
 			renewalOwner: "native-acme",
 		});
+		expect(
+			mocks.rows["private-domain"].tlsPlan?.recoveryBlockedCode ?? null,
+		).toBeNull();
 
 		// Repeated startup does not recreate existing routes or duplicate orders.
 		const managedBefore = mocks.manageDomain.mock.calls.length;

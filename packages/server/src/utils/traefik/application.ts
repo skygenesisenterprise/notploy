@@ -783,7 +783,20 @@ export function checkTraefikRuntimeState(params: {
 				issues.push(`REMOVED_MIDDLEWARE_STILL_ACTIVE:${name}:${ref}`);
 		}
 		if (router.tls !== undefined && !runtime.tls) issues.push(`TLS_NOT_ACTIVE:${name}`);
-		if (runtime.certResolver !== undefined && (router.tls?.certResolver ?? null) !== runtime.certResolver)
+		// Only compare resolvers for routes that actually own a hostname or
+		// explicitly request a resolver. The catch-all Gateway Errors router
+		// (`PathPrefix(\`/\`)`) can inherit an entrypoint TLS resolver without
+		// being a certificate-bearing application route; that inheritance is not
+		// a mismatch. Host routers without an explicit resolver are still
+		// validated, and an explicitly declared expected resolver always matches.
+		const ownsHostname = /(?:^|[^a-z])Host(?:Regexp)?\(/i.test(router.rule ?? "");
+		const expectedResolver = router.tls?.certResolver ?? null;
+		if (
+			runtime.certResolver !== undefined &&
+			(runtime.certResolver !== null || expectedResolver !== null || ownsHostname) &&
+			(expectedResolver !== null || ownsHostname) &&
+			expectedResolver !== runtime.certResolver
+		)
 			issues.push(`TLS_RESOLVER_MISMATCH:${name}`);
 	}
 	for (const name of Object.keys(expectedServices)) {

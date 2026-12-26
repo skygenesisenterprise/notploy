@@ -1045,6 +1045,15 @@ export const validateTraefikRoutingConfig = async (params: {
 	const resolvers = config?.certificatesResolvers
 		? Object.keys(config.certificatesResolvers)
 		: [];
+	let acmeEmailDiagnostic:
+		| {
+				targetServerId: string | null;
+				scope: "local" | "remote";
+				state: string;
+				provenance: string;
+				sources: string[];
+		  }
+		| undefined;
 	if (
 		params.https !== false &&
 		!params.fileCertificate &&
@@ -1059,6 +1068,13 @@ export const validateTraefikRoutingConfig = async (params: {
 				params.serverId ?? null,
 				params.letsEncryptEmail,
 			);
+			acmeEmailDiagnostic = {
+				targetServerId: resolved.targetServerId ?? params.serverId ?? null,
+				scope: resolved.scope ?? (params.serverId ? "remote" : "local"),
+				state: resolved.state,
+				provenance: resolved.provenance ?? "none",
+				sources: resolved.sources ?? [],
+			};
 			if (resolved.state === "missing") {
 				issues.push("ACME_EMAIL_NOT_CONFIGURED");
 			} else if (resolved.state === "invalid") {
@@ -1099,6 +1115,7 @@ export const validateTraefikRoutingConfig = async (params: {
 		entrypoints,
 		resolvers,
 		configPresent: !!config,
+		acmeEmail: acmeEmailDiagnostic,
 	};
 };
 

@@ -649,6 +649,36 @@ export const ShowDomains = ({ id, type }: Props) => {
 														</TooltipProvider>
 													)}
 
+													{item.tls?.strategy && (
+														<Badge variant="secondary">
+															ACME: {item.tls.strategy}
+														</Badge>
+													)}
+
+													{item.tls?.recoveryBlockedCode && (
+														<TooltipProvider>
+															<Tooltip>
+																<TooltipTrigger asChild>
+																	<Badge variant="outline" className="bg-amber-500/10 text-amber-600">
+																		HTTPS pending: {item.tls.recoveryBlockedCode}
+																	</Badge>
+																</TooltipTrigger>
+																<TooltipContent className="max-w-xs">
+																	<p>
+																		Certificate issuance is waiting for an authorized
+																		dependency. Configure it to resume automatically.
+																	</p>
+																</TooltipContent>
+															</Tooltip>
+														</TooltipProvider>
+													)}
+
+													{item.tls?.redeployRequired && (
+														<Badge variant="outline" className="bg-amber-500/10 text-amber-600">
+															Redeploy required
+														</Badge>
+													)}
+
 													{item.middlewares?.map((middleware, index) => (
 														<TooltipProvider key={`${middleware}-${index}`}>
 															<Tooltip>
