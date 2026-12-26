@@ -39,6 +39,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { getDomainRequirements } from "@notploy/server/utils/domain-scope";
 import { domain } from "@/server/db/validations/domain";
 import { api } from "@/utils/api";
 
@@ -86,6 +87,10 @@ export const AddPreviewDomain = ({
 
 	const form = useForm<Domain>({
 		resolver: zodResolver(domain),
+		defaultValues: {
+			https: false,
+			certificateType: undefined,
+		},
 	});
 
 	const host = form.watch("host");
@@ -262,7 +267,19 @@ export const AddPreviewDomain = ({
 											<FormControl>
 												<Switch
 													checked={field.value}
-													onCheckedChange={field.onChange}
+													onCheckedChange={(checked) => {
+														field.onChange(checked);
+														if (
+															checked &&
+															!form.getValues("certificateType") &&
+															getDomainRequirements(form.getValues("host") || "")
+																.allowsPublicAcme
+														) {
+															form.setValue("certificateType", "letsencrypt", {
+																shouldValidate: true,
+															});
+														}
+													}}
 												/>
 											</FormControl>
 										</FormItem>

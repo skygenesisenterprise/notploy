@@ -29,8 +29,11 @@ export function routerTls(route: RouteTls): {certResolver?: string} {
 		route.tlsPlan?.strategy !== "existing-certificate") return {certResolver: route.customCertResolver};
 	if (route.certificateType === "letsencrypt" && getDomainRequirements(route.host ?? "").allowsPublicAcme &&
 		!route.host?.startsWith("*.") &&
-		(!route.tlsPlan || route.tlsPlan.strategy === "traefik-http-01") &&
+		(!route.tlsPlan || route.tlsPlan.strategy === "traefik-http-01" ||
+			route.tlsPlan.renewalOwner === "traefik-acme") &&
 		route.tlsPlan?.renewalOwner !== "native-acme") {
+		// A Traefik-owned certificate keeps its resolver even when the plan is
+		// `existing-certificate`, so Traefik can renew it and reload it.
 		return {certResolver:"letsencrypt"};
 	}
 	return {};
@@ -104,26 +107,27 @@ export function diagnoseChallenge(
 			recommended: "native-dns-01",
 		};
 	}
-	if (addresses.some((ip) => !isGlobalAddress(ip)) || (context.detectedContext === "hybrid" && http !== "compatible")) {
+	if (addresses.some((ip) => !isGlobalAddress(ip))) {
 		return {
-			situation: context.detectedContext === "private" || context.detectedContext === "hybrid" ? "PRIVATE_ONLY_DOMAIN" : "DNS_01_REQUIRED",
-			reason: context.detectedContext === "private" || context.detectedContext === "hybrid"
-				? "The domain resolves to private addresses; use DNS-01 for a public certificate."
-				: "The domain requires DNS-01 validation.",
+			situation: "PRIVATE_ONLY_DOMAIN",
+			reason: "The domain resolves only to private addresses; use DNS-01 for a public certificate.",
 			recommended: "native-dns-01",
 		};
 	}
+	// A public address with unknown/eligible HTTP-01 capability gets a
+	// controlled HTTP-01 attempt. An unset NOTPLOY_HTTP01 value is not proof
+	// that HTTP-01 is unavailable, and must not require a DNS provider.
 	if (!hasPublicView && context.publicDnsSource === "SYSTEM") {
 		return {
 			situation: "UNVERIFIED_PUBLIC_VIEW",
-			reason: "Only the unverified system resolver view is available; configure NOTPLOY_PUBLIC_DNS to verify public reachability, or use DNS-01.",
-			recommended: http === "compatible" ? "traefik-http-01" : "native-dns-01",
+			reason: "Only the unverified system resolver view is available; a public address exists, so a controlled HTTP-01 attempt is selected unless HTTP-01 is explicitly disabled.",
+			recommended: "traefik-http-01",
 		};
 	}
 	return {
 		situation: "HTTP_01_READY",
 		reason: "A public address is available and HTTP-01 can be used.",
-		recommended: http === "unknown" ? "native-dns-01" : "traefik-http-01",
+		recommended: "traefik-http-01",
 	};
 }
 

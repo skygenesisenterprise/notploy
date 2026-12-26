@@ -22,12 +22,12 @@ import {
 } from "../utils/tls/strategy";
 import { withTraefikLock } from "../utils/traefik/lock";
 import { resolveSingleOrganization } from "../utils/tls/ownership";
-import { challengeTarget } from "./dns-challenge";
+import { assessTraefikCertificate } from "./certificate-assessment";
+import { clearCertificateRuntimeCache } from "./certificate-runtime";
+import { challengeTarget, hasDnsChallengeProvider } from "./dns-challenge";
 import {
 	failedHttpAuthorization,
 	getStaticConfig,
-	getTraefikAcmeResolvers,
-	readAcmeCertificates,
 	validateTraefikRoutingConfig,
 } from "./traefik-runtime";
 import {
@@ -130,19 +130,29 @@ export async function effectiveEmail(
 	return requireAcmeEmail(serverId, provided);
 }
 
+/**
+ * Ownership check only. It answers "does Traefik-owned ACME own this host's
+ * renewal?", never "is HTTPS operational?". Expired, invalid or unloaded
+ * entries still keep their owner so Notploy never creates competing orders.
+ */
 export async function traefikOwns(serverId: string | null, host: string) {
 	const { config, parseError } = await getStaticConfig(serverId);
 	if (parseError || !config) throw new Error("TRAEFIK_CONFIGURATION_FAILED");
-	const inventory = await readAcmeCertificates(
-		serverId,
-		getTraefikAcmeResolvers(config),
-	);
-	if (inventory.errors.some((e) => e.severity !== "info"))
+	const assessment = await assessTraefikCertificate({ serverId, hostname: host });
+	if (
+		assessment.presence === "absent" &&
+		assessment.issues.some((issue) =>
+			TRAEFIK_ERROR_ISSUES.has(issue),
+		)
+	)
 		throw new Error("TRAEFIK_CONFIGURATION_FAILED");
-	return inventory.certificates.some((c) =>
-		c.domains.concat(c.sans).some((n) => hostnameMatchesCertificate(host, n)),
-	);
+	return assessment.ownership === "traefik-acme";
 }
+
+const TRAEFIK_ERROR_ISSUES = new Set([
+	"TRAEFIK_CONFIGURATION_INVALID",
+	"TRAEFIK_CONFIGURATION_ABSENT",
+]);
 
 export async function planTls(
 	route: RouteTls & { customEntrypoint?: string | null },
@@ -273,8 +283,10 @@ export async function planTls(
 	);
 	if (
 		strategy === "traefik-http-01" &&
-		process.env.NOTPLOY_PUBLIC_DNS?.trim() &&
-		(await failedHttpAuthorization(hostname, serverId))
+		(await failedHttpAuthorization(hostname, serverId)) &&
+		// Fall back to DNS-01 only when the route actually has a DNS provider.
+		// A missing provider must not replace HTTP-01 with an unusable strategy.
+		(await hasDnsChallengeProvider(organizationId, hostname))
 	)
 		strategy = "native-dns-01";
 	// A persisted native route stays under the same owner across API retries.
@@ -306,6 +318,8 @@ export async function planTls(
 			certificateId: ownedCertificate,
 			certificatePath: ownedPath,
 		};
+		// Ownership is not validity: an expired or invalid Traefik entry still
+		// stays under Traefik so no competing native ACME order is created.
 		if (await traefikOwns(serverId, hostname)) {
 			return {
 				...planResult,
@@ -435,20 +449,24 @@ export async function reconcileTlsPlans(
 			}
 			if (route.domainType === "compose") {
 				const stored = next ? { ...next, redeployRequired: true } : null;
-				if (persist)
+				if (persist) {
 					await db
 						.update(domains)
 						.set({ tlsPlan: stored })
 						.where(eq(domains.domainId, route.domainId));
+					clearCertificateRuntimeCache();
+				}
 				if (stored?.strategy === "native-dns-01") plans.push(stored);
 				continue;
 			}
 			if (persist && next) await applyApplicationDomainPlan(route, next);
-			if (persist)
+			if (persist) {
 				await db
 					.update(domains)
 					.set({ tlsPlan: next })
 					.where(eq(domains.domainId, route.domainId));
+				clearCertificateRuntimeCache();
+			}
 			if (next?.strategy === "native-dns-01") plans.push(next);
 		} catch (error) {
 			// A DNS, provider or apply failure on one route must not block others.
@@ -499,11 +517,13 @@ export async function reconcileTlsPlans(
 				);
 				await updateServerTraefik({ ...settings, tlsPlan: next }, hostname);
 				await lock.assertOwned();
-				if (persist)
+				if (persist) {
 					await db
 						.update(webServerSettings)
 						.set({ tlsPlan: next })
 						.where(eq(webServerSettings.id, settings.id));
+					clearCertificateRuntimeCache();
+				}
 			}
 			if (next?.strategy === "native-dns-01") plans.push(next);
 		});
@@ -607,6 +627,7 @@ export async function reconcileTlsPlans(
 									route.forwardAuthSettingsId,
 								),
 							);
+						clearCertificateRuntimeCache();
 					}
 				}
 				if (next?.strategy === "native-dns-01") plans.push(next);

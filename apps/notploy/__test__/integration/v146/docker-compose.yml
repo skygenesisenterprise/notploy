@@ -38,8 +38,10 @@ services:
   # Starts later in the run to simulate an existing v1.4.5 domain that
   # initially presents the Traefik default certificate.
   web:
-    image: busybox:latest
-    command: ["httpd", "-f", "-p", "80"]
+    image: busybox:1.36.1
+    command: ["httpd", "-f", "-p", "80", "-h", "/www"]
+    volumes:
+      - ./.runtime/www:/www:ro
     labels:
       traefik.enable: "true"
       traefik.docker.network: "v146-integration"

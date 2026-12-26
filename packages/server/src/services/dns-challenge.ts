@@ -37,6 +37,16 @@ export async function challengeTarget(organizationId:string,hostname:string) {
 	throw new Error("DNS_CHALLENGE_PROVIDER_REQUIRED");
 }
 
+/** True when the organization can write the DNS-01 challenge for this hostname. */
+export async function hasDnsChallengeProvider(organizationId: string, hostname: string) {
+	try {
+		await challengeTarget(organizationId, hostname);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 /** Propagate through the public resolver when configured, otherwise through the delegated authoritative nameservers. */
 async function propagationResolvers(ns: string[]) {
 	const authoritative = await authoritativeResolver(ns);

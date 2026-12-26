@@ -8,6 +8,11 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 COMPOSE=(docker compose -f docker-compose.yml -p notploy-v146-integration)
 
+if [ ! -f traefik.yml ]; then
+  echo "FAIL integration-config: traefik.yml is missing" >&2
+  exit 1
+fi
+
 cleanup() {
   "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
   rm -rf .runtime
@@ -15,8 +20,9 @@ cleanup() {
 trap cleanup EXIT
 
 rm -rf .runtime
-mkdir -p .runtime/certs .runtime/acme
+mkdir -p .runtime/certs .runtime/acme .runtime/www
 chmod 700 .runtime/acme
+printf '%s\n' "NOTPLOY_V146_INTEGRATION_OK" > .runtime/www/index.html
 
 # Pebble HTTPS server certificate (only protects the local ACME API between
 # Pebble and Traefik; not the issued certificate under test).
@@ -49,10 +55,12 @@ echo "Simulating an existing v1.4.5 domain being reconciled (labels now present)
 
 echo "Waiting for real ACME HTTP-01 issuance from Pebble and runtime TLS verification..."
 node verify.mjs verify
+node verify.mjs stored
+cp .runtime/stored.json .runtime/stored-before.json
 
-if [ ! -s .runtime/acme/acme.json ]; then
-  echo "FAIL acme-persistence: acme.json is empty" >&2
-  exit 1
-fi
-echo "PASS acme-persistence: Traefik stored the issued certificate in acme.json"
+echo "Restarting Traefik and verifying persisted certificate reuse..."
+"${COMPOSE[@]}" restart traefik
+node verify.mjs verify
+node verify.mjs stored
+node verify.mjs compare .runtime/stored-before.json .runtime/stored.json
 node verify.mjs request

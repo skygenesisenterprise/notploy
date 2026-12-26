@@ -345,6 +345,14 @@ export const WebDomain = () => {
 															shouldValidate: true,
 														});
 														form.setValue("customCertResolver", "");
+													} else if (
+														!form.getValues("certificateType") ||
+														form.getValues("certificateType") === "none"
+													) {
+														// Newly enabled managed HTTPS defaults to Let's Encrypt.
+														form.setValue("certificateType", "letsencrypt", {
+															shouldValidate: true,
+														});
 													}
 												}}
 											/>

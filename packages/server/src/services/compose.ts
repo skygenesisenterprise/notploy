@@ -330,9 +330,11 @@ export const deployCompose = async ({
 		await updateCompose(composeId, {
 			composeStatus: "done",
 		});
-		// Compose TLS labels are confirmed from the deployed file and runtime
-		// discovery only after the deployment itself succeeded.
-		await confirmComposeDomainTlsDeployment(composeId).catch((error) => {
+		// Compose TLS labels are confirmed from the deployed file/runtime and
+		// the completed deployment generation only after deployment succeeded.
+		await confirmComposeDomainTlsDeployment(composeId, {
+			deploymentId: deployment.deploymentId,
+		}).catch((error) => {
 			console.warn(
 				"Compose TLS deployment confirmation failed",
 				error instanceof Error ? error.message : "unknown",
@@ -464,7 +466,9 @@ export const rebuildCompose = async ({
 		await updateCompose(composeId, {
 			composeStatus: "done",
 		});
-		await confirmComposeDomainTlsDeployment(composeId).catch((error) => {
+		await confirmComposeDomainTlsDeployment(composeId, {
+			deploymentId: deployment.deploymentId,
+		}).catch((error) => {
 			console.warn(
 				"Compose TLS deployment confirmation failed",
 				error instanceof Error ? error.message : "unknown",

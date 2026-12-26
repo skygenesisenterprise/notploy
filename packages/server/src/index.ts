@@ -18,6 +18,7 @@ export * from "./services/application";
 export * from "./services/backup";
 export * from "./services/bitbucket";
 export * from "./services/certificate";
+export * from "./services/certificate-assessment";
 export * from "./services/certificate-runtime";
 export * from "./services/certificate-reconcile-scheduler";
 export * from "./services/compose-tls-confirm";

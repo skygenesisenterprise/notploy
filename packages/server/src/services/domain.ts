@@ -17,6 +17,7 @@ import {
 } from "../utils/dns/resolution";
 import { type DomainScope, getDomainRequirements } from "../utils/domain-scope";
 import { findApplicationById } from "./application";
+import { clearCertificateRuntimeCache } from "./certificate-runtime";
 import { detectCDNProvider } from "./cdn";
 import { findServerById } from "./server";
 import { domainTarget, planDomain } from "./tls-plan";
@@ -52,6 +53,7 @@ export const createDomain = async (input: z.infer<typeof apiCreateDomain>) => {
 
 		return domain;
 	});
+	clearCertificateRuntimeCache();
 
 	return result;
 };
@@ -231,6 +233,8 @@ export const updateDomainById = async (
 		})
 		.where(eq(domains.domainId, domainId))
 		.returning();
+	// Reassignment, origin or TLS plan changes must not reuse old observations.
+	clearCertificateRuntimeCache();
 
 	return domain[0];
 };

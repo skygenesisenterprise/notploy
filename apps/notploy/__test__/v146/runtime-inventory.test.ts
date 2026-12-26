@@ -133,6 +133,20 @@ describe("certificate inventory runtime gating (v1.4.6)", () => {
 		expect(ok.subject).toContain("CN=app.example.com");
 	});
 
+	it("never reports ACTIVE for a partially verified certificate", () => {
+		const { certPem } = createLeaf("app.example.com");
+		const certificate = rowFor(certPem) as any;
+		const partial = toPublicCertificate(certificate, {
+			...verified(),
+			status: "PARTIALLY_VERIFIED",
+			verified: false,
+			issueCode: "CERTIFICATE_HOSTNAME_MISMATCH",
+			remediation: "fix the route",
+		});
+		expect(partial.status).toBe("unverified");
+		expect(partial.runtime.status).toBe("PARTIALLY_VERIFIED");
+	});
+
 	it("treats stale verification results as not active", () => {
 		const { certPem } = createLeaf("app.example.com");
 		const certificate = rowFor(certPem) as any;

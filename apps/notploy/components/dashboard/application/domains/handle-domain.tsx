@@ -322,6 +322,16 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 		}
 	}, [certificateType, form]);
 
+	// Enabling managed HTTPS on an eligible public hostname defaults to Let's
+	// Encrypt for new domains. An explicit None/Custom choice is preserved.
+	useEffect(() => {
+		if (https && !certificateType && domainRequirements.allowsPublicAcme) {
+			form.setValue("certificateType", "letsencrypt", {
+				shouldValidate: true,
+			});
+		}
+	}, [https, certificateType, domainRequirements.allowsPublicAcme, form]);
+
 	const dictionary = {
 		success: domainId ? "Domain Updated" : "Domain Created",
 		error: domainId ? "Error updating the domain" : "Error creating the domain",

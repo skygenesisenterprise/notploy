@@ -97,6 +97,8 @@ export interface TraefikCertificateInventoryItem {
 	status: "valid" | "expiring" | "expired" | "pending" | "unknown";
 	daysUntilExpiration: number | null;
 	managedCertificateId?: string | null;
+	/** Set when a stored ACME entry exists but cannot be parsed. */
+	invalidReason?: string | null;
 }
 
 export interface TraefikRuntimeOverview {
@@ -442,8 +444,48 @@ const parseAcmeCertEntry = (
 			managedCertificateId: null,
 		};
 	} catch {
-		return null;
+		// Keep the ownership entry visible even when the stored certificate is
+		// unparsable or corrupted. Ownership must not disappear with validity.
+		const main = asString(entry?.domain?.main);
+		const sans = asStringArray(entry?.domain?.sans);
+		const domains = uniq(
+			[
+				...(main ? [main] : []),
+				...sans,
+				...(fallbackDomain && fallbackDomain !== "Certificates"
+					? [fallbackDomain]
+					: []),
+			].filter(Boolean),
+		);
+		if (!domains.length) return null;
+		return {
+			id: `acme:${resolver}:unparsable:${hashOf(domains.join(","))}`,
+			source: "acme",
+			resolver,
+			storePath,
+			subject: null,
+			issuer: null,
+			commonName: null,
+			sans: [],
+			notBefore: null,
+			notAfter: null,
+			fingerprint: null,
+			domains,
+			usedByRouters: [],
+			status: "unknown",
+			daysUntilExpiration: null,
+			managedCertificateId: null,
+			invalidReason: "ACME_CERTIFICATE_UNPARSABLE",
+		};
 	}
+};
+
+const hashOf = (value: string) => {
+	// Stable non-secret identifier for an unparsable stored certificate entry.
+	let hash = 0;
+	for (let index = 0; index < value.length; index++)
+		hash = (hash * 31 + value.charCodeAt(index)) >>> 0;
+	return hash.toString(16);
 };
 
 export const readAcmeCertificates = async (

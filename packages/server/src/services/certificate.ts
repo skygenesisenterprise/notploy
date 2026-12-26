@@ -11,9 +11,11 @@ import {
 } from "@notploy/server/db/schema";
 import { removeDirectoryIfExistsContent } from "@notploy/server/utils/filesystem/directory";
 import type { ParsedCertificate } from "@notploy/server/utils/tls/certificate";
-import { parseCertificate, privateKeyMatchesCertificate } from "@notploy/server/utils/tls/certificate";
+import { hostnameMatchesCertificate, parseCertificate, privateKeyMatchesCertificate } from "@notploy/server/utils/tls/certificate";
 import {
+	boundedMap,
 	type CertificateRuntimeObservation,
+	invalidateCertificateRuntimeCache,
 	maxVerificationAgeMs,
 	observeCertificateRuntime,
 	unverifiedObservation,
@@ -121,6 +123,7 @@ export const toPublicCertificate = (
 		);
 	const verifiedAt = observation.checkedAt ? Date.parse(observation.checkedAt) : NaN;
 	const fresh =
+		observation.status === "VERIFIED" &&
 		observation.verified &&
 		!observation.stale &&
 		Number.isFinite(verifiedAt) &&
@@ -264,6 +267,7 @@ export const createCertificate = async (
 		});
 	}
 
+	invalidateCertificateRuntimeCache(cer.certificateId);
 	return cer;
 };
 
@@ -322,6 +326,7 @@ export const removeCertificateById = async (certificateId: string) => {
 		});
 	}
 
+	invalidateCertificateRuntimeCache(certificateId);
 	return result;
 };
 
@@ -503,6 +508,8 @@ export const updateCertificate = async (
 	if (updates.certificateData || updates.privateKey) {
 		await createCertificateFiles(cert);
 	}
+	// A replacement certificate must never inherit an older observation.
+	invalidateCertificateRuntimeCache(certificateId);
 
 	return cert;
  });
@@ -533,6 +540,85 @@ type PublicCertificateRow = {
 	[K in keyof typeof publicColumns]: Certificate[K];
 };
 
+type DomainCandidateRow = {
+	host?: string | null;
+	applicationId?: string | null;
+	composeId?: string | null;
+	previewDeploymentId?: string | null;
+};
+
+/**
+ * Concrete managed hostnames associated with a certificate. Includes the
+ * certificate's own concrete SAN entries plus enabled managed domains covered
+ * by the same organization/server (so wildcard certificates are verified
+ * against real routes, never against invented subdomains).
+ */
+const managedHostnamesForCertificate = async (
+	certificate: Pick<
+		Certificate,
+		"organizationId" | "serverId" | "certificateData" | "subjectAltNames"
+	>,
+	domainRows: DomainCandidateRow[],
+): Promise<string[]> => {
+	let parsedHostnames = certificate.subjectAltNames ?? [];
+	if (!parsedHostnames.length) {
+		try {
+			parsedHostnames = parseCertificate(certificate.certificateData).hostnames;
+		} catch {
+			parsedHostnames = [];
+		}
+	}
+	const hosts = new Set<string>(
+		parsedHostnames
+			.map((value) => value.trim().toLowerCase().replace(/\.$/, ""))
+			.filter((value) => value && !value.includes("*")),
+	);
+	if (!parsedHostnames.length || !domainRows.length) return [...hosts];
+	const matches = domainRows.filter(
+		(row) =>
+			row.host &&
+			parsedHostnames.some((name) =>
+				hostnameMatchesCertificate(row.host!.trim().toLowerCase(), name),
+			),
+	);
+	if (!matches.length) return [...hosts];
+	const { domainTarget } = await import("./tls-plan");
+	for (const row of matches) {
+		try {
+			const target = await domainTarget(row as never);
+			const host = row.host!.trim().toLowerCase().replace(/\.$/, "");
+			if (
+				host &&
+				!host.includes("*") &&
+				target.organizationId === certificate.organizationId &&
+				(target.serverId ?? null) === (certificate.serverId ?? null)
+			)
+				hosts.add(host);
+		} catch {
+			// Not an authorized managed route for this certificate.
+		}
+	}
+	return [...hosts];
+};
+
+const loadEnabledDomainCandidates = async (): Promise<DomainCandidateRow[]> => {
+	const findMany = (db.query as any)?.domains?.findMany;
+	if (typeof findMany !== "function") return [];
+	try {
+		return await findMany({
+			where: eq(domains.enabled, true),
+			columns: {
+				host: true,
+				applicationId: true,
+				composeId: true,
+				previewDeploymentId: true,
+			},
+		});
+	} catch {
+		return [];
+	}
+};
+
 /** Certificates of an organization, without any secret material. */
 export const findCertificatesByOrganization = async (
 	organizationId: string,
@@ -548,55 +634,84 @@ export const findCertificatesByOrganization = async (
 		.from(certificates)
 		.leftJoin(server, eq(certificates.serverId, server.serverId))
 		.where(eq(certificates.organizationId, organizationId));
+	const domainRows = await loadEnabledDomainCandidates();
 
-	return Promise.all(
-		rows.map(async (row) => {
-			const { serverName, serverIpAddress, ...certificateRow } = row;
-			const certificate =
-				certificateRow as unknown as PublicCertificateRow as Certificate;
-			const metadataStatus = getCertificateStatus(certificate);
-			const runtime =
-				metadataStatus === "expired" || metadataStatus === "pending"
-					? unverifiedObservation(
-							metadataStatus === "expired"
-								? "CERTIFICATE_EXPIRED"
-								: "CERTIFICATE_NOT_YET_VALID",
-							null,
-						)
-					: await observeCertificateRuntime({
-							certificateId: certificate.certificateId,
-							organizationId: certificate.organizationId,
-							serverId: certificate.serverId,
-							certificateData: certificate.certificateData,
-						});
-			return {
-				...toPublicCertificate(certificate, runtime),
-				server:
-					serverName && serverIpAddress
-						? { name: serverName, ipAddress: serverIpAddress }
-						: null,
-			};
-		}),
-	);
+	// Bounded concurrency: a large inventory must not open hundreds of
+	// simultaneous TLS probes.
+	return boundedMap(rows, 8, async (row) => {
+		const { serverName, serverIpAddress, ...certificateRow } = row;
+		const certificate =
+			certificateRow as unknown as PublicCertificateRow as Certificate;
+		const metadataStatus = getCertificateStatus(certificate);
+		let runtime: CertificateRuntimeObservation;
+		if (metadataStatus === "expired" || metadataStatus === "pending") {
+			runtime = unverifiedObservation(
+				metadataStatus === "expired"
+					? "CERTIFICATE_EXPIRED"
+					: "CERTIFICATE_NOT_YET_VALID",
+				null,
+			);
+		} else {
+			const hostnames = await managedHostnamesForCertificate(
+				certificate,
+				domainRows,
+			);
+			runtime = await observeCertificateRuntime({
+				certificateId: certificate.certificateId,
+				organizationId: certificate.organizationId,
+				serverId: certificate.serverId,
+				certificateData: certificate.certificateData,
+				hostnames,
+				originAddresses: serverIpAddress ? [serverIpAddress] : undefined,
+			});
+		}
+		return {
+			...toPublicCertificate(certificate, runtime),
+			server:
+				serverName && serverIpAddress
+					? { name: serverName, ipAddress: serverIpAddress }
+					: null,
+		};
+	});
 };
 
 export const findPublicCertificateById = async (certificateId: string) => {
 	const certificate = await findCertificateById(certificateId);
 	const metadataStatus = getCertificateStatus(certificate);
-	const runtime =
-		metadataStatus === "expired" || metadataStatus === "pending"
-			? unverifiedObservation(
-					metadataStatus === "expired"
-						? "CERTIFICATE_EXPIRED"
-						: "CERTIFICATE_NOT_YET_VALID",
-					null,
-				)
-			: await observeCertificateRuntime({
-					certificateId: certificate.certificateId,
-					organizationId: certificate.organizationId,
-					serverId: certificate.serverId,
-					certificateData: certificate.certificateData,
+	let runtime: CertificateRuntimeObservation;
+	if (metadataStatus === "expired" || metadataStatus === "pending") {
+		runtime = unverifiedObservation(
+			metadataStatus === "expired"
+				? "CERTIFICATE_EXPIRED"
+				: "CERTIFICATE_NOT_YET_VALID",
+			null,
+		);
+	} else {
+		const hostnames = await managedHostnamesForCertificate(
+			certificate,
+			await loadEnabledDomainCandidates(),
+		);
+		let originAddresses: string[] | undefined;
+		try {
+			if (certificate.serverId) {
+				const targetServer = await db.query.server.findFirst({
+					where: eq(server.serverId, certificate.serverId),
+					columns: { ipAddress: true },
 				});
+				if (targetServer?.ipAddress) originAddresses = [targetServer.ipAddress];
+			}
+		} catch {
+			originAddresses = undefined;
+		}
+		runtime = await observeCertificateRuntime({
+			certificateId: certificate.certificateId,
+			organizationId: certificate.organizationId,
+			serverId: certificate.serverId,
+			certificateData: certificate.certificateData,
+			hostnames,
+			originAddresses,
+		});
+	}
 	return toPublicCertificate(certificate, runtime);
 };
 

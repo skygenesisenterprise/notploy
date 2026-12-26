@@ -5,7 +5,7 @@
 /.pnp
 .pnp.js
 /redis-data
-traefik.yml
+/traefik.yml
 .docker
 .env.production
 

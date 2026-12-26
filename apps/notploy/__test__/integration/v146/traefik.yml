@@ -1,0 +1,21 @@
+entryPoints:
+  web:
+    address: ":80"
+  websecure:
+    address: ":443"
+providers:
+  docker:
+    exposedByDefault: false
+    network: v146-integration
+    # Only discover containers created by this isolated Compose project.
+    constraints: "Label(`com.docker.compose.project`,`notploy-v146-integration`)"
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      caServer: https://pebble:14000/dir
+      email: ops@example.org
+      storage: /acme/acme.json
+      httpChallenge:
+        entryPoint: web
+log:
+  level: INFO

@@ -20,7 +20,9 @@ describe("independent DNS views",()=>{
 	it.each(["app.lan","localhost","x.home.arpa","a.test","*.co.uk","a..com","**.example.com","*.*.example.com","host;echo","192.0.2.1"])("rejects public ACME for %s",name=>expect(analyzeHostname(name).publicCertificateEligible).toBe(false));
 	it("does not infer exposure from environment labels",()=>{
 		expect(view(pub)).toMatchObject({detectedContext:"hybrid",registrableDomain:"example.co.uk",publicCertificateEligible:true});
-		expect(selectChallenge(view(pub),"unknown",true)).toBe("native-dns-01");
+		// Unknown HTTP-01 capability on a public address gets a controlled
+		// HTTP-01 attempt; it must not require a DNS provider.
+		expect(selectChallenge(view(pub),"unknown",true)).toBe("traefik-http-01");
 		expect(selectChallenge(view(pub),"compatible",true)).toBe("traefik-http-01");
 		expect(selectChallenge(view(pub,pub),"unavailable",true)).toBe("native-dns-01");
 		expect(selectChallenge(view(pub,pub,"*.example.com"),"compatible",true)).toBe("native-dns-01");
