@@ -55,6 +55,9 @@ export const user = pgTable("user", {
 	updatedAt: timestamp("updated_at").notNull(),
 	// Admin
 	role: text("role").notNull().default("user"),
+	// Instance-wide administrator (Control Plane, Web Server, global ACME).
+	// Independent from the organization role stored on `member.role`.
+	isInstanceAdmin: boolean("isInstanceAdmin").notNull().default(false),
 	// Metrics
 	enablePaidFeatures: boolean("enablePaidFeatures").notNull().default(false),
 	allowImpersonation: boolean("allowImpersonation").notNull().default(false),

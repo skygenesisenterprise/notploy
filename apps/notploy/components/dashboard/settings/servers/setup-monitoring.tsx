@@ -101,6 +101,12 @@ export const SetupMonitoring = ({ serverId }: Props) => {
 		});
 
 	const data = serverId ? serverData : webServerSettings;
+	const monitoringTokenConfigured =
+		!serverId &&
+		Boolean(
+			(webServerSettings as { monitoringTokenConfigured?: boolean } | undefined)
+				?.monitoringTokenConfigured,
+		);
 
 	const url = useUrl();
 
@@ -158,8 +164,14 @@ export const SetupMonitoring = ({ serverId }: Props) => {
 				metricsConfig: {
 					server: {
 						refreshRate: data?.metricsConfig?.server?.refreshRate,
-						port: data?.metricsConfig?.server?.port,
-						token: data?.metricsConfig?.server?.token || generateToken(),
+																port: data?.metricsConfig?.server?.port,
+										// The API never returns the stored monitoring token. When one is
+										// already configured, leave the field empty so saving keeps it.
+										token:
+											(data?.metricsConfig?.server?.token as
+												| string
+												| undefined) ||
+											(monitoringTokenConfigured ? "" : generateToken()),
 						urlCallback:
 							data?.metricsConfig?.server?.urlCallback ||
 							`${url}/api/trpc/notification.receiveNotification`,
@@ -570,7 +582,11 @@ export const SetupMonitoring = ({ serverId }: Props) => {
 												<div className="relative flex-1">
 													<Input
 														type={showToken ? "text" : "password"}
-														placeholder="Enter your metrics token"
+														placeholder={
+															monitoringTokenConfigured && !field.value
+																? "Configured — enter a new token to rotate"
+																: "Enter your metrics token"
+														}
 														{...field}
 													/>
 													<Button

@@ -22,8 +22,8 @@ import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import {
-	adminProcedure,
 	createTRPCRouter,
+	instanceAdminProcedure,
 	publicProcedure,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
@@ -194,7 +194,7 @@ export const ssoRouter = createTRPCRouter({
 		const settings = await getWebServerSettings();
 		return settings?.enforceSSO ?? false;
 	}),
-	listProviders: adminProcedure.query(async ({ ctx }) => {
+	listProviders: instanceAdminProcedure.query(async ({ ctx }) => {
 		const providers = await db.query.ssoProvider.findMany({
 			where: eq(ssoProvider.organizationId, ctx.session.activeOrganizationId),
 			columns: {
@@ -222,13 +222,13 @@ export const ssoRouter = createTRPCRouter({
 	 * Capability catalog for every identity provider protocol, so the Console can
 	 * present what each protocol supports before one is configured.
 	 */
-	descriptors: adminProcedure.query(() => listIdentityProviderDescriptors()),
+	descriptors: instanceAdminProcedure.query(() => listIdentityProviderDescriptors()),
 	/**
 	 * Structured diagnostics for a single provider. OIDC is probed through its
 	 * discovery document; SAML is validated structurally. Secrets are never
 	 * returned.
 	 */
-	health: adminProcedure
+	health: instanceAdminProcedure
 		.input(z.object({ providerId: z.string().min(1) }))
 		.query(async ({ ctx, input }) => {
 			const provider = await db.query.ssoProvider.findFirst({
@@ -261,7 +261,7 @@ export const ssoRouter = createTRPCRouter({
 	 * is supplied (edit mode) any blank secret/certificate is resolved from the
 	 * stored configuration, mirroring `update`.
 	 */
-	testConnection: adminProcedure
+	testConnection: instanceAdminProcedure
 		.input(
 			z.object({
 				providerId: z.string().optional(),
@@ -329,7 +329,7 @@ export const ssoRouter = createTRPCRouter({
 				oauthConfig: oauthConfig ? JSON.stringify(oauthConfig) : null,
 			});
 		}),
-	getTrustedOrigins: adminProcedure.query(async ({ ctx }) => {
+	getTrustedOrigins: instanceAdminProcedure.query(async ({ ctx }) => {
 		const ownerId = await getOrganizationOwnerId(
 			ctx.session.activeOrganizationId,
 		);
@@ -340,7 +340,7 @@ export const ssoRouter = createTRPCRouter({
 		});
 		return ownerUser?.trustedOrigins ?? [];
 	}),
-	one: adminProcedure
+	one: instanceAdminProcedure
 		.input(z.object({ providerId: z.string().min(1) }))
 		.query(async ({ ctx, input }) => {
 			const provider = await db.query.ssoProvider.findFirst({
@@ -375,7 +375,7 @@ export const ssoRouter = createTRPCRouter({
 				oauthConfig: sanitizeSsoConfig(provider.oauthConfig),
 			};
 		}),
-	update: adminProcedure
+	update: instanceAdminProcedure
 		.input(ssoProviderBodySchema)
 		.mutation(async ({ ctx, input }) => {
 			const existing = await db.query.ssoProvider.findFirst({
@@ -594,7 +594,7 @@ export const ssoRouter = createTRPCRouter({
 			});
 			return { success: true };
 		}),
-	deleteProvider: adminProcedure
+	deleteProvider: instanceAdminProcedure
 		.input(z.object({ providerId: z.string().min(1) }))
 		.mutation(async ({ ctx, input }) => {
 			// Obtener el provider antes de eliminarlo para obtener sus dominios
@@ -660,7 +660,7 @@ export const ssoRouter = createTRPCRouter({
 			});
 			return { success: true };
 		}),
-	register: adminProcedure
+	register: instanceAdminProcedure
 		.input(ssoProviderBodySchema)
 		.mutation(async ({ ctx, input }) => {
 			if (input.oidcConfig && !input.oidcConfig.clientSecret.trim()) {
@@ -798,7 +798,7 @@ export const ssoRouter = createTRPCRouter({
 			});
 			return { success: true };
 		}),
-	addTrustedOrigin: adminProcedure
+	addTrustedOrigin: instanceAdminProcedure
 		.input(z.object({ origin: z.string().min(1) }))
 		.mutation(async ({ ctx, input }) => {
 			const ownerId = await getOrganizationOwnerId(
@@ -827,7 +827,7 @@ export const ssoRouter = createTRPCRouter({
 			invalidateTrustedOriginsCache();
 			return { success: true };
 		}),
-	removeTrustedOrigin: adminProcedure
+	removeTrustedOrigin: instanceAdminProcedure
 		.input(z.object({ origin: z.string().min(1) }))
 		.mutation(async ({ ctx, input }) => {
 			const ownerId = await getOrganizationOwnerId(
@@ -855,7 +855,7 @@ export const ssoRouter = createTRPCRouter({
 			invalidateTrustedOriginsCache();
 			return { success: true };
 		}),
-	updateTrustedOrigin: adminProcedure
+	updateTrustedOrigin: instanceAdminProcedure
 		.input(
 			z.object({
 				oldOrigin: z.string().min(1),

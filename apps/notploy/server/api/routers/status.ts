@@ -18,7 +18,7 @@ import {
 	loadStatusOverview,
 	statusErrorMessage,
 } from "@/lib/status";
-import { adminProcedure, createTRPCRouter } from "@/server/api/trpc";
+import { createTRPCRouter, instanceAdminProcedure } from "@/server/api/trpc";
 
 const severity = z.enum(["minor", "major", "critical"]);
 const incidentState = z.enum([
@@ -61,16 +61,16 @@ const withStatus = async <T>(
 
 export const statusRouter = createTRPCRouter({
 	/** Whole dialogue in one call: pages, components, incidents, maintenances. */
-	overview: adminProcedure.query(() => loadStatusOverview()),
+	overview: instanceAdminProcedure.query(() => loadStatusOverview()),
 
 	/** Full incident timeline, internal entries included. */
-	timeline: adminProcedure
+	timeline: instanceAdminProcedure
 		.input(z.object({ incidentId: z.string().min(1) }))
 		.query(({ input }) =>
 			withStatus((client) => client.getIncidentTimeline(input.incidentId)),
 		),
 
-	createIncident: adminProcedure
+	createIncident: instanceAdminProcedure
 		.input(
 			z.object({
 				pageRef: z.string().min(1),
@@ -94,7 +94,7 @@ export const statusRouter = createTRPCRouter({
 			),
 		),
 
-	updateIncident: adminProcedure
+	updateIncident: instanceAdminProcedure
 		.input(
 			z.object({
 				incidentId: z.string().min(1),
@@ -110,7 +110,7 @@ export const statusRouter = createTRPCRouter({
 			return withStatus((client) => client.updateIncident(incidentId, patch));
 		}),
 
-	addIncidentUpdate: adminProcedure
+	addIncidentUpdate: instanceAdminProcedure
 		.input(
 			z.object({
 				incidentId: z.string().min(1),
@@ -128,7 +128,7 @@ export const statusRouter = createTRPCRouter({
 			),
 		),
 
-	setIncidentState: adminProcedure
+	setIncidentState: instanceAdminProcedure
 		.input(
 			z.object({
 				incidentId: z.string().min(1),
@@ -142,7 +142,7 @@ export const statusRouter = createTRPCRouter({
 			),
 		),
 
-	publishIncident: adminProcedure
+	publishIncident: instanceAdminProcedure
 		.input(
 			z.object({
 				incidentId: z.string().min(1),
@@ -156,13 +156,13 @@ export const statusRouter = createTRPCRouter({
 			),
 		),
 
-	deleteIncident: adminProcedure
+	deleteIncident: instanceAdminProcedure
 		.input(z.object({ incidentId: z.string().min(1) }))
 		.mutation(({ input }) =>
 			withStatus((client) => client.deleteIncident(input.incidentId)),
 		),
 
-	createMaintenance: adminProcedure
+	createMaintenance: instanceAdminProcedure
 		.input(
 			z.object({
 				pageRef: z.string().min(1),
@@ -180,7 +180,7 @@ export const statusRouter = createTRPCRouter({
 			withStatus((client) => client.scheduleMaintenance(input)),
 		),
 
-	setMaintenanceState: adminProcedure
+	setMaintenanceState: instanceAdminProcedure
 		.input(
 			z.object({
 				maintenanceId: z.string().min(1),
@@ -198,7 +198,7 @@ export const statusRouter = createTRPCRouter({
 			),
 		),
 
-	publishMaintenance: adminProcedure
+	publishMaintenance: instanceAdminProcedure
 		.input(
 			z.object({
 				maintenanceId: z.string().min(1),
@@ -212,7 +212,7 @@ export const statusRouter = createTRPCRouter({
 			),
 		),
 
-	deleteMaintenance: adminProcedure
+	deleteMaintenance: instanceAdminProcedure
 		.input(z.object({ maintenanceId: z.string().min(1) }))
 		.mutation(({ input }) =>
 			withStatus((client) => client.deleteMaintenance(input.maintenanceId)),

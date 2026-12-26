@@ -97,12 +97,18 @@ ${email ? `      email: ${email}\n` : ""}      storage: /acme/acme.json
 
 const localTraefikFile = () => path.join(configPath, "traefik", "traefik.yml");
 
-const callerContext = (userId: string, organizationId: string, role = "owner") =>
+const callerContext = (
+	userId: string,
+	organizationId: string,
+	role = "owner",
+	isInstanceAdmin = false,
+) =>
 	({
 		user: {
 			id: userId,
 			email: `${userId}@example.org`,
 			role,
+			isInstanceAdmin,
 			ownerId: userId,
 		},
 		session: {
@@ -128,6 +134,7 @@ interface SeededOrg {
 const seedOrganization = async (
 	key: string,
 	createdAt = new Date(),
+	isInstanceAdmin = false,
 ): Promise<SeededOrg> => {
 	const userId = `multiorg-user-${key}`;
 	const orgId = `multiorg-org-${key}`;
@@ -141,6 +148,7 @@ const seedOrganization = async (
 		id: userId,
 		email: `${userId}@example.org`,
 		emailVerified: true,
+		isInstanceAdmin,
 		updatedAt: new Date(),
 	});
 	await db.insert(organization).values({
@@ -238,7 +246,9 @@ beforeEach(async () => {
 	await db.delete(user);
 	await db.delete(webServerSettings);
 
-	orgA = await seedOrganization("a", new Date("2026-01-01T00:00:00Z"));
+	// Organization A's owner is the legitimate instance administrator (the
+	// persisted self-hosted bootstrap flag). Organization B's owner is not.
+	orgA = await seedOrganization("a", new Date("2026-01-01T00:00:00Z"), true);
 });
 
 afterEach(() => {
@@ -247,7 +257,7 @@ afterEach(() => {
 
 const configureGlobalEmail = async (email: string) => {
 	const settings = settingsRouter.createCaller(
-		callerContext(orgA.userId, orgA.orgId),
+		callerContext(orgA.userId, orgA.orgId, "owner", true),
 	);
 	await settings.updateAcmeEmail({ letsEncryptEmail: email });
 };
@@ -288,7 +298,7 @@ suite("v1.4.7 instance-wide Web Server and ACME configuration", () => {
 		});
 
 		const settingsA = settingsRouter.createCaller(
-			callerContext(orgA.userId, orgA.orgId),
+			callerContext(orgA.userId, orgA.orgId, "owner", true),
 		);
 		const settingsB = settingsRouter.createCaller(
 			callerContext(orgB.userId, orgB.orgId),
@@ -383,15 +393,41 @@ suite("v1.4.7 instance-wide Web Server and ACME configuration", () => {
 
 		// Switching the active organization never changes resolution, and a
 		// non-admin member cannot modify the instance-wide configuration.
+		// Organization B's owner/admin/member have no instance privilege: their
+		// organization role must never grant global Control Plane access.
+		const ownerBCaller = settingsRouter.createCaller(
+			callerContext(orgB.userId, orgB.orgId, "owner"),
+		);
+		await expect(
+			ownerBCaller.updateAcmeEmail({ letsEncryptEmail: "attacker@example.org" }),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		await expect(
+			ownerBCaller.updateServerIp({ serverIp: "198.51.100.98" }),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		const adminBCaller = settingsRouter.createCaller(
+			callerContext("multiorg-admin-user-b", orgB.orgId, "admin"),
+		);
+		await expect(
+			adminBCaller.updateAcmeEmail({ letsEncryptEmail: "attacker@example.org" }),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
 		const memberCaller = settingsRouter.createCaller(
 			callerContext("multiorg-member-user-b", orgB.orgId, "member"),
 		);
 		await expect(
 			memberCaller.updateAcmeEmail({ letsEncryptEmail: "attacker@example.org" }),
-		).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
 		await expect(
 			memberCaller.updateServerIp({ serverIp: "198.51.100.99" }),
-		).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		// The legitimate instance admin keeps access even when its active
+		// organization role is downgraded to member.
+		const instanceMember = settingsRouter.createCaller(
+			callerContext(orgA.userId, orgB.orgId, "member", true),
+		);
+		await expect(
+			instanceMember.updateServerIp({ serverIp: "198.51.100.97" }),
+		).resolves.toMatchObject({ serverIp: "198.51.100.97" });
+		await instanceMember.updateServerIp({ serverIp: "10.10.10.164" });
 		expect((await getWebServerSettings())?.letsEncryptEmail).toBe(
 			"global@example.org",
 		);

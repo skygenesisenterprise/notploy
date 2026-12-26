@@ -32,6 +32,7 @@ export * from "./services/control-plane-runtime";
 export * from "./services/deployment";
 export * from "./services/deployment-target";
 export * from "./services/destination";
+export * from "./services/instance-admin";
 export * from "./services/dns-provider";
 export * from "./services/docker";
 export * from "./services/docker-image";

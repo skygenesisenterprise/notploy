@@ -623,6 +623,122 @@ const extractApiKeyHeader = (request: IncomingMessage): string | undefined => {
 	return undefined;
 };
 
+const emptyAuthContext = () => ({
+	session: null,
+	user: null,
+	apiKey: undefined as RequestApiKey | undefined,
+});
+
+/**
+ * Builds the tRPC context from a validated API key id.
+ *
+ * The organization role comes from `member.role` for the organization stored
+ * in the key metadata. The instance flag comes from the persisted
+ * `user.isInstanceAdmin` column and never from that organization role.
+ */
+export const buildApiKeyAuthContext = async (keyId: string) => {
+	const apiKeyRecord = await db.query.apikey.findFirst({
+		where: eq(schema.apikey.id, keyId),
+		with: {
+			user: true,
+		},
+	});
+	if (!apiKeyRecord) return emptyAuthContext();
+
+	const organizationId = (
+		JSON.parse(apiKeyRecord.metadata || "{}") as {
+			organizationId?: string;
+		}
+	).organizationId;
+	if (!organizationId) return emptyAuthContext();
+
+	const member = await db.query.member.findFirst({
+		where: and(
+			eq(schema.member.userId, apiKeyRecord.user.id),
+			eq(schema.member.organizationId, organizationId),
+		),
+		with: {
+			organization: true,
+		},
+	});
+
+	// When accessing from DB, use actual column names
+	const userFromDb = apiKeyRecord.user as typeof apiKeyRecord.user & {
+		firstName: string;
+		lastName: string;
+	};
+
+	return {
+		session: {
+			userId: apiKeyRecord.user.id,
+			activeOrganizationId: organizationId || "",
+		},
+		user: {
+			id: userFromDb.id,
+			name: userFromDb.firstName, // Map firstName back to name for better-auth
+			email: userFromDb.email,
+			emailVerified: userFromDb.emailVerified,
+			image: userFromDb.image,
+			createdAt: userFromDb.createdAt,
+			updatedAt: userFromDb.updatedAt,
+			twoFactorEnabled: userFromDb.twoFactorEnabled,
+			role: member?.role || "member",
+			isInstanceAdmin: userFromDb.isInstanceAdmin === true,
+			ownerId: member?.organization.ownerId || apiKeyRecord.user.id,
+		},
+		apiKey: {
+			id: apiKeyRecord.id,
+			name: apiKeyRecord.name,
+			prefix: apiKeyRecord.prefix,
+			metadata: apiKeyRecord.metadata,
+		} satisfies RequestApiKey,
+	};
+};
+
+/**
+ * Builds the tRPC context from a validated Better Auth session.
+ *
+ * `user.role` is the active organization role. `user.isInstanceAdmin` is the
+ * persisted global flag. They are resolved from separate sources so an
+ * organization role can never be mistaken for instance-level privilege.
+ */
+export const buildSessionAuthContext = async (session: {
+	session: { userId?: string; activeOrganizationId?: string | null };
+	user: Record<string, any>;
+}) => {
+	const member = await db.query.member.findFirst({
+		where: and(
+			eq(schema.member.userId, session.user.id),
+			...(session.session.activeOrganizationId
+				? [
+						eq(
+							schema.member.organizationId,
+							session.session.activeOrganizationId || "",
+						),
+					]
+				: []),
+		),
+		orderBy: [desc(schema.member.isDefault), desc(schema.member.createdAt)],
+		with: {
+			organization: true,
+			user: true,
+		},
+	});
+
+	session.user.role = member?.role || "member";
+	(session.user as { isInstanceAdmin?: boolean }).isInstanceAdmin =
+		(member?.user as { isInstanceAdmin?: boolean } | undefined)
+			?.isInstanceAdmin === true;
+	session.session.activeOrganizationId = member?.organization.id || "";
+	if (member) {
+		session.user.ownerId = member.organization.ownerId;
+	} else {
+		session.user.ownerId = session.user.id;
+	}
+
+	return { ...session, apiKey: undefined as RequestApiKey | undefined };
+};
+
 export const validateRequest = async (request: IncomingMessage) => {
 	const apiKey = extractApiKeyHeader(request);
 	if (apiKey) {
@@ -637,93 +753,13 @@ export const validateRequest = async (request: IncomingMessage) => {
 				throw new Error(error.message?.toString() || "Error verifying API key");
 			}
 			if (!valid || !key) {
-				return {
-					session: null,
-					user: null,
-					apiKey: undefined as RequestApiKey | undefined,
-				};
+				return emptyAuthContext();
 			}
 
-			const apiKeyRecord = await db.query.apikey.findFirst({
-				where: eq(schema.apikey.id, key.id),
-				with: {
-					user: true,
-				},
-			});
-
-			if (!apiKeyRecord) {
-				return {
-					session: null,
-					user: null,
-					apiKey: undefined as RequestApiKey | undefined,
-				};
-			}
-
-			const organizationId = (
-				JSON.parse(apiKeyRecord.metadata || "{}") as {
-					organizationId?: string;
-				}
-			).organizationId;
-
-			if (!organizationId) {
-				return {
-					session: null,
-					user: null,
-					apiKey: undefined as RequestApiKey | undefined,
-				};
-			}
-
-			const member = await db.query.member.findFirst({
-				where: and(
-					eq(schema.member.userId, apiKeyRecord.user.id),
-					eq(schema.member.organizationId, organizationId),
-				),
-				with: {
-					organization: true,
-				},
-			});
-
-			// When accessing from DB, use actual column names
-			const userFromDb = apiKeyRecord.user as typeof apiKeyRecord.user & {
-				firstName: string;
-				lastName: string;
-			};
-
-			const mockSession = {
-				session: {
-					userId: apiKeyRecord.user.id,
-					activeOrganizationId: organizationId || "",
-				},
-				user: {
-					id: userFromDb.id,
-					name: userFromDb.firstName, // Map firstName back to name for better-auth
-					email: userFromDb.email,
-					emailVerified: userFromDb.emailVerified,
-					image: userFromDb.image,
-					createdAt: userFromDb.createdAt,
-					updatedAt: userFromDb.updatedAt,
-					twoFactorEnabled: userFromDb.twoFactorEnabled,
-					role: member?.role || "member",
-					ownerId: member?.organization.ownerId || apiKeyRecord.user.id,
-				},
-			};
-
-			return {
-				...mockSession,
-				apiKey: {
-					id: apiKeyRecord.id,
-					name: apiKeyRecord.name,
-					prefix: apiKeyRecord.prefix,
-					metadata: apiKeyRecord.metadata,
-				} satisfies RequestApiKey,
-			};
+			return await buildApiKeyAuthContext(key.id);
 		} catch (error) {
 			console.error("Error verifying API key", error);
-			return {
-				session: null,
-				user: null,
-				apiKey: undefined as RequestApiKey | undefined,
-			};
+			return emptyAuthContext();
 		}
 	}
 
@@ -735,41 +771,8 @@ export const validateRequest = async (request: IncomingMessage) => {
 	});
 
 	if (!session?.session || !session.user) {
-		return {
-			session: null,
-			user: null,
-			apiKey: undefined as RequestApiKey | undefined,
-		};
+		return emptyAuthContext();
 	}
 
-	if (session?.user) {
-		const member = await db.query.member.findFirst({
-			where: and(
-				eq(schema.member.userId, session.user.id),
-				...(session.session.activeOrganizationId
-					? [
-							eq(
-								schema.member.organizationId,
-								session.session.activeOrganizationId || "",
-							),
-						]
-					: []),
-			),
-			orderBy: [desc(schema.member.isDefault), desc(schema.member.createdAt)],
-			with: {
-				organization: true,
-				user: true,
-			},
-		});
-
-		session.user.role = member?.role || "member";
-		session.session.activeOrganizationId = member?.organization.id || "";
-		if (member) {
-			session.user.ownerId = member.organization.ownerId;
-		} else {
-			session.user.ownerId = session.user.id;
-		}
-	}
-
-	return { ...session, apiKey: undefined as RequestApiKey | undefined };
+	return await buildSessionAuthContext(session);
 };

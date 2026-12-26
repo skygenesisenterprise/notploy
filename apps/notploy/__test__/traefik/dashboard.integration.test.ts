@@ -61,7 +61,10 @@ it.runIf(env.NOTPLOY_DOCKER_TEST === "1")("assignDomainServer survives a throttl
 		containers.push(id);
 		const routers = () => docker("exec", id, "wget", "-qO-", "http://127.0.0.1:8080/api/http/routers");
 		await vi.waitFor(() => expect(routers()).toContain("notploy-router-app@file"), { timeout: 5000 });
-		const caller = settingsRouter.createCaller({ session: { activeOrganizationId: "test" }, user: { role: "admin" } } as never);
+		// assignDomainServer is an instance-level procedure. Provide an explicit
+		// operator allow-list grant for this throwaway database fixture.
+		vi.stubEnv("NOTPLOY_INSTANCE_ADMIN_IDS", "dashboard-integration-admin");
+		const caller = settingsRouter.createCaller({ session: { activeOrganizationId: "test" }, user: { id: "dashboard-integration-admin", email: "admin@example.org", role: "admin" } } as never);
 		const host = "dashboard.example.com";
 		expect(await caller.assignDomainServer({ host, https: false })).toMatchObject({ host, https: false });
 		const start = Date.now();

@@ -57,6 +57,7 @@ import {
 	writeTraefikSetup,
 } from "@notploy/server";
 import { db } from "@notploy/server/db";
+import { toWebServerSettingsDto } from "@notploy/server/services/web-server-settings";
 import { checkPermission } from "@notploy/server/services/permission";
 import {
 	isValidIpAddress,
@@ -88,8 +89,13 @@ import { removeJob, schedule } from "@/server/utils/backup";
 import packageInfo from "../../../package.json";
 import { appRouter } from "../root";
 import {
-	adminProcedure,
+	assertInstanceAdmin,
+	assertOrganizationAdmin,
+	type AuthorizationContext,
+} from "../authorization";
+import {
 	createTRPCRouter,
+	instanceAdminProcedure,
 	protectedProcedure,
 	publicProcedure,
 } from "../trpc";
@@ -105,19 +111,69 @@ import {
  */
 const INSTANCE_PRODUCT = getConfiguredProduct();
 
+/**
+ * Remote target: organization administrator of the active organization, and
+ * the server must belong to that organization (checked before any effect).
+ * Local target: instance administrator only — the global ACME configuration is
+ * shared by every organization and stays under instance control.
+ */
 async function authorizeAcmeTarget(
 	target: string | null,
 	organizationId: string,
+	ctx: AuthorizationContext,
+	mode: "read" | "write" = "write",
 ) {
-	if (
-		target
-			? (await findServerById(target)).organizationId !== organizationId
-			: isManagedCloud()
-	)
+	if (target) {
+		assertOrganizationAdmin(ctx);
+		const server = await findServerById(target);
+		if (!server || server.organizationId !== organizationId)
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: "Cannot manage this server.",
+			});
+		return;
+	}
+	if (mode === "read") {
+		// Organization administrators may read the effective global ACME status
+		// to administer their own HTTPS domains; any other authenticated user
+		// still needs instance privileges.
+		if (
+			ctx.user?.role !== "owner" &&
+			ctx.user?.role !== "admin"
+		) {
+			await assertInstanceAdmin(ctx);
+		}
+	} else {
+		// Only an instance administrator may modify the global ACME contact.
+		await assertInstanceAdmin(ctx);
+	}
+	if (isManagedCloud())
 		throw new TRPCError({
 			code: "FORBIDDEN",
 			message: "Cannot manage this server.",
 		});
+}
+
+/**
+ * Shared helper for administrative operations that can target a remote server
+ * (organization scope + ownership check) or the local instance (instance scope).
+ * Always called before any database write, SSH command or Docker effect.
+ */
+async function authorizeServerTarget(
+	ctx: AuthorizationContext,
+	serverId?: string | null,
+) {
+	if (serverId) {
+		assertOrganizationAdmin(ctx);
+		const server = await findServerById(serverId);
+		if (!server || server.organizationId !== ctx.session?.activeOrganizationId)
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: "You are not authorized to access this server",
+			});
+		return;
+	}
+	await assertInstanceAdmin(ctx);
 }
 
 function dashboardError(error: unknown) {
@@ -219,15 +275,16 @@ export const settingsRouter = createTRPCRouter({
 		if (isManagedCloud()) {
 			return null;
 		}
-		const settings = await getWebServerSettings();
-		return settings;
+		// Explicit allow-list projection: never returns sshPrivateKey,
+		// monitoring token or other future secret columns.
+		return toWebServerSettingsDto(await getWebServerSettings());
 	}),
 	/**
 	 * Addresses this machine can be reached at, so the user can declare its LAN
 	 * address (e.g. 192.168.1.122) instead of the public IP when the instance runs
 	 * on a private network. Private addresses are offered first.
 	 */
-	getWebServerIpCandidates: adminProcedure.query(async () => {
+	getWebServerIpCandidates: instanceAdminProcedure.query(async () => {
 		if (isManagedCloud()) {
 			return { current: null, addresses: [] };
 		}
@@ -240,13 +297,18 @@ export const settingsRouter = createTRPCRouter({
 			addresses: sortIpCandidates(candidates),
 		};
 	}),
-	getAcmeEmailStatus: adminProcedure
+	getAcmeEmailStatus: protectedProcedure
 		.input(
 			z.object({ serverId: z.string().trim().min(1).optional() }).optional(),
 		)
 		.query(async ({ input, ctx }) => {
 			const target = input?.serverId ?? null;
-			await authorizeAcmeTarget(target, ctx.session.activeOrganizationId);
+			await authorizeAcmeTarget(
+				target,
+				ctx.session.activeOrganizationId,
+				ctx,
+				"read",
+			);
 			const { resolveAcmeEmail } = await import(
 				"@notploy/server/services/acme-config"
 			);
@@ -258,7 +320,7 @@ export const settingsRouter = createTRPCRouter({
 				throw dashboardError(error);
 			});
 		}),
-	updateAcmeEmail: adminProcedure
+	updateAcmeEmail: protectedProcedure
 		.input(
 			z.object({
 				letsEncryptEmail: z.string().trim().email(),
@@ -267,7 +329,7 @@ export const settingsRouter = createTRPCRouter({
 		)
 		.mutation(async ({ input, ctx }) => {
 			const target = input.serverId ?? null;
-			await authorizeAcmeTarget(target, ctx.session.activeOrganizationId);
+			await authorizeAcmeTarget(target, ctx.session.activeOrganizationId, ctx);
 			const { reconcileAcmeEmail } = await import(
 				"@notploy/server/services/acme-reconcile"
 			);
@@ -284,7 +346,7 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return status;
 		}),
-	getControlPlaneRuntime: adminProcedure.query(async () => {
+	getControlPlaneRuntime: instanceAdminProcedure.query(async () => {
 		if (isManagedCloud()) {
 			return null;
 		}
@@ -316,7 +378,7 @@ export const settingsRouter = createTRPCRouter({
 			runtime,
 		};
 	}),
-	reloadServer: adminProcedure.mutation(async ({ ctx }) => {
+	reloadServer: instanceAdminProcedure.mutation(async ({ ctx }) => {
 		if (IS_CLOUD) {
 			return true;
 		}
@@ -328,7 +390,7 @@ export const settingsRouter = createTRPCRouter({
 		});
 		return true;
 	}),
-	cleanAllDeploymentQueue: adminProcedure.mutation(async ({ ctx }) => {
+	cleanAllDeploymentQueue: instanceAdminProcedure.mutation(async ({ ctx }) => {
 		if (IS_CLOUD) {
 			return true;
 		}
@@ -340,9 +402,10 @@ export const settingsRouter = createTRPCRouter({
 		});
 		return result;
 	}),
-	reloadTraefik: adminProcedure
+	reloadTraefik: protectedProcedure
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
+			await authorizeServerTarget(ctx, input?.serverId);
 			// Run in background so the request returns immediately; avoids proxy timeouts.
 			void reloadDockerResource("notploy-traefik", input?.serverId).catch(
 				(err) => {
@@ -356,9 +419,10 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return true;
 		}),
-	toggleDashboard: adminProcedure
+	toggleDashboard: protectedProcedure
 		.input(apiEnableDashboard)
 		.mutation(async ({ input, ctx }) => {
+			await authorizeServerTarget(ctx, input.serverId);
 			const ports = await readPorts("notploy-traefik", input.serverId);
 			const env = await readEnvironmentVariables(
 				"notploy-traefik",
@@ -404,9 +468,10 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return true;
 		}),
-	cleanUnusedImages: adminProcedure
+	cleanUnusedImages: protectedProcedure
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
+			await authorizeServerTarget(ctx, input?.serverId);
 			await cleanupImages(input?.serverId);
 			await audit(ctx, {
 				action: "delete",
@@ -415,9 +480,10 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return true;
 		}),
-	cleanUnusedVolumes: adminProcedure
+	cleanUnusedVolumes: protectedProcedure
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
+			await authorizeServerTarget(ctx, input?.serverId);
 			await cleanupVolumes(input?.serverId);
 			await audit(ctx, {
 				action: "delete",
@@ -426,9 +492,10 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return true;
 		}),
-	cleanStoppedContainers: adminProcedure
+	cleanStoppedContainers: protectedProcedure
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
+			await authorizeServerTarget(ctx, input?.serverId);
 			await cleanupContainers(input?.serverId);
 			await audit(ctx, {
 				action: "delete",
@@ -437,9 +504,10 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return true;
 		}),
-	cleanDockerBuilder: adminProcedure
+	cleanDockerBuilder: protectedProcedure
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
+			await authorizeServerTarget(ctx, input?.serverId);
 			await cleanupBuilders(input?.serverId);
 			await audit(ctx, {
 				action: "delete",
@@ -447,9 +515,10 @@ export const settingsRouter = createTRPCRouter({
 				resourceName: "clean-docker-builder",
 			});
 		}),
-	cleanDockerPrune: adminProcedure
+	cleanDockerPrune: protectedProcedure
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
+			await authorizeServerTarget(ctx, input?.serverId);
 			await cleanupSystem(input?.serverId);
 			await cleanupBuilders(input?.serverId);
 			await audit(ctx, {
@@ -459,9 +528,10 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return true;
 		}),
-	cleanAll: adminProcedure
+	cleanAll: protectedProcedure
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
+			await authorizeServerTarget(ctx, input?.serverId);
 			// Execute cleanup in background and return immediately to avoid gateway timeouts
 			const result = await cleanupAllBackground(input?.serverId);
 			await audit(ctx, {
@@ -471,7 +541,7 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return result;
 		}),
-	cleanMonitoring: adminProcedure.mutation(async ({ ctx }) => {
+	cleanMonitoring: instanceAdminProcedure.mutation(async ({ ctx }) => {
 		if (isManagedCloud()) {
 			return true;
 		}
@@ -484,13 +554,13 @@ export const settingsRouter = createTRPCRouter({
 		});
 		return true;
 	}),
-	getDockerDiskUsage: adminProcedure.query(async () => {
+	getDockerDiskUsage: instanceAdminProcedure.query(async () => {
 		if (isManagedCloud()) {
 			return [];
 		}
 		return getDockerDiskUsage();
 	}),
-	saveSSHPrivateKey: adminProcedure
+	saveSSHPrivateKey: instanceAdminProcedure
 		.input(apiSaveSSHKey)
 		.mutation(async ({ input, ctx }) => {
 			if (IS_CLOUD) {
@@ -506,7 +576,7 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return true;
 		}),
-	assignDomainServer: adminProcedure
+	assignDomainServer: instanceAdminProcedure
 		.input(apiAssignDomain)
 		.mutation(async ({ input, ctx }) => {
 			if (isManagedCloud()) {
@@ -545,7 +615,7 @@ export const settingsRouter = createTRPCRouter({
 				internalDns,
 			};
 		}),
-	cleanSSHPrivateKey: adminProcedure.mutation(async ({ ctx }) => {
+	cleanSSHPrivateKey: instanceAdminProcedure.mutation(async ({ ctx }) => {
 		if (IS_CLOUD) {
 			return true;
 		}
@@ -559,22 +629,18 @@ export const settingsRouter = createTRPCRouter({
 		});
 		return true;
 	}),
-	updateDockerCleanup: adminProcedure
+	updateDockerCleanup: protectedProcedure
 		.input(apiUpdateDockerCleanup)
 		.mutation(async ({ input, ctx }) => {
+			// Authorization and server ownership MUST be verified before any
+			// database write, SSH command or Docker effect.
+			await authorizeServerTarget(ctx, input.serverId);
 			if (input.serverId) {
 				await updateServerById(input.serverId, {
 					enableDockerCleanup: input.enableDockerCleanup,
 				});
 
 				const server = await findServerById(input.serverId);
-
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You are not authorized to access this server",
-					});
-				}
 
 				if (server.enableDockerCleanup) {
 					const server = await findServerById(input.serverId);
@@ -644,7 +710,7 @@ export const settingsRouter = createTRPCRouter({
 			return true;
 		}),
 
-	updateRemoteServersOnly: adminProcedure
+	updateRemoteServersOnly: instanceAdminProcedure
 		.input(z.object({ remoteServersOnly: z.boolean() }))
 		.mutation(async ({ input, ctx }) => {
 			if (IS_CLOUD) {
@@ -666,7 +732,7 @@ export const settingsRouter = createTRPCRouter({
 			return true;
 		}),
 
-	updateBuildsConcurrency: adminProcedure
+	updateBuildsConcurrency: instanceAdminProcedure
 		.input(apiUpdateWebServerBuildsConcurrency)
 		.mutation(async ({ input, ctx }) => {
 			if (IS_CLOUD) {
@@ -688,7 +754,7 @@ export const settingsRouter = createTRPCRouter({
 			return true;
 		}),
 
-	updateEnforceSSO: adminProcedure
+	updateEnforceSSO: instanceAdminProcedure
 		.input(z.object({ enforceSSO: z.boolean() }))
 		.mutation(async ({ input, ctx }) => {
 			if (IS_CLOUD) {
@@ -710,7 +776,7 @@ export const settingsRouter = createTRPCRouter({
 			return true;
 		}),
 
-	readTraefikConfig: adminProcedure.query(() => {
+	readTraefikConfig: instanceAdminProcedure.query(() => {
 		if (IS_CLOUD) {
 			return true;
 		}
@@ -718,7 +784,7 @@ export const settingsRouter = createTRPCRouter({
 		return traefikConfig;
 	}),
 
-	updateTraefikConfig: adminProcedure
+	updateTraefikConfig: instanceAdminProcedure
 		.input(apiTraefikConfig)
 		.mutation(async ({ input, ctx }) => {
 			if (IS_CLOUD) {
@@ -733,14 +799,14 @@ export const settingsRouter = createTRPCRouter({
 			return true;
 		}),
 
-	readWebServerTraefikConfig: adminProcedure.query(() => {
+	readWebServerTraefikConfig: instanceAdminProcedure.query(() => {
 		if (IS_CLOUD) {
 			return true;
 		}
 		const traefikConfig = readConfig("notploy");
 		return traefikConfig;
 	}),
-	updateWebServerTraefikConfig: adminProcedure
+	updateWebServerTraefikConfig: instanceAdminProcedure
 		.input(apiTraefikConfig)
 		.mutation(async ({ input, ctx }) => {
 			if (IS_CLOUD) {
@@ -755,7 +821,7 @@ export const settingsRouter = createTRPCRouter({
 			return true;
 		}),
 
-	readMiddlewareTraefikConfig: adminProcedure.query(() => {
+	readMiddlewareTraefikConfig: instanceAdminProcedure.query(() => {
 		if (IS_CLOUD) {
 			return true;
 		}
@@ -763,7 +829,7 @@ export const settingsRouter = createTRPCRouter({
 		return traefikConfig;
 	}),
 
-	updateMiddlewareTraefikConfig: adminProcedure
+	updateMiddlewareTraefikConfig: instanceAdminProcedure
 		.input(apiTraefikConfig)
 		.mutation(async ({ input, ctx }) => {
 			if (IS_CLOUD) {
@@ -793,7 +859,7 @@ export const settingsRouter = createTRPCRouter({
 	getUpdateStatus: protectedProcedure.query(async () => {
 		return await getUpdateStatus(packageInfo.version);
 	}),
-	updateServer: adminProcedure.mutation(async ({ ctx }) => {
+	updateServer: instanceAdminProcedure.mutation(async ({ ctx }) => {
 		const data = await getUpdateStatus(packageInfo.version);
 		// A release whose assets are still being published is not an update: it
 		// must not be installed, and it is not an error either.
@@ -924,7 +990,7 @@ export const settingsRouter = createTRPCRouter({
 		const settings = await getWebServerSettings();
 		return settings?.serverIp || "";
 	}),
-	updateServerIp: adminProcedure
+	updateServerIp: instanceAdminProcedure
 		.input(
 			z.object({
 				serverIp: z.string().trim().refine(isValidIpAddress, {
@@ -945,7 +1011,7 @@ export const settingsRouter = createTRPCRouter({
 				resourceType: "settings",
 				resourceName: "server-ip",
 			});
-			return settings;
+			return toWebServerSettingsDto(settings);
 		}),
 
 	getOpenApiDocument: protectedProcedure.query(
@@ -1031,9 +1097,10 @@ export const settingsRouter = createTRPCRouter({
 			return openApiDocument;
 		},
 	),
-	readTraefikEnv: adminProcedure
+	readTraefikEnv: protectedProcedure
 		.input(apiServerSchema)
-		.query(async ({ input }) => {
+		.query(async ({ input, ctx }) => {
+			await authorizeServerTarget(ctx, input?.serverId);
 			const envVars = await readEnvironmentVariables(
 				"notploy-traefik",
 				input?.serverId,
@@ -1041,9 +1108,10 @@ export const settingsRouter = createTRPCRouter({
 			return envVars;
 		}),
 
-	writeTraefikEnv: adminProcedure
+	writeTraefikEnv: protectedProcedure
 		.input(z.object({ env: z.string(), serverId: z.string().optional() }))
 		.mutation(async ({ input, ctx }) => {
+			await authorizeServerTarget(ctx, input?.serverId);
 			const envs = prepareEnvironmentVariables(input.env);
 			const ports = await readPorts("notploy-traefik", input?.serverId);
 
@@ -1062,9 +1130,10 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return true;
 		}),
-	haveTraefikDashboardPortEnabled: adminProcedure
+	haveTraefikDashboardPortEnabled: protectedProcedure
 		.input(apiServerSchema)
-		.query(async ({ input }) => {
+		.query(async ({ input, ctx }) => {
+			await authorizeServerTarget(ctx, input?.serverId);
 			const ports = await readPorts("notploy-traefik", input?.serverId);
 			return ports.some((port) => port.targetPort === 8080);
 		}),
@@ -1101,7 +1170,7 @@ export const settingsRouter = createTRPCRouter({
 
 			return parsedConfig;
 		}),
-	readStats: adminProcedure
+	readStats: instanceAdminProcedure
 		.meta({
 			openapi: {
 				path: "/read-stats",
@@ -1147,7 +1216,7 @@ export const settingsRouter = createTRPCRouter({
 
 		return !!parsedConfig?.accessLog?.filePath;
 	}),
-	toggleRequests: protectedProcedure
+	toggleRequests: instanceAdminProcedure
 		.input(
 			z.object({
 				enable: z.boolean(),
@@ -1214,7 +1283,7 @@ export const settingsRouter = createTRPCRouter({
 			throw error;
 		}
 	}),
-	checkInfrastructureHealth: adminProcedure.query(async () => {
+	checkInfrastructureHealth: instanceAdminProcedure.query(async () => {
 		// Managed Cloud does not run this control plane, so there is nothing to
 		// probe there. The Console runs the self-hosted stack (`isManagedCloud()`
 		// is false for it) and must therefore probe for real: returning a
@@ -1234,13 +1303,14 @@ export const settingsRouter = createTRPCRouter({
 
 		return { postgres, traefik };
 	}),
-	setupGPU: adminProcedure
+	setupGPU: protectedProcedure
 		.input(
 			z.object({
 				serverId: z.string().optional(),
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
+			await authorizeServerTarget(ctx, input.serverId);
 			if (IS_CLOUD && !input.serverId) {
 				throw new Error("Select a server to enable the GPU Setup");
 			}
@@ -1258,13 +1328,14 @@ export const settingsRouter = createTRPCRouter({
 				throw error;
 			}
 		}),
-	checkGPUStatus: adminProcedure
+	checkGPUStatus: protectedProcedure
 		.input(
 			z.object({
 				serverId: z.string().optional(),
 			}),
 		)
-		.query(async ({ input }) => {
+		.query(async ({ input, ctx }) => {
+			await authorizeServerTarget(ctx, input?.serverId);
 			if (IS_CLOUD && !input.serverId) {
 				return {
 					driverInstalled: false,
@@ -1292,7 +1363,7 @@ export const settingsRouter = createTRPCRouter({
 				});
 			}
 		}),
-	updateTraefikPorts: adminProcedure
+	updateTraefikPorts: protectedProcedure
 		.input(
 			z.object({
 				serverId: z.string().optional(),
@@ -1307,6 +1378,7 @@ export const settingsRouter = createTRPCRouter({
 		)
 		.mutation(async ({ input, ctx }) => {
 			try {
+				await authorizeServerTarget(ctx, input?.serverId);
 				if (IS_CLOUD && !input.serverId) {
 					throw new TRPCError({
 						code: "UNAUTHORIZED",
@@ -1360,13 +1432,14 @@ export const settingsRouter = createTRPCRouter({
 				});
 			}
 		}),
-	getTraefikPorts: adminProcedure
+	getTraefikPorts: protectedProcedure
 		.input(apiServerSchema)
-		.query(async ({ input }) => {
+		.query(async ({ input, ctx }) => {
+			await authorizeServerTarget(ctx, input?.serverId);
 			const ports = await readPorts("notploy-traefik", input?.serverId);
 			return ports;
 		}),
-	updateLogCleanup: protectedProcedure
+	updateLogCleanup: instanceAdminProcedure
 		.input(
 			z.object({
 				cronExpression: z.string().nullable(),
@@ -1390,11 +1463,11 @@ export const settingsRouter = createTRPCRouter({
 			return result;
 		}),
 
-	getLogCleanupStatus: protectedProcedure.query(async () => {
+	getLogCleanupStatus: instanceAdminProcedure.query(async () => {
 		return getLogCleanupStatus();
 	}),
 
-	getNotployCloudIps: adminProcedure.query(async () => {
+	getNotployCloudIps: instanceAdminProcedure.query(async () => {
 		if (!IS_CLOUD) {
 			return [];
 		}

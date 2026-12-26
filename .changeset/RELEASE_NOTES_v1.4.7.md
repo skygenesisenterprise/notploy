@@ -60,6 +60,17 @@
 - **Tenant boundary enforcement**: service, project and environment access checks now always verify that the resource belongs to the active organization, even for organization owners/admins. Domains, servers, certificates and DNS provider credentials from another organization can no longer be read, modified, deleted or used as domain targets. Domain error handling preserves authorization errors across bundled tRPC copies.
 - **Presented certificate validation**: origin probes inspect the real served certificate (hostname/SAN, validity, chain, fingerprint, default certificate) instead of trusting CDN or DNS responses.
 
+### Instance & Organization RBAC Security
+
+- Separated instance-level and organization-level authorization. `instanceAdminProcedure` requires the persisted `user.isInstanceAdmin` flag (or an explicit operator environment grant), verified server-side from the database; it never depends on `ctx.user.role`, which is the role of the active organization. Organization owners and administrators keep their existing organization-scoped administration through `organizationAdminProcedure`.
+- Global operations now require instance authorization: Web Server settings, control-plane domain assignment, global ACME contact email, Traefik configuration files, global SSH key, maintenance and system operations, SSO, whitelabeling, status publishing, monitoring setup and patch repository cleanup.
+- Remote-server operations keep organization-scoped authorization and verify that the target server belongs to the active organization **before** any database write, SSH command or Docker effect. `updateDockerCleanup` no longer updates a server before checking its organization.
+- Organization-level ACME use is preserved: any eligible organization can create and update its own HTTPS domains using the shared instance-wide ACME configuration, but only an instance administrator can modify that global configuration.
+- `settings.getWebServerSettings` and mutation responses now return an explicit allow-list DTO. `sshPrivateKey` and the monitoring token are never returned; clients receive `sshKeyConfigured` and `monitoringTokenConfigured` booleans instead. Existing monitoring tokens are preserved when the field is left empty.
+- Custom roles and organization roles never grant instance-level privileges. Switching the active organization does not change instance privileges.
+- Existing organizations, members, custom roles, domains, certificates and secrets are preserved. No user, role, domain or certificate is deleted.
+- Notploy Self keeps a legitimate instance administrator through a single-user bootstrap (owner of the oldest organization) or the documented recovery procedure. Notploy Cloud never auto-promotes customer organization owners; Notploy Console operators use the environment allow-list (`NOTPLOY_INSTANCE_ADMIN_EMAILS` or `NOTPLOY_INSTANCE_ADMIN_IDS`).
+
 ## Compatibility
 
 - Notploy Self, Notploy Cloud and Console startup modes retain their role-specific behavior.
@@ -68,7 +79,7 @@
 - Docker Compose and Swarm deployment confirmation paths are preserved.
 - HTTP-01 continues to work without any DNS provider where publicly reachable; DNS-01 remains independent of any specific DNS provider.
 - Existing valid certificates, custom certificates/resolvers, ACME accounts, `acme.json`, Web Server settings, domains, servers, organizations, projects and Compose applications are preserved.
-- No database schema migration is introduced in v1.4.7. Existing JSONB TLS fields are additive.
+- The only schema change is additive and backward-compatible: migration `0228_instance_admin.sql` adds `user."isInstanceAdmin" boolean NOT NULL DEFAULT false`. Existing JSONB TLS fields remain additive.
 
 ## Upgrade Notes
 
@@ -78,7 +89,9 @@
 4. **Compose redeploy**: Compose domains marked `redeployRequired` need a stack redeploy so their updated router/TLS labels are applied. File-provider (application) routes are reconciled automatically.
 5. **Remote servers**: configure a valid ACME email in each remote Traefik static configuration, or explicitly authorize instance inheritance with `NOTPLOY_REMOTE_ACME_INHERITANCE=instance`. The remote Traefik configuration must be reachable and writable for inheritance to be applied.
 6. **DNS-01**: configure an organization-authorized DNS provider when required; waiting domains resume automatically. HTTP-01 remains available without a DNS provider where reachable.
-7. **Legacy deployments**: version metadata is `1.4.7`; the release notes and changelog entry are additive.
+7. **Instance administrator after upgrade**: on self-hosted installations the runtime bootstrap promotes at most one existing user — the owner of the oldest organization — to `isInstanceAdmin` when no instance administrator exists. It never promotes every organization owner/admin. Existing organization roles and permissions are unchanged.
+8. **Administrative recovery**: if the instance administrator account is lost or locked out, set `NOTPLOY_INSTANCE_ADMIN_EMAILS` (comma-separated emails) or `NOTPLOY_INSTANCE_ADMIN_IDS` (comma-separated user ids) in the server environment and restart, or run the additive SQL statement `UPDATE "user" SET "isInstanceAdmin" = true WHERE email = '<admin-email>';` and restart. Review and remove temporary environment grants after recovery.
+9. **Legacy deployments**: version metadata is `1.4.7`; the release notes and changelog entry are additive.
 
 ## Known Limitations
 
@@ -94,13 +107,14 @@
 
 Executed in this stabilization pass:
 
-- **Targeted unit suites** (v1.4.5, v1.4.6, v1.4.7, permissions, ACME, DNS, TLS, Traefik): 49 files passed, 4 environment-gated files skipped (448 tests passed, 12 skipped).
-- **PostgreSQL API integration** (`bash apps/notploy/__test__/integration/v147/run-postgres-api.sh`): 9 tests passed against isolated PostgreSQL 17 with real migrations, real tRPC procedures and a real HTTP tRPC request:
+- **Targeted unit suites** (v1.4.5, v1.4.6, v1.4.7, permissions, ACME, DNS, TLS, Traefik): 49 files passed, 6 environment-gated files skipped (450 tests passed, 18 skipped).
+- **PostgreSQL API integration** (`bash apps/notploy/__test__/integration/v147/run-postgres-api.sh`): 15 tests passed against isolated PostgreSQL 17 with real migrations, real tRPC procedures and a real HTTP tRPC request:
   - Scenario A: first Web Server row empty, second valid, Traefik without email, null/empty frontend payload → creation and update succeed using the database email.
   - Scenario B: contradictory rows use the documented canonical priority with an explicit conflict diagnostic; pointing Traefik at the older row returns an explicit conflict.
   - Scenario C: no email anywhere returns `PRECONDITION_FAILED` with target/state/checked diagnostic; the real HTTP transport returns **HTTP 412**.
   - Scenario D: remote isolation by default, explicit inheritance resolution, unsynchronized remote config diagnostic, unavailable-server fail-closed behavior and cross-organization isolation.
   - Scenario E: legacy dashboard Host/email/settings recovered in place without deleting rows or inventing a TLS plan.
+  - **Instance & organization RBAC scenarios** (`instance-rbac.test.ts`, `instance-rbac-auth.test.ts`): fixture with a persisted instance administrator (member of organization A), two independent organizations with owner/admin/member, a custom role, and distinct servers. Verified: the instance administrator can modify global ACME/Web Server settings even while its active organization role is `member`; organization owners, administrators, members and custom roles are rejected with no mutation; switching the active organization does not change instance privileges; `getWebServerSettings`, `updateServerIp` and control-plane diagnostics never return the SSH private key or monitoring token and expose `sshKeyConfigured`/`monitoringTokenConfigured`; a remote-server operation against another organization's server is rejected before any write, while the owning organization administrator succeeds; and the real context builders used by `validateRequest` (session and API-key paths) take the organization role from `member.role` and the instance flag from `user.isInstanceAdmin`.
   - **Instance-wide multi-organization scenarios**: two independent organizations configure the ACME email once at the instance level; both create and update eligible managed HTTPS domains (Compose and application planning) without `ACME_EMAIL_NOT_CONFIGURED`; switching active organizations does not change resolution; a newly created organization inherits the existing global configuration immediately; changing the global email and running reconciliation preserves existing domains and certificates without reissuance; non-admin members cannot modify instance settings; and organization B cannot target, read, update or delete organization A's domains, servers, certificates or DNS credentials.
 - **HTTP-01 Traefik/Pebble integration** (`bash apps/notploy/__test__/integration/v146/run.sh`): passed default certificate before recovery, real Pebble HTTP-01 issuance, trusted TLS handshake, ACME storage persistence, Traefik restart reuse and backend HTTP 200.
 - **DNS-01 Traefik/Pebble/CoreDNS integration** (`bash apps/notploy/__test__/integration/v146/dns01/run.sh`): passed split-horizon diagnostics, missing-provider blocking, real DNS-01 issuance, wildcard multi-SNI partial failure, concurrent TXT cleanup, failed-validation cleanup, restart persistence and the new **Notploy Self private-network dashboard scenario** (private-only A record, public view without A record, Traefik default certificate before recovery, blocked without provider, one ACME order after provider recovery, trusted client handshake and HTTP 200).
@@ -115,10 +129,10 @@ Not executed / limited: production Let's Encrypt endpoints, real provider creden
 
 ## Rollback
 
-- **No destructive migration**: v1.4.7 adds no SQL migration and does not modify, truncate or reset `acme.json`, ACME accounts or custom certificate files.
+- **No destructive migration**: the only SQL migration (`0228_instance_admin.sql`) adds a nullable-default boolean column with `ADD COLUMN IF NOT EXISTS`. Older versions simply ignore `user."isInstanceAdmin"`. No settings, users, roles, domains, certificates or `acme.json` are deleted or reset.
 - **Procedure**:
   1. Stop the v1.4.7 application/worker services.
   2. Start the previous tagged Notploy image against the same PostgreSQL database, Traefik configuration directory, `acme.json` and certificate files.
   3. Keep the pre-upgrade PostgreSQL/ACME backup until the rollback is confirmed healthy.
-- **Expected behavior after rollback**: older versions ignore additive optional TLS plan fields (`recoveryBlockedCode`, `redeployRequired`, `native-dns-01` ownership metadata). Existing certificates and custom routes continue to be served by Traefik. v1.4.7-specific readiness/health behavior, canonical conflict diagnostics and automatic waiting-plan recovery are no longer active after rollback.
+- **Expected behavior after rollback**: older versions ignore additive optional TLS plan fields (`recoveryBlockedCode`, `redeployRequired`, `native-dns-01` ownership metadata). Existing certificates and custom routes continue to be served by Traefik. v1.4.7-specific readiness/health behavior, canonical conflict diagnostics, instance-level RBAC enforcement and automatic waiting-plan recovery are no longer active after rollback (older versions again rely only on organization roles).
 - If a clean state is required, restore the pre-upgrade backup instead of deleting data manually.

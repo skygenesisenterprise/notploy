@@ -8,6 +8,7 @@ import {
 	findPatchByFilePath,
 	findPatchById,
 	findPatchesByEntityId,
+	findServerById,
 	markPatchForDeletion,
 	readPatchRepoDirectory,
 	readPatchRepoFile,
@@ -17,7 +18,11 @@ import { checkServicePermissionAndAccess } from "@notploy/server/services/permis
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
-	adminProcedure,
+	assertInstanceAdmin,
+	assertOrganizationAdmin,
+	type AuthorizationContext,
+} from "@/server/api/authorization";
+import {
 	createTRPCRouter,
 	protectedProcedure,
 } from "@/server/api/trpc";
@@ -317,9 +322,24 @@ export const patchRouter = createTRPCRouter({
 			return result;
 		}),
 
-	cleanPatchRepos: adminProcedure
+	cleanPatchRepos: protectedProcedure
 		.input(z.object({ serverId: z.string().optional() }))
 		.mutation(async ({ input, ctx }) => {
+			const authCtx = ctx as unknown as AuthorizationContext;
+			if (input.serverId) {
+				assertOrganizationAdmin(authCtx);
+				const server = await findServerById(input.serverId);
+				if (
+					server?.organizationId !== ctx.session.activeOrganizationId
+				) {
+					throw new TRPCError({
+						code: "FORBIDDEN",
+						message: "You are not authorized to access this server",
+					});
+				}
+			} else {
+				await assertInstanceAdmin(authCtx);
+			}
 			await cleanPatchRepos(input.serverId);
 			await audit(ctx, {
 				action: "delete",

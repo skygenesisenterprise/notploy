@@ -18,6 +18,7 @@ import {
 	parseCicdTokenScope,
 } from "@notploy/server/lib/cicd-scope";
 import { checkPermission } from "@notploy/server/services/permission";
+import { assertInstanceAdmin } from "./authorization";
 import type { OpenApiMeta } from "@notploy/trpc-openapi";
 import { initTRPC, TRPCError } from "@trpc/server";
 import type { CreateNextContextOptions } from "@trpc/server/adapters/next";
@@ -41,6 +42,7 @@ interface CreateContextOptions {
 		| (User & {
 				role: "member" | "admin" | "owner";
 				ownerId: string;
+				isInstanceAdmin?: boolean;
 		  })
 		| null;
 	session:
@@ -116,6 +118,8 @@ export const createTRPCContext = async (opts: CreateNextContextOptions) => {
 						email: user.email,
 						role: user.role as "owner" | "member" | "admin",
 						id: user.id,
+						isInstanceAdmin: (user as { isInstanceAdmin?: boolean })
+							.isInstanceAdmin === true,
 						ownerId: user.ownerId,
 					}
 				: null,
@@ -212,7 +216,13 @@ export const cliProcedure = t.procedure.use(({ ctx, next }) => {
 	});
 });
 
-export const adminProcedure = t.procedure.use(({ ctx, next }) => {
+/**
+ * Organization administrator procedure.
+ *
+ * Checks the role the caller holds in the ACTIVE organization. This is the
+ * organization-level scope: it never grants global instance privileges.
+ */
+export const organizationAdminProcedure = t.procedure.use(({ ctx, next }) => {
 	if (
 		!ctx.session ||
 		!ctx.user ||
@@ -229,6 +239,35 @@ export const adminProcedure = t.procedure.use(({ ctx, next }) => {
 		},
 	});
 });
+
+/**
+ * Backward-compatible alias for organization-scoped administrator procedures.
+ * Global procedures must use `instanceAdminProcedure` (or assert instance
+ * access explicitly) instead of relying on the organization role.
+ */
+export const adminProcedure = organizationAdminProcedure;
+
+/**
+ * Instance administrator procedure.
+ *
+ * Requires the persisted `user.isInstanceAdmin` flag or an explicit operator
+ * environment grant, verified server-side. The organization role of the active
+ * organization is irrelevant, and switching organizations never changes it.
+ */
+export const instanceAdminProcedure = t.procedure.use(
+	async ({ ctx, next }) => {
+		if (!ctx.session || !ctx.user) {
+			throw new TRPCError({ code: "UNAUTHORIZED" });
+		}
+		await assertInstanceAdmin(ctx);
+		return next({
+			ctx: {
+				session: ctx.session,
+				user: ctx.user,
+			},
+		});
+	},
+);
 
 /**
  * Permission-checked procedure factory.

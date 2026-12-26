@@ -63,7 +63,9 @@ echo "Running PostgreSQL-backed v1.4.7 domain API integration tests..."
 # fixtures and config files).
 for test_file in \
   __test__/v147/domain-acme-postgres.test.ts \
-  __test__/v147/instance-web-server-multiorg.test.ts; do
+  __test__/v147/instance-web-server-multiorg.test.ts \
+  __test__/v147/instance-rbac.test.ts \
+  __test__/v147/instance-rbac-auth.test.ts; do
   (cd "$APP_DIR" && \
     DATABASE_URL="$DATABASE_URL" \
     NOTPLOY_TEST_DATABASE_URL=1 \

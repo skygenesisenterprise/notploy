@@ -7,8 +7,8 @@ import {
 import { TRPCError } from "@trpc/server";
 import { apiUpdateWhitelabeling } from "@/server/db/schema";
 import {
-	adminProcedure,
 	createTRPCRouter,
+	instanceAdminProcedure,
 	protectedProcedure,
 	publicProcedure,
 } from "../../trpc";
@@ -27,20 +27,13 @@ export const whitelabelingRouter = createTRPCRouter({
 		return settings?.whitelabelingConfig ?? null;
 	}),
 
-	update: adminProcedure
+	update: instanceAdminProcedure
 		.input(apiUpdateWhitelabeling)
-		.mutation(async ({ input, ctx }) => {
+		.mutation(async ({ input }) => {
 			if (IS_CLOUD) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "Whitelabeling is not available in Cloud",
-				});
-			}
-
-			if (ctx.user.role !== "owner") {
-				throw new TRPCError({
-					code: "FORBIDDEN",
-					message: "Only the owner can update whitelabeling settings",
 				});
 			}
 
@@ -54,18 +47,11 @@ export const whitelabelingRouter = createTRPCRouter({
 			return { success: true };
 		}),
 
-	reset: adminProcedure.mutation(async ({ ctx }) => {
+	reset: instanceAdminProcedure.mutation(async () => {
 		if (IS_CLOUD) {
 			throw new TRPCError({
 				code: "BAD_REQUEST",
 				message: "Whitelabeling is not available in Cloud",
-			});
-		}
-
-		if (ctx.user.role !== "owner") {
-			throw new TRPCError({
-				code: "FORBIDDEN",
-				message: "Only the owner can reset whitelabeling settings",
 			});
 		}
 

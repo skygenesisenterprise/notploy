@@ -20,6 +20,74 @@ import {
 
 type Settings = typeof webServerSettings.$inferSelect;
 
+/**
+ * Safe client-facing projection of the global Web Server settings.
+ *
+ * Uses an explicit allow-list so newly added columns are never exposed by
+ * default. Secrets (`sshPrivateKey`, monitoring token, future credentials) are
+ * never returned; the client receives only configuration booleans.
+ */
+export interface WebServerSettingsDto {
+	id: string;
+	serverIp: string | null;
+	certificateType: Settings["certificateType"];
+	tlsPlan: Settings["tlsPlan"];
+	https: boolean;
+	host: string | null;
+	customCertResolver: string | null;
+	letsEncryptEmail: string | null;
+	enableDockerCleanup: boolean;
+	logCleanupCron: string | null;
+	buildsConcurrency: number;
+	remoteServersOnly: boolean;
+	enforceSSO: boolean;
+	whitelabelingConfig: Settings["whitelabelingConfig"];
+	cleanupCacheApplications: boolean;
+	cleanupCacheOnPreviews: boolean;
+	cleanupCacheOnCompose: boolean;
+	metricsConfig: Settings["metricsConfig"] | null;
+	sshKeyConfigured: boolean;
+	monitoringTokenConfigured: boolean;
+	createdAt: Settings["createdAt"];
+	updatedAt: Settings["updatedAt"];
+}
+
+export const toWebServerSettingsDto = (
+	row: Settings | null | undefined,
+): WebServerSettingsDto | null => {
+	if (!row) return null;
+	const metricsConfig = row.metricsConfig
+		? {
+				...row.metricsConfig,
+				server: { ...row.metricsConfig.server, token: "" },
+			}
+		: null;
+	return {
+		id: row.id,
+		serverIp: row.serverIp,
+		certificateType: row.certificateType,
+		tlsPlan: row.tlsPlan,
+		https: row.https,
+		host: row.host,
+		customCertResolver: row.customCertResolver,
+		letsEncryptEmail: row.letsEncryptEmail,
+		enableDockerCleanup: row.enableDockerCleanup,
+		logCleanupCron: row.logCleanupCron,
+		buildsConcurrency: row.buildsConcurrency,
+		remoteServersOnly: row.remoteServersOnly,
+		enforceSSO: row.enforceSSO,
+		whitelabelingConfig: row.whitelabelingConfig,
+		cleanupCacheApplications: row.cleanupCacheApplications,
+		cleanupCacheOnPreviews: row.cleanupCacheOnPreviews,
+		cleanupCacheOnCompose: row.cleanupCacheOnCompose,
+		metricsConfig,
+		sshKeyConfigured: Boolean(row.sshPrivateKey),
+		monitoringTokenConfigured: Boolean(row.metricsConfig?.server?.token),
+		createdAt: row.createdAt,
+		updatedAt: row.updatedAt,
+	};
+};
+
 const SINGLETON_ID = "notploy-web-server";
 
 const orderRows = (rows: Settings[]): Settings[] =>
