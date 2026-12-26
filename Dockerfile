@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 #
 # Notploy — single canonical Dockerfile for the main product.
 #
