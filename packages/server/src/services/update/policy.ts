@@ -234,6 +234,8 @@ export const assertReleaseInstallable = (input: EligibilityInput): void => {
 			"The release catalog is unavailable and no cached data is available.",
 		UPDATE_RELEASE_MANIFEST_INVALID:
 			"The release manifest is invalid or inconsistent with the release.",
+		UPDATE_EXECUTOR_UNAVAILABLE:
+			"The independent update executor could not be dispatched.",
 		UPDATE_UNSAFE_INPUT: "The update input is invalid or unsafe.",
 	};
 	throw new UpdateManagerError(code, messages[code], {

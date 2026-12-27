@@ -69,6 +69,15 @@ const DIGEST_OTHER = `sha256:${"2".repeat(64)}`;
 let registryDigest = DIGEST_NEW;
 let includeManifestAsset = true;
 let pruneHealth = false;
+let deployedImage = "ghcr.io/skygenesisenterprise/notploy:v1.4.8";
+let deployedTag = "v1.4.8";
+let deployedUpdateState = "";
+let deployedTaskImage: string | null = null;
+let deployedTaskState = "Running 1 minute ago";
+let nextDeployedImage: string | null = null;
+let nextUpdateState: string | null = null;
+let nextTaskImage: string | null = null;
+let missingService: string | null = null;
 
 const jsonResponse = (
 	body: unknown,
@@ -274,6 +283,15 @@ beforeEach(async () => {
 	registryDigest = DIGEST_NEW;
 	includeManifestAsset = true;
 	pruneHealth = false;
+	deployedImage = "ghcr.io/skygenesisenterprise/notploy:v1.4.8";
+	deployedTag = "v1.4.8";
+	deployedUpdateState = "";
+	deployedTaskImage = null;
+	deployedTaskState = "Running 1 minute ago";
+	nextDeployedImage = null;
+	nextUpdateState = null;
+	nextTaskImage = null;
+	missingService = null;
 	vi.stubEnv("IS_CLOUD", "");
 	vi.stubEnv("RELEASE_TAG", "v1.4.8");
 	vi.stubEnv("NOTPLOY_VERSION", "");
@@ -298,13 +316,56 @@ beforeEach(async () => {
 				]),
 				stderr: "",
 			};
-		if (cmd.includes("UpdateStatus.State"))
-			return { stdout: "completed\n", stderr: "" };
-		if (cmd.includes("docker service ps"))
+		if (cmd.includes("docker service inspect")) {
+			const service = cmd.trim().split(/\s+/).at(-1) ?? "";
+			if (missingService && service === missingService) {
+				throw new Error(`No such service: ${service}`);
+			}
 			return {
-				stdout: pruneHealth ? "Pending 1 second ago\n" : "Running 1 minute ago\n",
+				stdout: JSON.stringify([
+					{
+						Spec: {
+							Mode: { Replicated: { Replicas: 1 } },
+							TaskTemplate: {
+								ContainerSpec: {
+									Image: deployedImage,
+									Env: [`RELEASE_TAG=${deployedTag}`],
+								},
+							},
+						},
+						UpdateStatus: deployedUpdateState
+							? { State: deployedUpdateState }
+							: null,
+					},
+				]),
 				stderr: "",
 			};
+		}
+		if (cmd.includes("docker service update")) {
+			const imageMatch = cmd.match(/--image (\S+)/);
+			const tagMatch = cmd.match(/--env-add RELEASE_TAG=(\S+)/);
+			deployedImage = nextDeployedImage ?? imageMatch?.[1] ?? deployedImage;
+			deployedTag = tagMatch?.[1] ?? deployedTag;
+			deployedUpdateState = nextUpdateState ?? "completed";
+			deployedTaskImage = nextTaskImage ?? deployedImage;
+			deployedTaskState = "Running 1 minute ago";
+			return { stdout: "", stderr: "" };
+		}
+		if (cmd.includes("docker service ps"))
+			return {
+				stdout: `${JSON.stringify({
+					CurrentState: pruneHealth ? "Pending 1 second ago" : deployedTaskState,
+					DesiredState: "Running",
+					Error: "",
+					Image: deployedTaskImage ?? deployedImage,
+					Node: "node-1",
+					Slot: 1,
+				})}\n`,
+				stderr: "",
+			};
+		if (cmd.includes("docker ps -q"))
+			return { stdout: "abcdef123456\n", stderr: "" };
+		if (cmd.includes("docker exec")) return { stdout: "", stderr: "" };
 		return { stdout: "", stderr: "" };
 	});
 
@@ -528,7 +589,10 @@ suite("Update Manager 2.0 PostgreSQL + tRPC integration", () => {
 		const reconciled = await reconcileStaleUpdateOperations();
 		expect(reconciled.map((row) => row.id)).toContain(winner.id);
 		const staleRow = await getUpdateOperationById(winner.id);
-		expect(staleRow?.status).toBe("manual_intervention_required");
+		// The real infrastructure was inspected: both services were still on the
+		// source release, so the operation closes as failed instead of manual.
+		expect(staleRow?.status).toBe("failed");
+		expect(staleRow?.errorCode).toBe("UPDATE_RECOVERY_REQUIRED");
 		expect(staleRow?.activeKey).toBeNull();
 		expect(await getActiveUpdateOperation()).toBeNull();
 		const history = await listUpdateHistory(10);
@@ -684,6 +748,63 @@ suite("Update Manager 2.0 PostgreSQL + tRPC integration", () => {
 		);
 		expect(failed?.activeKey).toBeNull();
 		expect(await getActiveUpdateOperation()).toBeNull();
+	});
+
+	it("persists rolled_back and manual intervention states and blocks ambiguous retries", async () => {
+		invalidateUpdateCache();
+		clearArtifactCaches();
+		const rolled = await startUpdateOperation({
+			packageVersion: "1.4.8",
+			targetTag: "v1.4.9",
+			deferExecution: true,
+			requestedBy: IDS.adminA,
+		});
+		// Docker restores the previous service image and reports rollback_completed.
+		nextDeployedImage = "ghcr.io/skygenesisenterprise/notploy:v1.4.8";
+		nextUpdateState = "rollback_completed";
+		await executeUpdateOperation(rolled.operation.id, "executor-rolled-back");
+		const rolledRow = await getUpdateOperationById(rolled.operation.id);
+		expect(rolledRow?.status).toBe("rolled_back");
+		expect(rolledRow?.activeKey).toBeNull();
+		expect(rolledRow?.errorCode).toBe("UPDATE_RECOVERY_REQUIRED");
+		const rolledEvents = await listUpdateOperationEvents(rolled.operation.id);
+		expect(rolledEvents.some((event) => event.stage === "health_checking")).toBe(true);
+		expect(rolledEvents.some((event) => event.stage === "rolled_back")).toBe(true);
+
+		const paused = await startUpdateOperation({
+			packageVersion: "1.4.8",
+			targetTag: "v1.4.9",
+			deferExecution: true,
+			requestedBy: IDS.adminA,
+		});
+		nextDeployedImage = null;
+		nextUpdateState = "paused";
+		await executeUpdateOperation(paused.operation.id, "executor-paused");
+		const pausedRow = await getUpdateOperationById(paused.operation.id);
+		expect(pausedRow?.status).toBe("manual_intervention_required");
+		expect(pausedRow?.errorCode).toBe("UPDATE_RECOVERY_REQUIRED");
+		expect(pausedRow?.activeKey).toBeNull();
+
+		// A new install is refused while the previous outcome requires manual
+		// verification, unless the administrator explicitly acknowledges it.
+		await expect(
+			createUpdateOperation({
+				targetVersion: "1.4.9",
+				targetTag: "v1.4.9",
+				channel: "stable",
+				installationType: "swarm",
+				sourceVersion: "1.4.8",
+			}),
+		).rejects.toMatchObject({ code: "UPDATE_RECOVERY_REQUIRED" });
+		const acknowledged = await createUpdateOperation({
+			targetVersion: "1.4.9",
+			targetTag: "v1.4.9",
+			channel: "stable",
+			installationType: "swarm",
+			sourceVersion: "1.4.8",
+			manualRecoveryAcknowledged: true,
+		});
+		expect(acknowledged.id).not.toBe(paused.operation.id);
 	});
 
 	it("never replays a finished operation and keeps history after restart-like reloads", async () => {

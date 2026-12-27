@@ -15,6 +15,7 @@ import {
 	initVolumeBackupsCronJobs,
 	ensureInstanceAdminBootstrap,
 	reconcileStaleUpdateOperations,
+	cleanupUpdateExecutorServices,
 	sendNotployRestartNotifications,
 	setupDirectories,
 	setupGatewayErrors,
@@ -234,6 +235,11 @@ void app.prepare().then(async () => {
 			// the process was down. It is never reported as successful.
 			await runStartupComponent("update-reconciliation", () =>
 				reconcileStaleUpdateOperations(),
+			);
+			// Remove only leftover temporary executor services whose operation
+			// is terminal or whose lease expired. Active executors keep running.
+			await runStartupComponent("update-executor-cleanup", () =>
+				cleanupUpdateExecutorServices(),
 			);
 		}
 

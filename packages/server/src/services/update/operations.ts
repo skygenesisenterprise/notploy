@@ -94,6 +94,8 @@ export const isValidTransition = (
 			"completed",
 			"failed",
 			"rollback_pending",
+			"rolling_back",
+			"rolled_back",
 			"manual_intervention_required",
 		],
 		rollback_pending: [
@@ -282,6 +284,8 @@ export interface CreateOperationInput {
 	sourceImageDigest?: string | null;
 	requestedBy?: string | null;
 	idempotencyKey?: string | null;
+	/** Explicit administrator acknowledgment after a manual-recovery operation. */
+	manualRecoveryAcknowledged?: boolean;
 }
 
 const isUniqueViolation = (error: unknown): boolean => {
@@ -329,6 +333,20 @@ export const createUpdateOperation = async (
 			"Another platform update operation is already running.",
 			{ operationId: active.id },
 		);
+	}
+	if (!input.manualRecoveryAcknowledged) {
+		const [latest] = await db
+			.select()
+			.from(instanceUpdateOperation)
+			.orderBy(desc(instanceUpdateOperation.createdAt))
+			.limit(1);
+		if (latest?.status === "manual_intervention_required") {
+			throw new UpdateManagerError(
+				"UPDATE_RECOVERY_REQUIRED",
+				"The previous update requires manual verification before another installation can start.",
+				{ operationId: latest.id },
+			);
+		}
 	}
 	try {
 		const rows = await db
@@ -546,8 +564,29 @@ export const renewUpdateOperationLease = async (
  * it stays visible in history and recovery guidance is shown. It is never
  * silently reported as successful.
  */
+/**
+ * Reconciles operations whose executor lease expired while no executor was
+ * renewing it. Before deciding, the actual platform services are inspected:
+ * a verified target or unchanged source can be closed safely; an ambiguous or
+ * partial infrastructure state is preserved as `manual_intervention_required`.
+ * An operation with a valid lease is never touched, even if the API restarted.
+ */
 export const reconcileStaleUpdateOperations = async (
 	now: Date = new Date(),
+	options: {
+		inspect?: (
+			operation: InstanceUpdateOperation,
+			services: string[],
+		) => Promise<{
+			status:
+				| "completed"
+				| "rolled_back"
+				| "failed"
+				| "manual_intervention_required";
+			detail: string;
+			metadata?: Record<string, unknown> | null;
+		}>;
+	} = {},
 ): Promise<InstanceUpdateOperation[]> => {
 	const stale = await db
 		.select()
@@ -561,17 +600,68 @@ export const reconcileStaleUpdateOperations = async (
 		);
 	const reconciled: InstanceUpdateOperation[] = [];
 	for (const operation of stale) {
+		const events = await db
+			.select()
+			.from(instanceUpdateEvent)
+			.where(eq(instanceUpdateEvent.operationId, operation.id));
+		const installingEvent = [...events]
+			.reverse()
+			.find(
+				(event) =>
+					event.stage === "installing" &&
+					Array.isArray((event.metadata as { services?: unknown } | null)?.services),
+			);
+		const recordedServices = (
+			installingEvent?.metadata as { services?: unknown } | null | undefined
+		)?.services;
+		const services = Array.isArray(recordedServices)
+			? recordedServices.filter(
+					(item): item is string =>
+						typeof item === "string" &&
+						(item === "notploy" || item === "notploy-api"),
+				)
+			: ["notploy", "notploy-api"];
+		let assessment: {
+			status:
+				| "completed"
+				| "rolled_back"
+				| "failed"
+				| "manual_intervention_required";
+			detail: string;
+			metadata?: Record<string, unknown> | null;
+		};
+		if (options.inspect) {
+			assessment = await options.inspect(operation, services);
+		} else {
+			try {
+				const { assessStaleUpdateOperation } = await import(
+					"./recovery-inspect"
+				);
+				assessment = await assessStaleUpdateOperation(operation, services);
+			} catch (error) {
+				assessment = {
+					status: "manual_intervention_required",
+					detail: `Could not inspect the platform state after the executor lease expired: ${
+						error instanceof Error ? error.message : String(error)
+					}`,
+				};
+			}
+		}
+		const nextStatus = assessment.status;
+		const errorCode =
+			nextStatus === "completed" ? null : "UPDATE_RECOVERY_REQUIRED";
 		const [updated] = await db
 			.update(instanceUpdateOperation)
 			.set({
-				status: "manual_intervention_required",
+				status: nextStatus,
 				currentStage: operation.currentStage,
 				activeKey: null,
+				executionOwner: null,
+				leaseUntil: null,
 				completedAt: now,
 				updatedAt: now,
-				errorCode: "UPDATE_RECOVERY_REQUIRED",
-				errorMessage:
-					"The update executor stopped responding. Verify the installed version and service health before retrying.",
+				errorCode,
+				errorMessage: sanitizeUpdateText(assessment.detail),
 			})
 			.where(
 				and(
@@ -585,10 +675,22 @@ export const reconcileStaleUpdateOperations = async (
 			await appendUpdateEvent({
 				operationId: operation.id,
 				stage: operation.currentStage,
-				level: "error",
+				level:
+					nextStatus === "completed" || nextStatus === "rolled_back"
+						? "warning"
+						: "error",
 				message:
-					"The update executor lease expired. Manual verification is required.",
-				metadata: { previousStatus: operation.status },
+					nextStatus === "completed"
+						? `Executor lease expired, but all platform services were verified on the target release: ${assessment.detail}`
+						: nextStatus === "rolled_back"
+							? `Executor lease expired after Docker rolled back the platform: ${assessment.detail}`
+							: nextStatus === "failed"
+								? `Executor lease expired before completion; the platform remains on the source release: ${assessment.detail}`
+								: `The update executor lease expired and the platform state requires manual verification: ${assessment.detail}`,
+				metadata: {
+					previousStatus: operation.status,
+					...assessment.metadata,
+				},
 			});
 			reconciled.push(updated);
 		}

@@ -10,8 +10,10 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$DIR/../../../../../.." && pwd)"
 APP_DIR="$REPO_ROOT/apps/notploy"
 CONTAINER="notploy-v146-pg-upgrade-$$"
-PORT="${NOTPLOY_PG_TEST_PORT:-15432}"
-PG_IMAGE="postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325"
+PORT="${NOTPLOY_PG_TEST_PORT:-auto}"
+PG_IMAGE="${NOTPLOY_TEST_POSTGRES_IMAGE:-postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325}"
+# shellcheck source=../../lib/postgres.sh
+source "$REPO_ROOT/apps/notploy/__test__/integration/lib/postgres.sh"
 
 rm -rf "$DIR/.runtime"
 mkdir -p "$DIR/.runtime/config/traefik"
@@ -32,31 +34,24 @@ certificatesResolvers:
         entryPoint: web
 YAML
 
-echo "Starting isolated PostgreSQL on 127.0.0.1:$PORT..."
-docker run -d --name "$CONTAINER" \
-  -e POSTGRES_USER=notploy \
-  -e POSTGRES_PASSWORD=upgrade-test-password \
-  -e POSTGRES_DB=notploy_upgrade \
-  -p "127.0.0.1:${PORT}:5432" \
-  "$PG_IMAGE" >/dev/null
-
-for _ in $(seq 1 60); do
-  if docker exec "$CONTAINER" pg_isready -U notploy -d notploy_upgrade >/dev/null 2>&1; then
-    break
-  fi
-  sleep 1
-done
-docker exec "$CONTAINER" pg_isready -U notploy -d notploy_upgrade >/dev/null
+notploy_start_isolated_postgres "$CONTAINER" "$PG_IMAGE" notploy_upgrade notploy upgrade-test-password "$PORT"
+DATABASE_URL="$NOTPLOY_DB_URL"
 
 echo "Extracting actual v1.4.5 migration history..."
+if ! git -C "$REPO_ROOT" cat-file -e 492b2ce2^{commit} 2>/dev/null; then
+  echo "Git commit 492b2ce2 is not available in this checkout." >&2
+  echo "Fetch full history before running the v1.4.6 upgrade test (git fetch --unshallow or actions/checkout fetch-depth: 0)." >&2
+  exit 1
+fi
 mkdir -p "$DIR/.runtime/v145"
 git -C "$REPO_ROOT" archive 492b2ce2 apps/notploy/drizzle | tar -x -C "$DIR/.runtime/v145"
 MIGRATIONS="$DIR/.runtime/v145/apps/notploy/drizzle"
 test -f "$MIGRATIONS/meta/_journal.json"
-
-DATABASE_URL="postgres://notploy:upgrade-test-password@127.0.0.1:${PORT}/notploy_upgrade"
 echo "Applying v1.4.5 schema migrations to isolated database..."
 (cd "$APP_DIR" && DATABASE_URL="$DATABASE_URL" pnpm exec tsx "$DIR/migrate.mts" "$MIGRATIONS")
+
+echo "Applying current Notploy migrations over the v1.4.5 schema (real upgrade path)..."
+(cd "$APP_DIR" && DATABASE_URL="$DATABASE_URL" pnpm exec tsx "$DIR/migrate.mts" "$APP_DIR/drizzle")
 
 echo "Running PostgreSQL-backed upgrade test..."
 (cd "$APP_DIR" && \

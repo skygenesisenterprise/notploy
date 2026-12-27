@@ -66,7 +66,8 @@ const toUpdateError = (error: unknown): never => {
 			error.code === "UPDATE_ALREADY_RUNNING" ||
 			error.code === "UPDATE_ARTIFACT_CHANGED" ||
 			error.code === "UPDATE_VERSION_PINNED" ||
-			error.code === "UPDATE_DOWNGRADE_BLOCKED"
+			error.code === "UPDATE_DOWNGRADE_BLOCKED" ||
+			error.code === "UPDATE_RECOVERY_REQUIRED"
 		)
 			code = "CONFLICT";
 		else if (
@@ -76,7 +77,10 @@ const toUpdateError = (error: unknown): never => {
 			error.code === "UPDATE_UNSUPPORTED_INSTALLATION"
 		)
 			code = "BAD_REQUEST";
-		else if (error.code === "UPDATE_CATALOG_UNAVAILABLE")
+		else if (
+			error.code === "UPDATE_CATALOG_UNAVAILABLE" ||
+			error.code === "UPDATE_EXECUTOR_UNAVAILABLE"
+		)
 			code = "SERVICE_UNAVAILABLE";
 		throw new TRPCError({
 			code,
@@ -286,6 +290,7 @@ export const updatesRouter = createTRPCRouter({
 				overridePin: z.boolean().optional(),
 				acknowledgePrerelease: z.boolean().optional(),
 				acknowledgeMajor: z.boolean().optional(),
+				acknowledgeManualRecovery: z.boolean().optional(),
 				planId: z.string().trim().max(128).optional(),
 			}),
 		)
@@ -299,6 +304,7 @@ export const updatesRouter = createTRPCRouter({
 					overridePin: input.overridePin,
 					acknowledgePrerelease: input.acknowledgePrerelease,
 					acknowledgeMajor: input.acknowledgeMajor,
+					acknowledgeManualRecovery: input.acknowledgeManualRecovery,
 					planId: input.planId,
 				});
 				await audit(ctx, {

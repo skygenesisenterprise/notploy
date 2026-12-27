@@ -1,0 +1,224 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "24.4.0"
+
+jobs:
+  notploy:
+    name: Notploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm from the root package.json
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check server and app
+        run: |
+          pnpm --filter @notploy/server typecheck
+          pnpm --filter @notploy/app typecheck
+
+      - name: Build server
+        run: pnpm --filter @notploy/server build
+
+      - name: Build app
+        run: pnpm --filter @notploy/app run build
+
+      - name: Run regression tests
+        env:
+          NOTPLOY_REMOTE_ACME_INHERITANCE: ""
+        run: |
+          pnpm --filter @notploy/app exec vitest run --config __test__/vitest.config.ts --testTimeout=60000 __test__/v145 __test__/v146 __test__/v147 __test__/v148
+          pnpm test:update
+
+  notploy-github:
+    name: Notploy GitHub
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm from the root package.json
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check
+        run: pnpm --filter @notploy/github run typecheck
+
+      - name: Test
+        run: pnpm --filter @notploy/github run test
+
+      - name: Build
+        run: pnpm --filter @notploy/github run build
+
+  notploy-mcp:
+    name: Notploy MCP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm from the root package.json
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check generated catalog is current
+        run: pnpm --filter @notploy/mcp run generate:check
+
+      - name: Lint
+        run: pnpm --filter @notploy/mcp run lint:ci
+
+      - name: Type-check
+        run: pnpm --filter @notploy/mcp run typecheck
+
+      - name: Test
+        run: pnpm --filter @notploy/mcp run test
+
+      - name: Build
+        run: pnpm --filter @notploy/mcp run build
+
+  notploy-templates:
+    name: Notploy Templates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm from the root package.json
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check
+        run: pnpm --filter @notploy/templates-app run typecheck
+
+      - name: Test
+        run: pnpm --filter @notploy/templates-app run test
+
+      - name: Build
+        run: pnpm --filter @notploy/templates-app run build
+
+      - name: Check generated metadata
+        run: pnpm --filter @notploy/templates-build-scripts run check-meta
+
+  notploy-docs:
+    name: Notploy Docs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm from the root package.json
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check
+        run: pnpm --filter @notploy/docs run types:check
+
+      - name: Test documentation tooling
+        run: pnpm run docs:test
+
+      - name: Build documentation
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: pnpm --filter @notploy/docs run build
+
+  notploy-website:
+    name: Notploy Website
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm from the root package.json
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Test
+        run: pnpm --filter @notploy/website run test
+
+      - name: Build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: pnpm --filter @notploy/website run build
+
+      - name: Type-check
+        run: pnpm --filter @notploy/website run typecheck

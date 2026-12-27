@@ -64,11 +64,23 @@ Preflight outcomes are `passed`, `warning`, `failed`, `unknown` or `not_applicab
 
 Starting an update creates a persistent operation in PostgreSQL. Only **one** active platform update can exist per instance, guaranteed by a unique database constraint (not a process-local lock). Requests are idempotent by key and revalidated by the executor.
 
+### Independent executor
+
+The API never performs the long-running update inside its own process. After the operation is persisted it dispatches a temporary, single-replica Swarm service cloned from `notploy-api` (same official image, secrets, mounts and networks) with a one-shot `update-executor` entrypoint. Updating `notploy` and `notploy-api` therefore does not stop the process that executes the update; browser closure, logout, dashboard restart or API restart do not interrupt it. The temporary service has no published ports, restart policy `none`, official-image validation and a name/operation label restricted to the persisted operation identity. It removes itself when done, and startup reconciliation removes leftover executor services only for terminal operations or expired leases.
+
+The executor claims the operation with a database lease renewed by a heartbeat, reloads authoritative state, revalidates the source version, target release and immutable digest, verifies the pre-update service images, pulls by digest and updates `notploy` before `notploy-api`. Every transition is fenced by owner and expected status, so duplicate or stale executors cannot advance or replay the operation. Long Docker operations are outside database transactions.
+
 ### Operation lifecycle
 
 `queued → checking → preflight → downloading → verifying → backing_up → migrating → installing → restarting → health_checking → completed`
 
 Failure paths: `failed`, `rollback_pending`, `rolling_back`, `rolled_back`, `manual_intervention_required`. Progress is stage-based; no fabricated percentages are shown.
+
+### Installation and rollback verification
+
+Docker update states are interpreted explicitly: `updating`, `completed`, `paused`, `rollback_started`, `rollback_completed`, `rollback_paused`, and an absent/unknown state is pending verification, never success. Completion requires all updated services to report `completed`, the official repository and expected immutable target digest on both the service spec and running tasks, the expected running replica count, a matching release tag and compatible runtime image metadata, plus application readiness. An empty task list, zero available replicas, partial replicas, wrong service/task image or incorrect digest never produces success. Docker index digests and platform manifest digests are compared through trusted Docker metadata rather than treated as interchangeable.
+
+When Docker rolls back, restoration of the previous image is verified and the operation is reported as `rolled_back` (never `completed`). A paused update, paused rollback, partial rollback or unreadable state reports `manual_intervention_required`. After lease expiry, startup reconciliation inspects the actual services: a verified target, an unchanged source or a verified rollback can be closed safely; an ambiguous or partial state stays `manual_intervention_required`, and a new installation is refused until that outcome is explicitly acknowledged.
 
 The panel shows current stage, source/target versions, elapsed time, last event, sanitized logs and recovery guidance. If the API restarts during the operation, the browser shows a reconnecting state, retries with bounded backoff, keeps the same operation identity and reloads authoritative state after reconnection. It does not create another operation or declare success on reconnection alone.
 
@@ -117,5 +129,9 @@ Automated verification for this feature lives in:
 
 - `apps/notploy/__test__/v149/update-manager.test.ts` (SemVer, channels, pinning, catalog/cache/errors, artifacts, sanitization).
 - `apps/notploy/__test__/v149/update-manager-cloud.test.ts` (Cloud boundaries, legacy procedure denial).
-- `apps/notploy/__test__/v149/update-manager.integration.test.ts` (real PostgreSQL migrations, authorization, shared preferences, concurrency, leases, reconciliation, executor success/failure) run through `apps/notploy/__test__/integration/v149/run-update-database.sh`.
+- `apps/notploy/__test__/v149/update-manager-executor.test.ts` (Docker state interpretation, zero/partial replicas, wrong images/digests, rollback restoration, readiness failures, stale recovery inspection, independent executor dispatch specification).
+- `apps/notploy/__test__/v149/update-manager.integration.test.ts` (real PostgreSQL migrations, authorization, shared preferences, concurrency, leases, reconciliation, executor success/failure/rollback/manual states) run through `apps/notploy/__test__/integration/v149/run-update-database.sh` against PostgreSQL 16 and 17.
+- `apps/notploy/__test__/integration/v149/docker-swarm-upgrade.sh` (isolated disposable Docker-in-Docker Swarm harness: verified update, Docker automatic rollback, unrelated service preservation, missing service detection).
 - `.github/scripts/docker-catalog.test.mjs` (prerelease tags, aliases, manifest assets).
+
+Local commands: `pnpm test:update`, `pnpm test:update:executor`, `pnpm test:update:database`, `pnpm test:update:integration`.

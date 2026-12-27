@@ -1,12 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { execAsync } from "../../utils/process/execAsync";
+import {
+	dispatchUpdateExecutor,
+	markDispatchFailure,
+	UPDATE_EXECUTOR_SERVICE_PREFIX,
+} from "./dispatch";
 import { UpdateManagerError, updateErrorMessage } from "./errors";
 import {
-	assertPlanStillValid,
-	buildUpdatePlan,
-	PLAN_TTL_MS,
-	runPreflightChecks,
-} from "./preflight";
+	type DockerCommandRunner,
+	inspectServiceRuntime,
+	parseImageReference,
+	verifyPlatformServices,
+} from "./health";
 import {
 	appendUpdateEvent,
 	claimUpdateOperationLease,
@@ -17,6 +22,10 @@ import {
 	transitionUpdateOperation,
 } from "./operations";
 import { assertReleaseInstallable } from "./policy";
+import {
+	buildUpdatePlan,
+	PLAN_TTL_MS,
+} from "./preflight";
 import type { UpdateOperationStatus } from "./types";
 import {
 	isMajorTransition,
@@ -32,7 +41,10 @@ const HEALTH_TIMEOUT_MS = Math.max(
 	Number(process.env.NOTPLOY_UPDATE_HEALTH_TIMEOUT_MS ?? 60_000) || 60_000,
 	1_000,
 );
-const HEALTH_POLL_MS = 1_500;
+const HEALTH_POLL_MS = Math.max(
+	Number(process.env.NOTPLOY_UPDATE_HEALTH_POLL_MS ?? 1_500) || 1_500,
+	50,
+);
 export const MANAGED_SWARM_SERVICES = ["notploy", "notploy-api"] as const;
 
 export interface StartUpdateInput {
@@ -43,8 +55,9 @@ export interface StartUpdateInput {
 	overridePin?: boolean;
 	acknowledgePrerelease?: boolean;
 	acknowledgeMajor?: boolean;
+	acknowledgeManualRecovery?: boolean;
 	planId?: string | null;
-	/** Test hook: avoid spawning the detached execution worker. */
+	/** Test hook: persist the operation without dispatching an executor. */
 	deferExecution?: boolean;
 }
 
@@ -53,10 +66,16 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const currentStatus = (status: string): UpdateOperationStatus =>
 	status as UpdateOperationStatus;
 
+const targetTagForVersion = (targetVersion: string): string => {
+	if (targetVersion.startsWith("v")) return targetVersion;
+	return `v${targetVersion}`;
+};
+
 /**
- * Authorizes and plans a platform update, then creates the durable operation
- * and starts the executor in the background. Nothing is installed before all
- * eligibility checks and acknowledgments pass.
+ * Authorizes and plans a platform update, persists the durable operation and
+ * dispatches an independent Swarm executor service. The API process never
+ * executes the update itself, so replacing `notploy` and `notploy-api` does not
+ * interrupt the operation.
  */
 export const startUpdateOperation = async (input: StartUpdateInput) => {
 	const parsedTag = parseReleaseTag(input.targetTag);
@@ -132,6 +151,12 @@ export const startUpdateOperation = async (input: StartUpdateInput) => {
 			"The update plan is stale. Review the update again before starting.",
 		);
 	}
+	if (!artifacts.ready || !artifacts.imageDigest) {
+		throw new UpdateManagerError(
+			"UPDATE_ARTIFACT_UNAVAILABLE",
+			"The selected image could not be verified before starting the update.",
+		);
+	}
 
 	const operation = await createUpdateOperation({
 		targetVersion: release.version,
@@ -144,30 +169,47 @@ export const startUpdateOperation = async (input: StartUpdateInput) => {
 		sourceImageDigest: installed.imageDigest,
 		requestedBy: input.requestedBy,
 		idempotencyKey: input.idempotencyKey ?? null,
+		manualRecoveryAcknowledged: input.acknowledgeManualRecovery,
 	});
 
 	if (!input.deferExecution) {
-		const id = operation.id;
-		void executeUpdateOperation(id).catch((error) => {
-			console.error(
-				`Update executor failed for ${id}: ${updateErrorMessage(error)}`,
-			);
-		});
+		try {
+			await dispatchUpdateExecutor(operation.id);
+		} catch (error) {
+			const failure =
+				error instanceof UpdateManagerError
+					? error
+					: new UpdateManagerError(
+							"UPDATE_EXECUTOR_UNAVAILABLE",
+							updateErrorMessage(error),
+						);
+			await markDispatchFailure(operation.id, failure);
+			throw failure;
+		}
 	}
 	return { operation, plan };
 };
 
-const runDocker = async (command: string): Promise<string> => {
-	const { stdout } = await execAsync(command);
+const runDockerCommand = async (command: string): Promise<string> => {
+	const { stdout } = await execAsync(command, { timeoutMs: 120_000 });
 	return stdout.trim();
+};
+
+const dockerRunner: DockerCommandRunner = async (command) => {
+	if (!/^docker (?:service|image|node|ps|exec)\b/.test(command)) {
+		throw new Error("Refusing to run a non-Docker command in the executor.");
+	}
+	return runDockerCommand(command);
 };
 
 const inspectManagedServices = async (): Promise<string[]> => {
 	const found: string[] = [];
 	for (const service of MANAGED_SWARM_SERVICES) {
 		try {
-			await runDocker(`docker service inspect ${service}`);
-			found.push(service);
+			const runtime = await inspectServiceRuntime(service, {
+				runner: dockerRunner,
+			});
+			if (runtime.exists) found.push(service);
 		} catch {
 			// Service role absent: subset installations are supported.
 		}
@@ -175,58 +217,25 @@ const inspectManagedServices = async (): Promise<string[]> => {
 	return found;
 };
 
-const verifyServiceHealth = async (services: string[]): Promise<{
-	healthy: boolean;
-	detail: string;
-}> => {
-	const deadline = Date.now() + HEALTH_TIMEOUT_MS;
-	let detail = "Services not checked yet.";
-	while (Date.now() < deadline) {
-		let allHealthy = true;
-		const parts: string[] = [];
-		for (const service of services) {
-			try {
-				const state = await runDocker(
-					`docker service inspect --format '{{.UpdateStatus.State}}' ${service}`,
-				);
-				const running = await runDocker(
-					`docker service ps --filter desired-state=running --format '{{.CurrentState}}' ${service}`,
-				);
-				const runningStates = running
-					.split("\n")
-					.map((line) => line.trim())
-					.filter(Boolean);
-				const hasRunning =
-					runningStates.length === 0 ||
-					runningStates.some((line) => /^Running\b/.test(line));
-				const updateOk =
-					state === "" ||
-					state === "completed" ||
-					state === "rollback_completed";
-				if (!hasRunning || !updateOk) {
-					allHealthy = false;
-				}
-				parts.push(`${service}: update=${state || "none"}, running=${runningStates.join("|") || "unknown"}`);
-			} catch (error) {
-				allHealthy = false;
-				parts.push(`${service}: ${updateErrorMessage(error)}`);
-			}
-		}
-		detail = parts.join("; ");
-		if (allHealthy) return { healthy: true, detail };
-		await sleep(HEALTH_POLL_MS);
-	}
-	return { healthy: false, detail };
-};
+const healthMetadata = (report: {
+	expected: Record<string, unknown>;
+	observed: Record<string, unknown>;
+}) => ({
+	expected: report.expected,
+	observed: report.observed,
+});
 
 /**
  * Durable executor for a single platform update operation.
  *
- * Ownership is enforced with a database lease; every state change is an
- * optimistic transition, so duplicate workers or stale executors cannot move
- * the operation forward. The official image is pulled and verified by digest
- * before any service is modified. `notploy` (dashboard) is updated before
- * `notploy-api` (API/migrations) so the API is the last role to restart.
+ * Ownership is enforced with a database lease renewed by a heartbeat; every
+ * state change is an optimistic transition, so duplicate workers or stale
+ * executors cannot move the operation forward. The official image is pulled
+ * and verified by digest before any service is modified. `notploy` (dashboard)
+ * is updated before `notploy-api` (API/migrations) so the API is the last role
+ * to restart. Completion requires target digest verification, expected running
+ * replicas and application readiness on every updated service; Docker rollback
+ * is reported as `rolled_back`, never as success.
  */
 export const executeUpdateOperation = async (
 	operationId: string,
@@ -260,8 +269,36 @@ export const executeUpdateOperation = async (
 	}
 
 	let current = claimed;
+	let leaseLost = false;
+	const heartbeatMs = Math.max(
+		5_000,
+		Math.min(Math.floor(DEFAULT_LEASE_MS / 3), 30_000),
+	);
+	const heartbeat = setInterval(() => {
+		void renewUpdateOperationLease(operationId, owner, DEFAULT_LEASE_MS)
+			.then((ok) => {
+				if (!ok) leaseLost = true;
+			})
+			.catch(() => {
+				// A temporary database interruption must not kill the task; the
+				// next transition is fenced by owner and expected status anyway.
+			});
+	}, heartbeatMs);
+	heartbeat.unref?.();
+
 	const renew = async () => {
-		await renewUpdateOperationLease(operationId, owner, DEFAULT_LEASE_MS);
+		const ok = await renewUpdateOperationLease(
+			operationId,
+			owner,
+			DEFAULT_LEASE_MS,
+		);
+		if (!ok) {
+			leaseLost = true;
+			throw new UpdateManagerError(
+				"UPDATE_ALREADY_RUNNING",
+				"The execucutor lost ownership of this update operation.",
+			);
+		}
 	};
 	const move = async (
 		next: UpdateOperationStatus,
@@ -293,6 +330,7 @@ export const executeUpdateOperation = async (
 		if (
 			currentStatus(current.status) === "failed" ||
 			currentStatus(current.status) === "completed" ||
+			currentStatus(current.status) === "rolled_back" ||
 			currentStatus(current.status) === "manual_intervention_required"
 		) {
 			return;
@@ -319,6 +357,7 @@ export const executeUpdateOperation = async (
 	};
 
 	let updatedServices: string[] = [];
+	const sourceImageRefs: Record<string, string | null> = {};
 	try {
 		// --- preflight (revalidation at execution time) -----------------------
 		await move("preflight", {
@@ -326,9 +365,7 @@ export const executeUpdateOperation = async (
 		});
 		const preferences = await getUpdatePreferences();
 		const { plan, target } = await buildUpdatePlan({
-			targetTag: current.targetVersion.startsWith("v")
-				? current.targetVersion
-				: `v${current.targetVersion}`,
+			targetTag: targetTagForVersion(current.targetVersion),
 			overridePin: Boolean(preferences.pinnedVersion),
 			refreshArtifacts: false,
 		});
@@ -337,6 +374,15 @@ export const executeUpdateOperation = async (
 			throw new UpdateManagerError(
 				"UPDATE_ARTIFACT_CHANGED",
 				"The target release changed after the operation was created.",
+			);
+		}
+		if (
+			current.sourceVersion &&
+			installed.normalizedVersion !== current.sourceVersion
+		) {
+			throw new UpdateManagerError(
+				"UPDATE_ARTIFACT_CHANGED",
+				`The source platform version changed after the operation was created. Expected ${current.sourceVersion}, observed ${installed.normalizedVersion ?? "unknown"}.`,
 			);
 		}
 		if (
@@ -355,6 +401,12 @@ export const executeUpdateOperation = async (
 				"The selected image could not be verified before installation.",
 			);
 		}
+		if (installed.installationType !== "swarm") {
+			throw new UpdateManagerError(
+				"UPDATE_UNSUPPORTED_INSTALLATION",
+				"Automated independent execution is only supported for Docker Swarm installations.",
+			);
+		}
 		const blockingCheck = plan.preflight.find(
 			(check) =>
 				check.blocking &&
@@ -367,10 +419,55 @@ export const executeUpdateOperation = async (
 				`Preflight failed: ${blockingCheck.label} — ${blockingCheck.detail}`,
 			);
 		}
+
+		// Reload the actual managed services and verify the source identity
+		// before any container/service is replaced.
+		const services = await inspectManagedServices();
+		if (services.length === 0) {
+			throw new UpdateManagerError(
+				"UPDATE_UNSUPPORTED_INSTALLATION",
+				"No Notploy Swarm services were found. Use the documented procedure for this installation type.",
+			);
+		}
+		const sourceTag = current.sourceVersion
+			? targetTagForVersion(current.sourceVersion)
+			: null;
+		for (const service of services) {
+			const runtime = await inspectServiceRuntime(service, {
+				runner: dockerRunner,
+			});
+			if (!runtime.exists || !runtime.snapshot) {
+				throw new UpdateManagerError(
+					"UPDATE_RECOVERY_REQUIRED",
+					`Could not verify the source state of service ${service} before installation.`,
+				);
+			}
+			sourceImageRefs[service] = runtime.serviceImage;
+			if (sourceTag && runtime.releaseTag && runtime.releaseTag !== sourceTag) {
+				throw new UpdateManagerError(
+					"UPDATE_ARTIFACT_CHANGED",
+					`Service ${service} reports source release ${runtime.releaseTag}, expected ${sourceTag}.`,
+				);
+			}
+			if (current.sourceImageDigest && runtime.serviceImage) {
+				const observed = parseImageReference(runtime.serviceImage);
+				if (observed?.digest && observed.digest !== current.sourceImageDigest) {
+					throw new UpdateManagerError(
+						"UPDATE_ARTIFACT_CHANGED",
+						`Service ${service} runs source image ${runtime.serviceImage}, expected digest ${current.sourceImageDigest}.`,
+					);
+				}
+			}
+		}
 		await move("preflight", {
 			message: `Preflight passed for ${release.tag}.`,
 			level: "success",
-			metadata: { targetTag: release.tag, targetDigest: artifacts.imageDigest },
+			metadata: {
+				targetTag: release.tag,
+				targetDigest: artifacts.imageDigest,
+				services,
+				sourceImageRefs,
+			},
 		});
 
 		// --- download ---------------------------------------------------------
@@ -379,7 +476,7 @@ export const executeUpdateOperation = async (
 			message: `Downloading verified image ${imageRef}.`,
 		});
 		try {
-			await runDocker(`docker pull ${imageRef}`);
+			await runDockerCommand(`docker pull ${imageRef}`);
 		} catch (error) {
 			throw new UpdateManagerError(
 				"UPDATE_ARTIFACT_UNAVAILABLE",
@@ -392,8 +489,8 @@ export const executeUpdateOperation = async (
 			message: "Verifying the local image matches the verified digest.",
 		});
 		try {
-			const repoDigests = await runDocker(
-				`docker image inspect --format '{{json .RepoDigests}}' ${NOTPLOY_IMAGE}@${artifacts.imageDigest}`,
+			const repoDigests = await runDockerCommand(
+				`docker image inspect --format '{{json .RepoDigests}}' ${imageRef}`,
 			);
 			if (!repoDigests.includes(artifacts.imageDigest)) {
 				throw new UpdateManagerError(
@@ -427,22 +524,10 @@ export const executeUpdateOperation = async (
 		});
 
 		// --- installing -------------------------------------------------------
-		const services = await inspectManagedServices();
-		if (services.length === 0) {
-			throw new UpdateManagerError(
-				"UPDATE_UNSUPPORTED_INSTALLATION",
-				"No Notploy Swarm services were found. Use the documented procedure for this installation type.",
-			);
-		}
-		if (installed.installationType !== "swarm") {
-			throw new UpdateManagerError(
-				"UPDATE_UNSUPPORTED_INSTALLATION",
-				"Automated installation is only supported for Docker Swarm installations.",
-			);
-		}
+		for (const service of services) sourceImageRefs[service] ??= null;
 		await move("installing", {
 			message: `Updating platform services (${services.join(", ")}).`,
-			metadata: { services },
+			metadata: { services, sourceImageRefs },
 		});
 		// Dashboard first, API last: the API owns migrations and credentials, so
 		// it must be the last role to restart.
@@ -452,7 +537,7 @@ export const executeUpdateOperation = async (
 		];
 		for (const service of ordered) {
 			try {
-				await runDocker(
+				await runDockerCommand(
 					`docker service update --with-registry-auth --force --image ${imageRef} --env-add RELEASE_TAG=${release.tag} ${service}`,
 				);
 				updatedServices.push(service);
@@ -462,7 +547,12 @@ export const executeUpdateOperation = async (
 						? "UPDATE_PARTIAL_UPDATE"
 						: "UPDATE_HEALTHCHECK_FAILED",
 					`Failed to update service ${service}: ${updateErrorMessage(error)}`,
-					{ updatedServices, failedService: service },
+					{
+						updatedServices,
+						failedService: service,
+						sourceImageRefs,
+						targetDigest: artifacts.imageDigest,
+					},
 				);
 			}
 		}
@@ -473,26 +563,98 @@ export const executeUpdateOperation = async (
 			metadata: { updatedServices },
 		});
 		await move("health_checking", {
-			message: "Checking the health of the updated platform services.",
+			message:
+				"Verifying Docker update state, target image digests, running replicas and application readiness.",
 		});
-		const health = await verifyServiceHealth(updatedServices);
-		if (!health.healthy) {
+		const health = await verifyPlatformServices({
+			services: updatedServices,
+			expectedImageRef: imageRef,
+			expectedRepository: NOTPLOY_IMAGE,
+			expectedDigest: artifacts.imageDigest,
+			targetTag: release.tag,
+			targetVersion: release.version,
+			sourceImageDigest:
+				current.sourceImageDigest ?? installed.imageDigest ?? null,
+			sourceImageRefs,
+			probeReadiness: process.env.NOTPLOY_UPDATE_PROBE_READINESS !== "0",
+			runner: dockerRunner,
+			timeoutMs: HEALTH_TIMEOUT_MS,
+			pollMs: HEALTH_POLL_MS,
+			onRollbackStarted: async () => {
+				if (currentStatus(current.status) === "health_checking") {
+					await move("rolling_back", {
+						message:
+							"Docker reported rollback_started for a platform service. Waiting for rollback completion; the update will not be reported as successful.",
+						level: "warning",
+					});
+				}
+			},
+		});
+		if (health.status === "completed") {
+			await move("completed", {
+				message: `Update to ${release.tag} completed. All platform services were verified on the target digest.`,
+				level: "success",
+				metadata: {
+					updatedServices,
+					targetTag: release.tag,
+					targetDigest: artifacts.imageDigest,
+					...healthMetadata(health),
+				},
+			});
+		} else if (health.status === "rolled_back") {
+			await move("rolled_back", {
+				message: `Docker rolled back the platform update. ${health.detail}`,
+				level: "warning",
+				metadata: {
+					updatedServices,
+					targetTag: release.tag,
+					targetDigest: artifacts.imageDigest,
+					...healthMetadata(health),
+				},
+				patch: {
+					errorCode: "UPDATE_RECOVERY_REQUIRED",
+					errorMessage:
+						"Docker rolled back the update; the target version was not installed. The previous image was restored.",
+				},
+			});
+		} else if (health.status === "manual_intervention_required") {
+			const partial = /partial/i.test(health.detail);
+			await move("manual_intervention_required", {
+				message: `Update requires manual verification: ${health.detail}`,
+				level: "error",
+				metadata: {
+					updatedServices,
+					targetDigest: artifacts.imageDigest,
+					...healthMetadata(health),
+				},
+				patch: {
+					errorCode: partial
+						? "UPDATE_PARTIAL_UPDATE"
+						: "UPDATE_RECOVERY_REQUIRED",
+					errorMessage: `Update requires manual verification: ${health.detail}`,
+				},
+			});
+		} else {
 			const code =
 				plan.databaseMigrations === "required"
 					? "UPDATE_MIGRATION_FAILED"
 					: "UPDATE_HEALTHCHECK_FAILED";
 			throw new UpdateManagerError(
 				code,
-				`Post-update health verification failed: ${health.detail}`,
-				{ updatedServices },
+				`Post-update verification failed: ${health.detail}`,
+				{
+					updatedServices,
+					targetDigest: artifacts.imageDigest,
+					...healthMetadata(health),
+				},
 			);
 		}
-		await move("completed", {
-			message: `Update to ${release.tag} completed. Verify the installed version after reconnecting.`,
-			level: "success",
-			metadata: { updatedServices, targetDigest: artifacts.imageDigest },
-		});
 	} catch (error) {
+		if (leaseLost) {
+			console.error(
+				`Update executor lost ownership of ${operationId}; no further state change was applied.`,
+			);
+		}
 		if (error instanceof UpdateManagerError) {
 			await fail(error.code, error.message, error.details);
 		} else {
@@ -502,7 +664,10 @@ export const executeUpdateOperation = async (
 				updatedServices.length > 0 ? { updatedServices } : undefined,
 			);
 		}
+	} finally {
+		clearInterval(heartbeat);
 	}
 };
 
 export const PLAN_EXPIRY_MS = PLAN_TTL_MS;
+export { UPDATE_EXECUTOR_SERVICE_PREFIX };

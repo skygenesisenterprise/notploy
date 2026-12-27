@@ -34,7 +34,7 @@ set -euo pipefail
 
 ROLE="${1:-${NOTPLOY_ROLE:-api}}"
 case "$ROLE" in
-api | client | migrate | status | healthcheck) ;;
+api | client | migrate | status | update-executor | healthcheck) ;;
 *)
 	ROLE="api"
 	;;
@@ -149,6 +149,23 @@ else
 	SCRIPT_DIR="dist"
 	SCRIPT_EXT="mjs"
 	SERVER_CMD=(node -r dotenv/config dist/server.mjs)
+fi
+
+# --- Independent update executor -------------------------------------------
+# Temporary one-shot Swarm service dispatched by the Update Manager. It runs
+# outside notploy/notploy-api so replacing those services does not kill it.
+# No identity bootstrap, no migrations, no API server: only the operation.
+if [ "$ROLE" = "update-executor" ]; then
+	OP_ID="${2:-${NOTPLOY_UPDATE_OPERATION_ID:-}}"
+	if [ -z "$OP_ID" ]; then
+		log "update-executor: missing operation identity"
+		exit 2
+	fi
+	log "role: update-executor (operation ${OP_ID})"
+	if [ "$MODE" = "development" ]; then
+		exec pnpm exec tsx -r dotenv/config server/update-executor.ts "$OP_ID"
+	fi
+	exec node -r dotenv/config "${SCRIPT_DIR}/update-executor.mjs" "$OP_ID"
 fi
 
 # --- Instance identity (PKI) -----------------------------------------------

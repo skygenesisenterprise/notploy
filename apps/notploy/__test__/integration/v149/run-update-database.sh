@@ -9,8 +9,10 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$DIR/../../../../.." && pwd)"
 APP_DIR="$REPO_ROOT/apps/notploy"
 CONTAINER="notploy-v149-pg-$$"
-PORT="${NOTPLOY_V149_PG_PORT:-15449}"
+PORT="${NOTPLOY_V149_PG_PORT:-auto}"
 PG_IMAGE="${NOTPLOY_TEST_POSTGRES_IMAGE:-postgres:17-alpine}"
+# shellcheck source=../lib/postgres.sh
+source "$REPO_ROOT/apps/notploy/__test__/integration/lib/postgres.sh"
 RUNTIME_DIR="$(mktemp -d "${TMPDIR:-/tmp}/notploy-v149-db.XXXXXX")"
 
 cleanup() {
@@ -32,21 +34,8 @@ if [ -n "${NOTPLOY_TEST_DATABASE_URL:-}" ] && [ "${NOTPLOY_TEST_DATABASE_URL}" !
   esac
   echo "Using provided isolated test database (local host)."
 else
-  echo "Starting isolated PostgreSQL ($PG_IMAGE) on 127.0.0.1:$PORT..."
-  docker run -d --name "$CONTAINER" \
-    -e POSTGRES_USER=notploy \
-    -e POSTGRES_PASSWORD=v149-test-password \
-    -e POSTGRES_DB=notploy_v149 \
-    -p "127.0.0.1:${PORT}:5432" \
-    "$PG_IMAGE" >/dev/null
-  for _ in $(seq 1 60); do
-    if docker exec "$CONTAINER" pg_isready -U notploy -d notploy_v149 >/dev/null 2>&1; then
-      break
-    fi
-    sleep 1
-  done
-  docker exec "$CONTAINER" pg_isready -U notploy -d notploy_v149 >/dev/null
-  DB_URL="postgres://notploy:v149-test-password@127.0.0.1:${PORT}/notploy_v149"
+  notploy_start_isolated_postgres "$CONTAINER" "$PG_IMAGE" notploy_v149 notploy v149-test-password "$PORT"
+  DB_URL="$NOTPLOY_DB_URL"
 fi
 
 echo "Applying current Notploy migrations with the project migrator..."
