@@ -17,6 +17,7 @@ export * from "./environment";
 export * from "./forward-auth";
 export * from "./game-server";
 export * from "./instance-admin-bootstrap";
+export * from "./instance-update";
 export * from "./git-forge";
 export * from "./git-provider";
 export * from "./gitea";

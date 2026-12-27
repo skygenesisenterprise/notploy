@@ -93,6 +93,7 @@ export * from "./services/tls-verification";
 export * from "./services/traefik-runtime";
 export * from "./services/traffic-analytics";
 export * from "./services/transfer";
+export * from "./services/update";
 export * from "./services/user";
 export * from "./services/vault-provider";
 export * from "./services/volume-backups";

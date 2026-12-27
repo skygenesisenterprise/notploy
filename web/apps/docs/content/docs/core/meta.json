@@ -95,6 +95,7 @@
 		"networking",
 		"logs-monitoring",
 		"instance",
+		"update-manager",
 		"---Develop & integrate---",
 		"...develop",
 		"ai",

@@ -1,5 +1,6 @@
 import { validateRequest } from "@notploy/server";
 import {
+	ArrowsClockwise,
 	Buildings,
 	CircleNotch,
 	Key,
@@ -18,6 +19,7 @@ import { Configure2FA } from "@/components/dashboard/settings/profile/configure-
 import { Enable2FA } from "@/components/dashboard/settings/profile/enable-2fa";
 import { ManageSecurityKeys } from "@/components/dashboard/settings/profile/manage-security-keys";
 import { ProfileForm } from "@/components/dashboard/settings/profile/profile-form";
+import { UpdateManager } from "@/components/dashboard/settings/profile/update-manager";
 import { DashboardLayout } from "@/components/layouts/dashboard-layout";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -54,11 +56,29 @@ const Page = () => {
 		isPending: organizationPending,
 		isError: organizationIsError,
 	} = api.organization.active.useQuery();
-	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: isCloud, isPending: isCloudLoading } =
+		api.settings.isCloud.useQuery();
+	const { data: product } = api.settings.getProduct.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 
 	const utils = api.useUtils();
 	const user = membership?.user;
+
+	// Update management is Self-only. The frontend uses this only to avoid
+	// rendering or querying restricted content; the server enforces the same
+	// rule on every procedure with the authoritative edition detection.
+	const isManagedCloudEdition = isCloud === true && product !== "console";
+	const canQueryUpdateAccess =
+		!isCloudLoading && product !== undefined && !isManagedCloudEdition;
+	const updateAccess = api.updates.access.useQuery(undefined, {
+		enabled: canQueryUpdateAccess,
+		retry: false,
+		staleTime: 60_000,
+	});
+	const updateAccessKnown = canQueryUpdateAccess
+		? updateAccess.isSuccess || updateAccess.isError
+		: !isCloudLoading && product !== undefined;
+	const canManageUpdates = updateAccess.data?.canManage === true;
 	const fullName = `${user?.firstName ?? ""} ${user?.lastName ?? ""}`.trim();
 	const canReadApiKeys = !!permissions?.api.read;
 
@@ -130,6 +150,23 @@ const Page = () => {
 				setActiveSection("identity");
 				return;
 			}
+			if (section === "update") {
+				// Wait for edition and permission resolution before deciding: an
+				// authorized administrator must not be redirected during loading,
+				// and restricted content must never flash for others.
+				if (!updateAccessKnown || permissions === undefined) return;
+				if (!canManageUpdates) {
+					setActiveSection("identity");
+					window.history.replaceState(
+						null,
+						"",
+						`${window.location.pathname}${window.location.search}`,
+					);
+					return;
+				}
+				setActiveSection("update");
+				return;
+			}
 			setActiveSection(
 				["security", "developer-access"].includes(section)
 					? section
@@ -140,9 +177,15 @@ const Page = () => {
 		syncSectionFromHash();
 		window.addEventListener("popstate", syncSectionFromHash);
 		return () => window.removeEventListener("popstate", syncSectionFromHash);
-	}, [canReadApiKeys, permissions]);
+	}, [
+		canReadApiKeys,
+		permissions,
+		updateAccessKnown,
+		canManageUpdates,
+	]);
 
 	const selectSection = (section: string) => {
+		if (section === "update" && !canManageUpdates) return;
 		setActiveSection(section);
 		const hash = section === "identity" ? "" : `#${section}`;
 		window.history.pushState(
@@ -247,6 +290,15 @@ const Page = () => {
 								>
 									<Key aria-hidden />
 									Developer access
+								</TabsTrigger>
+							)}
+							{canManageUpdates && (
+								<TabsTrigger
+									value="update"
+									className="h-auto min-h-9 justify-start whitespace-normal px-2 text-left sm:px-3"
+								>
+									<ArrowsClockwise aria-hidden />
+									Update
 								</TabsTrigger>
 							)}
 						</TabsList>
@@ -390,6 +442,15 @@ const Page = () => {
 								</div>
 							</TabsContent>
 						)}
+
+						{canManageUpdates && (
+							<TabsContent
+								value="update"
+								className="min-h-0 min-w-0 flex-1 overflow-y-auto pr-1"
+							>
+								<UpdateManager />
+							</TabsContent>
+						)}
 					</Tabs>
 				)}
 			</div>
@@ -432,6 +493,7 @@ export async function getServerSideProps(
 
 	await Promise.all([
 		helpers.settings.isCloud.prefetch(),
+		helpers.settings.getProduct.prefetch(),
 		helpers.user.get.prefetch(),
 		helpers.organization.active.prefetch(),
 		helpers.user.getPermissions.prefetch(),

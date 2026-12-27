@@ -30,6 +30,25 @@ test("non-Docker releases are skipped, malformed tags fail closed", () => {
 	assert.throws(() => select("v1.2.3;echo", sha));
 });
 
+test("prerelease platform tags never publish latest or the stable minor alias", () => {
+	for (const tag of ["v1.4.9-rc.1", "v1.5.0-beta.2", "v2.0.0-alpha.1"]) {
+		const result = select(tag, sha);
+		assert.equal(result.product.image, "notploy");
+		assert.equal(result.product.release_latest, false);
+		assert.equal(result.prerelease, true);
+		assert.deepEqual(result.tags, [tag, "sha-a100fa6"]);
+		assert.ok(!result.tags.includes("latest"));
+		assert.ok(!result.tags.some(entry => entry === "v1.4" || entry === "v1.5"));
+		assert.match(result.title, new RegExp(tag.replace(/\./g, "\\.")));
+	}
+});
+
+test("malformed prerelease tags fail closed", () => {
+	// `-rc` is not a supported product suffix nor a valid prerelease.
+	assert.deepEqual(select("v1.4.9-rc", sha), { matrix: [] });
+	assert.throws(() => select("v1.4.9-rc.1-mcp", sha));
+});
+
 test("no build shares a cache or digest artifact", () => {
 	const { matrix } = select();
 	assert.equal(new Set(matrix.map(m => m.scope)).size, matrix.length);

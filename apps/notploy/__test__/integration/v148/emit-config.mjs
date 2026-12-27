@@ -12,7 +12,7 @@ const {
 );
 process.stdout.write = realWrite;
 
-const [, , appName = "e2e", address = "10.90.0.20", host = "e2e.notploy.test", https = "true", certFile = "", keyFile = ""] = process.argv;
+const [, , appName = "e2e", address = "10.90.0.20", host = "e2e.notploy.test", https = "true", certFile = "", keyFile = "", certificateType = ""] = process.argv;
 
 const config = buildCentralizedComposeConfig({
 	appName,
@@ -26,6 +26,7 @@ const config = buildCentralizedComposeConfig({
 			serviceName: "web",
 			https: https === "true",
 			enabled: true,
+			...(certificateType ? { certificateType } : {}),
 			path: "/",
 		},
 	],

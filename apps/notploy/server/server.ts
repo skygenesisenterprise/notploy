@@ -14,6 +14,7 @@ import {
 	initSchedules,
 	initVolumeBackupsCronJobs,
 	ensureInstanceAdminBootstrap,
+	reconcileStaleUpdateOperations,
 	sendNotployRestartNotifications,
 	setupDirectories,
 	setupGatewayErrors,
@@ -228,6 +229,11 @@ void app.prepare().then(async () => {
 		if (!IS_CLOUD) {
 			await runStartupComponent("instance-admin-bootstrap", () =>
 				ensureInstanceAdminBootstrap(),
+			);
+			// Reconcile any update operation whose executor lease expired while
+			// the process was down. It is never reported as successful.
+			await runStartupComponent("update-reconciliation", () =>
+				reconcileStaleUpdateOperations(),
 			);
 		}
 

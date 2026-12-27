@@ -32,6 +32,7 @@ import {
 	inspectBackendReadiness,
 	verifyCentralizedOwnershipRemoved,
 } from "@notploy/server/utils/traefik/centralized";
+import { canFinalizePendingCleanup } from "@notploy/server/services/ingress-routes";
 
 const config = buildCentralizedComposeConfig({
 	appName: "np-app",
@@ -209,31 +210,82 @@ describe("Centralized removal verification (v1.4.8 phase 3)", () => {
 	});
 });
 
+const fullObservation = (): any => ({
+	runtimeAvailable: true,
+	routers: [
+		{
+			name: "np-app-7-web@file",
+			provider: "file",
+			status: "enabled",
+			rule: "Host(`app.example.org`) && PathPrefix(`/app`)",
+			service: "np-app-service-7@file",
+			entryPoints: ["web"],
+			middlewares: ["redirect-to-https@file"],
+			tls: false,
+		},
+		{
+			name: "np-app-7-websecure@file",
+			provider: "file",
+			status: "enabled",
+			rule: "Host(`app.example.org`) && PathPrefix(`/app`)",
+			service: "np-app-service-7@file",
+			entryPoints: ["websecure"],
+			middlewares: [
+				"notploy-gateway-errors@file",
+				"stripprefix-np-app-7@file",
+			],
+			tls: true,
+			certResolver: null,
+		},
+	],
+	services: [
+		{
+			name: "np-app-service-7@file",
+			provider: "file",
+			status: "enabled",
+			servers: ["http://10.10.10.200:32001"],
+		},
+	],
+	middlewares: [
+		{ name: "redirect-to-https@file", provider: "file", status: "enabled" },
+		{ name: "notploy-gateway-errors@file", provider: "file", status: "enabled" },
+		{ name: "stripprefix-np-app-7@file", provider: "file", status: "enabled" },
+	],
+});
+
 describe("Observed runtime comparison (v1.4.8 phase 3)", () => {
-	it("accepts a complete matching runtime", () => {
+	it("accepts a complete matching runtime including upstreams and providers", () => {
 		const result = checkCentralizedRuntimeConfig({
 			expected: config,
-			observation: {
-				runtimeAvailable: true,
-				routers: [
-					{
-						name: "np-app-7-web@file",
-						status: "enabled",
-					},
-					{
-						name: "np-app-7-websecure@file",
-						status: "enabled",
-					},
-				],
-				services: [
-					{ name: "np-app-service-7@file", status: "enabled" },
-				],
-				middlewares: [],
-			},
+			observation: fullObservation(),
 		});
-		// Middlewares are not supplied here; the helper skips middleware checks
-		// when no middleware observation list is provided.
-		expect(result.runtimeAvailable).toBe(true);
+		expect(result).toMatchObject({ ok: true, runtimeAvailable: true, issues: [] });
+	});
+
+	it("rejects wrong or missing upstream URLs, provider and runtime details", () => {
+		const wrongUpstream = fullObservation();
+		wrongUpstream.services[0]!.servers = ["http://10.10.10.99:32001"];
+		expect(
+			checkCentralizedRuntimeConfig({ expected: config, observation: wrongUpstream }).issues,
+		).toContain("SERVICE_UPSTREAM_MISMATCH:np-app-service-7");
+
+		const unknownUpstream = fullObservation();
+		unknownUpstream.services[0]!.servers = null;
+		expect(
+			checkCentralizedRuntimeConfig({ expected: config, observation: unknownUpstream }).issues,
+		).toContain("SERVICE_UPSTREAM_UNKNOWN:np-app-service-7");
+
+		const wrongProvider = fullObservation();
+		wrongProvider.routers[0]!.provider = "docker";
+		wrongProvider.routers[0]!.rule = undefined as any;
+		expect(
+			checkCentralizedRuntimeConfig({ expected: config, observation: wrongProvider }).issues,
+		).toEqual(
+			expect.arrayContaining([
+				"ROUTER_PROVIDER_MISMATCH:np-app-7-web",
+				"ROUTER_RULE_UNKNOWN:np-app-7-web",
+			]),
+		);
 	});
 
 	it("reports missing or disabled routers and unavailable runtime", () => {
@@ -261,6 +313,52 @@ const labels = {
 	"com.docker.compose.project": "np-app",
 	"com.docker.compose.service": "web",
 };
+
+describe("Cleanup finalization guard (v1.4.8 phase 4)", () => {
+	const base = {
+		composeId: "compose-1",
+		generation: "gen-1",
+		deploymentRevision: "deploy-1",
+		allocationIds: ["alloc-1"],
+		ownershipVerified: true,
+		generationVerified: true,
+		routeRemovalVerified: true,
+		workloadBindingRemovalVerified: true,
+		allocationOwnershipVerified: true,
+		activeReferences: false,
+	};
+	it("finalizes only when route, binding, ownership and allocation are all verified", () => {
+		expect(canFinalizePendingCleanup(base)).toBe(true);
+		for (const field of [
+			"ownershipVerified",
+			"generationVerified",
+			"routeRemovalVerified",
+			"workloadBindingRemovalVerified",
+			"allocationOwnershipVerified",
+		] as const) {
+			expect(canFinalizePendingCleanup({ ...base, [field]: false }), String(field)).toBe(
+				false,
+			);
+		}
+		expect(canFinalizePendingCleanup({ ...base, activeReferences: true })).toBe(false);
+	});
+	it("allows observe-only withdrawal without workload deletion, never delete", () => {
+		expect(
+			canFinalizePendingCleanup({
+				...base,
+				workloadAction: "observe",
+				workloadBindingRemovalVerified: false,
+			}),
+		).toBe(true);
+		expect(
+			canFinalizePendingCleanup({
+				...base,
+				workloadAction: "delete",
+				workloadBindingRemovalVerified: false,
+			}),
+		).toBe(false);
+	});
+});
 
 describe("Backend readiness inspection (v1.4.8 phase 3)", () => {
 	beforeEach(() => {
@@ -346,6 +444,44 @@ describe("Backend readiness inspection (v1.4.8 phase 3)", () => {
 		];
 		const [readiness] = await inspect();
 		expect(readiness?.status).toBe("public_binding");
+	});
+
+	it("requires trusted Notploy ownership labels for centralized deployments", async () => {
+		const inspectOwned = (deploymentRevision = "deploy-1") =>
+			inspectBackendReadiness({
+				serverId: "workload-1",
+				appName: "np-app",
+				address: "10.10.10.200",
+				expectedOwnership: {
+					organizationId: "org-1",
+					composeId: "compose-1",
+					workloadServerId: "workload-1",
+					deploymentRevision,
+				},
+				targets: [{ serviceName: "web", containerPort: 3000, allocatedPort: 32001 }],
+			});
+		const ownedLabels = {
+			...labels,
+			"notploy.ingress.managed": "true",
+			"notploy.ingress.organizationId": "org-1",
+			"notploy.ingress.composeId": "compose-1",
+			"notploy.ingress.workloadServerId": "workload-1",
+			"notploy.ingress.deploymentRevision": "deploy-1",
+		};
+		const port = {
+			IP: "10.10.10.200",
+			PublicPort: 32001,
+			PrivatePort: 3000,
+			Type: "tcp",
+		};
+		dockerState.containers = [{ State: "running", Labels: ownedLabels, Ports: [port] }];
+		expect((await inspectOwned())[0]?.status).toBe("ready");
+		// A newer deployment revision or reused project name is not accepted.
+		expect((await inspectOwned("deploy-2"))[0]?.status).toBe("container_missing");
+		dockerState.containers = [
+			{ State: "running", Labels: labels, Ports: [port] },
+		];
+		expect((await inspectOwned())[0]?.status).toBe("container_missing");
 	});
 
 	it("distinguishes missing containers, stopped containers and Docker unavailability", async () => {

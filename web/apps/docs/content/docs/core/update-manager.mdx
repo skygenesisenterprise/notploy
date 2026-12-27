@@ -1,0 +1,121 @@
+---
+title: Update Manager
+description: "Manage the Notploy Self platform version from Profile → Update with release channels, pinning and persistent operations."
+---
+
+The Update Manager is the authoritative interface for the lifecycle of a **Notploy Self** installation. It lives in **Profile → Update** (`/dashboard/settings/profile#update`). The sidebar version is clickable for authorized administrators and opens the same section.
+
+<Callout type="info" title="Self only">
+Update management is available only on Notploy Self to an **Instance Administrator**. Organization owners, organization administrators and regular members have no access. **Notploy Cloud** has no Update tab, no self-hosted update notification, no update API access and does not poll GitHub releases from the dashboard. Cloud deployments continue to be operated through Sky Genesis Enterprise infrastructure.
+</Callout>
+
+## Release channels
+
+The channel is an **instance-wide** preference shared by every administrator and every organization of the installation. It survives refreshes, logout, restarts and platform updates.
+
+| Channel | Label | Accepts |
+| --- | --- | --- |
+| `stable` | Stable | Stable production releases only (default) |
+| `candidate` | Release Candidate | Stable + `-rc.N` release candidates |
+| `beta` | Beta | Stable + release candidates + `-beta.N` betas |
+| `alpha` | Alpha | Stable + candidates + betas + `-alpha.N` alphas |
+
+- Prereleases are **never** proposed automatically to a Stable installation.
+- Changing the channel never starts an installation and never downgrades the installed version. If the installed version is ahead of the channel (for example `v1.5.0-beta.2` switched to Stable), Notploy keeps it and explains that the installation is ahead of the channel.
+- Nightly is not an exposed channel. Legacy `-app` / `-cloud` edition suffixes remain recognized for older tags.
+- Versions are ordered with SemVer precedence (`rc.1 < rc.2 < rc.10 < final`); malformed tags and arbitrary image repositories are rejected.
+
+## Version pinning
+
+Pinning is independent of the channel. Pin the installed version or an eligible release from **Update preferences** or the release table. While pinned:
+
+- The installation keeps the pinned version.
+- Newer releases stay visible.
+- Automatic installation is blocked with `UPDATE_VERSION_PINNED`.
+- Removing the pin (or an explicit override) is required before installing.
+
+## Release catalog and artifact availability
+
+The default catalog is the official `skygenesisenterprise/notploy` GitHub Releases feed. It is cached, deduplicated, bounded by request timeouts and refreshed explicitly by **Check for updates**. When GitHub fails, the page shows the actual error and the last successful check; a failed check is never shown as "up to date".
+
+Installation readiness is separate from visibility. A release can be listed while its official image is still publishing:
+
+- Official image: `ghcr.io/skygenesisenterprise/notploy`.
+- Notploy resolves the immutable registry digest and supported architectures before installation.
+- Required release assets (`install.sh`) and, when present, `release-manifest.json` are validated. Releases without a manifest are handled as legacy releases with unknown compatibility fields.
+- A release is not installable while its image is missing, the architecture is unsupported, the digest conflicts between manifest and registry, or the channel does not allow it.
+- No cryptographic signature verification is claimed: the status is reported as not verified.
+- If the registry digest changes between review and execution, the update fails safely with `UPDATE_ARTIFACT_CHANGED`.
+
+## Installation support
+
+| Installation type | Support |
+| --- | --- |
+| Docker Swarm | Automated update when preflight passes. `notploy` is updated first and `notploy-api` last; other workloads are untouched. |
+| Docker Compose | Guided manual procedure unless a managed Compose project is reliably available. Swarm commands are never run against Compose. |
+| Source | Version discovery, compatibility information and documented manual instructions. |
+| Unknown | Explicit unknown status, no install button. |
+
+## Review, preflight and execution
+
+Reviewing an update shows the current and target versions, channel, installation type, migration requirement, expected restart impact, preflight checks and required acknowledgments (prerelease, major transition). A plan expires and is invalidated when the source version, target digest or configuration changes.
+
+Preflight outcomes are `passed`, `warning`, `failed`, `unknown` or `not_applicable`. Unknown critical checks are not treated as success. Checks include release eligibility, assets, image manifest/architecture, Docker Engine access, Swarm manager capability, identifiable platform services, PostgreSQL reachability, active operation conflict and installation type.
+
+Starting an update creates a persistent operation in PostgreSQL. Only **one** active platform update can exist per instance, guaranteed by a unique database constraint (not a process-local lock). Requests are idempotent by key and revalidated by the executor.
+
+### Operation lifecycle
+
+`queued → checking → preflight → downloading → verifying → backing_up → migrating → installing → restarting → health_checking → completed`
+
+Failure paths: `failed`, `rollback_pending`, `rolling_back`, `rolled_back`, `manual_intervention_required`. Progress is stage-based; no fabricated percentages are shown.
+
+The panel shows current stage, source/target versions, elapsed time, last event, sanitized logs and recovery guidance. If the API restarts during the operation, the browser shows a reconnecting state, retries with bounded backoff, keeps the same operation identity and reloads authoritative state after reconnection. It does not create another operation or declare success on reconnection alone.
+
+### Backup and rollback limits
+
+<Callout type="warning" title="No automatic verified backup or rollback">
+This release records the `backing_up` stage with an explicit warning but does **not** create an automatic verified database backup. Create and verify your own backup before a release with database migrations. Automatic image rollback is not implemented and the UI does not offer an automatic rollback button. The recovery panel provides an assessment and guided manual instructions only; database restoration is destructive and requires explicit operator authorization.
+</Callout>
+
+Update history and sanitized events are stored in `instance_update_operation` and `instance_update_event`. Diagnostics redact database URLs, access tokens, passwords, authorization headers and private keys. History is bounded (last 100 operations, up to 500 events per operation).
+
+## API compatibility
+
+New procedures are exposed on the `updates` tRPC router: `access`, `getOverview`, `getInstalledVersion`, `getSettings`, `updateSettings`, `listReleases`, `getRelease`, `checkForUpdates`, `getCompatibility`, `runPreflight`, `createPlan`, `start`, `getOperation`, `getActiveOperation`, `getHistory`, `getEvents`, `pinVersion`, `unpinVersion`, `getRecoveryOptions`. `requestRollback` is intentionally not exposed because no complete rollback workflow exists.
+
+Existing procedures stay compatible but are restricted to Self instance administrators for management actions: `settings.getUpdateStatus`, `settings.getUpdateData`, `settings.updateServer`. `settings.getNotployVersion` remains readable metadata where needed. All privileged update procedures enforce authentication, instance-administrator authorization, Self edition detection server-side, input validation, eligibility, installation capability and active-operation coordination.
+
+## CLI support
+
+Existing CLI commands (including `notploy cloud update`) are unchanged. Dedicated `notploy update ...` Self commands that call the new backend are not yet implemented in this release; use Profile → Update or the `updates` API. Rollback commands are not provided because recovery is guided only.
+
+## GitHub Actions and release metadata
+
+The release pipeline recognizes `vX.Y.Z-rc.N`, `vX.Y.Z-beta.N` and `vX.Y.Z-alpha.N` tags, generates `release-manifest.json` (schema version 1) and uploads it to the GitHub Release. Prerelease images never replace `latest` or the stable `vX.Y` alias; stable releases keep the existing alias policy. Prereleases are not the default installation for ordinary Self users.
+
+## Upgrade from older stable-only managers
+
+Existing installations on the old manager may need **one initial stable release** installed with the old procedure before the new Profile → Update interface is available. After that first upgrade, administrators can choose candidate, beta or alpha channels and manage versions from the dashboard. No existing instance is automatically opted into prereleases or automatic updates.
+
+## Registry access and GitHub limits
+
+The instance needs outbound access to GitHub (`api.github.com`) and GHCR (`ghcr.io`) for catalog and image verification. GitHub API rate limits or temporary failures are shown explicitly with the last successful check time; cached catalog data stays visible alongside the error. Registry checks are bounded, cached and lazy so opening the page does not query every historical release.
+
+## Troubleshooting
+
+- **Catalog error**: wait for GitHub rate limits to reset or refresh later; check outbound connectivity to `api.github.com`.
+- **Release shows Publishing**: the image or assets are not ready. Wait for the publish workflow to finish; installation stays disabled.
+- **`UPDATE_ARTIFACT_CHANGED`**: the image digest or plan changed between review and execution. Review the update again and retry.
+- **`UPDATE_PREFLIGHT_FAILED`**: open review and inspect the failed check (Docker access, Swarm manager, services, database, assets).
+- **`UPDATE_RECOVERY_REQUIRED`** or operation stuck in `manual_intervention_required`: the executor lease expired or the process restarted. Verify the installed version and service health before retrying; follow the recovery panel guidance.
+- **Compose/source installation**: automatic update is not supported. Follow the guided manual procedure.
+
+## Verification
+
+Automated verification for this feature lives in:
+
+- `apps/notploy/__test__/v149/update-manager.test.ts` (SemVer, channels, pinning, catalog/cache/errors, artifacts, sanitization).
+- `apps/notploy/__test__/v149/update-manager-cloud.test.ts` (Cloud boundaries, legacy procedure denial).
+- `apps/notploy/__test__/v149/update-manager.integration.test.ts` (real PostgreSQL migrations, authorization, shared preferences, concurrency, leases, reconciliation, executor success/failure) run through `apps/notploy/__test__/integration/v149/run-update-database.sh`.
+- `.github/scripts/docker-catalog.test.mjs` (prerelease tags, aliases, manifest assets).

@@ -24,6 +24,7 @@ const gatewayExpected = buildDynamicGatewayErrorsConfig();
 
 const gatewayRuntime = (overrides: Record<string, unknown> = {}) => ({
 	name: "notploy-gateway-errors-websecure@file",
+	provider: "file",
 	status: "enabled",
 	rule: "PathPrefix(`/`)",
 	service: "notploy-gateway-errors@file",
@@ -34,7 +35,14 @@ const gatewayRuntime = (overrides: Record<string, unknown> = {}) => ({
 	...overrides,
 });
 
-const gatewayServices = [{ name: "notploy-gateway-errors@file", status: "enabled" }];
+const gatewayServices = [
+	{
+		name: "notploy-gateway-errors@file",
+		provider: "file",
+		status: "enabled",
+		servers: ["http://notploy-gateway-errors:8080"],
+	},
+];
 const gatewayMiddlewares = [
 	{ name: "notploy-gateway-errors@file", status: "enabled", type: "errors" },
 ];

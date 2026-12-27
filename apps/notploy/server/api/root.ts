@@ -65,6 +65,7 @@ import { swarmRouter } from "./routers/swarm";
 import { tagRouter } from "./routers/tag";
 import { trafficRouter } from "./routers/traffic";
 import { transferRouter } from "./routers/transfer";
+import { updatesRouter } from "./routers/updates";
 import { userRouter } from "./routers/user";
 import { vaultProviderRouter } from "./routers/vault-provider";
 import { volumeBackupsRouter } from "./routers/volume-backups";
@@ -144,6 +145,7 @@ export const appRouter = createTRPCRouter({
 	patch: patchRouter,
 	overview: overviewRouter,
 	transfer: transferRouter,
+	updates: updatesRouter,
 });
 
 // export type definition of API

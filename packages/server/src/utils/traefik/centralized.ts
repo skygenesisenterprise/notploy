@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { db } from "@notploy/server/db";
 import {
+	deployments as deploymentsTable,
 	domains as domainsTable,
 	ingressRouteManifest,
 	serverPortAllocation,
 } from "@notploy/server/db/schema";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { stringify } from "yaml";
 import {
 	IngressError,
@@ -296,6 +297,8 @@ export interface CentralizedOwnershipManifest {
 	ingressServerId?: string | null;
 	/** Deterministic configuration generation (hash of the generated config). */
 	generation: string;
+	/** Immutable deployment revision owning this manifest lifetime. */
+	deploymentRevision?: string | null;
 	/** Managed Traefik dynamic file basename, without extension. */
 	file: string;
 	routers: string[];
@@ -315,6 +318,7 @@ export const buildCentralizedOwnership = (params: {
 	workloadServerId?: string | null;
 	ingressServerId?: string | null;
 	allocationIds?: string[];
+	deploymentRevision?: string | null;
 }): CentralizedOwnershipManifest => {
 	const http = params.config.http ?? {};
 	return {
@@ -323,6 +327,7 @@ export const buildCentralizedOwnership = (params: {
 		appName: params.appName,
 		workloadServerId: params.workloadServerId ?? null,
 		ingressServerId: params.ingressServerId ?? null,
+		deploymentRevision: params.deploymentRevision ?? null,
 		generation:
 			Object.keys(http.routers ?? {}).length === 0 &&
 			Object.keys(http.services ?? {}).length === 0
@@ -346,6 +351,7 @@ const manifestToOwnership = (
 	appName: row.appName,
 	workloadServerId: row.workloadServerId,
 	ingressServerId: row.ingressServerId,
+	deploymentRevision: row.deploymentRevision ?? null,
 	generation: row.generation,
 	file: row.file,
 	routers: row.routers ?? [],
@@ -357,6 +363,7 @@ const manifestToOwnership = (
 export const loadActiveCentralizedManifest = async (params: {
 	composeId?: string;
 	file?: string;
+	ingressServerId?: string | null;
 }): Promise<CentralizedOwnershipManifest | null> => {
 	try {
 		const conditions = [eq(ingressRouteManifest.active, true)];
@@ -366,11 +373,38 @@ export const loadActiveCentralizedManifest = async (params: {
 		if (params.file) {
 			conditions.push(eq(ingressRouteManifest.file, params.file));
 		}
+		if (params.ingressServerId !== undefined) {
+			conditions.push(
+				params.ingressServerId === null
+					? isNull(ingressRouteManifest.ingressServerId)
+					: eq(
+							ingressRouteManifest.ingressServerId,
+							params.ingressServerId,
+						),
+			);
+		}
 		const row = await db.query.ingressRouteManifest.findFirst({
 			where: and(...conditions),
 			orderBy: (table, { desc }) => [desc(table.updatedAt)],
 		});
 		return row ? manifestToOwnership(row) : null;
+	} catch {
+		return null;
+	}
+};
+
+/** Latest deployment revision of a Compose, used as workload owning token. */
+export const latestComposeDeploymentRevision = async (
+	composeId: string,
+): Promise<string | null> => {
+	try {
+		const rows = await db
+			.select({ deploymentId: deploymentsTable.deploymentId })
+			.from(deploymentsTable)
+			.where(eq(deploymentsTable.composeId, composeId))
+			.orderBy(desc(deploymentsTable.createdAt))
+			.limit(1);
+		return rows[0]?.deploymentId ?? null;
 	} catch {
 		return null;
 	}
@@ -385,60 +419,107 @@ export const persistCentralizedManifest = async (params: {
 }): Promise<void> => {
 	const now = new Date().toISOString();
 	const { ownership } = params;
-	await db
-		.update(ingressRouteManifest)
-		.set({ active: false, updatedAt: now })
-		.where(
-			and(
-				eq(ingressRouteManifest.composeId, params.composeId),
-				eq(ingressRouteManifest.active, true),
-			),
+	const deploymentRevision = ownership.deploymentRevision ?? null;
+	await db.transaction(async (tx) => {
+		// Atomic active-manifest replacement. Refuse to take ownership of a
+		// managed file that is currently active for another organization or
+		// Compose; an unsuccessful update must keep the previous ownership.
+		const conflicting = await tx
+			.select({
+				id: ingressRouteManifest.id,
+				organizationId: ingressRouteManifest.organizationId,
+				composeId: ingressRouteManifest.composeId,
+			})
+			.from(ingressRouteManifest)
+			.where(
+				and(
+					eq(ingressRouteManifest.active, true),
+					eq(ingressRouteManifest.file, ownership.file),
+					params.ingressServerId === null
+						? isNull(ingressRouteManifest.ingressServerId)
+						: eq(
+								ingressRouteManifest.ingressServerId,
+								params.ingressServerId,
+							),
+				),
+			);
+		const other = conflicting.find(
+			(row) =>
+				row.composeId !== params.composeId ||
+				row.organizationId !== params.organizationId,
 		);
-	await db
-		.insert(ingressRouteManifest)
-		.values({
-			organizationId: params.organizationId,
-			composeId: params.composeId,
-			appName: ownership.appName,
-			workloadServerId: params.workloadServerId,
-			ingressServerId: params.ingressServerId,
-			generation: ownership.generation,
-			file: ownership.file,
-			routers: ownership.routers,
-			services: ownership.services,
-			middlewares: ownership.middlewares,
-			allocationIds: ownership.allocationIds ?? [],
-			active: true,
-			createdAt: now,
-			updatedAt: now,
-		})
-		.onConflictDoUpdate({
-			target: [ingressRouteManifest.file, ingressRouteManifest.generation],
-			set: {
+		if (other) throw new Error("INGRESS_MANIFEST_OWNERSHIP_CONFLICT");
+		await tx
+			.update(ingressRouteManifest)
+			.set({ active: false, updatedAt: now })
+			.where(
+				and(
+					eq(ingressRouteManifest.composeId, params.composeId),
+					eq(ingressRouteManifest.active, true),
+				),
+			);
+		await tx
+			.insert(ingressRouteManifest)
+			.values({
 				organizationId: params.organizationId,
 				composeId: params.composeId,
 				appName: ownership.appName,
 				workloadServerId: params.workloadServerId,
 				ingressServerId: params.ingressServerId,
+				deploymentRevision,
+				generation: ownership.generation,
+				file: ownership.file,
 				routers: ownership.routers,
 				services: ownership.services,
 				middlewares: ownership.middlewares,
 				allocationIds: ownership.allocationIds ?? [],
 				active: true,
+				createdAt: now,
 				updatedAt: now,
-			},
-		});
+			})
+			.onConflictDoUpdate({
+				target: [
+					ingressRouteManifest.ingressServerId,
+					ingressRouteManifest.file,
+					ingressRouteManifest.generation,
+				],
+				set: {
+					organizationId: params.organizationId,
+					composeId: params.composeId,
+					appName: ownership.appName,
+					workloadServerId: params.workloadServerId,
+					deploymentRevision,
+					routers: ownership.routers,
+					services: ownership.services,
+					middlewares: ownership.middlewares,
+					allocationIds: ownership.allocationIds ?? [],
+					active: true,
+					updatedAt: now,
+				},
+			});
+	});
 };
 
+/**
+ * Compare-and-set manifest deactivation. Only the exact historical ownership
+ * generation with the same organization, Compose, ingress server and
+ * deployment revision is deactivated. Newer manifests stay untouched.
+ */
 export const deactivateCentralizedManifests = async (params: {
 	composeId?: string;
 	file?: string;
 	generation?: string;
+	deploymentRevision?: string | null;
+	organizationId?: string | null;
+	ingressServerId?: string | null;
 	keepComposeId?: string;
-}): Promise<void> => {
+}): Promise<number> => {
 	const conditions = [eq(ingressRouteManifest.active, true)];
 	if (params.composeId) {
 		conditions.push(eq(ingressRouteManifest.composeId, params.composeId));
+	}
+	if (params.keepComposeId) {
+		conditions.push(ne(ingressRouteManifest.composeId, params.keepComposeId));
 	}
 	if (params.file) {
 		conditions.push(eq(ingressRouteManifest.file, params.file));
@@ -446,20 +527,39 @@ export const deactivateCentralizedManifests = async (params: {
 	if (params.generation) {
 		conditions.push(eq(ingressRouteManifest.generation, params.generation));
 	}
-	const rows = await db.query.ingressRouteManifest.findMany({
-		where: and(...conditions),
-		columns: { id: true, composeId: true },
-	});
-	const ids = rows
-		.filter(
-			(row) => !params.keepComposeId || row.composeId !== params.keepComposeId,
-		)
-		.map((row) => row.id);
-	if (!ids.length) return;
-	await db
+	if (params.deploymentRevision !== undefined) {
+		conditions.push(
+			params.deploymentRevision === null
+				? isNull(ingressRouteManifest.deploymentRevision)
+				: eq(
+						ingressRouteManifest.deploymentRevision,
+						params.deploymentRevision,
+					),
+		);
+	}
+	if (params.organizationId !== undefined) {
+		conditions.push(
+			params.organizationId === null
+				? isNull(ingressRouteManifest.organizationId)
+				: eq(ingressRouteManifest.organizationId, params.organizationId),
+		);
+	}
+	if (params.ingressServerId !== undefined) {
+		conditions.push(
+			params.ingressServerId === null
+				? isNull(ingressRouteManifest.ingressServerId)
+				: eq(
+						ingressRouteManifest.ingressServerId,
+						params.ingressServerId,
+					),
+		);
+	}
+	const updated = await db
 		.update(ingressRouteManifest)
 		.set({ active: false, updatedAt: new Date().toISOString() })
-		.where(inArray(ingressRouteManifest.id, ids));
+		.where(and(...conditions))
+		.returning({ id: ingressRouteManifest.id });
+	return updated.length;
 };
 
 // ---------------------------------------------------------------------------
@@ -468,9 +568,26 @@ export const deactivateCentralizedManifests = async (params: {
 
 export interface CentralizedRuntimeObservation {
 	runtimeAvailable: boolean;
-	routers: Array<{ name: string; status?: string }>;
-	services: Array<{ name: string; status?: string }>;
-	middlewares?: Array<{ name: string; status?: string }>;
+	routers: Array<{
+		name: string;
+		provider?: string;
+		status?: string;
+		rule?: string | null;
+		service?: string | null;
+		entryPoints?: string[];
+		middlewares?: string[];
+		tls?: boolean | Record<string, unknown> | null;
+		certResolver?: string | null;
+		error?: string | null;
+	}>;
+	services: Array<{
+		name: string;
+		provider?: string;
+		status?: string;
+		type?: string;
+		servers?: string[] | null;
+	}>;
+	middlewares?: Array<{ name: string; provider?: string; status?: string }>;
 }
 
 export interface CentralizedRemovalVerification {
@@ -596,6 +713,12 @@ export async function inspectBackendReadiness(params: {
 	serverId: string;
 	appName: string;
 	address: string;
+	expectedOwnership?: {
+		organizationId: string;
+		composeId: string;
+		workloadServerId: string;
+		deploymentRevision?: string | null;
+	};
 	targets: Array<{
 		serviceName: string;
 		containerPort: number;
@@ -603,7 +726,7 @@ export async function inspectBackendReadiness(params: {
 		protocol?: "tcp" | "udp";
 	}>;
 }): Promise<BackendReadiness[]> {
-	const { serverId, address, targets } = params;
+	const { serverId, address, targets, expectedOwnership } = params;
 	const failed = (
 		status: BackendReadinessStatus,
 		detail?: string,
@@ -650,10 +773,32 @@ export async function inspectBackendReadiness(params: {
 		const protocol = target.protocol ?? "tcp";
 		const candidates = (containers ?? []).filter((container) => {
 			const labels = container.Labels ?? {};
-			return (
-				labels["com.docker.compose.project"] === params.appName &&
-				labels["com.docker.compose.service"] === target.serviceName
-			);
+			if (
+				labels["com.docker.compose.project"] !== params.appName ||
+				labels["com.docker.compose.service"] !== target.serviceName
+			)
+				return false;
+			if (!expectedOwnership) return true;
+			// Containers managed by Notploy centralized ingress must carry the
+			// exact ownership identity of this deployment. A reused application
+			// name or a different deployment revision is never accepted.
+			if (labels["notploy.ingress.managed"] !== "true") return false;
+			if (labels["notploy.ingress.organizationId"] !== expectedOwnership.organizationId)
+				return false;
+			if (labels["notploy.ingress.composeId"] !== expectedOwnership.composeId)
+				return false;
+			if (
+				labels["notploy.ingress.workloadServerId"] !==
+				expectedOwnership.workloadServerId
+			)
+				return false;
+			if (
+				expectedOwnership.deploymentRevision &&
+				labels["notploy.ingress.deploymentRevision"] !==
+					expectedOwnership.deploymentRevision
+			)
+				return false;
+			return true;
 		});
 		if (!candidates.length) {
 			return {
@@ -774,21 +919,33 @@ const observeRuntime = async (
 			"../../services/traefik-runtime"
 		);
 		const overview = await getTraefikRuntimeOverview(serverId, true);
-		return {
-			runtimeAvailable: Boolean(overview.runtimeAvailable),
-			routers: overview.routers.map((router) => ({
-				name: router.name,
-				status: router.status,
-			})),
-			services: overview.services.map((service) => ({
-				name: service.name,
-				status: service.status,
-			})),
-			middlewares: overview.middlewares.map((middleware) => ({
-				name: middleware.name,
-				status: middleware.status,
-			})),
-		};
+					return {
+				runtimeAvailable: Boolean(overview.runtimeAvailable),
+				routers: overview.routers.map((router) => ({
+					name: router.name,
+					provider: router.provider,
+					status: router.status,
+					rule: router.rule,
+					service: router.service,
+					entryPoints: router.entryPoints,
+					middlewares: router.middlewares,
+					tls: router.tls,
+					certResolver: router.certResolver,
+					error: router.error,
+				})),
+				services: overview.services.map((service) => ({
+					name: service.name,
+					provider: service.provider,
+					status: service.status,
+					type: service.type,
+					servers: service.servers,
+				})),
+				middlewares: overview.middlewares.map((middleware) => ({
+					name: middleware.name,
+					provider: middleware.provider,
+					status: middleware.status,
+				})),
+			};
 	} catch {
 		return null;
 	}
@@ -1075,6 +1232,11 @@ export async function publishCentralizedComposeRoutes(params: {
 					if (removal.verified) {
 						await deactivateCentralizedManifests({
 							composeId: compose.composeId,
+							file: previous.file,
+							generation: previous.generation,
+							deploymentRevision: previous.deploymentRevision ?? null,
+							organizationId: previous.organizationId ?? null,
+							ingressServerId: previous.ingressServerId ?? null,
 						});
 						await updateDomainRoutingMetadata(domains, ingressServerId, null);
 					} else {
@@ -1103,10 +1265,18 @@ export async function publishCentralizedComposeRoutes(params: {
 			}
 
 			// Verify real private backend bindings before publication.
+			const readinessDeploymentRevision =
+				await latestComposeDeploymentRevision(compose.composeId);
 			const readiness = await inspectBackendReadiness({
 				serverId: workloadServerId,
 				appName: compose.appName,
 				address: privateAddress,
+				expectedOwnership: {
+					organizationId: organizationIdValue,
+					composeId: compose.composeId,
+					workloadServerId,
+					deploymentRevision: readinessDeploymentRevision,
+				},
 				targets: [...targetsByService.values()],
 			});
 			const diagnostics: CentralizedPublishResult["diagnostics"] = [];
@@ -1187,6 +1357,9 @@ export async function publishCentralizedComposeRoutes(params: {
 						allocationKey(domain.serviceName!, domain.port ?? 3000),
 					),
 			);
+			const deploymentRevision = await latestComposeDeploymentRevision(
+				compose.composeId,
+			);
 			const config = buildCentralizedComposeConfig({
 				appName: compose.appName,
 				domains: readyDomains,
@@ -1201,6 +1374,7 @@ export async function publishCentralizedComposeRoutes(params: {
 				workloadServerId: compose.serverId,
 				ingressServerId,
 				allocationIds,
+				deploymentRevision,
 			});
 
 			if (!hasMeaningfulTraefikResources(config)) {
@@ -1222,6 +1396,11 @@ export async function publishCentralizedComposeRoutes(params: {
 						if (removal.verified) {
 							await deactivateCentralizedManifests({
 								composeId: compose.composeId,
+								file: previous.file,
+								generation: previous.generation,
+								deploymentRevision: previous.deploymentRevision ?? null,
+								organizationId: previous.organizationId ?? null,
+								ingressServerId: previous.ingressServerId ?? null,
 							});
 						} else {
 							removalIssue = removal.issues[0] ?? "INGRESS_REMOVAL_PENDING";
@@ -1257,9 +1436,24 @@ export async function publishCentralizedComposeRoutes(params: {
 			const activeManifest = await loadActiveCentralizedManifest({
 				composeId: compose.composeId,
 			});
+			const fileOwner = await loadActiveCentralizedManifest({
+				file,
+				ingressServerId,
+			});
+			if (
+				fileOwner &&
+				(fileOwner.composeId !== compose.composeId ||
+					fileOwner.organizationId !== organizationIdValue)
+			) {
+				throw new Error("INGRESS_MANIFEST_OWNERSHIP_CONFLICT");
+			}
 			const generationMatches =
 				activeManifest?.generation === ownership.generation &&
-				activeManifest?.composeId === compose.composeId;
+				activeManifest?.composeId === compose.composeId &&
+				(activeManifest?.deploymentRevision ?? null) ===
+					(ownership.deploymentRevision ?? null) &&
+				(activeManifest?.ingressServerId ?? null) === ingressServerId &&
+				activeManifest?.organizationId === organizationIdValue;
 			let changed = true;
 			let verification: TraefikApplyVerification | null = null;
 			if (existing === candidateYaml && generationMatches) {
@@ -1304,7 +1498,7 @@ export async function publishCentralizedComposeRoutes(params: {
 				: failedRuntime
 					? "degraded"
 					: "pending";
-			if (changed) {
+			if (changed || !generationMatches) {
 				await persistCentralizedManifest({
 					ownership,
 					composeId: compose.composeId,
@@ -1388,6 +1582,9 @@ const deriveOwnershipForCompose = async (params: {
 		workloadServerId: params.compose.serverId ?? null,
 		ingressServerId: params.ingressServerId,
 		allocationIds,
+		deploymentRevision: await latestComposeDeploymentRevision(
+			params.compose.composeId,
+		),
 	});
 };
 

@@ -29,9 +29,29 @@ function validate() {
 
 export function select(tag, sha, allPlatforms = true) {
 	validate();
-	const match = tag?.match(/^(v\d+\.\d+)\.\d+(-[a-z][a-z0-9-]*)?$/);
-	if (tag && !match) throw new Error(`Invalid release tag: ${tag}`);
-	const suffix = match?.[2] ?? "";
+	const platformTag = tag?.match(
+		/^(v\d+\.\d+\.\d+)(?:-((?:alpha|beta|rc)\.\d+))?$/,
+	);
+	let suffix = "";
+	let prerelease = false;
+	let version = "";
+	let alias = "";
+	if (tag && platformTag) {
+		// Platform release: stable (`v1.4.8`) or prerelease (`v1.4.9-rc.1`,
+		// `v1.5.0-beta.2`, `v2.0.0-alpha.1`). Prereleases never publish `latest`
+		// or the stable `vX.Y` alias.
+		version = tag.slice(0, tag.length - suffix.length);
+		const [major, minor] = tag.slice(1).split(".");
+		alias = `v${major}.${minor}`;
+		prerelease = Boolean(platformTag[2]);
+	} else if (tag) {
+		// Legacy component releases (`v1.3.5-mcp`, `v1.3.0-github`, ...).
+		const match = tag.match(/^(v\d+\.\d+)\.\d+(-[a-z][a-z0-9-]*)?$/);
+		if (!match) throw new Error(`Invalid release tag: ${tag}`);
+		suffix = match[2] ?? "";
+		version = tag.slice(0, tag.length - suffix.length);
+		alias = match[1] + suffix;
+	}
 	const products = catalog.products.filter(p => !tag || p.tag_suffix === suffix);
 	const matrix = products.flatMap(p => p.architectures
 		.filter(platform => allPlatforms || platform === "linux/amd64")
@@ -41,12 +61,16 @@ export function select(tag, sha, allPlatforms = true) {
 		})));
 	if (!tag || !products.length) return { matrix };
 
-	const [product] = products;
-	const version = tag.slice(0, tag.length - suffix.length);
-	const tags = [tag, match[1] + suffix, `sha-${sha.slice(0, 7)}`];
-	if (product.release_latest) tags.push("latest");
+	const [rawProduct] = products;
+	const product = prerelease
+		? { ...rawProduct, release_latest: false }
+		: rawProduct;
+	const tags = prerelease
+		? [tag, `sha-${sha.slice(0, 7)}`]
+		: [tag, alias, `sha-${sha.slice(0, 7)}`];
+	if (product.release_latest && !prerelease) tags.push("latest");
 	return {
-		matrix, tags, product, version,
+		matrix, tags, product, version, prerelease,
 		title: ["Notploy", product.release_name, version].filter(Boolean).join(" "),
 	};
 }

@@ -6,13 +6,25 @@ import {
 	ingressRouteManifest,
 	serverPortAllocation,
 } from "@notploy/server/db/schema";
-import { and, asc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import {
+	and,
+	asc,
+	eq,
+	gt,
+	inArray,
+	isNull,
+	lt,
+	lte,
+	or,
+	sql,
+} from "drizzle-orm";
 import {
 	type CentralizedIngressStatus,
 	type CentralizedOwnershipManifest,
 	captureCentralizedOwnership,
 	centralizedComposeFileName,
 	deactivateCentralizedManifests,
+	latestComposeDeploymentRevision,
 	loadActiveCentralizedManifest,
 	publishCentralizedComposeRoutes,
 	removeCentralizedComposeRoutes,
@@ -269,6 +281,7 @@ const recordPendingCleanup = async (input: {
 }): Promise<void> => {
 	const now = new Date().toISOString();
 	const { ownership } = input;
+	const deploymentRevision = ownership.deploymentRevision ?? null;
 	await db
 		.insert(ingressPendingCleanup)
 		.values({
@@ -278,6 +291,8 @@ const recordPendingCleanup = async (input: {
 			ingressServerId: input.ingressServerId,
 			workloadServerId: input.workloadServerId,
 			generation: ownership.generation,
+			deploymentRevision,
+			workloadAction: "delete",
 			file: ownership.file,
 			routers: ownership.routers,
 			services: ownership.services,
@@ -296,18 +311,21 @@ const recordPendingCleanup = async (input: {
 			target: [
 				ingressPendingCleanup.composeId,
 				ingressPendingCleanup.generation,
+				ingressPendingCleanup.deploymentRevision,
 			],
 			set: {
 				organizationId: input.organizationId,
 				appName: input.appName,
 				ingressServerId: input.ingressServerId,
 				workloadServerId: input.workloadServerId,
+				workloadAction: "delete",
 				file: ownership.file,
 				routers: ownership.routers,
 				services: ownership.services,
 				middlewares: ownership.middlewares,
 				allocationIds: input.allocationIds,
 				lastError: input.error ? errorMessage(input.error) : null,
+				bindingRemoved: false,
 				leaseOwner: null,
 				leaseUntil: null,
 				updatedAt: now,
@@ -315,41 +333,177 @@ const recordPendingCleanup = async (input: {
 		});
 };
 
-const finalizePendingCleanup = async (input: {
+export interface CleanupFinalizationGuard {
+	organizationId?: string | null;
 	composeId: string;
 	generation: string;
+	deploymentRevision?: string | null;
+	ingressServerId?: string | null;
+	workloadServerId?: string | null;
+	file?: string | null;
+	workloadAction?: "delete" | "observe";
 	allocationIds: string[];
-}): Promise<void> => {
+	ownershipVerified: boolean;
+	generationVerified: boolean;
+	routeRemovalVerified: boolean;
+	workloadBindingRemovalVerified: boolean;
+	allocationOwnershipVerified: boolean;
+	activeReferences?: boolean;
+	lease?: { id: string; owner: string } | null;
+}
+
+/**
+ * Single finalization invariant shared by the immediate cleanup path and the
+ * durable reconciliation retry path. All values must come from authoritative
+ * persisted state or runtime observations, never from untrusted callers.
+ */
+export const canFinalizePendingCleanup = (
+	guard: CleanupFinalizationGuard,
+): boolean => {
+	const workloadBindingOk =
+		guard.workloadAction === "observe" ||
+		guard.workloadBindingRemovalVerified;
+	return Boolean(
+		guard.ownershipVerified &&
+			guard.generationVerified &&
+			guard.routeRemovalVerified &&
+			workloadBindingOk &&
+			guard.allocationOwnershipVerified &&
+			!guard.activeReferences,
+	);
+};
+
+const conditionalColumn = (column: any, value: string | null) =>
+	value === null ? isNull(column) : eq(column, value);
+
+const finalizePendingCleanup = async (
+	input: CleanupFinalizationGuard,
+): Promise<{ finalized: boolean; reason?: string; affectedAllocations: number }> => {
+	if (!canFinalizePendingCleanup(input)) {
+		return {
+			finalized: false,
+			reason: !input.routeRemovalVerified
+				? "ROUTE_REMOVAL_NOT_VERIFIED"
+				: input.workloadAction !== "observe" &&
+					  !input.workloadBindingRemovalVerified
+					? "WORKLOAD_BINDING_REMOVAL_NOT_VERIFIED"
+					: input.activeReferences
+						? "ACTIVE_ALLOCATION_REFERENCE"
+						: "OWNERSHIP_NOT_VERIFIED",
+			affectedAllocations: 0,
+		};
+	};
 	const now = new Date().toISOString();
-	await db.transaction(async (tx) => {
+	return await db.transaction(async (tx) => {
+		const rowConditions = [
+			eq(ingressPendingCleanup.composeId, input.composeId),
+			eq(ingressPendingCleanup.generation, input.generation),
+			conditionalColumn(
+				ingressPendingCleanup.deploymentRevision,
+				input.deploymentRevision ?? null,
+			),
+		];
+		if (input.lease) {
+			rowConditions.push(
+				eq(ingressPendingCleanup.id, input.lease.id),
+				eq(ingressPendingCleanup.leaseOwner, input.lease.owner),
+				gt(ingressPendingCleanup.leaseUntil, now),
+			);
+		}
+		let affectedAllocations = 0;
 		if (input.allocationIds.length) {
-			await tx
+			const deleted = await tx
 				.delete(serverPortAllocation)
 				.where(
 					and(
 						inArray(serverPortAllocation.id, input.allocationIds),
 						eq(serverPortAllocation.pendingCleanup, true),
+						input.workloadServerId
+							? eq(
+									serverPortAllocation.serverId,
+									input.workloadServerId,
+								)
+							: sql`true`,
 					),
-				);
+				)
+				.returning({ id: serverPortAllocation.id });
+			affectedAllocations = deleted.length;
 		}
-		await tx
-			.delete(ingressPendingCleanup)
-			.where(
-				and(
-					eq(ingressPendingCleanup.composeId, input.composeId),
-					eq(ingressPendingCleanup.generation, input.generation),
+		const manifestConditions = [
+			eq(ingressRouteManifest.active, true),
+			eq(ingressRouteManifest.composeId, input.composeId),
+			eq(ingressRouteManifest.generation, input.generation),
+			conditionalColumn(
+				ingressRouteManifest.deploymentRevision,
+				input.deploymentRevision ?? null,
+			),
+		];
+		if (input.organizationId !== undefined) {
+			manifestConditions.push(
+				conditionalColumn(
+					ingressRouteManifest.organizationId,
+					input.organizationId ?? null,
 				),
 			);
+		}
+		if (input.ingressServerId !== undefined) {
+			manifestConditions.push(
+				conditionalColumn(
+					ingressRouteManifest.ingressServerId,
+					input.ingressServerId ?? null,
+				),
+			);
+		}
+		if (input.file) {
+			manifestConditions.push(eq(ingressRouteManifest.file, input.file));
+		}
 		await tx
 			.update(ingressRouteManifest)
 			.set({ active: false, updatedAt: now })
-			.where(
-				and(
-					eq(ingressRouteManifest.composeId, input.composeId),
-					eq(ingressRouteManifest.active, true),
-				),
-			);
+			.where(and(...manifestConditions));
+		const removed = await tx
+			.delete(ingressPendingCleanup)
+			.where(and(...rowConditions))
+			.returning({ id: ingressPendingCleanup.id });
+		if (!removed.length) throw new Error("CLEANUP_LEASE_LOST");
+		return { finalized: true, affectedAllocations };
 	});
+};
+
+const assertCleanupLease = async (
+	id: string,
+	owner: string,
+): Promise<void> => {
+	const now = new Date().toISOString();
+	const rows = await db
+		.select({ id: ingressPendingCleanup.id })
+		.from(ingressPendingCleanup)
+		.where(
+			and(
+				eq(ingressPendingCleanup.id, id),
+				eq(ingressPendingCleanup.leaseOwner, owner),
+				gt(ingressPendingCleanup.leaseUntil, now),
+			),
+		)
+		.limit(1);
+	if (!rows.length) throw new Error("CLEANUP_LEASE_LOST");
+};
+
+const renewCleanupLease = async (id: string, owner: string) => {
+	const renewed = await db
+		.update(ingressPendingCleanup)
+		.set({
+			leaseUntil: new Date(Date.now() + 120_000).toISOString(),
+			updatedAt: new Date().toISOString(),
+		})
+		.where(
+			and(
+				eq(ingressPendingCleanup.id, id),
+				eq(ingressPendingCleanup.leaseOwner, owner),
+			),
+		)
+		.returning({ id: ingressPendingCleanup.id });
+	if (!renewed.length) throw new Error("CLEANUP_LEASE_LOST");
 };
 
 export interface CleanupResult {
@@ -414,15 +568,20 @@ export async function cleanupComposeIngress(
 	}
 
 	const activeManifest = await loadActiveCentralizedManifest({ composeId });
-	const ownership =
-		activeManifest ??
-		(await captureCentralizedOwnership({
-			compose,
-			domains: compose.domains ?? [],
-			privateAddress,
-			organizationId,
-			ingressServerId,
-		}));
+	const ownership: CentralizedOwnershipManifest = activeManifest
+		? {
+				...activeManifest,
+				deploymentRevision:
+					activeManifest.deploymentRevision ??
+					(await latestComposeDeploymentRevision(composeId)),
+			}
+		: await captureCentralizedOwnership({
+				compose,
+				domains: compose.domains ?? [],
+				privateAddress,
+				organizationId,
+				ingressServerId,
+			});
 
 	// Reserve allocations and persist the tombstone first. Both operations
 	// throw on infrastructure failure so the caller aborts deletion.
@@ -448,16 +607,13 @@ export async function cleanupComposeIngress(
 			organizationId,
 			ownership: mergedOwnership,
 		});
-		if (result.verified) {
-			await finalizePendingCleanup({
-				composeId,
-				generation: mergedOwnership.generation,
-				allocationIds,
-			});
-			return { cleaned: true, pending: false };
-		}
-		const reason =
-			result.issues.join("; ") || "ROUTE_REMOVAL_VERIFICATION_PENDING";
+		// Immediate route withdrawal does not prove that old workload containers
+		// (and therefore private bindings) are removed. Persist the tombstone so
+		// reconciliation deletes only containers owned by this exact deployment
+		// revision, then finalizes through the shared guard.
+		const reason = result.verified
+			? "WORKLOAD_BINDING_REMOVAL_PENDING"
+			: result.issues.join("; ") || "ROUTE_REMOVAL_VERIFICATION_PENDING";
 		const attempts = 1;
 		await db
 			.update(ingressPendingCleanup)
@@ -526,46 +682,122 @@ export async function withdrawObsoleteCentralizedRoutes(
 ): Promise<{ withdrawn: boolean; pending: boolean }> {
 	const manifest = await loadActiveCentralizedManifest({ composeId });
 	if (!manifest) return { withdrawn: false, pending: false };
+	const ownership: CentralizedOwnershipManifest = {
+		...manifest,
+		allocationIds: manifest.allocationIds ?? [],
+	};
 	const removal = await removeCentralizedIngressOwnership({
 		ingressServerId: manifest.ingressServerId ?? null,
-		ownership: manifest,
+		ownership,
 	});
 	if (!removal.verified) return { withdrawn: false, pending: true };
-	await finalizePendingCleanup({
-		composeId,
+	// Withdrawing obsolete centralized routes after an ingress mode change does
+	// not delete the workload; the remaining distributed binding is desired.
+	// CAS deactivation still requires exact manifest ownership generation.
+	await deactivateCentralizedManifests({
+		composeId: manifest.composeId ?? composeId,
+		file: manifest.file,
 		generation: manifest.generation,
-		allocationIds: manifest.allocationIds ?? [],
+		deploymentRevision: manifest.deploymentRevision ?? null,
+		organizationId: manifest.organizationId ?? null,
+		ingressServerId: manifest.ingressServerId ?? null,
 	});
 	await releaseComposeAllocations(composeId);
 	return { withdrawn: true, pending: false };
 }
 
+interface WorkloadBindingRemoval {
+	removed: boolean;
+	preservedLegacy: number;
+	issues: string[];
+}
+
 /**
- * Remove old workload containers (and therefore their private port bindings)
- * for a deleted Compose project. Returns true only when no container of the
- * project remains on the workload server.
+ * Remove only containers that carry the trusted Notploy ownership identity of
+ * the cleanup operation (organization, Compose ID, workload server and
+ * deployment revision). A reused Compose project name, a newer deployment or
+ * an unattributed legacy workload is preserved and reported.
  */
-const removeWorkloadBindings = async (
-	workloadServerId: string,
-	appName: string,
-): Promise<boolean> => {
+const removeWorkloadBindings = async (input: {
+	workloadServerId: string;
+	appName: string;
+	organizationId: string;
+	composeId: string;
+	deploymentRevision: string | null;
+	workloadAction: "delete" | "observe";
+}): Promise<WorkloadBindingRemoval> => {
+	if (input.workloadAction === "observe") {
+		return { removed: true, preservedLegacy: 0, issues: [] };
+	}
 	const { getRemoteDocker } = await import("../utils/servers/remote-docker");
-	const docker = await getRemoteDocker(workloadServerId);
+	const docker = await getRemoteDocker(input.workloadServerId);
 	const list = async () =>
 		(await docker.listContainers({
 			all: true,
-			filters: { label: [`com.docker.compose.project=${appName}`] },
-		})) as Array<{ Id?: string; Labels?: Record<string, string> | null }>;
-	let containers = await list();
-	for (const container of containers) {
-		if (container.Labels?.["com.docker.compose.project"] !== appName) continue;
+			filters: { label: [`com.docker.compose.project=${input.appName}`] },
+		})) as Array<{
+			Id?: string;
+			Labels?: Record<string, string> | null;
+			State?: string;
+		}>;
+	const listMatching = async () => {
+		const containers = await list();
+		const owned: typeof containers = [];
+		let preservedLegacy = 0;
+		for (const container of containers) {
+			const labels = container.Labels ?? {};
+			if (labels["com.docker.compose.project"] !== input.appName) continue;
+			const managed = labels["notploy.ingress.managed"] === "true";
+			const exactOwner =
+				managed &&
+				labels["notploy.ingress.organizationId"] === input.organizationId &&
+				labels["notploy.ingress.composeId"] === input.composeId &&
+				labels["notploy.ingress.workloadServerId"] ===
+					input.workloadServerId &&
+				input.deploymentRevision !== null &&
+				labels["notploy.ingress.deploymentRevision"] ===
+					input.deploymentRevision;
+			if (exactOwner) {
+				owned.push(container);
+				continue;
+			}
+			// A container from another deployment revision (including a reused
+			// application name) is never touched. Legacy containers without the
+			// trusted labels are also preserved and reported for manual action.
+			if (!managed || labels["notploy.ingress.composeId"] === input.composeId) {
+				preservedLegacy++;
+			}
+		}
+		return { owned, preservedLegacy };
+	};
+	let { owned, preservedLegacy } = await listMatching();
+	for (const container of owned) {
 		if (!container.Id) continue;
-		await docker.getContainer(container.Id).remove({ force: true });
+		const handle = docker.getContainer(container.Id);
+		try {
+			await handle.stop({ t: 10 });
+		} catch {
+			// Container may already be stopped.
+		}
+		try {
+			await handle.remove({ force: false });
+		} catch {
+			await handle.remove({ force: true });
+		}
 	}
-	containers = await list();
-	return !containers.some(
-		(container) => container.Labels?.["com.docker.compose.project"] === appName,
-	);
+	const remaining = await listMatching();
+	const issues: string[] = [];
+	if (remaining.owned.length) {
+		issues.push("WORKLOAD_BINDING_REMOVAL_PENDING");
+	}
+	if (remaining.preservedLegacy > 0) {
+		issues.push("LEGACY_WORKLOAD_OWNERSHIP_UNVERIFIED:manual_intervention_required");
+	}
+	return {
+		removed: remaining.owned.length === 0 && remaining.preservedLegacy === 0,
+		preservedLegacy: remaining.preservedLegacy,
+		issues,
+	};
 };
 
 /**
@@ -630,70 +862,138 @@ export async function reconcilePendingIngressCleanups(): Promise<{
 			.returning()
 			.catch(() => []);
 		if (!claimed.length) continue;
+		const current = claimed[0] as typeof ingressPendingCleanup.$inferSelect;
 		result.processed++;
+		const lease = { id: current.id, owner };
 		try {
-			const file = row.file ?? centralizedComposeFileName(row.appName);
-			const active = await loadActiveCentralizedManifest({ file });
-			if (
-				active &&
-				active.generation !== row.generation &&
-				active.composeId !== row.composeId
-			) {
-				// A newer deployment owns this managed file. Do not touch its
-				// routes; release only this tombstone's reserved allocations.
-				await finalizePendingCleanup({
-					composeId: row.composeId,
-					generation: row.generation,
-					allocationIds: row.allocationIds ?? [],
-				});
-				result.recovered++;
-				continue;
-			}
-			const ownership: CentralizedOwnershipManifest = {
-				organizationId: row.organizationId,
-				composeId: row.composeId,
-				appName: row.appName,
-				workloadServerId: row.workloadServerId,
-				ingressServerId: row.ingressServerId,
-				generation: row.generation,
+			const file = current.file ?? centralizedComposeFileName(current.appName);
+			const active = await loadActiveCentralizedManifest({
 				file,
-				routers: row.routers ?? [],
-				services: row.services ?? [],
-				middlewares: row.middlewares ?? [],
-				allocationIds: row.allocationIds ?? [],
+				ingressServerId: current.ingressServerId ?? null,
+			});
+			const deploymentRevision = current.deploymentRevision ?? null;
+			const workflowAction: "delete" | "observe" =
+				current.workloadAction === "observe" ? "observe" : "delete";
+			const supersededByNewer = Boolean(
+				active &&
+					(active.composeId !== current.composeId ||
+						active.organizationId !== current.organizationId ||
+						active.generation !== current.generation ||
+						(active.deploymentRevision ?? null) !== deploymentRevision),
+			);
+			const activeReferences = Boolean(
+				supersededByNewer &&
+					active &&
+					(active.allocationIds ?? []).some((id) =>
+						(current.allocationIds ?? []).includes(id),
+					),
+			);
+			const ownership: CentralizedOwnershipManifest = {
+				organizationId: current.organizationId,
+				composeId: current.composeId,
+				appName: current.appName,
+				workloadServerId: current.workloadServerId,
+				ingressServerId: current.ingressServerId,
+				deploymentRevision,
+				generation: current.generation,
+				file,
+				routers: current.routers ?? [],
+				services: current.services ?? [],
+				middlewares: current.middlewares ?? [],
+				allocationIds: current.allocationIds ?? [],
 			};
-			if (!row.bindingRemoved) {
-				if (!row.workloadServerId) {
+
+			let workloadBindingRemovalVerified = current.bindingRemoved;
+			if (!workloadBindingRemovalVerified) {
+				if (!current.workloadServerId) {
 					throw new Error("WORKLOAD_SERVER_UNKNOWN");
 				}
-				const bound = await removeWorkloadBindings(
-					row.workloadServerId,
-					row.appName,
-				);
-				if (!bound) throw new Error("WORKLOAD_BINDING_REMOVAL_PENDING");
-				await db
+				await assertCleanupLease(current.id, owner);
+				const binding = await removeWorkloadBindings({
+					workloadServerId: current.workloadServerId,
+					appName: current.appName,
+					organizationId: current.organizationId,
+					composeId: current.composeId,
+					deploymentRevision,
+					workloadAction: workflowAction,
+				});
+				await renewCleanupLease(current.id, owner);
+				if (!binding.removed) {
+					throw new Error(
+						binding.issues.join("; ") || "WORKLOAD_BINDING_REMOVAL_PENDING",
+					);
+				}
+				const marked = await db
 					.update(ingressPendingCleanup)
 					.set({ bindingRemoved: true, updatedAt: new Date().toISOString() })
-					.where(eq(ingressPendingCleanup.id, row.id));
+					.where(
+						and(
+							eq(ingressPendingCleanup.id, current.id),
+							eq(ingressPendingCleanup.leaseOwner, owner),
+							gt(
+								ingressPendingCleanup.leaseUntil,
+								new Date().toISOString(),
+							),
+						),
+					)
+					.returning({ id: ingressPendingCleanup.id });
+				if (!marked.length) throw new Error("CLEANUP_LEASE_LOST");
+				workloadBindingRemovalVerified = true;
 			}
-			const removal = await removeCentralizedIngressOwnership({
-				ingressServerId: row.ingressServerId ?? null,
-				ownership,
+
+			let routeRemovalVerified = false;
+			if (supersededByNewer) {
+				// The managed file is now owned by an authoritative newer
+				// generation. Never remove or overwrite it from this old job.
+				routeRemovalVerified = true;
+			} else {
+				await assertCleanupLease(current.id, owner);
+				const removal = await removeCentralizedIngressOwnership({
+					ingressServerId: current.ingressServerId ?? null,
+					ownership,
+				});
+				await renewCleanupLease(current.id, owner);
+				if (!removal.verified) {
+					throw new Error(
+						removal.issues.join("; ") ||
+							"ROUTE_REMOVAL_VERIFICATION_PENDING",
+					);
+				}
+				routeRemovalVerified = true;
+			}
+
+			await assertCleanupLease(current.id, owner);
+			const finalized = await finalizePendingCleanup({
+				organizationId: current.organizationId,
+				composeId: current.composeId,
+				generation: current.generation,
+				deploymentRevision,
+				ingressServerId: current.ingressServerId ?? null,
+				workloadServerId: current.workloadServerId ?? null,
+				file,
+				workloadAction: workflowAction,
+				allocationIds: current.allocationIds ?? [],
+				ownershipVerified: Boolean(
+					current.organizationId &&
+						current.composeId &&
+						current.generation,
+				),
+				generationVerified: Boolean(current.generation && file),
+				routeRemovalVerified,
+				workloadBindingRemovalVerified,
+				allocationOwnershipVerified: true,
+				activeReferences,
+				lease,
 			});
-			if (!removal.verified) {
+			if (!finalized.finalized) {
 				throw new Error(
-					removal.issues.join("; ") || "ROUTE_REMOVAL_VERIFICATION_PENDING",
+					finalized.reason ?? "CLEANUP_FINALIZATION_GUARD_REJECTED",
 				);
 			}
-			await finalizePendingCleanup({
-				composeId: row.composeId,
-				generation: row.generation,
-				allocationIds: row.allocationIds ?? [],
-			});
 			result.recovered++;
 		} catch (error) {
 			result.failed++;
-			const attempts = (row.attempts ?? 0) + 1;
+			const attempts = (current.attempts ?? 0) + 1;
 			await db
 				.update(ingressPendingCleanup)
 				.set({
@@ -704,7 +1004,12 @@ export async function reconcilePendingIngressCleanups(): Promise<{
 					leaseUntil: null,
 					updatedAt: new Date().toISOString(),
 				})
-				.where(eq(ingressPendingCleanup.id, row.id))
+				.where(
+					and(
+						eq(ingressPendingCleanup.id, current.id),
+						eq(ingressPendingCleanup.leaseOwner, owner),
+					),
+				)
 				.catch((updateError) => {
 					console.error(
 						"Pending ingress cleanup failure could not be recorded",

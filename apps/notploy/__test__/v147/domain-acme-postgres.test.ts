@@ -53,6 +53,81 @@ vi.mock("@notploy/server/utils/process/execAsync", async (importOriginal) => {
 	};
 });
 
+const MOCK_NETWORK = {
+	status: "NOERROR" as const,
+	addresses: ["93.184.216.34"],
+};
+
+// This suite validates the real PostgreSQL + tRPC domain/ACME path. External
+// network operations (public IP detection, DNS resolver probes, DNS views,
+// TLS handshakes) are not under test and can block for seconds on restricted
+// CI runners. Keep them deterministic and local so the scenario cannot time
+// out because of unrelated network latency.
+vi.mock("@notploy/server/wss/utils", async (importOriginal) => {
+	const actual = await importOriginal<any>();
+	return {
+		...actual,
+		getPublicIpWithFallback: vi.fn(async () => "93.184.216.34"),
+	};
+});
+
+vi.mock("@notploy/server/services/tls-verification", async (importOriginal) => {
+	const actual = await importOriginal<any>();
+	return {
+		...actual,
+		buildTlsVerificationContext: vi.fn(async () => {
+			throw new Error("NO_AUTHORIZED_ENDPOINT_IN_TEST");
+		}),
+	};
+});
+
+vi.mock("@notploy/server/utils/tls/runtime-probe", async (importOriginal) => {
+	const actual = await importOriginal<any>();
+	return {
+		...actual,
+		probeTlsEndpoint: vi.fn(async (options: { hostname?: string; port?: number }) => ({
+			hostname: options?.hostname ?? "",
+			port: options?.port ?? 443,
+			state: "FAILED",
+			ok: false,
+			checkedAt: new Date().toISOString(),
+			address: null,
+			protocol: null,
+			cipher: null,
+			certificate: null,
+			trust: null,
+			fingerprintMatched: null,
+			issues: [],
+			latencyMs: 0,
+		})),
+	};
+});
+
+vi.mock("@notploy/server/services/traefik-runtime", async (importOriginal) => {
+	const actual = await importOriginal<any>();
+	return {
+		...actual,
+		getTraefikRuntimeOverview: vi.fn(async () => ({
+			status: "unavailable",
+			version: null,
+			message: "test runtime unavailable",
+			entryPoints: [],
+			routers: [],
+			services: [],
+			middlewares: [],
+			issues: [],
+			acmeResolvers: [],
+			certificates: [],
+			certificateErrors: [],
+			configFileCount: 0,
+			configFileLimitReached: false,
+			configParseErrors: 0,
+			runtimeAvailable: false,
+			checkedAt: new Date().toISOString(),
+		})),
+	};
+});
+
 vi.mock("@notploy/server/utils/dns/resolution", async (importOriginal) => {
 	const actual = await importOriginal<any>();
 	return {
@@ -62,14 +137,30 @@ vi.mock("@notploy/server/utils/dns/resolution", async (importOriginal) => {
 			valid: true,
 			registrableDomain: "example.com",
 			publicCertificateEligible: true,
-			publicDns: { status: "NOERROR", addresses: ["93.184.216.34"] },
-			privateDns: { status: "NOERROR", addresses: ["93.184.216.34"] },
+			publicDns: MOCK_NETWORK,
+			privateDns: MOCK_NETWORK,
 			detectedContext: "public",
 			publicDnsSource: "PUBLIC",
 			privateDnsSource: "SYSTEM",
 			publicDnsConfidence: "verified",
 			privateDnsConfidence: "unverified",
 		})),
+		diagnoseDomainResolution: vi.fn(async (hostname: string) => ({
+			hostname,
+			public: MOCK_NETWORK,
+			private: MOCK_NETWORK,
+			publicSource: "PUBLIC",
+			privateSource: "SYSTEM",
+			detectedContext: "public",
+		})),
+		diagnoseDnsResolvers: vi.fn(async () => [
+			{ name: "public", configured: false, status: "unconfigured" },
+			{ name: "private", configured: false, status: "unconfigured" },
+			{ name: "upstream", configured: false, status: "unconfigured" },
+			{ name: "acme", configured: false, status: "valid", detail: "Let's Encrypt production" },
+			{ name: "http01", configured: true, status: "valid" },
+			{ name: "dns01Hosts", configured: false, status: "valid" },
+		]),
 	};
 });
 

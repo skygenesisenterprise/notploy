@@ -40,6 +40,14 @@ ALTER TABLE "ingress_pending_cleanup" ADD COLUMN IF NOT EXISTS "leaseOwner" text
 ALTER TABLE "ingress_pending_cleanup" ADD COLUMN IF NOT EXISTS "leaseUntil" text;
 ALTER TABLE "ingress_pending_cleanup" ADD COLUMN IF NOT EXISTS "completedAt" text;
 
+-- Historical pending-cleanup rows created by 0231 receive the empty default.
+-- Multiple rows for the same Compose ID would collide on the generation unique
+-- index below. Assign a deterministic unique legacy generation instead of
+-- deleting or rewriting any cleanup obligation.
+UPDATE "ingress_pending_cleanup"
+SET "generation" = 'legacy:' || "id"
+WHERE "generation" = '' OR "generation" IS NULL;
+
 CREATE UNIQUE INDEX IF NOT EXISTS "ingress_pending_cleanup_compose_generation_unique"
 	ON "ingress_pending_cleanup" ("composeId", "generation");
 

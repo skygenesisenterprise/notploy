@@ -1625,6 +1625,20 @@
 			"when": 1798350200000,
 			"tag": "0232_ingress_manifest_cleanup",
 			"breakpoints": true
+		},
+		{
+			"idx": 233,
+			"version": "7",
+			"when": 1798350300000,
+			"tag": "0233_ingress_cleanup_ownership",
+			"breakpoints": true
+		},
+		{
+			"idx": 234,
+			"version": "7",
+			"when": 1798350400000,
+			"tag": "0234_instance_update_manager",
+			"breakpoints": true
 		}
 	]
 }

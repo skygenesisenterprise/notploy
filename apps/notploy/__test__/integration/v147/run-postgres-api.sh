@@ -10,18 +10,17 @@ REPO_ROOT="$(cd "$DIR/../../../../.." && pwd)"
 APP_DIR="$REPO_ROOT/apps/notploy"
 CONTAINER="notploy-v147-pg-api-$$"
 PORT="${NOTPLOY_PG_API_TEST_PORT:-15437}"
-PG_IMAGE="postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325"
-
-rm -rf "$DIR/.runtime"
-mkdir -p "$DIR/.runtime/config/traefik/dynamic"
+PG_IMAGE="${NOTPLOY_TEST_POSTGRES_IMAGE:-postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325}"
+RUNTIME_DIR="$(mktemp -d "${TMPDIR:-/tmp}/notploy-v147-db.XXXXXX")"
+mkdir -p "$RUNTIME_DIR/config/traefik/dynamic"
 
 cleanup() {
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
-  rm -rf "$DIR/.runtime"
+  rm -rf "$RUNTIME_DIR"
 }
 trap cleanup EXIT
 
-cat > "$DIR/.runtime/config/traefik/traefik.yml" <<'YAML'
+cat > "$RUNTIME_DIR/config/traefik/traefik.yml" <<'YAML'
 entryPoints:
   web:
     address: ":80"
@@ -37,7 +36,7 @@ certificatesResolvers:
         entryPoint: web
 YAML
 
-echo "Starting isolated PostgreSQL on 127.0.0.1:$PORT..."
+echo "Starting isolated PostgreSQL ($PG_IMAGE) on 127.0.0.1:$PORT..."
 docker run -d --name "$CONTAINER" \
   -e POSTGRES_USER=notploy \
   -e POSTGRES_PASSWORD=v147-api-test-password \
@@ -70,7 +69,7 @@ for test_file in \
   (cd "$APP_DIR" && \
     DATABASE_URL="$DATABASE_URL" \
     NOTPLOY_TEST_DATABASE_URL=1 \
-    NOTPLOY_CONFIG_PATH="$DIR/.runtime/config" \
+    NOTPLOY_CONFIG_PATH="$RUNTIME_DIR/config" \
     BETTER_AUTH_SECRET="v147-api-test-secret-not-for-production" \
     ENCRYPTION_KEY="v147-api-test-encryption-key" \
     pnpm exec vitest run --config __test__/vitest.config.ts "$test_file")

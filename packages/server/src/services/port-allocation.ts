@@ -338,6 +338,21 @@ export async function releasePendingCleanupAllocations(
 export async function releaseUnusedComposeAllocations(
 	composeId: string,
 ): Promise<void> {
+	// Never release allocations while a durable cleanup tombstone or an active
+	// centralized manifest still references this Compose. Reconciliation owns
+	// finalization and verifies that routes and bindings are gone first.
+	const [activeManifest, pendingCleanup] = await Promise.all([
+		db.query.ingressRouteManifest.findFirst({
+			where: (table: any, { and: andFn, eq: eqFn }: any) =>
+				andFn(eqFn(table.composeId, composeId), eqFn(table.active, true)),
+			columns: { id: true },
+		}),
+		db.query.ingressPendingCleanup.findFirst({
+			where: (table: any, { eq: eqFn }: any) => eqFn(table.composeId, composeId),
+			columns: { id: true },
+		}),
+	]);
+	if (activeManifest || pendingCleanup) return;
 	const composeRow = await db.query.compose.findFirst({
 		where: eq(compose.composeId, composeId),
 		columns: { composeId: true },

@@ -50,7 +50,7 @@ done
 echo "1. Isolated network, private workload and certificates"
 docker network create --subnet 10.90.0.0/24 --gateway 10.90.0.1 "$NET" >/dev/null
 docker run -d --name "$APP" --network "$NET" --ip 10.90.0.20 \
-  -v "$WORK/www:/www:ro" busybox:latest \
+  -v "$WORK/www:/www:ro" "${NOTPLOY_TEST_BUSYBOX_IMAGE:-busybox:1.36.1}" \
   httpd -f -p 3000 -h /www >/dev/null
 
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 \

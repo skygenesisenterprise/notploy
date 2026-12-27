@@ -50,7 +50,7 @@ it("stops a Compose project with a custom file and after checkout removal", asyn
 		mkdirSync(code, { recursive: true });
 		writeFileSync(file, `services:
   app:
-    image: busybox:latest
+    image: busybox:1.36.1
     network_mode: none
     command: ["sleep", "180"]
     stop_grace_period: 1s

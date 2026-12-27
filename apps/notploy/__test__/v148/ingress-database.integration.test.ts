@@ -33,9 +33,18 @@ import {
 	allocatePrivatePort,
 	markComposeAllocationsPendingCleanup,
 	releasePendingCleanupAllocations,
+	releaseUnusedComposeAllocations,
 	PortAllocationError,
 } from "@notploy/server/services/port-allocation";
-import { cleanupComposeIngress } from "@notploy/server/services/ingress-routes";
+import {
+	cleanupComposeIngress,
+	reconcilePendingIngressCleanups,
+} from "@notploy/server/services/ingress-routes";
+import {
+	buildCentralizedOwnership,
+	deactivateCentralizedManifests,
+	persistCentralizedManifest,
+} from "@notploy/server/utils/traefik/centralized";
 import * as schema from "@notploy/server/db/schema";
 
 const suite =
@@ -170,6 +179,9 @@ suite("v1.4.8 PostgreSQL integration (real database)", () => {
 		expect(journal.entries.find((e) => e.idx === 232)?.tag).toBe(
 			"0232_ingress_manifest_cleanup",
 		);
+		expect(journal.entries.find((e) => e.idx === 233)?.tag).toBe(
+			"0233_ingress_cleanup_ownership",
+		);
 
 		const columns = await admin`
 			select table_name, column_name
@@ -194,6 +206,9 @@ suite("v1.4.8 PostgreSQL integration (real database)", () => {
 			"ingress_pending_cleanup.leaseUntil",
 			"ingress_route_manifest.routers",
 			"ingress_route_manifest.generation",
+			"ingress_route_manifest.deploymentRevision",
+			"ingress_pending_cleanup.deploymentRevision",
+			"ingress_pending_cleanup.workloadAction",
 		]) {
 			expect(names.has(expected), `missing ${expected}`).toBe(true);
 		}
@@ -207,6 +222,15 @@ suite("v1.4.8 PostgreSQL integration (real database)", () => {
 		expect(indexNames.has("server_port_allocation_service_unique")).toBe(true);
 		expect(indexNames.has("ingress_pending_cleanup_compose_generation_unique")).toBe(true);
 		expect(indexNames.has("ingress_route_manifest_file_generation_unique")).toBe(true);
+		expect(indexNames.has("ingress_pending_cleanup_due_idx")).toBe(true);
+
+		const manifestIndexes = await admin`
+			select indexdef from pg_indexes
+			where tablename = 'ingress_route_manifest'
+				and indexname = 'ingress_route_manifest_file_generation_unique'
+		`;
+		expect(manifestIndexes[0]?.indexdef).toContain("ingressServerId");
+		expect(manifestIndexes[0]?.indexdef).toContain("NULLS NOT DISTINCT");
 
 		const fks = await admin`
 			select conname, confdeltype
@@ -604,6 +628,317 @@ suite("v1.4.8 PostgreSQL integration (real database)", () => {
 		});
 		expect(row?.routers).toEqual(["np-manifest-1-web"]);
 		expect(row?.active).toBe(true);
+	});
+
+	it("upgrades multiple historical 0231 pending-cleanup rows without losing obligations", async () => {
+		const legacyDbName = `notploy_v148_legacy_${Date.now()}`;
+		await admin.unsafe(`CREATE DATABASE "${legacyDbName}"`);
+		const legacyUrl = process.env.DATABASE_URL!.replace(
+			/\/[^/?]+(\?|$)/,
+			`/${legacyDbName}$1`,
+		);
+		const tmpDir = mkdtempSync(path.join(os.tmpdir(), "notploy-v148-0231-"));
+		const sql = postgres(legacyUrl, { max: 1, onnotice: () => {} });
+		try {
+			mkdirSync(path.join(tmpDir, "meta"), { recursive: true });
+			const journal = JSON.parse(
+				readFileSync(path.join(DRIZZLE_DIR, "meta", "_journal.json"), "utf8"),
+			) as {
+				version: string;
+				dialect: string;
+				entries: Array<{ idx: number; version: string; when: number; tag: string; breakpoints: boolean }>;
+			};
+			const legacyEntries = journal.entries.filter((entry) => entry.idx <= 231);
+			for (const entry of legacyEntries) {
+				cpSync(
+					path.join(DRIZZLE_DIR, `${entry.tag}.sql`),
+					path.join(tmpDir, `${entry.tag}.sql`),
+				);
+			}
+			writeFileSync(
+				path.join(tmpDir, "meta", "_journal.json"),
+				JSON.stringify({ ...journal, entries: legacyEntries }),
+			);
+			await migrate(drizzle(sql), { migrationsFolder: tmpDir });
+			const nowIso = new Date().toISOString();
+			const legacyDb = drizzle(sql, { schema });
+			await legacyDb.insert(user).values({
+				id: "legacy-u",
+				email: "legacy@example.org",
+				emailVerified: true,
+				updatedAt: new Date(),
+			});
+			await legacyDb.insert(organization).values({
+				id: "legacy-org",
+				name: "legacy",
+				slug: "legacy-org",
+				createdAt: new Date(),
+				ownerId: "legacy-u",
+			});
+			await legacyDb.insert(projects).values({
+				projectId: "legacy-project",
+				name: "legacy",
+				organizationId: "legacy-org",
+			});
+			await legacyDb.insert(environments).values({
+				environmentId: "legacy-env",
+				name: "production",
+				projectId: "legacy-project",
+				isDefault: true,
+			});
+			await legacyDb.insert(server).values({
+				serverId: "legacy-server",
+				name: "legacy server",
+				ipAddress: "203.0.113.20",
+				port: 22,
+				createdAt: nowIso,
+				organizationId: "legacy-org",
+			});
+			await legacyDb.insert(compose).values({
+				composeId: "legacy-compose",
+				name: "legacy compose",
+				appName: "np-legacy-cleanup",
+				environmentId: "legacy-env",
+				serverId: "legacy-server",
+			});
+			await sql`insert into "server_port_allocation" ("id","organizationId","serverId","composeId","serviceName","containerPort","allocatedPort","protocol","createdAt","updatedAt","pendingCleanup") values ('legacy-alloc-1','legacy-org','legacy-server','legacy-compose','web',3000,32001,'tcp',${nowIso},${nowIso},true)`;
+			await sql`insert into "server_port_allocation" ("id","organizationId","serverId","composeId","serviceName","containerPort","allocatedPort","protocol","createdAt","updatedAt","pendingCleanup") values ('legacy-alloc-2','legacy-org','legacy-server','legacy-compose','api',3000,32002,'tcp',${nowIso},${nowIso},true)`;
+			// Two valid 0231-era cleanup rows for the same Compose application.
+			await sql`insert into "ingress_pending_cleanup" ("id","organizationId","composeId","appName","allocationIds","attempts","createdAt","updatedAt") values ('legacy-cleanup-1','legacy-org','legacy-compose','np-legacy-cleanup','["legacy-alloc-1"]'::jsonb,0,${nowIso},${nowIso})`;
+			await sql`insert into "ingress_pending_cleanup" ("id","organizationId","composeId","appName","allocationIds","attempts","createdAt","updatedAt") values ('legacy-cleanup-2','legacy-org','legacy-compose','np-legacy-cleanup','["legacy-alloc-2"]'::jsonb,0,${nowIso},${nowIso})`;
+
+			// Apply 0232 and 0233 through the real migrator.
+			await migrate(drizzle(sql), { migrationsFolder: DRIZZLE_DIR });
+
+			const rows = await sql`select "id", "generation", "workloadAction", "deploymentRevision" from "ingress_pending_cleanup" order by "id"`;
+			expect(rows).toHaveLength(2);
+			expect(rows[0]!.generation).toBe("legacy:legacy-cleanup-1");
+			expect(rows[1]!.generation).toBe("legacy:legacy-cleanup-2");
+			expect(rows[0]!.workloadAction).toBe("delete");
+			expect(rows[0]!.deploymentRevision).toBeNull();
+			const allocations = await sql`select "id", "pendingCleanup" from "server_port_allocation" order by "id"`;
+			expect(allocations).toHaveLength(2);
+			expect(allocations.every((row) => row.pendingCleanup === true)).toBe(true);
+
+			// A distinct deployment revision cannot corrupt ownership; an exact
+			// duplicate historical generation is still rejected.
+			await expect(
+				sql`insert into "ingress_pending_cleanup" ("id","organizationId","composeId","appName","generation","createdAt","updatedAt") values ('dup','legacy-org','legacy-compose','np-legacy-cleanup','legacy:legacy-cleanup-1',${nowIso},${nowIso})`,
+			).rejects.toThrow();
+			await sql`insert into "ingress_pending_cleanup" ("id","organizationId","composeId","appName","generation","deploymentRevision","createdAt","updatedAt") values ('new-rev','legacy-org','legacy-compose','np-legacy-cleanup','legacy:legacy-cleanup-1','deploy-new',${nowIso},${nowIso})`;
+		} finally {
+			await sql.end().catch(() => undefined);
+			rmSync(tmpDir, { recursive: true, force: true });
+			await admin.unsafe(`DROP DATABASE IF EXISTS "${legacyDbName}" WITH (FORCE)`);
+		}
+	}, 120_000);
+
+	it("scopes manifest uniqueness per ingress server and protects newer ownership with CAS", async () => {
+		await db.insert(ingressRouteManifest).values({
+			organizationId: ORG_A,
+			composeId: "compose-owner-a",
+			appName: "np-shared",
+			ingressServerId: null,
+			deploymentRevision: "rev-1",
+			generation: "gen-shared",
+			file: "compose-np-shared",
+			active: true,
+		});
+		// Same file/generation on another ingress server does not conflict.
+		await db.insert(ingressRouteManifest).values({
+			organizationId: ORG_B,
+			composeId: "compose-owner-b",
+			appName: "np-shared",
+			ingressServerId: SECOND_SERVER,
+			deploymentRevision: "rev-1",
+			generation: "gen-shared",
+			file: "compose-np-shared",
+			active: true,
+		});
+		await expect(
+			db.insert(ingressRouteManifest).values({
+				organizationId: ORG_A,
+				composeId: "compose-owner-duplicate",
+				appName: "np-shared",
+				ingressServerId: null,
+				deploymentRevision: "rev-1",
+				generation: "gen-shared",
+				file: "compose-np-shared",
+			}),
+		).rejects.toThrow();
+
+		// Newer deployment generation for the same file/Compose.
+		await db.insert(ingressRouteManifest).values({
+			organizationId: ORG_A,
+			composeId: "compose-owner-a",
+			appName: "np-shared",
+			ingressServerId: null,
+			deploymentRevision: "rev-2",
+			generation: "gen-2",
+			file: "compose-np-shared",
+			active: true,
+		});
+		// Wrong deployment revision deactivates nothing.
+		expect(
+			await deactivateCentralizedManifests({
+				composeId: "compose-owner-a",
+				file: "compose-np-shared",
+				generation: "gen-shared",
+				deploymentRevision: "rev-wrong",
+				organizationId: ORG_A,
+				ingressServerId: null,
+			}),
+		).toBe(0);
+		// Exact historical identity deactivates only the old generation.
+		expect(
+			await deactivateCentralizedManifests({
+				composeId: "compose-owner-a",
+				file: "compose-np-shared",
+				generation: "gen-shared",
+				deploymentRevision: "rev-1",
+				organizationId: ORG_A,
+				ingressServerId: null,
+			}),
+		).toBe(1);
+		const rows = await db.query.ingressRouteManifest.findMany({
+			where: eq(ingressRouteManifest.file, "compose-np-shared"),
+		});
+		const newer = rows.find((row) => row.generation === "gen-2");
+		expect(newer?.active).toBe(true);
+	});
+
+	it("persists manifests atomically and rejects cross-organization ownership conflicts", async () => {
+		const ownership = buildCentralizedOwnership({
+			appName: "np-conflict",
+			config: {
+				http: {
+					routers: {
+						"np-conflict-1-web": {
+							rule: "Host(`conflict.example.org`)",
+							service: "np-conflict-service-1",
+						},
+					},
+					services: {},
+				},
+			},
+			organizationId: ORG_A,
+			composeId: "compose-conflict-a",
+			workloadServerId: WORKLOAD_SERVER,
+			ingressServerId: null,
+			allocationIds: [],
+			deploymentRevision: "rev-a",
+		});
+		await persistCentralizedManifest({
+			ownership,
+			composeId: "compose-conflict-a",
+			workloadServerId: WORKLOAD_SERVER,
+			ingressServerId: null,
+			organizationId: ORG_A,
+		});
+		const conflicting = {
+			...ownership,
+			organizationId: ORG_B,
+			composeId: "compose-conflict-b",
+			deploymentRevision: "rev-b",
+		};
+		await expect(
+			persistCentralizedManifest({
+				ownership: conflicting,
+				composeId: "compose-conflict-b",
+				workloadServerId: WORKLOAD_SERVER,
+				ingressServerId: null,
+				organizationId: ORG_B,
+			}),
+		).rejects.toThrow("INGRESS_MANIFEST_OWNERSHIP_CONFLICT");
+		const active = await db.query.ingressRouteManifest.findFirst({
+			where: and(
+				eq(ingressRouteManifest.file, ownership.file),
+				eq(ingressRouteManifest.active, true),
+			),
+		});
+		expect(active?.composeId).toBe("compose-conflict-a");
+		expect(active?.organizationId).toBe(ORG_A);
+	});
+
+	it("never releases unused allocations while a manifest or pending cleanup references them", async () => {
+		await insertCompose("v148-release-guard", "np-release-guard");
+		const allocation = await allocatePrivatePort({
+			organizationId: ORG_A,
+			serverId: WORKLOAD_SERVER,
+			composeId: "v148-release-guard",
+			serviceName: "web",
+			containerPort: 3000,
+		});
+		await db.insert(ingressRouteManifest).values({
+			organizationId: ORG_A,
+			composeId: "v148-release-guard",
+			appName: "np-release-guard",
+			ingressServerId: null,
+			generation: "gen-guard",
+			file: "compose-np-release-guard",
+			allocationIds: [allocation.id],
+			active: true,
+		});
+		await releaseUnusedComposeAllocations("v148-release-guard");
+		expect(
+			await db.query.serverPortAllocation.findFirst({
+				where: eq(serverPortAllocation.id, allocation.id),
+			}),
+		).toBeTruthy();
+		await deactivateCentralizedManifests({
+			composeId: "v148-release-guard",
+			file: "compose-np-release-guard",
+			generation: "gen-guard",
+			deploymentRevision: null,
+			organizationId: ORG_A,
+			ingressServerId: null,
+		});
+		await releaseUnusedComposeAllocations("v148-release-guard");
+		expect(
+			await db.query.serverPortAllocation.findFirst({
+				where: eq(serverPortAllocation.id, allocation.id),
+			}),
+		).toBeUndefined();
+	});
+
+	it("keeps allocations and tombstone when reconciliation cannot verify workload cleanup", async () => {
+		await insertCompose("v148-reconcile", "np-reconcile");
+		await db.insert(domains).values({
+			domainId: "v148-reconcile-domain",
+			host: "reconcile.example.org",
+			composeId: "v148-reconcile",
+			serviceName: "web",
+			port: 3000,
+			https: false,
+			certificateType: "none",
+			domainType: "compose",
+			enabled: true,
+		});
+		const allocation = await allocatePrivatePort({
+			organizationId: ORG_A,
+			serverId: WORKLOAD_SERVER,
+			composeId: "v148-reconcile",
+			serviceName: "web",
+			containerPort: 3000,
+		});
+		await cleanupComposeIngress("v148-reconcile", { organizationId: ORG_A });
+		await db
+			.update(ingressPendingCleanup)
+			.set({ nextRetryAt: null })
+			.where(eq(ingressPendingCleanup.composeId, "v148-reconcile"));
+		const result = await reconcilePendingIngressCleanups();
+		expect(result.failed).toBeGreaterThanOrEqual(1);
+		const tombstone = await db.query.ingressPendingCleanup.findFirst({
+			where: eq(ingressPendingCleanup.composeId, "v148-reconcile"),
+		});
+		expect(tombstone).toBeTruthy();
+		expect(tombstone?.attempts).toBeGreaterThanOrEqual(1);
+		expect(tombstone?.leaseOwner).toBeNull();
+		expect(tombstone?.bindingRemoved).toBe(false);
+		const reserved = await db.query.serverPortAllocation.findFirst({
+			where: eq(serverPortAllocation.id, allocation.id),
+		});
+		expect(reserved?.pendingCleanup).toBe(true);
 	});
 });
 

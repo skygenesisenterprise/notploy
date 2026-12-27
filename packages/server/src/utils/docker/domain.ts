@@ -117,9 +117,10 @@ export const readComposeFile = async (compose: Compose) => {
 export const writeDomainsToCompose = async (
 	compose: Compose,
 	domains: Domain[],
+	options: { deploymentRevision?: string | null } = {},
 ) => {
 	try {
-		const composeConverted = await addDomainToCompose(compose, domains);
+		const composeConverted = await addDomainToCompose(compose, domains, options);
 		const path = getComposePath(compose);
 
 		if (!composeConverted) {
@@ -286,6 +287,7 @@ const removeDomainLabels = (
 export const addDomainToCompose = async (
 	compose: Compose,
 	domains: Domain[],
+	options: { deploymentRevision?: string | null } = {},
 ) => {
 	const { appName } = compose;
 
@@ -452,6 +454,37 @@ export const addDomainToCompose = async (
 				)
 			)
 				service.ports.push(entry as any);
+
+			// Trusted Notploy ownership labels identify the exact Compose
+			// lifetime (and deployment revision) that owns the private binding.
+			// Cleanup only removes containers carrying this identity; a reused
+			// application name or a newer deployment is never touched.
+			const ownershipLabels = [
+				"notploy.ingress.managed=true",
+				`notploy.ingress.organizationId=${centralizedIngress.organizationId}`,
+				`notploy.ingress.composeId=${compose.composeId}`,
+				`notploy.ingress.workloadServerId=${compose.serverId}`,
+				...(options.deploymentRevision
+					? [`notploy.ingress.deploymentRevision=${options.deploymentRevision}`]
+					: []),
+			];
+			const stripOwnership = (item: string) =>
+				!item.startsWith("notploy.ingress.");
+			if (Array.isArray(service.labels)) {
+				service.labels = service.labels.filter(stripOwnership);
+				service.labels.push(...ownershipLabels);
+			} else {
+				const existing = (service.labels ?? {}) as Record<string, string>;
+				service.labels = Object.fromEntries([
+					...Object.entries(existing).filter(([key]) =>
+						!key.startsWith("notploy.ingress."),
+					),
+					...ownershipLabels.map((label) => {
+						const index = label.indexOf("=");
+						return [label.slice(0, index), label.slice(index + 1)];
+					}),
+				]);
+			}
 			// Keep user-defined labels and networks; only Notploy routing labels
 			// were removed above. No notploy-network is required for centralized.
 			continue;

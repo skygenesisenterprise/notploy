@@ -876,6 +876,27 @@ export default function Page({ children, pageTitle }: Props) {
 		api.settings.getProduct.useQuery();
 	const license = useWorkspaceLicense();
 
+	// Update management is Self-only. Avoid any update API request on Cloud and
+	// for users without instance administrator privileges.
+	const updateAccess = api.updates.access.useQuery(undefined, {
+		enabled: !isCloudLoading && productLoading === false && isCloud === false,
+		retry: false,
+		staleTime: 60_000,
+	});
+	const canManageUpdates = updateAccess.data?.canManage === true;
+	const updateOverview = api.updates.getOverview.useQuery(undefined, {
+		enabled: canManageUpdates,
+		retry: false,
+		refetchInterval: (query) =>
+			query.state.data?.preferences.automaticChecksEnabled
+				? 7 * 60_000
+				: false,
+	});
+	const updateAvailableForSidebar =
+		canManageUpdates &&
+		updateOverview.data?.updateAvailable === true &&
+		updateOverview.data?.latestEligible?.status === "ready";
+
 	// The sidebar tree is built from the session, the permissions and the
 	// product. Render it only when all three answered: otherwise the menu shows
 	// an empty (or wrong) tree first and then grows under the reader's cursor.
@@ -995,7 +1016,7 @@ export default function Page({ children, pageTitle }: Props) {
 				</SidebarContent>{" "}
 				<SidebarFooter>
 					<SidebarMenu className="flex flex-col gap-2">
-						{!isCloud && permissions?.organization.update && (
+						{canManageUpdates && (
 							<SidebarMenuItem>
 								<UpdateServerButton />
 							</SidebarMenuItem>
@@ -1012,8 +1033,32 @@ export default function Page({ children, pageTitle }: Props) {
 						    the operator console both show the build version under the account
 						    block. */}
 						{environment !== "cloud" && notployVersion && (
-							<div className="px-3 text-xs text-muted-foreground text-center group-data-[collapsible=icon]:hidden">
-								Version {notployVersion}
+							<div className="px-3 text-center text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+								{canManageUpdates ? (
+									<Link
+										href="/dashboard/settings/profile#update"
+										className="inline-flex items-center gap-1 rounded-sm px-1 py-0.5 underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+										title={
+											updateAvailableForSidebar &&
+											updateOverview.data?.latestEligible
+												? `Update available: ${updateOverview.data.latestEligible.tag}`
+												: "Open Profile → Update"
+										}
+									>
+										<span>Version {notployVersion}</span>
+										{updateAvailableForSidebar &&
+											updateOverview.data?.latestEligible && (
+												<span className="text-emerald-500">
+													· Update available
+												</span>
+											)}
+									</Link>
+								) : (
+									<span>
+										Version {notployVersion}
+										{notployVersion.includes("-rc") ? " · RC" : ""}
+									</span>
+								)}
 							</div>
 						)}
 					</SidebarMenu>

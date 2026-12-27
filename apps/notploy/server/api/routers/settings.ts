@@ -21,6 +21,7 @@ import {
 	getServerIpCandidates,
 	getTraefikRuntimeOverview,
 	getUpdateData,
+	getUpdatesOverview,
 	getUpdateStatus,
 	getWebServerSettings,
 	getWebServerSettingsResolution,
@@ -28,8 +29,9 @@ import {
 	IS_CLOUD,
 	isExternalJobsEnabled,
 	isManagedCloud,
-	isUpdateInstallable,
+	isUpdateManagerError,
 	normalizeVersion,
+	parseReleaseTag,
 	parseRawConfig,
 	paths,
 	prepareEnvironmentVariables,
@@ -47,8 +49,8 @@ import {
 	setupGPUSupport,
 	startLogCleanup,
 	stopLogCleanup,
+	startUpdateOperation,
 	syncDomainToInternalDns,
-	updateNotployServices,
 	updateServerById,
 	updateWebServerSettings,
 	writeConfig,
@@ -845,34 +847,90 @@ export const settingsRouter = createTRPCRouter({
 		}),
 	/**
 	 * Backward-compatible shape kept for the existing SDK, CLI and desktop
-	 * clients. Prefer `getUpdateStatus` in the UI.
+	 * clients. Self-only and instance-administrator-only: Cloud must not expose
+	 * self-hosted update management, and ordinary members must not poll it.
 	 */
-	getUpdateData: protectedProcedure.mutation(async () => {
-		// Self-hosted and Cloud share one image and one release line; only the
-		// runtime edition differs, so both editions get the same update status.
+	getUpdateData: protectedProcedure.mutation(async ({ ctx }) => {
+		if (isManagedCloud()) {
+			throw new TRPCError({
+				code: "PRECONDITION_FAILED",
+				message:
+					"UPDATE_SELF_ONLY: Update management is only available on Notploy Self installations.",
+			});
+		}
+		await assertInstanceAdmin(ctx);
 		return await getUpdateData(packageInfo.version);
 	}),
 	/**
 	 * Full update status: running/latest version, release metadata and whether
 	 * the release is actually installable (its assets are published).
+	 * Compatibility adapter over the Update Manager service.
 	 */
-	getUpdateStatus: protectedProcedure.query(async () => {
-		return await getUpdateStatus(packageInfo.version);
-	}),
-	updateServer: instanceAdminProcedure.mutation(async ({ ctx }) => {
-		const data = await getUpdateStatus(packageInfo.version);
-		// A release whose assets are still being published is not an update: it
-		// must not be installed, and it is not an error either.
-		if (!isUpdateInstallable(data) || !data.latestVersion) {
+	getUpdateStatus: protectedProcedure.query(async ({ ctx }) => {
+		if (isManagedCloud()) {
 			throw new TRPCError({
 				code: "PRECONDITION_FAILED",
-				message: "No installable update is available right now.",
+				message:
+					"UPDATE_SELF_ONLY: Update management is only available on Notploy Self installations.",
+			});
+		}
+		await assertInstanceAdmin(ctx);
+		return await getUpdateStatus(packageInfo.version);
+	}),
+	/**
+	 * Compatibility adapter for the legacy install endpoint. It now creates a
+	 * persistent Update Manager operation through the same planning, pinning,
+	 * channel and acknowledgment rules as `updates.start`.
+	 */
+	updateServer: instanceAdminProcedure.mutation(async ({ ctx }) => {
+		if (isManagedCloud()) {
+			throw new TRPCError({
+				code: "PRECONDITION_FAILED",
+				message:
+					"UPDATE_SELF_ONLY: Update management is only available on Notploy Self installations.",
+			});
+		}
+		const overview = await getUpdatesOverview({
+			packageVersion: packageInfo.version,
+		});
+		if (!overview.updateAvailable || !overview.latestEligible) {
+			const blocker = overview.latestEligible?.eligibility.blockers[0];
+			if (blocker === "UPDATE_VERSION_PINNED") {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message:
+						"UPDATE_VERSION_PINNED: Unpin the version before installing an update.",
+				});
+			}
+			if (blocker === "UPDATE_CHANNEL_MISMATCH") {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message:
+						"UPDATE_CHANNEL_MISMATCH: The selected release is not allowed by the configured channel.",
+				});
+			}
+			throw new TRPCError({
+				code: "PRECONDITION_FAILED",
+				message: blocker
+					? `${blocker}: No installable update is available for this installation.`
+					: "No installable update is available right now.",
 			});
 		}
 
 		try {
-			await updateNotployServices(data.latestVersion);
+			await startUpdateOperation({
+				packageVersion: packageInfo.version,
+				targetTag: overview.latestEligible.tag,
+				requestedBy: ctx.user.id,
+				acknowledgePrerelease: overview.latestEligible.prerelease,
+			});
 		} catch (error) {
+			if (isUpdateManagerError(error)) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message: `${error.code}: ${error.message}`,
+				});
+			}
 			const detail = error instanceof Error ? error.message : String(error);
 			throw new TRPCError({
 				code: "INTERNAL_SERVER_ERROR",
@@ -890,7 +948,12 @@ export const settingsRouter = createTRPCRouter({
 	}),
 
 	getNotployVersion: protectedProcedure.query(() => {
-		// The UI shows a clean version (`1.0.1`), not the raw package/tag value.
+		// Authoritative release identity when a release tag is present, otherwise
+		// the running package version. Never removes prerelease identifiers.
+		const envTag =
+			process.env.RELEASE_TAG?.trim() || process.env.NOTPLOY_VERSION?.trim();
+		const parsed = envTag ? parseReleaseTag(envTag) : null;
+		if (parsed) return parsed.version;
 		return normalizeVersion(packageInfo.version) ?? packageInfo.version;
 	}),
 	getReleaseTag: protectedProcedure.query(() => {

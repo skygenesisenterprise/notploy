@@ -104,6 +104,10 @@ export const ingressPendingCleanup = pgTable(
 			.$type<string[]>()
 			.notNull()
 			.default([]),
+		/** Immutable deployment revision owning the workload containers. */
+		deploymentRevision: text("deploymentRevision"),
+		/** `delete`: remove old workload containers; `observe`: only verify bindings disappeared. */
+		workloadAction: text("workloadAction").notNull().default("delete"),
 		/** True once the old workload containers/bindings are confirmed gone. */
 		bindingRemoved: boolean("bindingRemoved").notNull().default(false),
 		attempts: integer("attempts").notNull().default(0),
@@ -145,6 +149,8 @@ export const ingressRouteManifest = pgTable(
 		appName: text("appName").notNull(),
 		workloadServerId: text("workloadServerId"),
 		ingressServerId: text("ingressServerId"),
+		/** Immutable deployment revision that owns this route generation. */
+		deploymentRevision: text("deploymentRevision"),
 		generation: text("generation").notNull(),
 		file: text("file").notNull(),
 		routers: jsonb("routers").$type<string[]>().notNull().default([]),
@@ -165,6 +171,6 @@ export const ingressRouteManifest = pgTable(
 	(table) => ({
 		fileGenerationUnique: uniqueIndex(
 			"ingress_route_manifest_file_generation_unique",
-		).on(table.file, table.generation),
+		).on(table.ingressServerId, table.file, table.generation),
 	}),
 );

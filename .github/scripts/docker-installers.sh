@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[[ $RELEASE_TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+[[ $RELEASE_TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]
 for file in install.sh install.ps1; do
   [[ $(grep -c '^# __NOTPLOY_RELEASE_PIN__$' "$file") == 1 ]]
 done

@@ -4,7 +4,11 @@ run-name: Docker • ${{ inputs.operation || 'push' }} • ${{ inputs.tag || git
 
 on:
   push:
-    tags: ["v*.*.*"]
+    tags:
+      - "v*.*.*"
+      - "v*.*.*-rc.*"
+      - "v*.*.*-beta.*"
+      - "v*.*.*-alpha.*"
   workflow_dispatch:
     inputs:
       tag:
@@ -45,6 +49,7 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       tags: ${{ steps.plan.outputs.tags }}
       title: ${{ steps.plan.outputs.title }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
       revision: ${{ steps.source.outputs.revision }}
     steps:
       - uses: actions/checkout@v6
@@ -256,14 +261,24 @@ jobs:
           TAGS: ${{ needs.select.outputs.tags }}
           VERSION: ${{ needs.select.outputs.version }}
         run: bash .github/scripts/docker-promote.sh
+      - name: Generate machine-readable release manifest
+        if: fromJSON(needs.select.outputs.product).release_assets
+        env:
+          IMAGE_DIGEST: ${{ needs.assemble.outputs.digest }}
+          COMMIT_SHA: ${{ needs.select.outputs.revision }}
+          ARCHITECTURES: ${{ join(fromJSON(needs.select.outputs.product).architectures, ',') }}
+          IMAGE_REPOSITORY: ${{ env.IMAGE_PREFIX }}/${{ fromJSON(needs.select.outputs.product).image }}
+        run: node .github/scripts/release-manifest.mjs release-manifest.json
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: ${{ needs.select.outputs.title }}
           generate_release_notes: true
-          make_latest: ${{ steps.promote.outputs.latest }}
+          prerelease: ${{ needs.select.outputs.prerelease == 'true' }}
+          make_latest: ${{ needs.select.outputs.prerelease == 'true' && 'false' || steps.promote.outputs.latest }}
           fail_on_unmatched_files: ${{ fromJSON(needs.select.outputs.product).release_assets }}
           files: |
             ${{ fromJSON(needs.select.outputs.product).release_assets && 'install.sh' || '' }}
             ${{ fromJSON(needs.select.outputs.product).release_assets && 'install-notploy.sh' || '' }}
             ${{ fromJSON(needs.select.outputs.product).release_assets && 'install.ps1' || '' }}
+            ${{ fromJSON(needs.select.outputs.product).release_assets && 'release-manifest.json' || '' }}

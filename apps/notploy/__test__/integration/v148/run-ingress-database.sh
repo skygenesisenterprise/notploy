@@ -2,24 +2,25 @@
 set -euo pipefail
 
 # Isolated PostgreSQL integration suite for v1.4.8 centralized ingress.
-# Starts a throwaway PostgreSQL 17 container when no isolated test database is
+# Starts a throwaway PostgreSQL container when no isolated test database is
 # provided, applies the real Notploy migrations through the project migrator,
 # then runs migration, allocation, concurrency and cleanup lifecycle tests.
+# Select the server image with NOTPLOY_TEST_POSTGRES_IMAGE (default 17-alpine).
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$DIR/../../../../.." && pwd)"
 APP_DIR="$REPO_ROOT/apps/notploy"
 CONTAINER="notploy-v148-pg-$$"
 PORT="${NOTPLOY_V148_PG_PORT:-15448}"
-PG_IMAGE="postgres:17-alpine"
+PG_IMAGE="${NOTPLOY_TEST_POSTGRES_IMAGE:-postgres:17-alpine}"
+RUNTIME_DIR="$(mktemp -d "${TMPDIR:-/tmp}/notploy-v148-db.XXXXXX")"
 
 cleanup() {
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
-  rm -rf "$DIR/.runtime"
+  rm -rf "$RUNTIME_DIR"
 }
 trap cleanup EXIT
 
-rm -rf "$DIR/.runtime"
-mkdir -p "$DIR/.runtime/config/traefik/dynamic"
+mkdir -p "$RUNTIME_DIR/config/traefik/dynamic"
 
 if [ -n "${NOTPLOY_TEST_DATABASE_URL:-}" ] && [ "${NOTPLOY_TEST_DATABASE_URL}" != "1" ]; then
   DB_URL="$NOTPLOY_TEST_DATABASE_URL"
@@ -32,7 +33,7 @@ if [ -n "${NOTPLOY_TEST_DATABASE_URL:-}" ] && [ "${NOTPLOY_TEST_DATABASE_URL}" !
   esac
   echo "Using provided isolated test database (local host)."
 else
-  echo "Starting isolated PostgreSQL 17 on 127.0.0.1:$PORT..."
+  	echo "Starting isolated PostgreSQL ($PG_IMAGE) on 127.0.0.1:$PORT..."
   docker run -d --name "$CONTAINER" \
     -e POSTGRES_USER=notploy \
     -e POSTGRES_PASSWORD=v148-test-password \
@@ -56,7 +57,7 @@ echo "Running v1.4.8 PostgreSQL integration suite..."
 (cd "$APP_DIR" && \
   DATABASE_URL="$DB_URL" \
   NOTPLOY_TEST_DATABASE_URL=1 \
-  NOTPLOY_CONFIG_PATH="$DIR/.runtime/config" \
+  NOTPLOY_CONFIG_PATH="$RUNTIME_DIR/config" \
   BETTER_AUTH_SECRET="v148-api-test-secret-not-for-production" \
   ENCRYPTION_KEY="v148-api-test-encryption-key" \
-  pnpm exec vitest run --no-file-parallelism --config __test__/vitest.config.ts __test__/v148/ingress-database.integration.test.ts)
+  pnpm exec vitest run --no-file-parallelism --config __test__/vitest.config.ts ${NOTPLOY_V148_TEST_FILTER:+-t "$NOTPLOY_V148_TEST_FILTER"} __test__/v148/ingress-database.integration.test.ts)

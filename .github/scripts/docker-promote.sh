@@ -9,7 +9,7 @@ for tag in "${tags[@]}"; do
   ref="$image:$tag"
   # Older retries must not roll a moving alias back. Existing images may
   # predate index annotations, so read the platform's OCI version label.
-  if [[ $tag == latest || $tag == "${tags[1]}" ]]; then
+  if [[ $tag == latest || ( $tag == "${tags[1]}" && "${tags[1]}" =~ ^v[0-9]+\.[0-9]+$ ) ]]; then
     if config=$(docker buildx imagetools inspect --format '{{json .Image}}' "$ref" 2>inspect.err); then
       current=$(jq -er '."linux/amd64".config.Labels["org.opencontainers.image.version"]
         | capture("^(?<version>v[0-9]+\\.[0-9]+\\.[0-9]+)(-.*)?$").version' <<< "$config")

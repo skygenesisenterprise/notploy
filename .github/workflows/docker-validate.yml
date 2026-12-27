@@ -51,7 +51,7 @@ jobs:
       - name: Check installer pinning
         run: RELEASE_TAG=v0.0.0 bash .github/scripts/docker-installers.sh
 
-  regression:
+  build-server:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -63,32 +63,158 @@ jobs:
       - uses: pnpm/action-setup@v6
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @notploy/server build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notploy-server-dist
+          path: packages/server/dist
+          retention-days: 3
+
+  regression:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
       - name: Installer regression
         run: |
           bash -n scripts/test-swarm-upgrade.sh
           bash apps/notploy/__test__/installer/install-convergence.regression.sh
       - name: v1.4.5 targeted tests
         run: |
-          docker pull busybox:latest
+          docker pull busybox:1.36.1
           pnpm --filter @notploy/app exec vitest run --config __test__/vitest.config.ts __test__/v145
       - name: v1.4.6 and v1.4.7 targeted tests
-        run: |
-          pnpm --filter @notploy/app exec vitest run --config __test__/vitest.config.ts __test__/v146 __test__/v147
+        run: pnpm --filter @notploy/app exec vitest run --config __test__/vitest.config.ts __test__/v146 __test__/v147
       - name: v1.4.8 centralized ingress unit regression tests
         env:
           NOTPLOY_REMOTE_ACME_INHERITANCE: ""
         run: pnpm --filter @notploy/app exec vitest run --config __test__/vitest.config.ts __test__/v148
-      - name: v1.4.8 real PostgreSQL migration and lifecycle integration
+
+  typecheck:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck server and app
+        run: |
+          pnpm --filter @notploy/server typecheck
+          pnpm --filter @notploy/app typecheck
+
+  app-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @notploy/app run build
+
+  postgres-migration:
+    needs: build-server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ["16-alpine", "17-alpine"]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: notploy-server-dist
+          path: packages/server/dist
+      - name: v1.4.8 real PostgreSQL ${{ matrix.postgres }} migration and lifecycle
+        env:
+          NOTPLOY_TEST_POSTGRES_IMAGE: postgres:${{ matrix.postgres }}
+          NOTPLOY_V148_PG_PORT: ${{ matrix.postgres == '16-alpine' && '15449' || '15448' }}
+        run: |
+          docker pull "$NOTPLOY_TEST_POSTGRES_IMAGE"
+          bash apps/notploy/__test__/integration/v148/run-ingress-database.sh
+
+  v147-api-integration:
+    needs: build-server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: notploy-server-dist
+          path: packages/server/dist
+      - name: v1.4.7 PostgreSQL API integration (real tRPC + HTTP 412)
         run: |
           docker pull postgres:17-alpine
-          bash apps/notploy/__test__/integration/v148/run-ingress-database.sh
-      - name: v1.4.7 PostgreSQL API integration (real tRPC + HTTP 412)
-        run: bash apps/notploy/__test__/integration/v147/run-postgres-api.sh
+          bash apps/notploy/__test__/integration/v147/run-postgres-api.sh
+
+  v146-integrations:
+    needs: build-server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: notploy-server-dist
+          path: packages/server/dist
       - name: v1.4.6 HTTPS, DNS-01 and upgrade integrations (isolated Pebble only)
         run: |
           bash apps/notploy/__test__/integration/v146/run.sh
           bash apps/notploy/__test__/integration/v146/dns01/run.sh
           bash apps/notploy/__test__/integration/v146/postgres-upgrade/run.sh
+
+  dashboard-routing:
+    needs: build-server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: notploy-server-dist
+          path: packages/server/dist
       - name: Dashboard routing and recovery with Traefik
         env:
           NOTPLOY_DOCKER_TEST: "1"
@@ -96,15 +222,89 @@ jobs:
           docker pull traefik:v3.6.25
           docker pull postgres:16-alpine
           pnpm --filter @notploy/app exec vitest run --config __test__/vitest.config.ts __test__/traefik/dashboard.integration.test.ts
+
+  traefik-e2e:
+    needs: build-server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: notploy-server-dist
+          path: packages/server/dist
       - name: v1.4.8 isolated Traefik ingress E2E
         run: |
           docker pull traefik:v3.6.25
-          docker pull busybox:latest
+          docker pull busybox:1.36.1
           bash apps/notploy/__test__/integration/v148/traefik-e2e.sh
-      - name: Typecheck server/app
+
+  acme-centralized:
+    needs: build-server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: notploy-server-dist
+          path: packages/server/dist
+      - name: v1.4.8 controlled centralized ACME acceptance (Pebble)
         run: |
-          pnpm --filter @notploy/server typecheck
-          pnpm --filter @notploy/app typecheck
+          docker pull traefik:v3.6.25
+          docker pull busybox:1.36.1
+          docker pull ghcr.io/letsencrypt/pebble:latest@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef
+          bash apps/notploy/__test__/integration/v148/traefik-acme-e2e.sh
+
+  release-gate:
+    if: always()
+    needs:
+      - plan
+      - build-server
+      - regression
+      - typecheck
+      - app-build
+      - postgres-migration
+      - v147-api-integration
+      - v146-integrations
+      - dashboard-routing
+      - traefik-e2e
+      - acme-centralized
+      - build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify all mandatory jobs succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          node -e '
+            const results = JSON.parse(process.env.RESULTS);
+            const required = [
+              "plan","build-server","regression","typecheck","app-build",
+              "postgres-migration","v147-api-integration","v146-integrations",
+              "dashboard-routing","traefik-e2e","acme-centralized","build"
+            ];
+            const bad = required.filter((name) => results[name]?.result !== "success");
+            for (const name of required) console.log(`${name}: ${results[name]?.result}`);
+            if (bad.length) {
+              console.error(`Mandatory job failure/skip/cancel: ${bad.join(", ")}`);
+              process.exit(1);
+            }
+          '
 
   build:
     needs: plan

@@ -30,14 +30,23 @@ const runtime = (overrides: Partial<Parameters<typeof checkTraefikRuntimeState>[
 		routers: [
 			{
 				name: "app-router-1@file",
+				provider: "file",
 				status: "enabled",
+				rule: "Host(`app.example.com`)",
 				service: "app-service@file",
 				entryPoints: ["websecure"],
 				middlewares: ["auth-app@file"],
 				tls: { certResolver: "letsencrypt" },
 			},
 		],
-		services: [{ name: "app-service@file" }],
+		services: [
+			{
+				name: "app-service@file",
+				provider: "file",
+				status: "enabled",
+				servers: ["http://app:3000"],
+			},
+		],
 		entryPoints: ["web", "websecure"],
 		...overrides,
 	});

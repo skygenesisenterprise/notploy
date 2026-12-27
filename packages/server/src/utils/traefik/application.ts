@@ -721,6 +721,7 @@ export function checkTraefikRuntimeState(params: {
 	previous?: FileConfig;
 	routers: Array<{
 		name: string;
+		provider?: string;
 		rule?: string | null;
 		certResolver?: string | null;
 		status?: string;
@@ -730,8 +731,13 @@ export function checkTraefikRuntimeState(params: {
 		tls?: unknown;
 		error?: string | null;
 	}>;
-	services: Array<{ name: string; status?: string }>;
-	middlewares?: Array<{ name: string; status?: string }>;
+	services: Array<{
+		name: string;
+		provider?: string;
+		status?: string;
+		servers?: string[] | null;
+	}>;
+	middlewares?: Array<{ name: string; provider?: string; status?: string }>;
 	entryPoints?: string[];
 }): string[] {
 	const issues: string[] = [];
@@ -753,9 +759,12 @@ export function checkTraefikRuntimeState(params: {
 		}
 		const runtime = routersByName.get(name);
 		if (!runtime) { issues.push(`ROUTER_NOT_FOUND:${name}`); continue; }
-		if (runtime.rule !== undefined && runtime.rule !== router.rule) issues.push(`ROUTER_RULE_MISMATCH:${name}`);
+		if (runtime.provider === undefined) issues.push(`ROUTER_PROVIDER_UNKNOWN:${name}`);
+		else if (runtime.provider !== "file") issues.push(`ROUTER_PROVIDER_MISMATCH:${name}`);
+		if (runtime.rule === undefined) issues.push(`ROUTER_RULE_UNKNOWN:${name}`);
+		else if (runtime.rule !== router.rule) issues.push(`ROUTER_RULE_MISMATCH:${name}`);
 		if (runtime.status === "disabled") issues.push(`ROUTER_DISABLED:${name}`);
-		if (runtime.status === "unknown") issues.push(`ROUTER_NOT_READY:${name}`);
+		if (runtime.status === "unknown" || runtime.status === undefined) issues.push(`ROUTER_NOT_READY:${name}`);
 		if (runtime.error) issues.push(`ROUTER_RUNTIME_ERROR:${name}`);
 		if (router.service && normalizeRuntimeName(runtime.service) !== normalizeRuntimeName(router.service)) {
 			issues.push(`ROUTER_WRONG_SERVICE:${name}`);
@@ -763,9 +772,13 @@ export function checkTraefikRuntimeState(params: {
 		if (router.service && !servicesByName.has(normalizeRuntimeName(router.service))) {
 			issues.push(`SERVICE_NOT_FOUND:${router.service}`);
 		}
-		for (const entryPoint of router.entryPoints ?? []) {
-			if (!runtime.entryPoints?.includes(entryPoint)) {
-				issues.push(`ROUTER_ENTRYPOINT_MISMATCH:${name}:${entryPoint}`);
+		if (runtime.entryPoints === undefined) {
+			issues.push(`ROUTER_ENTRYPOINT_UNKNOWN:${name}`);
+		} else {
+			for (const entryPoint of router.entryPoints ?? []) {
+				if (!runtime.entryPoints.includes(entryPoint)) {
+					issues.push(`ROUTER_ENTRYPOINT_MISMATCH:${name}:${entryPoint}`);
+				}
 			}
 		}
 		const attached = (runtime.middlewares ?? []).map(normalizeRuntimeName);
@@ -800,8 +813,36 @@ export function checkTraefikRuntimeState(params: {
 			issues.push(`TLS_RESOLVER_MISMATCH:${name}`);
 	}
 	for (const name of Object.keys(expectedServices)) {
-		if (!servicesByName.has(name)) issues.push(`SERVICE_NOT_FOUND:${name}`);
-		else if (servicesByName.get(name)?.status === "disabled") issues.push(`SERVICE_DISABLED:${name}`);
+		const runtime = servicesByName.get(name);
+		if (!runtime) { issues.push(`SERVICE_NOT_FOUND:${name}`); continue; }
+		if (runtime.status === "disabled") issues.push(`SERVICE_DISABLED:${name}`);
+		else if (runtime.status === "unknown" || runtime.status === undefined)
+			issues.push(`SERVICE_NOT_READY:${name}`);
+		if (runtime.provider === undefined) issues.push(`SERVICE_PROVIDER_UNKNOWN:${name}`);
+		else if (runtime.provider !== "file")
+			issues.push(`SERVICE_PROVIDER_MISMATCH:${name}`);
+		const expectedService = expectedServices[name] as any;
+		const expectedServers: string[] = (
+			expectedService?.loadBalancer?.servers ?? []
+		)
+			.map((server: any) =>
+				typeof server === "string" ? server : server?.url,
+			)
+			.filter((url: unknown): url is string => Boolean(url))
+			.sort();
+		if (expectedServers.length) {
+			if (runtime.servers === undefined || runtime.servers === null) {
+				issues.push(`SERVICE_UPSTREAM_UNKNOWN:${name}`);
+			} else {
+				const observedServers = [...runtime.servers].sort();
+				if (
+					observedServers.length !== expectedServers.length ||
+					observedServers.some((url, index) => url !== expectedServers[index])
+				) {
+					issues.push(`SERVICE_UPSTREAM_MISMATCH:${name}`);
+				}
+			}
+		}
 	}
 	const previousRouters = params.previous?.http?.routers ?? {};
 	for (const name of Object.keys(previousRouters)) {
