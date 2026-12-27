@@ -1,5 +1,6 @@
 import os from "node:os";
 import { z } from "zod";
+import { db } from "../db";
 import { resolveCanonicalWebServerEmail } from "./web-server-canonical";
 
 export type AcmeEmailState =
@@ -236,7 +237,6 @@ const inspectSettingsRows = (
 };
 
 const readStoredInstanceConfig = async (): Promise<StoredInstanceConfig> => {
-	const { db } = await import("../db");
 	const query = db.query.webServerSettings as unknown as {
 		findMany?: (args: unknown) => Promise<any[]>;
 		findFirst?: (args: unknown) => Promise<any | null>;

@@ -25,7 +25,10 @@ import {
 	updateDomainById,
 	validateDomain,
 } from "@notploy/server";
+import { db } from "@notploy/server/db";
+import { compose as composeTable } from "@notploy/server/db/schema";
 import { checkServicePermissionAndAccess } from "@notploy/server/services/permission";
+import { eq } from "drizzle-orm";
 import {
 	isCentralizedIngress,
 	resolveIngressTarget,
@@ -447,6 +450,67 @@ export const domainRouter = createTRPCRouter({
 			return result;
 		}),
 
+	reconcileIngress: protectedProcedure
+		.input(apiFindDomain)
+		.mutation(async ({ input, ctx }) => {
+			const domain = await findDomainById(input.domainId);
+			assertNotCloudManaged(domain);
+			const serviceId = domain.applicationId || domain.composeId;
+			if (serviceId) {
+				await checkServicePermissionAndAccess(ctx, serviceId, {
+					domain: ["create"],
+				});
+			}
+			if (!domain.composeId) {
+				return {
+					synced: false,
+					status: "not_applicable" as const,
+					runtimeVerified: false,
+					redeployRequiredServices: [] as string[],
+				};
+			}
+			const composeRow = await db.query.compose.findFirst({
+				where: eq(composeTable.composeId, domain.composeId),
+				columns: { composeId: true },
+				with: {
+					environment: {
+						with: { project: { columns: { organizationId: true } } },
+					},
+				},
+			});
+			if (
+				!composeRow ||
+				(composeRow as any).environment?.project?.organizationId !==
+					ctx.session.activeOrganizationId
+			) {
+				throw new TRPCError({
+					code: "UNAUTHORIZED",
+					message: "You are not authorized to reconcile this domain",
+				});
+			}
+			try {
+				const { syncComposeIngressRoutes } = await import(
+					"@notploy/server/services/ingress-routes"
+				);
+				const result = await syncComposeIngressRoutes(domain.composeId);
+				await audit(ctx, {
+					action: "update",
+					resourceType: "domain",
+					resourceId: domain.domainId,
+					resourceName: domain.host,
+				});
+				return result;
+			} catch (error) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message:
+						error instanceof Error
+							? error.message
+							: "Ingress reconciliation failed",
+				});
+			}
+		}),
+
 	validateDomain: withPermission("domain", "read")
 		.input(
 			z.object({
@@ -742,9 +806,29 @@ export const domainRouter = createTRPCRouter({
 						trusted: presented.trusted,
 					}
 				: null;
+			const composeIngress = domain.composeId
+				? await db.query.compose
+						.findFirst({
+							where: eq(composeTable.composeId, domain.composeId),
+							columns: { ingressStatus: true, ingressError: true },
+						})
+						.catch(() => null)
+				: null;
 			return {
 				domain,
 				acmeConfig,
+				ingressRoute:
+					composeIngress || ingressTarget
+						? {
+								status: composeIngress?.ingressStatus ?? "not_applicable",
+								error: composeIngress?.ingressError ?? null,
+								role: centralized ? "centralized" : "distributed",
+								pendingCleanup: Boolean(
+									domain.upstreamUrl &&
+										composeIngress?.ingressStatus === "pending_cleanup",
+								),
+							}
+						: null,
 				certificate: presented,
 				certificateType: domain.certificateType,
 				configuredCertificateAuthority,

@@ -40,27 +40,48 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/utils/api";
 
-const Schema = z.object({
-	name: z.string().min(1, {
-		message: "Name is required",
-	}),
-	description: z.string().optional(),
-	ipAddress: z.string().min(1, {
-		message: "IP Address is required",
-	}),
-	port: z.number().optional(),
-	username: z.string().optional(),
-	sshKeyId: z.string().optional(),
-	serverType: z.enum(["deploy", "build"]).default("deploy"),
-	enableDockerCleanup: z.boolean().default(true),
-	sshPassword: z.string().optional(),
-	ingressMode: z.enum(["centralized", "distributed"]).default("distributed"),
-	ingressServerId: z.string().optional(),
-	privateRoutingAddress: z.string().optional(),
-	networkTransport: z.literal("private-network").default("private-network"),
-	portAllocationRangeStart: z.number().int().min(1).max(65535).optional(),
-	portAllocationRangeEnd: z.number().int().min(1).max(65535).optional(),
-});
+const Schema = z
+	.object({
+		name: z.string().min(1, {
+			message: "Name is required",
+		}),
+		description: z.string().optional(),
+		ipAddress: z.string().min(1, {
+			message: "IP Address is required",
+		}),
+		port: z.number().optional(),
+		username: z.string().optional(),
+		sshKeyId: z.string().optional(),
+		serverType: z.enum(["deploy", "build"]).default("deploy"),
+		enableDockerCleanup: z.boolean().default(true),
+		sshPassword: z.string().optional(),
+		ingressMode: z.enum(["centralized", "distributed"]).default("distributed"),
+		ingressServerId: z.string().optional(),
+		privateRoutingAddress: z.string().optional(),
+		networkTransport: z.literal("private-network").default("private-network"),
+		portAllocationRangeStart: z.number().int().min(1).max(65535).optional(),
+		portAllocationRangeEnd: z.number().int().min(1).max(65535).optional(),
+	})
+	.refine(
+		(values) =>
+			values.portAllocationRangeStart === undefined ||
+			values.portAllocationRangeEnd === undefined ||
+			values.portAllocationRangeEnd >= values.portAllocationRangeStart,
+		{
+			message: "Range end must be greater than or equal to range start",
+			path: ["portAllocationRangeEnd"],
+		},
+	)
+	.refine(
+		(values) =>
+			values.portAllocationRangeStart === undefined ||
+			values.portAllocationRangeEnd === undefined ||
+			values.portAllocationRangeEnd - values.portAllocationRangeStart <= 5000,
+		{
+			message: "Port allocation range cannot exceed 5000 ports",
+			path: ["portAllocationRangeEnd"],
+		},
+	);
 
 type Schema = z.infer<typeof Schema>;
 
@@ -514,9 +535,7 @@ export const HandleServers = ({ serverId, asButton = false }: Props) => {
 																Main Notploy instance (default)
 															</SelectItem>
 															{(allServers ?? [])
-																.filter(
-																	(item) => item.serverId !== serverId,
-																)
+																.filter((item) => item.serverId !== serverId)
 																.map((item) => (
 																	<SelectItem
 																		key={item.serverId}
@@ -524,7 +543,7 @@ export const HandleServers = ({ serverId, asButton = false }: Props) => {
 																	>
 																		{item.name}
 																	</SelectItem>
-																	))}
+																))}
 														</SelectContent>
 													</Select>
 													<FormDescription>
@@ -544,9 +563,9 @@ export const HandleServers = ({ serverId, asButton = false }: Props) => {
 														<Input placeholder="10.10.10.20" {...field} />
 													</FormControl>
 													<FormDescription>
-														Private IPv4 or IPv6 address the ingress uses to reach
-														this server. Loopback and link-local addresses are not
-														allowed.
+														Private IPv4 or IPv6 address the ingress uses to
+														reach this server. Loopback and link-local addresses
+														are not allowed.
 													</FormDescription>
 													<FormMessage />
 												</FormItem>
@@ -567,6 +586,36 @@ export const HandleServers = ({ serverId, asButton = false }: Props) => {
 												</FormItem>
 											)}
 										/>
+										<AlertBlock type="info" className="text-xs">
+											<div className="space-y-1">
+												<p>
+													<strong>Effective ingress / TLS / ACME owner:</strong>{" "}
+													{form.watch("ingressServerId")
+														? (allServers?.find(
+																(item) =>
+																	item.serverId ===
+																	form.watch("ingressServerId"),
+															)?.name ?? form.watch("ingressServerId"))
+														: "Main Notploy instance"}
+												</p>
+												<p>
+													<strong>Workload server:</strong>{" "}
+													{form.watch("name") || data?.name || "Unknown"}
+													{" · "}
+													<strong>Private address:</strong>{" "}
+													{form.watch("privateRoutingAddress") || "Not set"}
+													{" · "}
+													<strong>Port range:</strong>{" "}
+													{form.watch("portAllocationRangeStart") ?? "—"}–
+													{form.watch("portAllocationRangeEnd") ?? "—"}
+												</p>
+												<p>
+													TLS and ACME are managed by the ingress owner. This
+													remote server does not need a Traefik instance or ACME
+													configuration.
+												</p>
+											</div>
+										</AlertBlock>
 										<div className="grid grid-cols-2 gap-4">
 											<FormField
 												control={form.control}
@@ -613,45 +662,51 @@ export const HandleServers = ({ serverId, asButton = false }: Props) => {
 												)}
 											/>
 										</div>
-										<div className="flex flex-wrap items-center gap-3">
-											<Button
-												type="button"
-												variant="outline"
-												size="sm"
-												isLoading={testConnectivity.isPending}
-												onClick={() =>
-													serverId &&
-													testConnectivity.mutate({ serverId })
-												}
-											>
-												Test connectivity
-											</Button>
-											<span className="text-xs text-muted-foreground">
-												Tests the saved configuration.
-											</span>
-										</div>
-										{connectivity && (
-											<div className="space-y-1 rounded-md border p-3 text-xs">
-												{connectivity.checks.map((check) => (
-													<div
-														key={check.id}
-														className="flex flex-wrap items-center justify-between gap-2"
+										{form.watch("ingressMode") === "centralized" && (
+											<>
+												<div className="flex flex-wrap items-center gap-3">
+													<Button
+														type="button"
+														variant="outline"
+														size="sm"
+														isLoading={testConnectivity.isPending}
+														onClick={() =>
+															serverId && testConnectivity.mutate({ serverId })
+														}
 													>
-														<span className="font-medium">{check.label}</span>
-														<span
-															className={
-																check.status === "passed"
-																	? "text-green-600"
-																	: check.status === "failed"
-																		? "text-destructive"
-																		: "text-muted-foreground"
-															}
-														>
-															{check.status} — {check.detail}
-														</span>
+														Test connectivity
+													</Button>
+													<span className="text-xs text-muted-foreground">
+														Tests the saved configuration. Firewall isolation is
+														reported as unknown unless independently verified.
+													</span>
+												</div>
+												{connectivity && (
+													<div className="space-y-1 rounded-md border p-3 text-xs">
+														{connectivity.checks.map((check) => (
+															<div
+																key={check.id}
+																className="flex flex-wrap items-center justify-between gap-2"
+															>
+																<span className="font-medium">
+																	{check.label}
+																</span>
+																<span
+																	className={
+																		check.status === "passed"
+																			? "text-green-600"
+																			: check.status === "failed"
+																				? "text-destructive"
+																				: "text-muted-foreground"
+																	}
+																>
+																	{check.status} — {check.detail}
+																</span>
+															</div>
+														))}
 													</div>
-												))}
-											</div>
+												)}
+											</>
 										)}
 									</>
 								)}

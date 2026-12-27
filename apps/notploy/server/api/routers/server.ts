@@ -30,7 +30,7 @@ import { findMemberByUserId } from "@notploy/server/services/permission";
 import { getWebServerSettings } from "@notploy/server/services/web-server-settings";
 import { TRPCError } from "@trpc/server";
 import { observable } from "@trpc/server/observable";
-import { and, desc, eq, getTableColumns, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, isNotNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { updateServersBasedOnQuantity } from "@/pages/api/stripe/webhook";
 import {
@@ -48,6 +48,8 @@ import {
 	apiUpdateServerMonitoring,
 	applications,
 	compose,
+	ingressPendingCleanup,
+	ingressRouteManifest,
 	mariadb,
 	mongo,
 	mysql,
@@ -862,6 +864,58 @@ export const serverRouter = createTRPCRouter({
 						message: "Server has active services, please delete them first",
 					});
 				}
+				// Centralized ingress guards: never let a database cascade or
+				// delete remove routes/port reservations that are still owned.
+				const [reservedPorts, ingressOwners, ownedManifests, ingressCleanups] =
+					await Promise.all([
+						db
+							.select({ id: serverPortAllocation.id })
+							.from(serverPortAllocation)
+							.where(eq(serverPortAllocation.serverId, input.serverId))
+							.limit(1),
+						db
+							.select({ serverId: server.serverId })
+							.from(server)
+							.where(eq(server.ingressServerId, input.serverId))
+							.limit(1),
+						db
+							.select({ id: ingressRouteManifest.id })
+							.from(ingressRouteManifest)
+							.where(
+								and(
+									eq(ingressRouteManifest.active, true),
+									or(
+										eq(ingressRouteManifest.ingressServerId, input.serverId),
+										eq(ingressRouteManifest.workloadServerId, input.serverId),
+									),
+								),
+							)
+							.limit(1),
+						db
+							.select({ id: ingressPendingCleanup.id })
+							.from(ingressPendingCleanup)
+							.where(
+								or(
+									eq(ingressPendingCleanup.ingressServerId, input.serverId),
+									eq(ingressPendingCleanup.workloadServerId, input.serverId),
+								),
+							)
+							.limit(1),
+					]);
+				if (reservedPorts.length) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message:
+							"This server still has reserved private ingress port allocations (active or pending cleanup). Remove its centralized workloads and complete ingress cleanup before deleting the server.",
+					});
+				}
+				if (ingressOwners.length || ownedManifests.length || ingressCleanups.length) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message:
+							"This server owns active centralized ingress routes or pending ingress cleanup. Withdraw or migrate those routes before deleting the server.",
+					});
+				}
 				await audit(ctx, {
 					action: "delete",
 					resourceType: "server",
@@ -958,26 +1012,55 @@ export const serverRouter = createTRPCRouter({
 						message: "Port allocation range start must be below range end.",
 					});
 				}
-				// Switching away from centralized ingress is only safe after all
-				// centralized routes/allocations are withdrawn. Block the unsafe
-				// transition until the migration workflow is completed explicitly.
-				if (
+				// Switching away from centralized ingress or changing the ingress
+				// owner is only safe after all owned routes, reservations and pending
+				// cleanups are gone. Block the unsafe transition explicitly.
+				const modeDowngrade =
 					server.ingressMode === "centralized" &&
-					input.ingressMode === "distributed"
-				) {
-					const allocations = await db.query.serverPortAllocation.findMany({
-						where: and(
-							eq(serverPortAllocation.serverId, input.serverId),
-							eq(serverPortAllocation.pendingCleanup, false),
-						),
-						columns: { id: true },
-						limit: 1,
-					});
-					if (allocations.length > 0) {
+					input.ingressMode === "distributed";
+				const ingressOwnerChanged =
+					input.ingressServerId !== undefined &&
+					(input.ingressServerId ?? null) !== (server.ingressServerId ?? null);
+				if (modeDowngrade || ingressOwnerChanged) {
+					const [allocations, manifests, pendingCleanups] = await Promise.all([
+						db
+							.select({ id: serverPortAllocation.id })
+							.from(serverPortAllocation)
+							.where(eq(serverPortAllocation.serverId, input.serverId))
+							.limit(1),
+						db
+							.select({ id: ingressRouteManifest.id })
+							.from(ingressRouteManifest)
+							.where(
+								and(
+									eq(ingressRouteManifest.active, true),
+									or(
+										eq(ingressRouteManifest.workloadServerId, input.serverId),
+										eq(ingressRouteManifest.ingressServerId, input.serverId),
+									),
+								),
+							)
+							.limit(1),
+						db
+							.select({ id: ingressPendingCleanup.id })
+							.from(ingressPendingCleanup)
+							.where(
+								or(
+									eq(ingressPendingCleanup.workloadServerId, input.serverId),
+									eq(ingressPendingCleanup.ingressServerId, input.serverId),
+								),
+							)
+							.limit(1),
+					]);
+					if (
+						allocations.length ||
+						manifests.length ||
+						pendingCleanups.length
+					) {
 						throw new TRPCError({
 							code: "BAD_REQUEST",
 							message:
-								"INGRESS_MIGRATION_REQUIRED: This server still has centralized port allocations. Remove its centralized domains and redeploy before switching to distributed ingress.",
+								"INGRESS_MIGRATION_REQUIRED: This server still owns centralized routes, port allocations or pending ingress cleanup. Remove its centralized domains and redeploy (or complete cleanup) before changing ingress settings.",
 						});
 					}
 				}
@@ -1087,6 +1170,52 @@ export const serverRouter = createTRPCRouter({
 						label: "Private routing address",
 						status: "not_configured",
 						detail: "Configure a private routing address for this server.",
+					});
+				}
+				if (
+					centralized &&
+					isUsablePrivateRoutingAddress(target.privateRoutingAddress)
+				) {
+					let hostAddresses: string[] | null = null;
+					try {
+						const { execAsyncRemote } = await import(
+							"@notploy/server/utils/process/execAsync"
+						);
+						const { stdout } = await execAsyncRemote(
+							input.serverId,
+							"ip -o addr show",
+						);
+						hostAddresses = (stdout ?? "")
+							.split("\n")
+							.flatMap((line) => {
+								const match = line
+									.trim()
+									.match(
+										/^\d+:\s+\S+\s+inet6?\s+([0-9a-fA-F:.]+)(?:\/\d+)?/,
+									);
+								return match?.[1] ? [match[1].toLowerCase()] : [];
+							});
+					} catch {
+						hostAddresses = null;
+					}
+					const expectedAddress = String(
+						target.privateRoutingAddress,
+					).toLowerCase();
+					checks.push({
+						id: "private_address_ownership",
+						label: "Private address ownership (workload server)",
+						status:
+							hostAddresses === null
+								? "unknown"
+								: hostAddresses.includes(expectedAddress)
+									? "passed"
+									: "failed",
+						detail:
+							hostAddresses === null
+								? "Could not inspect the workload host interfaces."
+								: hostAddresses.includes(expectedAddress)
+									? `${expectedAddress} exists on the workload server.`
+									: `${expectedAddress} was not found on the workload server interfaces.`,
 					});
 				}
 				try {
@@ -1247,13 +1376,78 @@ export const serverRouter = createTRPCRouter({
 					} catch (error) {
 						checks.push({
 							id: "private_route",
-							label: "Private route reachability",
+							label: "Private route reachability (ingress connectivity)",
 							status: "failed",
 							detail: error instanceof Error ? error.message : "unknown error",
 						});
 					}
 				}
+				if (centralized && target.privateRoutingAddress) {
+					if (!activeAllocation) {
+						checks.push({
+							id: "private_binding",
+							label: "Private Docker port binding",
+							status: "not_configured",
+							detail: "No private port allocation exists yet.",
+						});
+					} else {
+						try {
+							const { getRemoteDocker } = await import(
+								"@notploy/server/utils/servers/remote-docker"
+							);
+							const docker = await getRemoteDocker(input.serverId);
+							const containers = (await docker.listContainers({
+								all: true,
+							})) as Array<{
+								Ports?: Array<{ IP?: string; PublicPort?: number }>;
+							}>;
+							const port = Number(activeAllocation.allocatedPort);
+							const address = target.privateRoutingAddress;
+							let foundPrivate = false;
+							let foundPublic = false;
+							for (const container of containers ?? []) {
+								for (const published of container.Ports ?? []) {
+									if (published.PublicPort !== port) continue;
+									if (published.IP === "0.0.0.0" || published.IP === "::") {
+										foundPublic = true;
+									}
+									if (published.IP === address) foundPrivate = true;
+								}
+							}
+							checks.push({
+								id: "private_binding",
+								label: "Private Docker port binding",
+								status: foundPublic
+									? "failed"
+									: foundPrivate
+										? "passed"
+										: "unknown",
+								detail: foundPublic
+									? `Port ${port} is bound to a public interface.`
+									: foundPrivate
+										? `${address}:${port} is bound by Docker.`
+										: `No container currently publishes ${address}:${port}. Deploy or redeploy the workload.`,
+							});
+						} catch {
+							checks.push({
+								id: "private_binding",
+								label: "Private Docker port binding",
+								status: "unknown",
+								detail: "Could not inspect workload Docker bindings.",
+							});
+						}
+					}
+				}
 			}
+			// Notploy never inspects host firewall rules; isolation is explicitly
+			// reported as unknown, never inferred from a private bind address.
+			checks.push({
+				id: "firewall_isolation",
+				label: "Firewall isolation",
+				status: "unknown",
+				detail:
+					"Not verified: Notploy does not inspect host firewall rules. Confirm that only the ingress host may reach the private backend port.",
+			});
 			return {
 				serverId: input.serverId,
 				ingress: target

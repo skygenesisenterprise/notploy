@@ -24,9 +24,11 @@ export const serverPortAllocation = pgTable(
 			.primaryKey()
 			.$defaultFn(() => nanoid()),
 		organizationId: text("organizationId").notNull(),
+		// RESTRICT: a server with reserved private ingress ports cannot be
+		// cascade-deleted before ingress cleanup has completed.
 		serverId: text("serverId")
 			.notNull()
-			.references(() => server.serverId, { onDelete: "cascade" }),
+			.references(() => server.serverId, { onDelete: "restrict" }),
 		composeId: text("composeId").references(() => compose.composeId, {
 			onDelete: "set null",
 		}),
@@ -77,27 +79,92 @@ export const serverPortAllocationRelations = relations(
  * while the ingress server is unreachable). Routes and allocations remain
  * referenced so a later reconciliation can withdraw them safely.
  */
-export const ingressPendingCleanup = pgTable("ingress_pending_cleanup", {
-	id: text("id")
-		.notNull()
-		.primaryKey()
-		.$defaultFn(() => nanoid()),
-	organizationId: text("organizationId").notNull(),
-	composeId: text("composeId").notNull(),
-	appName: text("appName").notNull(),
-	/** `null` means the primary Notploy instance. */
-	ingressServerId: text("ingressServerId"),
-	workloadServerId: text("workloadServerId"),
-	allocationIds: jsonb("allocationIds")
-		.$type<string[]>()
-		.notNull()
-		.default([]),
-	attempts: integer("attempts").notNull().default(0),
-	lastError: text("lastError"),
-	createdAt: text("createdAt")
-		.notNull()
-		.$defaultFn(() => new Date().toISOString()),
-	updatedAt: text("updatedAt")
-		.notNull()
-		.$defaultFn(() => new Date().toISOString()),
-});
+export const ingressPendingCleanup = pgTable(
+	"ingress_pending_cleanup",
+	{
+		id: text("id")
+			.notNull()
+			.primaryKey()
+			.$defaultFn(() => nanoid()),
+		organizationId: text("organizationId").notNull(),
+		composeId: text("composeId").notNull(),
+		appName: text("appName").notNull(),
+		/** `null` means the primary Notploy instance. */
+		ingressServerId: text("ingressServerId"),
+		workloadServerId: text("workloadServerId"),
+		/** Deterministic cleanup generation; prevents duplicate tombstones and stale removal. */
+		generation: text("generation").notNull().default(""),
+		/** Managed Traefik file that must be removed. */
+		file: text("file"),
+		/** Exact owned resource identities captured before removal. */
+		routers: jsonb("routers").$type<string[]>().notNull().default([]),
+		services: jsonb("services").$type<string[]>().notNull().default([]),
+		middlewares: jsonb("middlewares").$type<string[]>().notNull().default([]),
+		allocationIds: jsonb("allocationIds")
+			.$type<string[]>()
+			.notNull()
+			.default([]),
+		/** True once the old workload containers/bindings are confirmed gone. */
+		bindingRemoved: boolean("bindingRemoved").notNull().default(false),
+		attempts: integer("attempts").notNull().default(0),
+		lastError: text("lastError"),
+		/** Fair scheduling: rows not due yet are skipped. */
+		nextRetryAt: text("nextRetryAt"),
+		leaseOwner: text("leaseOwner"),
+		leaseUntil: text("leaseUntil"),
+		completedAt: text("completedAt"),
+		createdAt: text("createdAt")
+			.notNull()
+			.$defaultFn(() => new Date().toISOString()),
+		updatedAt: text("updatedAt")
+			.notNull()
+			.$defaultFn(() => new Date().toISOString()),
+	},
+	(table) => ({
+		composeGenerationUnique: uniqueIndex(
+			"ingress_pending_cleanup_compose_generation_unique",
+		).on(table.composeId, table.generation),
+	}),
+);
+
+/**
+ * Explicit ownership manifest for one centralized ingress generation. It
+ * records the exact routers, services, middlewares, managed file and port
+ * allocations owned by the workload. Removal verification and reconciliation
+ * rely on this manifest instead of application-name prefixes.
+ */
+export const ingressRouteManifest = pgTable(
+	"ingress_route_manifest",
+	{
+		id: text("id")
+			.notNull()
+			.primaryKey()
+			.$defaultFn(() => nanoid()),
+		organizationId: text("organizationId").notNull(),
+		composeId: text("composeId").notNull(),
+		appName: text("appName").notNull(),
+		workloadServerId: text("workloadServerId"),
+		ingressServerId: text("ingressServerId"),
+		generation: text("generation").notNull(),
+		file: text("file").notNull(),
+		routers: jsonb("routers").$type<string[]>().notNull().default([]),
+		services: jsonb("services").$type<string[]>().notNull().default([]),
+		middlewares: jsonb("middlewares").$type<string[]>().notNull().default([]),
+		allocationIds: jsonb("allocationIds")
+			.$type<string[]>()
+			.notNull()
+			.default([]),
+		active: boolean("active").notNull().default(true),
+		createdAt: text("createdAt")
+			.notNull()
+			.$defaultFn(() => new Date().toISOString()),
+		updatedAt: text("updatedAt")
+			.notNull()
+			.$defaultFn(() => new Date().toISOString()),
+	},
+	(table) => ({
+		fileGenerationUnique: uniqueIndex(
+			"ingress_route_manifest_file_generation_unique",
+		).on(table.file, table.generation),
+	}),
+);

@@ -1,5 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
-import { sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db";
 import { compose, server, serverPortAllocation } from "../db/schema";
 
@@ -11,7 +10,8 @@ export const DEFAULT_PORT_RANGE_END = 32999;
 export type PortAllocationErrorCode =
 	| "PORT_ALLOCATION_EXHAUSTED"
 	| "REMOTE_UPSTREAM_PORT_CONFLICT"
-	| "INGRESS_SERVER_ORGANIZATION_MISMATCH";
+	| "INGRESS_SERVER_ORGANIZATION_MISMATCH"
+	| "PORT_ALLOCATION_SERVER_CHANGE_REQUIRES_MIGRATION";
 
 export class PortAllocationError extends Error {
 	readonly code: PortAllocationErrorCode;
@@ -52,9 +52,7 @@ export const collectDockerPublishedPorts = async (
 	serverId: string,
 ): Promise<number[]> => {
 	try {
-		const { getRemoteDocker } = await import(
-			"../utils/servers/remote-docker"
-		);
+		const { getRemoteDocker } = await import("../utils/servers/remote-docker");
 		const docker = await getRemoteDocker(serverId);
 		const containers = (await docker.listContainers({ all: true })) as Array<{
 			Ports?: Array<{ PublicPort?: number }>;
@@ -84,8 +82,7 @@ const portRangeForServer = async (serverId: string) => {
 		if (row) {
 			return {
 				organizationId: row.organizationId,
-				start:
-					row.portAllocationRangeStart ?? DEFAULT_PORT_RANGE_START,
+				start: row.portAllocationRangeStart ?? DEFAULT_PORT_RANGE_START,
 				end: row.portAllocationRangeEnd ?? DEFAULT_PORT_RANGE_END,
 			};
 		}
@@ -132,6 +129,36 @@ export async function allocatePrivatePort(
 		);
 	}
 
+	// Steady-state fast path: an existing active reservation for the same
+	// service/server is reused without touching Docker or starting a
+	// transaction. The transaction below re-checks under the advisory lock.
+	try {
+		const existing = await db.query.serverPortAllocation.findFirst({
+			where: and(
+				eq(serverPortAllocation.composeId, input.composeId),
+				eq(serverPortAllocation.serviceName, input.serviceName),
+				eq(serverPortAllocation.containerPort, input.containerPort),
+				eq(serverPortAllocation.protocol, protocol),
+			),
+		});
+		if (
+			existing &&
+			!existing.pendingCleanup &&
+			existing.serverId === input.serverId
+		) {
+			if (existing.organizationId !== input.organizationId) {
+				throw new PortAllocationError(
+					"INGRESS_SERVER_ORGANIZATION_MISMATCH",
+					"Existing port allocation belongs to another owner.",
+				);
+			}
+			return existing;
+		}
+	} catch (error) {
+		if (error instanceof PortAllocationError) throw error;
+		// Lookup failed; fall through to the authoritative transactional path.
+	}
+
 	const runtimePorts = await collectDockerPublishedPorts(input.serverId);
 
 	return await db.transaction(async (tx) => {
@@ -156,11 +183,23 @@ export async function allocatePrivatePort(
 			if (!existing.pendingCleanup && existing.serverId === input.serverId) {
 				return existing;
 			}
-			// Stale tombstone or moved workload: release the previous reservation
-			// before allocating on the target server.
-			await tx
-				.delete(serverPortAllocation)
-				.where(eq(serverPortAllocation.id, existing.id));
+			if (!existing.pendingCleanup && existing.serverId !== input.serverId) {
+				// Unsupported transition (v1.4.8): never silently delete a port
+				// reservation that may still be bound on the previous workload
+				// server. A controlled migration must withdraw the old route and
+				// workload first (see README "Server transition").
+				throw new PortAllocationError(
+					"PORT_ALLOCATION_SERVER_CHANGE_REQUIRES_MIGRATION",
+					`Allocation ${existing.id} still reserves port ${existing.allocatedPort} on server ${existing.serverId}. Withdraw the old centralized route and redeploy before moving the workload to server ${input.serverId}.`,
+				);
+			}
+			// Pending-cleanup reservation: never reused for a different workload.
+			if (existing.pendingCleanup) {
+				throw new PortAllocationError(
+					"PORT_ALLOCATION_SERVER_CHANGE_REQUIRES_MIGRATION",
+					`Allocation ${existing.id} is pending ingress cleanup and stays reserved until cleanup completes.`,
+				);
+			}
 		}
 
 		const range = await portRangeForServer(input.serverId);
@@ -320,9 +359,7 @@ export async function releaseUnusedComposeAllocations(
 		),
 	});
 	for (const allocation of allocations) {
-		if (
-			!active.has(`${allocation.serviceName}:${allocation.containerPort}`)
-		) {
+		if (!active.has(`${allocation.serviceName}:${allocation.containerPort}`)) {
 			await db
 				.delete(serverPortAllocation)
 				.where(eq(serverPortAllocation.id, allocation.id));

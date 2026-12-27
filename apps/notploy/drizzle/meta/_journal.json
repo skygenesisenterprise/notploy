@@ -1618,6 +1618,13 @@
 			"when": 1798350100000,
 			"tag": "0231_ingress_cleanup_safety",
 			"breakpoints": true
+		},
+		{
+			"idx": 232,
+			"version": "7",
+			"when": 1798350200000,
+			"tag": "0232_ingress_manifest_cleanup",
+			"breakpoints": true
 		}
 	]
 }

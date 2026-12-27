@@ -1,19 +1,30 @@
+import { createHash } from "node:crypto";
 import { db } from "@notploy/server/db";
-import { domains as domainsTable } from "@notploy/server/db/schema";
-import { eq } from "drizzle-orm";
-import { hostRule, routerTls, type TlsPlan } from "../tls/strategy";
 import {
-	applyTraefikConfig,
-	hasMeaningfulTraefikResources,
-} from "./application";
-import type { FileConfig } from "./file-types";
-import { GATEWAY_ERRORS_MIDDLEWARE_NAME } from "./gateway-errors";
+	domains as domainsTable,
+	ingressRouteManifest,
+	serverPortAllocation,
+} from "@notploy/server/db/schema";
+import { and, eq, inArray } from "drizzle-orm";
+import { stringify } from "yaml";
 import {
 	IngressError,
 	isCentralizedIngress,
 	resolveIngressTarget,
 } from "../../services/ingress";
 import { allocatePrivatePort } from "../../services/port-allocation";
+import { hostRule, routerTls, type TlsPlan } from "../tls/strategy";
+import {
+	applyTraefikConfig,
+	checkTraefikRuntimeState,
+	hasMeaningfulTraefikResources,
+	readConfig,
+	readRemoteConfig,
+	type TraefikApplyVerification,
+} from "./application";
+import type { FileConfig } from "./file-types";
+import { GATEWAY_ERRORS_MIDDLEWARE_NAME } from "./gateway-errors";
+import { withTraefikLock } from "./lock";
 
 export interface CentralizedDomainLike {
 	domainId?: string;
@@ -97,10 +108,7 @@ export const centralizedComposeIdentity = (params: {
 	const entrypoint =
 		params.customEntrypoint || (params.https ? "websecure" : "web");
 	return {
-		serviceName: centralizedServiceName(
-			params.appName,
-			params.uniqueConfigKey,
-		),
+		serviceName: centralizedServiceName(params.appName, params.uniqueConfigKey),
 		routerName: centralizedRouterName(
 			params.appName,
 			params.uniqueConfigKey,
@@ -132,10 +140,8 @@ const assertSafePath = (path: string): string => {
 	return path;
 };
 
-export const allocationKey = (
-	serviceName: string,
-	containerPort: number,
-) => `${serviceName}:${containerPort}`;
+export const allocationKey = (serviceName: string, containerPort: number) =>
+	`${serviceName}:${containerPort}`;
 
 /**
  * Build the file-provider dynamic configuration for all enabled Compose
@@ -158,7 +164,8 @@ export function buildCentralizedComposeConfig(params: {
 		const serviceName = domain.serviceName;
 		if (!serviceName) continue;
 		const containerPort = domain.port ?? 3000;
-		const allocatedPort = allocations[allocationKey(serviceName, containerPort)];
+		const allocatedPort =
+			allocations[allocationKey(serviceName, containerPort)];
 		if (!allocatedPort) continue;
 		const key = String(domain.uniqueConfigKey);
 		const host = assertSafeHost(toPunycode(domain.host));
@@ -258,8 +265,475 @@ export function buildCentralizedComposeConfig(params: {
 		}
 	}
 
+	// Traefik's file provider rejects empty standalone sections such as
+	// `middlewares: {}`. Omit sections that contain no resources so the
+	// generated file is always accepted by Traefik.
+	const http = config.http;
+	if (http) {
+		if (http.middlewares && Object.keys(http.middlewares).length === 0) {
+			delete http.middlewares;
+		}
+		if (http.routers && Object.keys(http.routers).length === 0) {
+			delete http.routers;
+		}
+		if (http.services && Object.keys(http.services).length === 0) {
+			delete http.services;
+		}
+	}
+
 	return config;
 }
+
+// ---------------------------------------------------------------------------
+// Ownership manifest
+// ---------------------------------------------------------------------------
+
+export interface CentralizedOwnershipManifest {
+	organizationId?: string | null;
+	composeId?: string;
+	appName: string;
+	workloadServerId?: string | null;
+	ingressServerId?: string | null;
+	/** Deterministic configuration generation (hash of the generated config). */
+	generation: string;
+	/** Managed Traefik dynamic file basename, without extension. */
+	file: string;
+	routers: string[];
+	services: string[];
+	middlewares: string[];
+	allocationIds?: string[];
+}
+
+export const centralizedConfigGeneration = (config: FileConfig): string =>
+	createHash("sha256").update(stringify(config)).digest("hex");
+
+export const buildCentralizedOwnership = (params: {
+	appName: string;
+	config: FileConfig;
+	organizationId?: string | null;
+	composeId?: string;
+	workloadServerId?: string | null;
+	ingressServerId?: string | null;
+	allocationIds?: string[];
+}): CentralizedOwnershipManifest => {
+	const http = params.config.http ?? {};
+	return {
+		organizationId: params.organizationId ?? null,
+		composeId: params.composeId,
+		appName: params.appName,
+		workloadServerId: params.workloadServerId ?? null,
+		ingressServerId: params.ingressServerId ?? null,
+		generation:
+			Object.keys(http.routers ?? {}).length === 0 &&
+			Object.keys(http.services ?? {}).length === 0
+				? createHash("sha256")
+						.update(`empty:${centralizedComposeFileName(params.appName)}`)
+						.digest("hex")
+				: centralizedConfigGeneration(params.config),
+		file: centralizedComposeFileName(params.appName),
+		routers: Object.keys(http.routers ?? {}),
+		services: Object.keys(http.services ?? {}),
+		middlewares: Object.keys(http.middlewares ?? {}),
+		allocationIds: params.allocationIds ?? [],
+	};
+};
+
+const manifestToOwnership = (
+	row: typeof ingressRouteManifest.$inferSelect,
+): CentralizedOwnershipManifest => ({
+	organizationId: row.organizationId,
+	composeId: row.composeId,
+	appName: row.appName,
+	workloadServerId: row.workloadServerId,
+	ingressServerId: row.ingressServerId,
+	generation: row.generation,
+	file: row.file,
+	routers: row.routers ?? [],
+	services: row.services ?? [],
+	middlewares: row.middlewares ?? [],
+	allocationIds: row.allocationIds ?? [],
+});
+
+export const loadActiveCentralizedManifest = async (params: {
+	composeId?: string;
+	file?: string;
+}): Promise<CentralizedOwnershipManifest | null> => {
+	try {
+		const conditions = [eq(ingressRouteManifest.active, true)];
+		if (params.composeId) {
+			conditions.push(eq(ingressRouteManifest.composeId, params.composeId));
+		}
+		if (params.file) {
+			conditions.push(eq(ingressRouteManifest.file, params.file));
+		}
+		const row = await db.query.ingressRouteManifest.findFirst({
+			where: and(...conditions),
+			orderBy: (table, { desc }) => [desc(table.updatedAt)],
+		});
+		return row ? manifestToOwnership(row) : null;
+	} catch {
+		return null;
+	}
+};
+
+export const persistCentralizedManifest = async (params: {
+	ownership: CentralizedOwnershipManifest;
+	composeId: string;
+	workloadServerId: string | null;
+	ingressServerId: string | null;
+	organizationId: string;
+}): Promise<void> => {
+	const now = new Date().toISOString();
+	const { ownership } = params;
+	await db
+		.update(ingressRouteManifest)
+		.set({ active: false, updatedAt: now })
+		.where(
+			and(
+				eq(ingressRouteManifest.composeId, params.composeId),
+				eq(ingressRouteManifest.active, true),
+			),
+		);
+	await db
+		.insert(ingressRouteManifest)
+		.values({
+			organizationId: params.organizationId,
+			composeId: params.composeId,
+			appName: ownership.appName,
+			workloadServerId: params.workloadServerId,
+			ingressServerId: params.ingressServerId,
+			generation: ownership.generation,
+			file: ownership.file,
+			routers: ownership.routers,
+			services: ownership.services,
+			middlewares: ownership.middlewares,
+			allocationIds: ownership.allocationIds ?? [],
+			active: true,
+			createdAt: now,
+			updatedAt: now,
+		})
+		.onConflictDoUpdate({
+			target: [ingressRouteManifest.file, ingressRouteManifest.generation],
+			set: {
+				organizationId: params.organizationId,
+				composeId: params.composeId,
+				appName: ownership.appName,
+				workloadServerId: params.workloadServerId,
+				ingressServerId: params.ingressServerId,
+				routers: ownership.routers,
+				services: ownership.services,
+				middlewares: ownership.middlewares,
+				allocationIds: ownership.allocationIds ?? [],
+				active: true,
+				updatedAt: now,
+			},
+		});
+};
+
+export const deactivateCentralizedManifests = async (params: {
+	composeId?: string;
+	file?: string;
+	generation?: string;
+	keepComposeId?: string;
+}): Promise<void> => {
+	const conditions = [eq(ingressRouteManifest.active, true)];
+	if (params.composeId) {
+		conditions.push(eq(ingressRouteManifest.composeId, params.composeId));
+	}
+	if (params.file) {
+		conditions.push(eq(ingressRouteManifest.file, params.file));
+	}
+	if (params.generation) {
+		conditions.push(eq(ingressRouteManifest.generation, params.generation));
+	}
+	const rows = await db.query.ingressRouteManifest.findMany({
+		where: and(...conditions),
+		columns: { id: true, composeId: true },
+	});
+	const ids = rows
+		.filter(
+			(row) => !params.keepComposeId || row.composeId !== params.keepComposeId,
+		)
+		.map((row) => row.id);
+	if (!ids.length) return;
+	await db
+		.update(ingressRouteManifest)
+		.set({ active: false, updatedAt: new Date().toISOString() })
+		.where(inArray(ingressRouteManifest.id, ids));
+};
+
+// ---------------------------------------------------------------------------
+// Runtime verification (pure helpers)
+// ---------------------------------------------------------------------------
+
+export interface CentralizedRuntimeObservation {
+	runtimeAvailable: boolean;
+	routers: Array<{ name: string; status?: string }>;
+	services: Array<{ name: string; status?: string }>;
+	middlewares?: Array<{ name: string; status?: string }>;
+}
+
+export interface CentralizedRemovalVerification {
+	verified: boolean;
+	fileRemoved: boolean;
+	runtimeAvailable: boolean;
+	issues: string[];
+	checkedAt: string;
+}
+
+/**
+ * Verify a centralized route generation was removed using exact ownership
+ * identities. Provider suffixes (@file) are normalized. Unavailable runtime
+ * data is never treated as proof of removal, and unrelated resources are
+ * ignored because only exact owned identities are inspected.
+ */
+export const verifyCentralizedOwnershipRemoved = (params: {
+	ownership: Pick<
+		CentralizedOwnershipManifest,
+		"file" | "routers" | "services" | "middlewares"
+	>;
+	fileExists: boolean;
+	observation: CentralizedRuntimeObservation | null;
+}): CentralizedRemovalVerification => {
+	const issues: string[] = [];
+	const fileRemoved = !params.fileExists;
+	if (!fileRemoved) issues.push("CONFIGURATION_NOT_REMOVED");
+	const observation = params.observation;
+	if (!observation?.runtimeAvailable) {
+		issues.push("RUNTIME_VERIFICATION_UNAVAILABLE");
+		return {
+			verified: false,
+			fileRemoved,
+			runtimeAvailable: false,
+			issues,
+			checkedAt: new Date().toISOString(),
+		};
+	}
+	const check = (
+		items: Array<{ name: string; status?: string }> | undefined,
+		owned: string[],
+		kind: string,
+	) => {
+		const ownedIds = new Set(owned.map(normalizeTraefikIdentity));
+		for (const item of items ?? []) {
+			if (!ownedIds.has(normalizeTraefikIdentity(item.name))) continue;
+			if (item.status === "disabled") continue;
+			issues.push(
+				`${kind}_REMOVAL_NOT_APPLIED:${normalizeTraefikIdentity(item.name)}`,
+			);
+		}
+	};
+	check(observation.routers, params.ownership.routers, "ROUTER");
+	check(observation.services, params.ownership.services, "SERVICE");
+	check(
+		observation.middlewares,
+		params.ownership.middlewares ?? [],
+		"MIDDLEWARE",
+	);
+	return {
+		verified: issues.length === 0,
+		fileRemoved,
+		runtimeAvailable: true,
+		issues,
+		checkedAt: new Date().toISOString(),
+	};
+};
+
+/** Pure expected-vs-observed runtime comparison for one desired config. */
+export const checkCentralizedRuntimeConfig = (params: {
+	expected: FileConfig;
+	observation: CentralizedRuntimeObservation | null;
+}): { ok: boolean; runtimeAvailable: boolean; issues: string[] } => {
+	if (!params.observation?.runtimeAvailable) {
+		return {
+			ok: false,
+			runtimeAvailable: false,
+			issues: ["RUNTIME_VERIFICATION_UNAVAILABLE"],
+		};
+	}
+	const issues = checkTraefikRuntimeState({
+		expected: params.expected,
+		routers: params.observation.routers as never,
+		services: params.observation.services as never,
+		middlewares: (params.observation.middlewares ?? undefined) as never,
+	});
+	return {
+		ok: issues.length === 0,
+		runtimeAvailable: true,
+		issues,
+	};
+};
+
+// ---------------------------------------------------------------------------
+// Backend readiness
+// ---------------------------------------------------------------------------
+
+export type BackendReadinessStatus =
+	| "ready"
+	| "stopped"
+	| "container_missing"
+	| "missing_binding"
+	| "wrong_binding"
+	| "public_binding"
+	| "unavailable";
+
+export interface BackendReadiness {
+	serviceName: string;
+	containerPort: number;
+	allocatedPort: number;
+	address: string;
+	status: BackendReadinessStatus;
+	detail?: string;
+	redeployRequired: boolean;
+}
+
+/**
+ * Inspect the real workload containers on the workload server before a route
+ * is advertised. A database reservation proves intent only; the container
+ * must be running and bound to the expected private address/port.
+ */
+export async function inspectBackendReadiness(params: {
+	serverId: string;
+	appName: string;
+	address: string;
+	targets: Array<{
+		serviceName: string;
+		containerPort: number;
+		allocatedPort: number;
+		protocol?: "tcp" | "udp";
+	}>;
+}): Promise<BackendReadiness[]> {
+	const { serverId, address, targets } = params;
+	const failed = (
+		status: BackendReadinessStatus,
+		detail?: string,
+		redeployRequired = status !== "unavailable",
+	): BackendReadiness[] =>
+		targets.map((target) => ({
+			...target,
+			address,
+			status,
+			detail,
+			redeployRequired,
+		}));
+	let docker: any;
+	try {
+		const { getRemoteDocker } = await import("../servers/remote-docker");
+		docker = await getRemoteDocker(serverId);
+	} catch (error) {
+		return failed(
+			"unavailable",
+			error instanceof Error ? error.message : "Docker unavailable",
+			false,
+		);
+	}
+	let containers: any[];
+	try {
+		containers = (await docker.listContainers({
+			all: true,
+			filters: { label: [`com.docker.compose.project=${params.appName}`] },
+		})) as any[];
+	} catch (error) {
+		return failed(
+			"unavailable",
+			error instanceof Error ? error.message : "Docker inspect failed",
+			false,
+		);
+	}
+	return targets.map((target): BackendReadiness => {
+		const base = {
+			serviceName: target.serviceName,
+			containerPort: target.containerPort,
+			allocatedPort: target.allocatedPort,
+			address,
+		};
+		const protocol = target.protocol ?? "tcp";
+		const candidates = (containers ?? []).filter((container) => {
+			const labels = container.Labels ?? {};
+			return (
+				labels["com.docker.compose.project"] === params.appName &&
+				labels["com.docker.compose.service"] === target.serviceName
+			);
+		});
+		if (!candidates.length) {
+			return {
+				...base,
+				status: "container_missing",
+				detail: `no container found for service ${target.serviceName}`,
+				redeployRequired: true,
+			};
+		}
+		const running = candidates.filter(
+			(container) => !container.State || container.State === "running",
+		);
+		if (!running.length) {
+			return {
+				...base,
+				status: "stopped",
+				detail: `container state=${candidates[0]?.State ?? "unknown"}`,
+				redeployRequired: false,
+			};
+		}
+		let publicBinding = false;
+		let wrongBinding: string | null = null;
+		for (const container of running) {
+			const ports = Array.isArray(container.Ports) ? container.Ports : [];
+			const samePort = ports.filter(
+				(port: any) =>
+					port.PublicPort === target.allocatedPort &&
+					(!port.Type || String(port.Type).toLowerCase() === protocol),
+			);
+			if (
+				samePort.some((port: any) => port.IP === "0.0.0.0" || port.IP === "::")
+			) {
+				publicBinding = true;
+			}
+			const matches = samePort.some(
+				(port: any) =>
+					(port.PrivatePort === undefined ||
+						port.PrivatePort === target.containerPort) &&
+					(!port.IP || port.IP === address),
+			);
+			if (matches && !publicBinding) {
+				return { ...base, status: "ready", redeployRequired: false };
+			}
+			if (samePort.length) {
+				wrongBinding = samePort
+					.map(
+						(port: any) =>
+							`${port.IP ?? "*"}:${port.PublicPort}->${port.PrivatePort}`,
+					)
+					.join(", ");
+			}
+		}
+		if (publicBinding) {
+			return {
+				...base,
+				status: "public_binding",
+				detail: `port ${target.allocatedPort} is bound to 0.0.0.0/::`,
+				redeployRequired: true,
+			};
+		}
+		if (wrongBinding) {
+			return {
+				...base,
+				status: "wrong_binding",
+				detail: `observed ${wrongBinding}; expected ${address}:${target.allocatedPort}:${target.containerPort}/${protocol}`,
+				redeployRequired: true,
+			};
+		}
+		return {
+			...base,
+			status: "missing_binding",
+			detail: `expected ${address}:${target.allocatedPort}:${target.containerPort}/${protocol}`,
+			redeployRequired: true,
+		};
+	});
+}
+
+// ---------------------------------------------------------------------------
+// Publish / remove
+// ---------------------------------------------------------------------------
 
 const workloadOrganizationId = async (
 	compose: CentralizedComposeLike,
@@ -270,31 +744,240 @@ const workloadOrganizationId = async (
 				eqFn(table.composeId, compose.composeId),
 			columns: { composeId: true },
 			with: {
-				environment: { with: { project: { columns: { organizationId: true } } } },
+				environment: {
+					with: { project: { columns: { organizationId: true } } },
+				},
 			},
 		});
-		return (
-			(row as any)?.environment?.project?.organizationId ?? null
-		);
+		return (row as any)?.environment?.project?.organizationId ?? null;
 	} catch {
 		return null;
+	}
+};
+
+const readManagedFile = async (
+	file: string,
+	serverId: string | null,
+): Promise<string | null> => {
+	try {
+		return serverId ? await readRemoteConfig(serverId, file) : readConfig(file);
+	} catch {
+		return null;
+	}
+};
+
+const observeRuntime = async (
+	serverId: string | null,
+): Promise<CentralizedRuntimeObservation | null> => {
+	try {
+		const { getTraefikRuntimeOverview } = await import(
+			"../../services/traefik-runtime"
+		);
+		const overview = await getTraefikRuntimeOverview(serverId, true);
+		return {
+			runtimeAvailable: Boolean(overview.runtimeAvailable),
+			routers: overview.routers.map((router) => ({
+				name: router.name,
+				status: router.status,
+			})),
+			services: overview.services.map((service) => ({
+				name: service.name,
+				status: service.status,
+			})),
+			middlewares: overview.middlewares.map((middleware) => ({
+				name: middleware.name,
+				status: middleware.status,
+			})),
+		};
+	} catch {
+		return null;
+	}
+};
+
+export interface ManagedRemoval {
+	removed: boolean;
+	verified: boolean;
+	pending: boolean;
+	fileRemoved: boolean;
+	runtimeAvailable: boolean;
+	issues: string[];
+}
+
+const verifyOwnershipRemovedNow = async (
+	ownership: Pick<
+		CentralizedOwnershipManifest,
+		"file" | "routers" | "services" | "middlewares"
+	>,
+	serverId: string | null,
+): Promise<CentralizedRemovalVerification> => {
+	const fileExists = (await readManagedFile(ownership.file, serverId)) !== null;
+	const observation = await observeRuntime(serverId);
+	return verifyCentralizedOwnershipRemoved({
+		ownership,
+		fileExists,
+		observation,
+	});
+};
+
+const removeManagedFile = async (params: {
+	ingressServerId: string | null;
+	ownership: CentralizedOwnershipManifest;
+}): Promise<ManagedRemoval> => {
+	const { ingressServerId, ownership } = params;
+	const file = ownership.file;
+	const exists = (await readManagedFile(file, ingressServerId)) !== null;
+	if (exists) {
+		const result = await applyTraefikConfig({ http: {} }, file, {
+			serverId: ingressServerId,
+			verify: async () => {
+				const check = await verifyOwnershipRemovedNow(
+					ownership,
+					ingressServerId,
+				);
+				if (!check.fileRemoved) throw new Error("CONFIGURATION_NOT_REMOVED");
+				if (check.runtimeAvailable && !check.verified) {
+					// Confirmed removal failure: throw so apply rolls back and keeps
+					// the previous valid route file instead of dropping ownership.
+					throw new Error(
+						`ROUTER_REMOVAL_NOT_APPLIED: ${check.issues.join("; ")}`,
+					);
+				}
+				return {
+					status: check.runtimeAvailable
+						? "configuration-operational"
+						: "runtime-verification-unavailable",
+					runtimeAvailable: check.runtimeAvailable,
+					runtimeVerified: check.verified,
+					fileApplied: true,
+					issues: check.issues,
+					appName: file,
+					checkedAt: check.checkedAt,
+				};
+			},
+		});
+		const verification = result.verification;
+		return {
+			removed: true,
+			verified: Boolean(verification?.runtimeVerified),
+			pending: !verification?.runtimeVerified,
+			fileRemoved: true,
+			runtimeAvailable: Boolean(verification?.runtimeAvailable),
+			issues: verification?.issues ?? [],
+		};
+	}
+	const check = await verifyOwnershipRemovedNow(ownership, ingressServerId);
+	return {
+		removed: false,
+		verified: check.verified,
+		pending: !check.verified,
+		fileRemoved: true,
+		runtimeAvailable: check.runtimeAvailable,
+		issues: check.issues,
+	};
+};
+
+export type CentralizedIngressStatus =
+	| "not_applicable"
+	| "pending"
+	| "active"
+	| "degraded";
+
+export interface CentralizedPublishResult {
+	published: boolean;
+	ingressServerId: string | null;
+	file?: string;
+	generation?: string;
+	status: CentralizedIngressStatus;
+	runtimeVerified: boolean;
+	fileApplied: boolean;
+	changed: boolean;
+	diagnostics: Array<{ code: string; detail?: string; serviceName?: string }>;
+	redeployRequiredServices: string[];
+}
+
+const updateDomainRoutingMetadata = async (
+	domains: CentralizedDomainLike[],
+	ingressServerId: string | null,
+	upstreamByDomain: Map<string, string> | null,
+) => {
+	for (const domain of domains) {
+		const upstream =
+			upstreamByDomain?.get(String(domain.uniqueConfigKey)) ?? null;
+		const row = domain as CentralizedDomainLike & {
+			domainId?: string;
+			ingressServerId?: string | null;
+			upstreamUrl?: string | null;
+		};
+		const domainId = row.domainId;
+		if (!domainId) continue;
+		if (
+			row.ingressServerId !== undefined &&
+			(row.ingressServerId ?? null) === (ingressServerId ?? null) &&
+			(row.upstreamUrl ?? null) === upstream
+		) {
+			continue;
+		}
+		try {
+			await db
+				.update(domainsTable)
+				.set({
+					ingressServerId: ingressServerId ?? null,
+					upstreamUrl: upstream,
+				})
+				.where(eq(domainsTable.domainId, domainId));
+		} catch {
+			// Metadata persistence must not hide a published route.
+		}
+	}
+};
+
+const markDomainsRedeployRequired = async (
+	domains: CentralizedDomainLike[],
+) => {
+	for (const domain of domains) {
+		const domainId = (domain as CentralizedDomainLike & { domainId?: string })
+			.domainId;
+		if (!domainId || !domain.tlsPlan || domain.tlsPlan.redeployRequired)
+			continue;
+		try {
+			await db
+				.update(domainsTable)
+				.set({ tlsPlan: { ...domain.tlsPlan, redeployRequired: true } })
+				.where(eq(domainsTable.domainId, domainId));
+		} catch {
+			// Best effort; compose ingress status still reports the requirement.
+		}
 	}
 };
 
 /**
  * Publish (or remove) all managed dynamic routes for a Compose workload on the
  * effective ingress server. No-op for distributed/local ingress.
+ *
+ * Backend bindings are verified on the workload server before a route is
+ * advertised. Runtime verification results are propagated to the caller so a
+ * written file never becomes "active" without evidence.
  */
 export async function publishCentralizedComposeRoutes(params: {
 	compose: CentralizedComposeLike & { serverId?: string | null };
 	domains: CentralizedDomainLike[];
 	organizationId?: string | null;
-}): Promise<{ published: boolean; ingressServerId: string | null; file?: string }> {
+}): Promise<CentralizedPublishResult> {
 	const { compose, domains } = params;
 	const organizationId =
 		params.organizationId ?? (await workloadOrganizationId(compose));
+	const base: CentralizedPublishResult = {
+		published: false,
+		ingressServerId: null,
+		status: "not_applicable",
+		runtimeVerified: false,
+		fileApplied: false,
+		changed: false,
+		diagnostics: [],
+		redeployRequiredServices: [],
+	};
 	if (!organizationId || !compose.serverId) {
-		return { published: false, ingressServerId: null };
+		return base;
 	}
 	if (compose.composeType && compose.composeType !== "docker-compose") {
 		throw new IngressError(
@@ -308,10 +991,10 @@ export async function publishCentralizedComposeRoutes(params: {
 		workloadServerId: compose.serverId,
 	});
 	if (!isCentralizedIngress(ingress)) {
-		return { published: false, ingressServerId: ingress.ingressServerId };
+		return { ...base, ingressServerId: ingress.ingressServerId };
 	}
 	if (!ingress.ingressServerId && !ingress.workloadServerId) {
-		return { published: false, ingressServerId: null };
+		return base;
 	}
 	const privateAddress = ingress.privateRoutingAddress;
 	if (!privateAddress) {
@@ -321,85 +1004,471 @@ export async function publishCentralizedComposeRoutes(params: {
 			compose.serverId,
 		);
 	}
-
-	const allocations: Record<string, number> = {};
-	const upstreamByDomain = new Map<string, string>();
-	for (const domain of domains) {
-		if (!domain.enabled || !domain.serviceName) continue;
-		const containerPort = domain.port ?? 3000;
-		const allocation = await allocatePrivatePort({
-			organizationId,
-			serverId: compose.serverId,
-			composeId: compose.composeId,
-			serviceName: domain.serviceName,
-			containerPort,
-		});
-		allocations[allocationKey(domain.serviceName, containerPort)] =
-			allocation.allocatedPort;
-		upstreamByDomain.set(
-			String(domain.uniqueConfigKey),
-			`http://${privateAddress}:${allocation.allocatedPort}`,
-		);
-	}
-
-	const config = buildCentralizedComposeConfig({
-		appName: compose.appName,
-		domains,
-		privateAddress,
-		allocations,
-	});
-	const file = centralizedComposeFileName(compose.appName);
 	const ingressServerId = ingress.ingressServerId;
-	if (hasMeaningfulTraefikResources(config)) {
-		await applyTraefikConfig(config, file, { serverId: ingressServerId });
-	} else {
-		// No enabled routes: writing an empty config removes the managed file.
-		await applyTraefikConfig({ http: {} }, file, { serverId: ingressServerId });
-	}
+	const file = centralizedComposeFileName(compose.appName);
+	// Capture narrowed values for use inside the async lock callback.
+	const organizationIdValue: string = organizationId;
+	const workloadServerId: string = compose.serverId;
 
-	// Persist resolved routing metadata for diagnostics (best effort).
-	for (const domain of domains) {
-		const upstream =
-			upstreamByDomain.get(String(domain.uniqueConfigKey)) ?? null;
-		try {
-			await db
-				.update(domainsTable)
-				.set({
-					ingressServerId: ingressServerId ?? null,
-					upstreamUrl: upstream,
-				})
-				.where(
-					eq(
-						domainsTable.domainId,
-						(domain as CentralizedDomainLike & { domainId?: string }).domainId ?? "",
-					),
+	return await withTraefikLock(
+		{ serverId: ingressServerId, resource: `file:${file}` },
+		async (lock) => {
+			await lock.assertOwned();
+			const enabled = domains.filter(
+				(domain) => domain.enabled && domain.serviceName,
+			);
+			const allocations: Record<string, number> = {};
+			const upstreamByDomain = new Map<string, string>();
+			const allocationIds: string[] = [];
+			const targetsByService = new Map<
+				string,
+				{
+					serviceName: string;
+					containerPort: number;
+					allocatedPort: number;
+					protocol: "tcp";
+				}
+			>();
+			for (const domain of enabled) {
+				const containerPort = domain.port ?? 3000;
+				const allocation = await allocatePrivatePort({
+					organizationId: organizationIdValue,
+					serverId: workloadServerId,
+					composeId: compose.composeId,
+					serviceName: domain.serviceName!,
+					containerPort,
+				});
+				allocations[allocationKey(domain.serviceName!, containerPort)] =
+					allocation.allocatedPort;
+				upstreamByDomain.set(
+					String(domain.uniqueConfigKey),
+					`http://${privateAddress}:${allocation.allocatedPort}`,
 				);
-		} catch {
-			// Metadata persistence must not hide a successfully published route.
-		}
-	}
-	return { published: true, ingressServerId, file };
+				if (!allocationIds.includes(allocation.id)) {
+					allocationIds.push(allocation.id);
+				}
+				targetsByService.set(
+					allocationKey(domain.serviceName!, containerPort),
+					{
+						serviceName: domain.serviceName!,
+						containerPort,
+						allocatedPort: allocation.allocatedPort,
+						protocol: "tcp",
+					},
+				);
+			}
+
+			// Truly empty desired state: withdraw previously owned routes.
+			if (!enabled.length) {
+				const previous = await loadActiveCentralizedManifest({
+					composeId: compose.composeId,
+				});
+				let status: CentralizedIngressStatus = "not_applicable";
+				let runtimeVerified = false;
+				let diagnostics: CentralizedPublishResult["diagnostics"] = [];
+				if (previous) {
+					const removal = await removeManagedFile({
+						ingressServerId,
+						ownership: previous,
+					});
+					runtimeVerified = removal.verified;
+					if (removal.verified) {
+						await deactivateCentralizedManifests({
+							composeId: compose.composeId,
+						});
+						await updateDomainRoutingMetadata(domains, ingressServerId, null);
+					} else {
+						status = "pending";
+						diagnostics = [
+							{
+								code: removal.issues[0] ?? "INGRESS_REMOVAL_PENDING",
+								detail: removal.issues.join("; "),
+							},
+						];
+					}
+				} else {
+					await updateDomainRoutingMetadata(domains, ingressServerId, null);
+				}
+				return {
+					...base,
+					ingressServerId,
+					file,
+					published: true,
+					fileApplied: true,
+					changed: Boolean(previous),
+					status,
+					runtimeVerified,
+					diagnostics,
+				};
+			}
+
+			// Verify real private backend bindings before publication.
+			const readiness = await inspectBackendReadiness({
+				serverId: workloadServerId,
+				appName: compose.appName,
+				address: privateAddress,
+				targets: [...targetsByService.values()],
+			});
+			const diagnostics: CentralizedPublishResult["diagnostics"] = [];
+			const unavailable = readiness.filter(
+				(item) => item.status === "unavailable",
+			);
+			if (unavailable.length) {
+				// Docker unreachable: preserve the current published routes and
+				// report pending; reconciliation retries with bounded backoff.
+				await updateDomainRoutingMetadata(domains, ingressServerId, null);
+				return {
+					...base,
+					ingressServerId,
+					file,
+					status: "pending",
+					diagnostics: [
+						{
+							code: "BACKEND_READINESS_UNAVAILABLE",
+							detail: unavailable[0]?.detail,
+						},
+					],
+				};
+			}
+			const readinessByKey = new Map(
+				readiness.map((item) => [
+					allocationKey(item.serviceName, item.containerPort),
+					item,
+				]),
+			);
+			const excludedKeys = new Set<string>();
+			const redeployRequiredServices: string[] = [];
+			for (const item of readiness) {
+				if (item.status === "ready") continue;
+				const key = allocationKey(item.serviceName, item.containerPort);
+				if (item.status === "stopped") {
+					// Keep the recoverable route; report the workload condition.
+					diagnostics.push({
+						code: "BACKEND_STOPPED",
+						detail: `service ${item.serviceName}: ${item.detail ?? "container is not running"}`,
+						serviceName: item.serviceName,
+					});
+					continue;
+				}
+				excludedKeys.add(key);
+				redeployRequiredServices.push(item.serviceName);
+				const code =
+					item.status === "container_missing"
+						? "BACKEND_CONTAINER_MISSING"
+						: item.status === "missing_binding"
+							? "BACKEND_PORT_BINDING_MISSING"
+							: item.status === "wrong_binding"
+								? "BACKEND_PORT_BINDING_MISMATCH"
+								: "BACKEND_PORT_PUBLIC_BINDING";
+				diagnostics.push({
+					code,
+					detail: `service ${item.serviceName}: ${item.detail ?? item.status}. Redeploy the workload to bind the allocated private port.`,
+					serviceName: item.serviceName,
+				});
+			}
+			if (redeployRequiredServices.length) {
+				await markDomainsRedeployRequired(
+					enabled.filter((domain) => {
+						const item = readinessByKey.get(
+							allocationKey(domain.serviceName!, domain.port ?? 3000),
+						);
+						return Boolean(
+							item &&
+								excludedKeys.has(
+									allocationKey(domain.serviceName!, domain.port ?? 3000),
+								),
+						);
+					}),
+				);
+			}
+			const readyDomains = enabled.filter(
+				(domain) =>
+					!excludedKeys.has(
+						allocationKey(domain.serviceName!, domain.port ?? 3000),
+					),
+			);
+			const config = buildCentralizedComposeConfig({
+				appName: compose.appName,
+				domains: readyDomains,
+				privateAddress,
+				allocations,
+			});
+			const ownership = buildCentralizedOwnership({
+				appName: compose.appName,
+				config,
+				organizationId,
+				composeId: compose.composeId,
+				workloadServerId: compose.serverId,
+				ingressServerId,
+				allocationIds,
+			});
+
+			if (!hasMeaningfulTraefikResources(config)) {
+				// Enabled domains exist but none has a verified backend binding.
+				// Withdraw any previously published routes so traffic is never
+				// sent to an unverified endpoint or a different process.
+				const previous = await loadActiveCentralizedManifest({
+					composeId: compose.composeId,
+				});
+				let runtimeVerified = false;
+				let removalIssue: string | null = null;
+				if (previous) {
+					try {
+						const removal = await removeManagedFile({
+							ingressServerId,
+							ownership: previous,
+						});
+						runtimeVerified = removal.verified;
+						if (removal.verified) {
+							await deactivateCentralizedManifests({
+								composeId: compose.composeId,
+							});
+						} else {
+							removalIssue = removal.issues[0] ?? "INGRESS_REMOVAL_PENDING";
+						}
+					} catch (error) {
+						removalIssue =
+							error instanceof Error ? error.message : "INGRESS_REMOVAL_FAILED";
+					}
+				}
+				await updateDomainRoutingMetadata(domains, ingressServerId, null);
+				if (removalIssue) {
+					diagnostics.push({
+						code: removalIssue.split(":")[0] ?? "INGRESS_REMOVAL_FAILED",
+						detail: removalIssue,
+					});
+				}
+				return {
+					...base,
+					ingressServerId,
+					file,
+					generation: ownership.generation,
+					published: false,
+					fileApplied: false,
+					status: removalIssue ? "degraded" : "pending",
+					runtimeVerified,
+					diagnostics,
+					redeployRequiredServices,
+				};
+			}
+
+			const candidateYaml = stringify(config);
+			const existing = await readManagedFile(file, ingressServerId);
+			const activeManifest = await loadActiveCentralizedManifest({
+				composeId: compose.composeId,
+			});
+			const generationMatches =
+				activeManifest?.generation === ownership.generation &&
+				activeManifest?.composeId === compose.composeId;
+			let changed = true;
+			let verification: TraefikApplyVerification | null = null;
+			if (existing === candidateYaml && generationMatches) {
+				const observation = await observeRuntime(ingressServerId);
+				const check = checkCentralizedRuntimeConfig({
+					expected: config,
+					observation,
+				});
+				if (check.ok) {
+					changed = false;
+				}
+			}
+			if (changed) {
+				const result = await applyTraefikConfig(config, file, {
+					serverId: ingressServerId,
+				});
+				verification = result.verification;
+			}
+			await lock.assertOwned();
+			const runtimeVerified = changed
+				? Boolean(verification?.runtimeVerified)
+				: true;
+			const runtimeIssues = verification?.issues ?? [];
+			const failedRuntime =
+				Boolean(verification?.runtimeAvailable) && runtimeIssues.length > 0;
+			if (failedRuntime) {
+				diagnostics.push({
+					code: runtimeIssues[0] ?? "RUNTIME_VERIFICATION_FAILED",
+					detail: runtimeIssues.join("; "),
+				});
+			} else if (!runtimeVerified) {
+				diagnostics.push({
+					code: "RUNTIME_VERIFICATION_UNAVAILABLE",
+					detail:
+						"Traefik runtime verification is unavailable; route publication is pending.",
+				});
+			}
+			const status: CentralizedIngressStatus = runtimeVerified
+				? diagnostics.length
+					? "degraded"
+					: "active"
+				: failedRuntime
+					? "degraded"
+					: "pending";
+			if (changed) {
+				await persistCentralizedManifest({
+					ownership,
+					composeId: compose.composeId,
+					workloadServerId,
+					ingressServerId,
+					organizationId: organizationIdValue,
+				});
+			}
+			await updateDomainRoutingMetadata(
+				domains,
+				ingressServerId,
+				upstreamByDomain,
+			);
+			return {
+				published: true,
+				ingressServerId,
+				file,
+				generation: ownership.generation,
+				status,
+				runtimeVerified,
+				fileApplied: true,
+				changed,
+				diagnostics,
+				redeployRequiredServices,
+			};
+		},
+	);
 }
 
-/** Remove the managed centralized route file for a Compose. */
+export interface CentralizedRemovalResult {
+	applicable: boolean;
+	removed: boolean;
+	verified: boolean;
+	pending: boolean;
+	file?: string;
+	generation?: string;
+	issues: string[];
+	ownership?: CentralizedOwnershipManifest;
+}
+
+const deriveOwnershipForCompose = async (params: {
+	compose: CentralizedComposeLike & { serverId?: string | null };
+	domains: CentralizedDomainLike[];
+	privateAddress: string;
+	organizationId: string;
+	ingressServerId: string | null;
+}): Promise<CentralizedOwnershipManifest> => {
+	const allocations: Record<string, number> = {};
+	const allocationIds: string[] = [];
+	try {
+		const rows = await db.query.serverPortAllocation.findMany({
+			where: eq(serverPortAllocation.composeId, params.compose.composeId),
+		});
+		for (const row of rows) {
+			allocations[allocationKey(row.serviceName, row.containerPort)] =
+				row.allocatedPort;
+			allocationIds.push(row.id);
+		}
+	} catch {
+		// No allocation rows readable; ownership still includes deterministic names.
+	}
+	// Always fill missing allocation keys with a placeholder so deterministic
+	// router/service/middleware identities are captured even before the first
+	// deployment has created a binding.
+	for (const domain of params.domains) {
+		if (!domain.enabled || !domain.serviceName) continue;
+		const key = allocationKey(domain.serviceName, domain.port ?? 3000);
+		if (!allocations[key]) allocations[key] = 1;
+	}
+	const config = buildCentralizedComposeConfig({
+		appName: params.compose.appName,
+		domains: params.domains,
+		privateAddress: params.privateAddress,
+		allocations,
+	});
+	return buildCentralizedOwnership({
+		appName: params.compose.appName,
+		config,
+		organizationId: params.organizationId,
+		composeId: params.compose.composeId,
+		workloadServerId: params.compose.serverId ?? null,
+		ingressServerId: params.ingressServerId,
+		allocationIds,
+	});
+};
+
+export const captureCentralizedOwnership = deriveOwnershipForCompose;
+
+/**
+ * Remove owned centralized resources without resolving the Compose row. Used
+ * by durable cleanup reconciliation after the Compose row may already be gone.
+ */
+export async function removeCentralizedIngressOwnership(params: {
+	ingressServerId: string | null;
+	ownership: CentralizedOwnershipManifest;
+}): Promise<ManagedRemoval> {
+	return await withTraefikLock(
+		{
+			serverId: params.ingressServerId,
+			resource: `file:${params.ownership.file}`,
+		},
+		async (lock) => {
+			await lock.assertOwned();
+			return await removeManagedFile(params);
+		},
+	);
+}
+
+/**
+ * Remove the managed centralized route file for a Compose using exact
+ * ownership identities. Returns whether removal is verified; an unavailable
+ * runtime yields `verified: false` (pending), never a false success.
+ */
 export async function removeCentralizedComposeRoutes(params: {
 	compose: CentralizedComposeLike & { serverId?: string | null };
+	domains?: CentralizedDomainLike[];
 	organizationId?: string | null;
-}): Promise<boolean> {
+	ownership?: CentralizedOwnershipManifest | null;
+}): Promise<CentralizedRemovalResult> {
 	const { compose } = params;
+	const empty: CentralizedRemovalResult = {
+		applicable: false,
+		removed: false,
+		verified: false,
+		pending: false,
+		issues: [],
+	};
 	const organizationId =
 		params.organizationId ?? (await workloadOrganizationId(compose));
-	if (!organizationId || !compose.serverId) return false;
+	if (!organizationId || !compose.serverId) return empty;
 	const ingress = await resolveIngressTarget({
 		organizationId,
 		workloadServerId: compose.serverId,
 	});
-	if (!isCentralizedIngress(ingress)) return false;
-	const file = centralizedComposeFileName(compose.appName);
-	await applyTraefikConfig(
-		{ http: {} },
-		file,
-		{ serverId: ingress.ingressServerId },
+	if (!isCentralizedIngress(ingress) && !params.ownership) return empty;
+	const ingressServerId = ingress.ingressServerId;
+	const ownership =
+		params.ownership ??
+		(await loadActiveCentralizedManifest({ composeId: compose.composeId })) ??
+		(await deriveOwnershipForCompose({
+			compose,
+			domains: params.domains ?? [],
+			privateAddress: ingress.privateRoutingAddress ?? "",
+			organizationId,
+			ingressServerId,
+		}));
+	return await withTraefikLock(
+		{ serverId: ingressServerId, resource: `file:${ownership.file}` },
+		async (lock) => {
+			await lock.assertOwned();
+			const removal = await removeManagedFile({
+				ingressServerId,
+				ownership,
+			});
+			return {
+				applicable: true,
+				removed: removal.removed,
+				verified: removal.verified,
+				pending: removal.pending,
+				file: ownership.file,
+				generation: ownership.generation,
+				issues: removal.issues,
+				ownership,
+			};
+		},
 	);
-	return true;
 }

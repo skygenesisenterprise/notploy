@@ -30,6 +30,7 @@ import {
 import type { RouterOutputs } from "@/utils/api";
 import { DnsHelperModal } from "./dns-helper-modal";
 import { DomainHttpsDetails } from "./domain-https-details";
+import { DomainRoutingDetails } from "./domain-routing-details";
 import { AddDomain } from "./handle-domain";
 import type { ValidationStates } from "./show-domains";
 
@@ -268,6 +269,11 @@ export const createColumns = ({
 						</Badge>
 					)}
 					<DomainHttpsDetails domainId={domain.domainId} host={domain.host} />
+					<DomainRoutingDetails
+						domainId={domain.domainId}
+						host={domain.host}
+						canReconcile={canCreateDomain}
+					/>
 					{requiresPublicDns && !domain.host.includes("sslip.io") && (
 						<TooltipProvider>
 							<Tooltip>

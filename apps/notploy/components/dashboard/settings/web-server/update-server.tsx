@@ -5,6 +5,7 @@ import {
 	CheckCircle,
 	DownloadSimple,
 	HardDrives,
+	Hourglass,
 	Info,
 	Sparkle,
 	StarFour,
@@ -54,20 +55,8 @@ const isExploitableUpdateStatus = (status?: IUpdateStatusData["status"]) =>
 	status === "failed" ||
 	status === "completed";
 
-const normalizeUpdateStatus = (
-	data: IUpdateStatusData | null | undefined,
-): IUpdateStatusData | null => {
-	if (!data) return null;
-	// Only surface updates that are actually exploitable. Announced releases
-	// whose package is still being prepared are treated as "no update yet".
-	if (
-		data.status === "waiting_for_assets" ||
-		data.status === "release_detected"
-	) {
-		return { ...data, status: "up_to_date", latestVersion: null };
-	}
-	return data;
-};
+const isPreparingUpdateStatus = (status?: IUpdateStatusData["status"]) =>
+	status === "waiting_for_assets" || status === "release_detected";
 
 export const UpdateServer = ({
 	updateData: initialUpdateData,
@@ -75,13 +64,15 @@ export const UpdateServer = ({
 	isOpen: isOpenProp,
 	onOpenChange: onOpenChangeProp,
 }: Props) => {
-	const normalizedInitial = normalizeUpdateStatus(initialUpdateData ?? null);
 	const [updateData, setUpdateData] = useState<IUpdateStatusData | null>(
-		normalizedInitial?.status === "up_to_date" ? null : normalizedInitial,
+		initialUpdateData?.status === "up_to_date"
+			? null
+			: (initialUpdateData ?? null),
 	);
 	const [hasCheckedUpdate, setHasCheckedUpdate] = useState(
-		!!isExploitableUpdateStatus(normalizedInitial?.status) ||
-			normalizedInitial?.status === "up_to_date",
+		!!isExploitableUpdateStatus(initialUpdateData?.status) ||
+			isPreparingUpdateStatus(initialUpdateData?.status) ||
+			initialUpdateData?.status === "up_to_date",
 	);
 	const [isChecking, setIsChecking] = useState(false);
 	const { refetch: refetchUpdateStatus } =
@@ -94,31 +85,30 @@ export const UpdateServer = ({
 	const latestVersion = updateData?.latestNormalizedVersion ?? null;
 	// Only show an update when the release package is actually exploitable.
 	const isReady = status === "ready" && !!updateData?.latestVersion;
+	const isPreparing = isPreparingUpdateStatus(status);
 	// The update is running: the panel restarts, so no action is possible.
 	const isInstalling = status === "downloading" || status === "installing";
 	const isFailed = status === "failed";
 	const isCompleted = status === "completed";
-	const isUpToDate =
-		status === "up_to_date" ||
-		status === "waiting_for_assets" ||
-		status === "release_detected";
+	const isUpToDate = status === "up_to_date";
 
 	const handleCheckUpdates = async () => {
 		setIsChecking(true);
 		try {
 			const { data } = await refetchUpdateStatus();
 			if (data) {
-				const normalized = normalizeUpdateStatus(data);
-				setUpdateData(
-					normalized?.status === "up_to_date" ? null : (normalized ?? null),
-				);
-				if (normalized?.status === "ready") {
-					toast.success(displayVersion(normalized.latestNormalizedVersion ?? ""), {
+				setUpdateData(data.status === "up_to_date" ? null : data);
+				if (data.status === "ready") {
+					toast.success(displayVersion(data.latestNormalizedVersion ?? ""), {
 						description: "New version available!",
 					});
+				} else if (isPreparingUpdateStatus(data.status)) {
+					toast.info("Update is being prepared", {
+						description: data.latestNormalizedVersion
+							? `${data.latestNormalizedVersion} was released, but its installation package is not ready yet. Try again later.`
+							: "A new version was released, but its installation package is not ready yet. Try again later.",
+					});
 				} else {
-					// A release may be announced before its package is exploitable; don't
-					// surface it as an update until the status is "ready".
 					toast.info("No updates available");
 				}
 			}
@@ -249,8 +239,6 @@ export const UpdateServer = ({
 					</div>
 				)}
 
-
-
 				{/* The update is running */}
 				{isInstalling && (
 					<div className="mb-8">
@@ -296,6 +284,30 @@ export const UpdateServer = ({
 						</div>
 						<p className="text text-muted-foreground">
 							Reload the page to use the new version.
+						</p>
+					</div>
+				)}
+
+				{/* Release announced, package still being published */}
+				{hasCheckedUpdate && isPreparing && !isChecking && (
+					<div className="mb-8">
+						<div className="inline-flex items-center gap-2 rounded-lg px-3 py-2 border border-amber-500/40 bg-amber-500/10 mb-4 w-full">
+							<Hourglass className="h-4 w-4 text-amber-500" />
+							<span className="text font-medium text-amber-600 dark:text-amber-400">
+								Update is being prepared
+							</span>
+							{latestVersion && (
+								<span className="text font-semibold text-amber-600 dark:text-amber-400">
+									{latestVersion}
+								</span>
+							)}
+						</div>
+						<p className="text text-muted-foreground">
+							{latestVersion
+								? `A new version (${latestVersion}) was released, but its installation package is not published yet. `
+								: "A new version was released, but its installation package is not published yet. "}
+							Check again later to install it. Your server stays on the current
+							version until then.
 						</p>
 					</div>
 				)}

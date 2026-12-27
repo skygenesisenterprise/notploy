@@ -74,6 +74,14 @@ jobs:
       - name: v1.4.6 and v1.4.7 targeted tests
         run: |
           pnpm --filter @notploy/app exec vitest run --config __test__/vitest.config.ts __test__/v146 __test__/v147
+      - name: v1.4.8 centralized ingress unit regression tests
+        env:
+          NOTPLOY_REMOTE_ACME_INHERITANCE: ""
+        run: pnpm --filter @notploy/app exec vitest run --config __test__/vitest.config.ts __test__/v148
+      - name: v1.4.8 real PostgreSQL migration and lifecycle integration
+        run: |
+          docker pull postgres:17-alpine
+          bash apps/notploy/__test__/integration/v148/run-ingress-database.sh
       - name: v1.4.7 PostgreSQL API integration (real tRPC + HTTP 412)
         run: bash apps/notploy/__test__/integration/v147/run-postgres-api.sh
       - name: v1.4.6 HTTPS, DNS-01 and upgrade integrations (isolated Pebble only)
@@ -88,6 +96,11 @@ jobs:
           docker pull traefik:v3.6.25
           docker pull postgres:16-alpine
           pnpm --filter @notploy/app exec vitest run --config __test__/vitest.config.ts __test__/traefik/dashboard.integration.test.ts
+      - name: v1.4.8 isolated Traefik ingress E2E
+        run: |
+          docker pull traefik:v3.6.25
+          docker pull busybox:latest
+          bash apps/notploy/__test__/integration/v148/traefik-e2e.sh
       - name: Typecheck server/app
         run: |
           pnpm --filter @notploy/server typecheck

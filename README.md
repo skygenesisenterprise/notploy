@@ -557,7 +557,8 @@ or through the API with `ingressMode`, `ingressServerId`,
 `privateRoutingAddress`, `networkTransport` and the port range fields
 (`portAllocationRangeStart` / `portAllocationRangeEnd`, default
 `32000-32999`). The schema changes are additive
-(`0230_ingress_routing.sql`, `0231_ingress_cleanup_safety.sql`).
+(`0230_ingress_routing.sql`, `0231_ingress_cleanup_safety.sql`,
+`0232_ingress_manifest_cleanup.sql`).
 
 Dedicated mode is hidden from the UI and rejected by the API
 (`INGRESS_MODE_UNSUPPORTED`). Only `private-network` transport is supported
@@ -629,15 +630,32 @@ of existing servers; a preview workflow is not included in this release.
 
 ### Rollback
 
-1. Set the server back to `distributed` only after its centralized domains and
-   allocations have been withdrawn.
-2. Redeploy the Compose so Traefik labels and `notploy-network` are applied on
-   the workload server.
-3. Restore DNS to point at the workload server if needed.
-4. The centralized route file `compose-<appName>.yml` is removed by cleanup or
-   by reconciling the next deployment. ACME stores are never deleted.
-5. Database migrations `0231` and `0230` are additive; rolling back the image
-   does not require dropping the added columns or table.
+Take a PostgreSQL backup before upgrading. Rollback depends on where the
+instance is in its lifecycle:
+
+1. **Before centralized activation** (servers still `distributed`): restore the
+   previous image, keep the additive schema (`0230`–`0232`), and verify Traefik
+   labels and distributed routing are unchanged. No data rollback is needed.
+2. **After centralized activation**: set each server to `distributed` only after
+   its centralized domains are disabled/reconciled and pending cleanups
+   (`ingress_pending_cleanup`) are completed. Redeploy each Compose so Traefik
+   labels and `notploy-network` are applied on the workload server, then update
+   DNS if the public destination changes. The managed file
+   `compose-<appName>.yml` is removed by verified cleanup; never delete
+   `acme.json` or existing certificates. Re-run the v1.4.7 image only after
+   routes and private bindings are withdrawn because the old image does not
+   manage centralized manifests or pending cleanup tables.
+3. **Failed migration**: stop Notploy, restore the pre-upgrade PostgreSQL backup
+   and the previous image. The additive migrations can also be left in place
+   for the old image, but a restored backup is the deterministic path.
+4. **Pending cleanup during rollback**: do not reuse allocated ports or drop the
+   allocation tables. Restore ingress/Traefik connectivity and let
+   reconciliation (or the newer image) verify route and Docker binding removal,
+   then release allocations. If the old image must run immediately, keep those
+   allocations reserved and document that cleanup is incomplete.
+5. Roll back the application image with the existing deployment mechanism; do
+   not publish a tag or release automatically. Notploy does not deploy to
+   production as part of validation.
 
 ### Troubleshooting
 
@@ -651,11 +669,107 @@ of existing servers; a preview workflow is not included in this release.
   `ingressError`; reconciliation retries publication. Pending cleanups appear in
   `ingress_pending_cleanup` and reserve their ports until withdrawn.
 - Firewall isolation is an external requirement: Notploy does not modify host
-  firewall rules automatically and reports isolation as unverified.
+  firewall rules automatically and reports isolation as unverified. The
+  **Test connectivity** action reports private binding and ingress connectivity
+  separately from `firewall_isolation`, which stays `unknown` unless verified
+  outside Notploy.
 - Wildcard DNS, wildcard TLS certificates, Traefik domain routing, application
   authentication and private backend networking are separate controls; a
   wildcard DNS record does not expose unregistered applications or bypass
   application authentication.
+
+#### Ingress status meanings
+
+| Status | Meaning |
+| --- | --- |
+| `not_applicable` | The workload/domain does not use centralized ingress. |
+| `pending` | Configuration was requested or written, but runtime or backend readiness is not verified yet (for example Traefik API unavailable). Reconciliation retries with backoff. |
+| `active` | File, runtime routers/services, private binding and ownership generation were verified for the current deployment. |
+| `degraded` | Runtime, backend binding, TLS or cleanup verification returned a concrete failure or pending cleanup; the workload is preserved and diagnostics explain the cause. |
+| `failed` | A definitive configuration or cleanup failure occurred; check diagnostics and fix before retrying. |
+
+Configuration generation, file persistence, Traefik loading, router enablement,
+backend reachability, certificate readiness and public routing are distinct
+checks. A written file never marks ingress `active` while runtime verification
+is unavailable.
+
+#### Firewall policy and isolation validation
+
+Generated bindings publish allocated ports only on the workload private address
+(`privateAddress:port:containerPort`); public bindings such as `0.0.0.0` are
+rejected. Notploy does not change host firewall rules. Recommended policy:
+allow the allocated port range only from the effective ingress private address
+and deny other sources. Validate isolation with an isolated two-host lab (or a
+network namespace with firewall rules): a connection from the ingress host to
+the allocated port must succeed, while a connection from any other host must
+fail. The **Test connectivity** check reports `firewall_isolation: unknown`
+unless an external verification records a result; never treat a private bind
+alone as proof of firewall isolation.
+
+#### Validation commands
+
+```bash
+pnpm test:ingress             # v1.4.8 unit regression tests (DB file skips without a test database)
+pnpm test:ingress:database    # isolated PostgreSQL 17 migrations, upgrade and lifecycle
+pnpm test:ingress:e2e         # isolated Traefik E2E on a separate Docker workload network
+pnpm test:ingress:integration # v1.4.7 API integration + v1.4.8 Traefik E2E
+pnpm validate:release         # typecheck, builds, unit, database, integration and E2E gates
+```
+
+Database tests refuse non-local URLs and fail explicitly when Docker or the
+test database dependency is missing in CI.
+
+#### Named troubleshooting cases
+
+- `ACME_EMAIL_CONFIGURATION_MISSING`: the effective ingress owner has no ACME
+  email. Configure the ingress server/Web Server email; a centralized remote
+  server does not need an ACME email.
+- `INGRESS_MODE_UNSUPPORTED`: `dedicated` mode is not available in v1.4.8.
+- `REMOTE_PRIVATE_ADDRESS_MISSING` / `REMOTE_PRIVATE_ADDRESS_INVALID`: set a
+  usable private routing address (not loopback/link-local/unspecified).
+- `REMOTE_PRIVATE_ADDRESS_UNREACHABLE` or missing private backend: check the
+  workload's Docker binding, private interface and route from the ingress.
+- `PORT_ALLOCATION_RANGE_EXHAUSTED`: widen `portAllocationRangeStart/End` or
+  remove unused domains; pending cleanup keeps ports reserved until withdrawn.
+- `ROUTER_NOT_FOUND` / missing Traefik router: verify Traefik runs on the
+  ingress, the managed file `compose-<appName>.yml` exists and the file provider
+  watches the dynamic directory; use **Retry routing synchronization** or wait
+  for reconciliation.
+- Runtime verification unavailable: Traefik API is unreachable; status stays
+  `pending`. Restore Traefik API access and reconcile; do not force `active`.
+- Certificate issuance failure: check DNS reaches the ingress, HTTP-01 path is
+  reachable or DNS-01 credentials/challenge are correct, then use **Verify TLS**
+  in the domain panel. Do not disable TLS verification as a permanent fix.
+- Pending cleanup (`ingress_pending_cleanup`, `pendingCleanup` port): the route
+  or Docker binding could not be confirmed removed. Restore ingress/Traefik or
+  workload connectivity; reconciliation retries fairly and releases the port
+  only after withdrawal and binding removal are verified. Do not delete
+  `acme.json` or edit allocations manually.
+- Incorrect DNS destination: point the hostname at the effective ingress public
+  address. Proxied Cloudflare and wildcard DNS records may not return the origin
+  address and are evaluated as such; a wildcard DNS record does not require a
+  wildcard certificate.
+- Gateway errors from the application: inspect the domain **Routing & TLS**
+  panel for route status, runtime router, backend connectivity and certificate
+  status; check the workload container is running and its private binding
+  matches the allocation.
+- Cloudflare 525 (SSL handshake failed at origin) or 526 (invalid origin
+  certificate): confirm the ingress serves a valid certificate covering the
+  hostname and that Cloudflare SSL mode matches the ingress; keep Full
+  (strict) verification enabled rather than disabling verification.
+
+### Known limitations (v1.4.8)
+
+- Dedicated ingress, centralized Docker Swarm publishing and centralized
+  non-Compose applications remain unsupported and are rejected explicitly.
+- Changing a Compose workload server while centralized allocations exist is
+  rejected (`INGRESS_MIGRATION_REQUIRED`); there is no automated migration.
+- Automatic WireGuard/VPN provisioning, multi-ingress load balancing, HA control
+  plane and multi-region orchestration are out of scope.
+- Firewall isolation is not automatically verified by Notploy.
+- The E2E harness simulates a remote workload with a separate Docker network on
+  one daemon; genuine multi-host, controlled-ACME/TLS and firewall acceptance
+  must be run on isolated hosts before production.
 
 ## 📈 Operations
 

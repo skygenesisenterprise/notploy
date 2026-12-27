@@ -207,6 +207,27 @@ export const composeRouter = createTRPCRouter({
 							"A deployment server must be selected for this compose service.",
 					});
 				}
+				const currentCompose = await findComposeById(input.composeId);
+				if ((currentCompose.serverId ?? null) !== (input.serverId ?? null)) {
+					const { assertComposeServerChangeAllowed } = await import(
+						"@notploy/server/services/ingress-routes"
+					);
+					try {
+						await assertComposeServerChangeAllowed({
+							composeId: input.composeId,
+							currentServerId: currentCompose.serverId,
+							nextServerId: input.serverId,
+						});
+					} catch (error) {
+						throw new TRPCError({
+							code: "BAD_REQUEST",
+							message:
+								error instanceof Error
+									? error.message
+									: "INGRESS_MIGRATION_REQUIRED: Server change is not allowed while centralized ingress resources exist.",
+						});
+					}
+				}
 				if (input.serverId) {
 					await validateDeploymentTarget({
 						serverId: input.serverId,
@@ -270,15 +291,24 @@ export const composeRouter = createTRPCRouter({
 			const { cleanupComposeIngress } = await import(
 				"@notploy/server/services/ingress-routes"
 			);
-			await cleanupComposeIngress(input.composeId, {
-				compose: composeResult,
-				organizationId: composeResult.environment.project.organizationId,
-			}).catch((error) => {
-				console.error(
-					"Centralized ingress cleanup before compose deletion failed",
-					error instanceof Error ? error.message : "unknown error",
+			let cleanupResult: Awaited<ReturnType<typeof cleanupComposeIngress>>;
+			try {
+				cleanupResult = await cleanupComposeIngress(input.composeId, {
+					compose: composeResult,
+					organizationId: composeResult.environment.project.organizationId,
+				});
+			} catch (error) {
+				// Without a durable tombstone the deletion cannot be completed safely.
+				throw new TRPCError({
+					code: "INTERNAL_SERVER_ERROR",
+					message: `INGRESS_CLEANUP_PERSISTENCE_FAILED: ${error instanceof Error ? error.message : "unknown error"}. Deletion was aborted; fix the database and retry.`,
+				});
+			}
+			if (cleanupResult.pending) {
+				console.warn(
+					`Compose ${composeResult.appName}: centralized ingress cleanup pending; port allocations remain reserved.`,
 				);
-			});
+			}
 
 			const result = await db
 				.delete(composeTable)

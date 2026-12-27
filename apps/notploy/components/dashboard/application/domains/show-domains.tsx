@@ -71,6 +71,7 @@ import {
 } from "./columns";
 import { DnsHelperModal } from "./dns-helper-modal";
 import { DomainHttpsDetails } from "./domain-https-details";
+import { DomainRoutingDetails } from "./domain-routing-details";
 import { AddDomain } from "./handle-domain";
 import { HandleForwardAuth } from "./handle-forward-auth";
 import { COMPOSE_REDEPLOY_TOAST, ComposeRedeployAlert } from "./redeploy-hint";
@@ -660,14 +661,19 @@ export const ShowDomains = ({ id, type }: Props) => {
 														<TooltipProvider>
 															<Tooltip>
 																<TooltipTrigger asChild>
-																	<Badge variant="outline" className="bg-amber-500/10 text-amber-600">
-																		HTTPS pending: {item.tls.recoveryBlockedCode}
+																	<Badge
+																		variant="outline"
+																		className="bg-amber-500/10 text-amber-600"
+																	>
+																		HTTPS pending:{" "}
+																		{item.tls.recoveryBlockedCode}
 																	</Badge>
 																</TooltipTrigger>
 																<TooltipContent className="max-w-xs">
 																	<p>
-																		Certificate issuance is waiting for an authorized
-																		dependency. Configure it to resume automatically.
+																		Certificate issuance is waiting for an
+																		authorized dependency. Configure it to
+																		resume automatically.
 																	</p>
 																</TooltipContent>
 															</Tooltip>
@@ -675,7 +681,10 @@ export const ShowDomains = ({ id, type }: Props) => {
 													)}
 
 													{item.tls?.redeployRequired && (
-														<Badge variant="outline" className="bg-amber-500/10 text-amber-600">
+														<Badge
+															variant="outline"
+															className="bg-amber-500/10 text-amber-600"
+														>
 															Redeploy required
 														</Badge>
 													)}
@@ -683,6 +692,11 @@ export const ShowDomains = ({ id, type }: Props) => {
 													<DomainHttpsDetails
 														domainId={item.domainId}
 														host={item.host}
+													/>
+													<DomainRoutingDetails
+														domainId={item.domainId}
+														host={item.host}
+														canReconcile={canCreateDomain}
 													/>
 
 													{item.middlewares?.map((middleware, index) => (

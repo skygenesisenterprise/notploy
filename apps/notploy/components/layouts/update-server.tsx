@@ -3,7 +3,6 @@ import { DownloadSimple } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useAutoCheckUpdates } from "@/hooks/use-auto-check-updates";
 import { api } from "@/utils/api";
-import UpdateServer from "../dashboard/settings/web-server/update-server";
 import { UpdateWebServer } from "../dashboard/settings/web-server/update-webserver";
 import { Button } from "../ui/button";
 import {
@@ -15,20 +14,12 @@ import {
 
 const AUTO_CHECK_UPDATES_INTERVAL_MINUTES = 7;
 
-// Keep these client-side: importing the values from the server service would
-// pull dockerode (and therefore `fs`) into the browser bundle. The backend
-// remains the source of truth for the status itself, returned by tRPC.
-//
-// Only these statuses mean "a newer release exists and the user must act".
-// `downloading` and `installing` are the update itself: the panel restarts, so
-// a badge would show a stale state. `failed` and `completed` are terminal and
-// belong to the dialog, not to the sidebar.
-const UPDATE_BADGE_STATUSES: UpdateStatus[] = [
-	"release_detected",
-	"waiting_for_assets",
-	"ready",
-];
-const UPDATE_INSTALLABLE_STATUS: UpdateStatus = "ready";
+// The sidebar badge opens the update confirmation directly. It must only be
+// shown for an installable release (`ready`). Pending statuses such as
+// `release_detected` and `waiting_for_assets` keep polling, then the badge
+// appears once the release files are published. `downloading`, `installing`,
+// `failed` and `completed` belong to the dialog, not to the sidebar.
+const UPDATE_INSTALLABLE_STATUS = "ready";
 
 export const UpdateServerButton = () => {
 	const [isOpen, setIsOpen] = useState(false);
@@ -88,11 +79,9 @@ export const UpdateServerButton = () => {
 		return stop;
 	}, [autoCheckEnabled, checkUpdateStatus]);
 
-	const hasPendingUpdate =
-		!!updateStatus && UPDATE_BADGE_STATUSES.includes(updateStatus);
 	const isInstallable = updateStatus === UPDATE_INSTALLABLE_STATUS;
 
-	if (!hasPendingUpdate) {
+	if (!isInstallable) {
 		return null;
 	}
 
@@ -124,17 +113,11 @@ export const UpdateServerButton = () => {
 
 	return (
 		<div className="border-t pt-4">
-			{isInstallable ? (
-				// An installable update only needs a confirmation: open the update
-				// dialog straight from the sidebar instead of the release notes.
-				<UpdateWebServer open={isOpen} onOpenChange={setIsOpen}>
-					{updateButton}
-				</UpdateWebServer>
-			) : (
-				<UpdateServer isOpen={isOpen} onOpenChange={setIsOpen}>
-					{updateButton}
-				</UpdateServer>
-			)}
+			{/* An installable update only needs a confirmation: open the update
+			    dialog straight from the sidebar instead of the release notes. */}
+			<UpdateWebServer open={isOpen} onOpenChange={setIsOpen}>
+				{updateButton}
+			</UpdateWebServer>
 		</div>
 	);
 };

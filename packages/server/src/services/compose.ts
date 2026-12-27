@@ -39,13 +39,13 @@ import { parse } from "yaml";
 import type { z } from "zod";
 import { encodeBase64 } from "../utils/docker/utils";
 import { getNotployUrl } from "./admin";
+import { confirmComposeDomainTlsDeployment } from "./compose-tls-confirm";
 import {
 	createDeploymentCompose,
 	updateDeployment,
 	updateDeploymentStatus,
 } from "./deployment";
 import { generateApplyPatchesCommand } from "./patch";
-import { confirmComposeDomainTlsDeployment } from "./compose-tls-confirm";
 import { validUniqueServerAppName } from "./project";
 
 export type Compose = typeof compose.$inferSelect;
@@ -340,12 +340,11 @@ export const deployCompose = async ({
 		try {
 			const syncResult = await syncComposeIngressRoutes(composeId);
 			await updateCompose(composeId, {
-				ingressStatus: syncResult.synced ? "active" : "not_applicable",
-				ingressError: null,
+				ingressStatus: syncResult.status,
+				ingressError: syncResult.error ?? null,
 			});
 		} catch (error) {
-			const message =
-				error instanceof Error ? error.message : "unknown error";
+			const message = error instanceof Error ? error.message : "unknown error";
 			// The workload is healthy but the route was not published. Report
 			// degraded ingress and let reconciliation retry.
 			await updateCompose(composeId, {
@@ -499,12 +498,11 @@ export const rebuildCompose = async ({
 		try {
 			const syncResult = await syncRebuildRoutes(composeId);
 			await updateCompose(composeId, {
-				ingressStatus: syncResult.synced ? "active" : "not_applicable",
-				ingressError: null,
+				ingressStatus: syncResult.status,
+				ingressError: syncResult.error ?? null,
 			});
 		} catch (error) {
-			const message =
-				error instanceof Error ? error.message : "unknown error";
+			const message = error instanceof Error ? error.message : "unknown error";
 			await updateCompose(composeId, {
 				ingressStatus: "degraded",
 				ingressError: message,
@@ -552,7 +550,9 @@ export const removeCompose = async (
 	// Remove managed centralized routes and private port allocations first
 	// (while domain rows still exist for resolving the ingress target).
 	const { cleanupComposeIngress } = await import("./ingress-routes");
-	await cleanupComposeIngress(compose.composeId).catch(() => undefined);
+	// Idempotent: when the Compose row was already deleted by the API delete
+	// flow this only releases safely eligible allocations.
+	await cleanupComposeIngress(compose.composeId);
 	try {
 		const { COMPOSE_PATH } = paths(!!compose.serverId);
 		const projectPath = join(COMPOSE_PATH, compose.appName);
