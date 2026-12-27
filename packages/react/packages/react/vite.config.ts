@@ -111,7 +111,7 @@ const packEntries = {
   "components/grid": resolve(__dirname, "src/components/grid/index.ts"),
   "components/notploy-logo": resolve(
     __dirname,
-    "src/components/notploy-logo/index.ts",
+    "src/components/aether-identity-logo/index.ts",
   ),
   "components/date-picker": resolve(
     __dirname,
@@ -337,7 +337,7 @@ export default defineConfig({
       attw: {
         profile: "esm-only",
         level: "error",
-        excludeEntrypoints: [/styles/, /component-registry/],
+        excludeEntrypoints: [/styles/, /tokens/, /themes/, /component-registry/],
       },
       publint: true,
     },

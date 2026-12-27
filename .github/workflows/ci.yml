@@ -37,16 +37,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Type-check server and app
+      - name: Type-check and build server
         run: |
           pnpm --filter @notploy/server typecheck
+          pnpm --filter @notploy/server build
+
+      - name: Type-check and build app
+        run: |
           pnpm --filter @notploy/app typecheck
-
-      - name: Build server
-        run: pnpm --filter @notploy/server build
-
-      - name: Build app
-        run: pnpm --filter @notploy/app run build
+          pnpm --filter @notploy/app run build
 
       - name: Run regression tests
         env:
@@ -179,9 +178,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Type-check
-        run: pnpm --filter @notploy/docs run types:check
-
       - name: Test documentation tooling
         run: pnpm run docs:test
 
@@ -189,6 +185,9 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
         run: pnpm --filter @notploy/docs run build
+
+      - name: Type-check
+        run: pnpm --filter @notploy/docs run types:check
 
   notploy-website:
     name: Notploy Website
@@ -211,6 +210,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Build shared React package
+        run: pnpm --filter @notploy/react run build
 
       - name: Test
         run: pnpm --filter @notploy/website run test
