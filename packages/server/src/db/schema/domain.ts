@@ -67,6 +67,10 @@ export const domains = pgTable("domain", {
 	 * assigned hostname stays stable across redeploys.
 	 */
 	cloudManaged: boolean("cloudManaged").notNull().default(false),
+	/** Effective ingress server for this route. `null` means the local instance. */
+	ingressServerId: text("ingressServerId"),
+	/** Resolved upstream destination used by centralized ingress routing. */
+	upstreamUrl: text("upstreamUrl"),
 });
 
 export const domainsRelations = relations(domains, ({ one }) => ({

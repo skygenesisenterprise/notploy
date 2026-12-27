@@ -54,6 +54,21 @@ export const server = pgTable("server", {
 	sshKeyId: text("sshKeyId").references(() => sshKeys.sshKeyId, {
 		onDelete: "set null",
 	}),
+	/** Ingress ownership: distributed (default), centralized or dedicated. */
+	ingressMode: text("ingressMode").notNull().default("distributed"),
+	/** Explicit ingress server. `null` selects the primary instance. */
+	ingressServerId: text("ingressServerId"),
+	/** Address the centralized ingress uses to reach this workload server. */
+	privateRoutingAddress: text("privateRoutingAddress"),
+	networkTransport: text("networkTransport")
+		.notNull()
+		.default("private-network"),
+	portAllocationRangeStart: integer("portAllocationRangeStart")
+		.notNull()
+		.default(32000),
+	portAllocationRangeEnd: integer("portAllocationRangeEnd")
+		.notNull()
+		.default(32999),
 	metricsConfig: jsonb("metricsConfig")
 		.$type<{
 			server: {
@@ -185,6 +200,14 @@ export const apiUpdateServer = createSchema
 	.extend({
 		command: z.string().optional(),
 		enableDockerCleanup: z.boolean().default(true),
+		ingressMode: z.enum(["centralized", "distributed", "dedicated"]).optional(),
+		ingressServerId: z.string().min(1).nullable().optional(),
+		privateRoutingAddress: z.string().trim().min(1).nullable().optional(),
+		networkTransport: z
+			.enum(["local-docker", "private-network", "wireguard", "tunnel"])
+			.optional(),
+		portAllocationRangeStart: z.number().int().min(1).max(65535).optional(),
+		portAllocationRangeEnd: z.number().int().min(1).max(65535).optional(),
 	});
 
 export const apiUpdateServerBuildsConcurrency = z.object({

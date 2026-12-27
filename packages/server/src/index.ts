@@ -48,6 +48,8 @@ export * from "./services/github-device-flow";
 export * from "./services/gitlab";
 export * from "./services/identity-provider";
 export * from "./services/ingress-health";
+export * from "./services/ingress";
+export * from "./services/port-allocation";
 export * from "./services/instance-identity";
 export * from "./services/internal-dns";
 export * from "./services/libsql";

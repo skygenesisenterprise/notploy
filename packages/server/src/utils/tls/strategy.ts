@@ -7,6 +7,8 @@ export interface TlsPlan {
 	strategy: "native-dns-01" | "existing-certificate" | "traefik-http-01";
 	organizationId: string;
 	serverId: string|null;
+	/** Effective ingress server that owns public routing and TLS termination. */
+	ingressServerId?: string|null;
 	hostname: string;
 	/** Exactly one mechanism owns renewal for this certificate. */
 	renewalOwner?: TlsRenewalOwner;

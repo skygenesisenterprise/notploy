@@ -899,6 +899,34 @@ export const serverRouter = createTRPCRouter({
 						message: "Server is inactive",
 					});
 				}
+				if (input.ingressServerId) {
+					if (input.ingressServerId === input.serverId) {
+						throw new TRPCError({
+							code: "BAD_REQUEST",
+							message:
+								"An ingress server must differ from the workload server. Use distributed mode for local ingress.",
+						});
+					}
+					const ingressServer = await findServerById(input.ingressServerId);
+					if (
+						ingressServer.organizationId !== ctx.session.activeOrganizationId
+					) {
+						throw new TRPCError({
+							code: "UNAUTHORIZED",
+							message: "You are not authorized to use this ingress server",
+						});
+					}
+				}
+				if (
+					input.portAllocationRangeStart !== undefined &&
+					input.portAllocationRangeEnd !== undefined &&
+					input.portAllocationRangeStart > input.portAllocationRangeEnd
+				) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: "Port allocation range start must be below range end.",
+					});
+				}
 				const currentServer = await updateServerById(input.serverId, {
 					...input,
 				});

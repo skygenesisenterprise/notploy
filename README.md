@@ -527,6 +527,77 @@ If the upgrade must be rolled back, restore the database backup and config
 volume together. Rolling back only the image does not undo database schema or
 state changes made by the new release.
 
+## 🌐 Ingress and Remote Compose
+
+Notploy separates three roles:
+
+- **Control plane** — the primary instance manages organizations, servers,
+  domains, TLS policy, routing and deployments.
+- **Ingress plane** — the effective ingress server terminates public HTTP/HTTPS,
+  owns Traefik routers and certificate renewal.
+- **Execution plane** — a workload server runs containers, Compose projects,
+  volumes and private networks.
+
+The workload server and the ingress server are resolved independently. The
+resolver lives in `packages/server/src/services/ingress.ts`.
+
+### Ingress modes
+
+- **distributed** (default) — the workload server owns its Traefik, Docker
+  routing labels and ACME email. Existing installations keep this behaviour.
+- **centralized** — the primary Notploy instance (or a configured ingress
+  server) owns routing and TLS. Remote servers need no public IP, no Traefik,
+  no ACME email and no public certificate. Routes are written to the ingress
+  Traefik file provider as `compose-<appName>.yml`.
+- **dedicated** — reserved for a dedicated ingress server. It is not available
+  until the full lifecycle is implemented and tested.
+
+Set the mode per server with `ingressMode`, `ingressServerId`,
+`privateRoutingAddress`, `networkTransport` and the port range fields
+(`portAllocationRangeStart` / `portAllocationRangeEnd`, default
+`32000-32999`). The schema change is additive (`0230_ingress_routing.sql`).
+
+### Private networking and ports
+
+Remote workloads are reached through a private address (`privateRoutingAddress`
+or the server IP when usable). Loopback, unspecified and link-local addresses
+are rejected. Each Compose service/container port gets a stable private host
+port from `server_port_allocation`, reused on redeployment and released when
+unused. Mappings bind the private address only (`IP:allocated:container`), never
+`0.0.0.0`. A private bind alone is not firewall authorization; restrict the
+ingress-to-workload path to the ingress server.
+
+### DNS and ACME
+
+DNS validation uses the effective ingress server, not the remote workload.
+CNAME, wildcard and Cloudflare proxied records keep their existing behaviour;
+a wildcard DNS record does not require a wildcard certificate.
+
+In centralized mode certificate planning reads the ingress server's Traefik
+configuration and the primary instance's Web Server email. A remote server's
+missing ACME email does not block deployment. In distributed mode remote ACME
+isolation and `NOTPLOY_REMOTE_ACME_INHERITANCE=instance` are unchanged.
+
+### Migrating an existing server
+
+Existing remote servers stay in `distributed` mode. To switch explicitly,
+update the server with `ingressMode: "centralized"`, an optional
+`ingressServerId` and a validated `privateRoutingAddress`, then redeploy the
+Compose so the effective configuration switches from Traefik labels to private
+port bindings and the centralized route file. Domains, DNS records and
+certificates are not rewritten automatically.
+
+### Troubleshooting
+
+- Verify the ingress server has Traefik running, the resolver and its ACME
+  email, and the expected `compose-<appName>.yml` file.
+- Check that the workload private address is reachable from the ingress and
+  that the allocated port is bound on that address.
+- A missing route, an unreachable backend and a pending certificate are separate
+  states in domain diagnostics (`ingress`, `backendHealth`, `tlsDetails`).
+- To roll back, set the server back to `distributed` and redeploy. The
+  centralized file is removed only after the workload returns to distributed.
+
 ## 📈 Operations
 
 - **Health checks** — role-aware probes through `entrypoint.sh healthcheck` on

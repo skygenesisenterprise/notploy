@@ -23,8 +23,11 @@ import { findServerById } from "./server";
 import { domainTarget, planDomain } from "./tls-plan";
 
 type StoredDomain = typeof domains.$inferSelect;
-export type Domain = Omit<StoredDomain, "tlsPlan"> &
-	Partial<Pick<StoredDomain, "tlsPlan">>;
+export type Domain = Omit<
+	StoredDomain,
+	"tlsPlan" | "ingressServerId" | "upstreamUrl"
+> &
+	Partial<Pick<StoredDomain, "tlsPlan" | "ingressServerId" | "upstreamUrl">>;
 
 export const createDomain = async (input: z.infer<typeof apiCreateDomain>) => {
 	let tlsPlan = await planDomain(input);

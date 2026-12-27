@@ -35,6 +35,7 @@ export * from "./onion";
 export * from "./operational-event";
 export * from "./patch";
 export * from "./port";
+export * from "./port-allocation";
 export * from "./postgres";
 export * from "./preview-deployments";
 export * from "./project";

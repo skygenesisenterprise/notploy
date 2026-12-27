@@ -4,6 +4,8 @@ import { getRemoteDocker } from "../utils/servers/remote-docker";
 import { db, deployments, domains } from "../db";
 import { and, eq, sql } from "drizzle-orm";
 import { getTraefikRuntimeOverview } from "./traefik-runtime";
+import { isCentralizedIngress, resolveIngressTarget } from "./ingress";
+import { findComposeAllocation } from "./port-allocation";
 
 type RuntimeDiagnostic = {
 	code: string;
@@ -342,6 +344,81 @@ const inspectSwarmRuntime = async (
 	}
 };
 
+/**
+ * Centralized runtime evidence: the workload container must be running with
+ * the expected Compose identity and, when a private port allocation exists,
+ * expose the allocated host port. Remote Traefik labels are not required.
+ */
+const inspectCentralizedRuntime = async (
+	docker: Dockerode,
+	appName: string,
+	serviceName: string,
+	expectedPort: number | null,
+): Promise<RuntimeEvidence> => {
+	try {
+		const containers = (await docker.listContainers({
+			all: false,
+			filters: {
+				label: [
+					`com.docker.compose.project=${appName}`,
+					`com.docker.compose.service=${serviceName}`,
+				],
+			},
+		})) as unknown as Array<ContainerLike & { Ports?: Array<{ PublicPort?: number; PrivatePort?: number; Type?: string }> }>;
+		const candidates = containers.filter((container) => {
+			const labels = container.Labels ?? {};
+			return (
+				labels["com.docker.compose.project"] === appName &&
+				(labels["com.docker.compose.service"] === serviceName ||
+					labels["com.docker.compose.service"] === undefined)
+			);
+		});
+		if (candidates.length === 0)
+			return {
+				ok: false,
+				source: "docker-compose",
+				diagnostic: { code: "RUNTIME_SERVICE_NOT_RUNNING" },
+			};
+		for (const container of candidates) {
+			if (container.State && container.State !== "running")
+				return {
+					ok: false,
+					source: "docker-compose",
+					diagnostic: {
+						code: "RUNTIME_CONTAINER_NOT_RUNNING",
+						detail: `state=${container.State}`,
+					},
+				};
+			if (
+				expectedPort &&
+				Array.isArray(container.Ports) &&
+				container.Ports.length > 0 &&
+				!container.Ports.some(
+					(port) => port.PublicPort === expectedPort,
+				)
+			)
+				return {
+					ok: false,
+					source: "docker-compose",
+					diagnostic: {
+						code: "RUNTIME_PORT_BINDING_MISMATCH",
+						detail: `expected private port ${expectedPort}`,
+					},
+				};
+		}
+		return { ok: true, source: "docker-compose" };
+	} catch (error) {
+		return {
+			ok: false,
+			source: "docker-compose",
+			diagnostic: {
+				code: "RUNTIME_DOCKER_UNAVAILABLE",
+				detail: error instanceof Error ? error.message : "unknown error",
+			},
+		};
+	}
+};
+
 interface VerifiedDeployment {
 	deploymentId: string;
 	createdAt: string;
@@ -409,7 +486,12 @@ export async function confirmComposeDomainTlsDeployment(
 }> {
 	const composeRow = await db.query.compose.findFirst({
 		where: (c, { eq }) => eq(c.composeId, composeId),
-		with: { domains: true },
+		with: {
+			domains: true,
+			environment: {
+				with: { project: { columns: { organizationId: true } } },
+			},
+		},
 	});
 	if (!composeRow)
 		return { confirmed: [], pending: [], diagnostics: {} };
@@ -439,12 +521,36 @@ export async function confirmComposeDomainTlsDeployment(
 			),
 		};
 	}
+	// Centralized ingress: workload runtime evidence is collected on the
+	// workload server, ingress evidence on the effective ingress server.
+	let centralizedIngress: {
+		ingressServerId: string | null;
+		privateAddress: string;
+	} | null = null;
+	const organizationId = (composeRow as any)?.environment?.project?.organizationId;
+	if (composeRow.serverId && organizationId) {
+		try {
+			const target = await resolveIngressTarget({
+				organizationId,
+				workloadServerId: composeRow.serverId,
+			});
+			if (isCentralizedIngress(target) && target.privateRoutingAddress)
+				centralizedIngress = {
+					ingressServerId: target.ingressServerId ?? null,
+					privateAddress: target.privateRoutingAddress,
+				};
+		} catch {
+			centralizedIngress = null;
+		}
+	}
 	let runtimeAvailable = false;
 	let routers: Array<{ name: string; status?: string; service?: string | null }> =
 		[];
 	try {
 		const overview = await getTraefikRuntimeOverview(
-			composeRow.serverId ?? null,
+			centralizedIngress
+				? centralizedIngress.ingressServerId
+				: (composeRow.serverId ?? null),
 			true,
 		);
 		runtimeAvailable = overview.runtimeAvailable;
@@ -463,56 +569,83 @@ export async function confirmComposeDomainTlsDeployment(
 	const diagnostics: Record<string, RuntimeDiagnostic> = {};
 	for (const domain of pendingDomains) {
 		const serviceName = domain.serviceName ?? "";
-		const expected = createDomainLabels(
-			composeRow.appName,
-			{ ...domain, tlsPlan: domain.tlsPlan } as Parameters<
-				typeof createDomainLabels
-			>[1],
-			domain.customEntrypoint || "web",
-		);
-		if (!domain.customEntrypoint && domain.https) {
-			expected.push(
-				...createDomainLabels(
-					composeRow.appName,
-					{ ...domain, tlsPlan: domain.tlsPlan } as Parameters<
-						typeof createDomainLabels
-					>[1],
-					"websecure",
-				),
-			);
-		}
-		const networkName = composeRow.isolatedDeployment
-			? composeRow.suffix || composeRow.appName
-			: "notploy-network";
-		const networkLabel =
-			composeRow.composeType === "docker-compose"
-				? "traefik.docker.network"
-				: "traefik.swarm.network";
 		let evidence: RuntimeEvidence;
-		if (!docker)
-			evidence = {
-				ok: false,
-				source: "unavailable",
-				diagnostic: { code: "RUNTIME_DOCKER_UNAVAILABLE" },
-			};
-		else if (composeRow.composeType === "docker-compose")
-			evidence = await inspectComposeRuntime(
-				docker,
+		if (centralizedIngress) {
+			let expectedPort: number | null = null;
+			try {
+				const allocation = await findComposeAllocation({
+					composeId,
+					serviceName,
+					containerPort: domain.port ?? 3000,
+				});
+				expectedPort = allocation?.allocatedPort ?? null;
+			} catch {
+				expectedPort = null;
+			}
+			if (!docker)
+				evidence = {
+					ok: false,
+					source: "unavailable",
+					diagnostic: { code: "RUNTIME_DOCKER_UNAVAILABLE" },
+				};
+			else
+				evidence = await inspectCentralizedRuntime(
+					docker,
+					composeRow.appName,
+					serviceName,
+					expectedPort,
+				);
+		} else {
+			const expected = createDomainLabels(
 				composeRow.appName,
-				serviceName,
-				expected,
-				networkLabel,
-				networkName,
+				{ ...domain, tlsPlan: domain.tlsPlan } as Parameters<
+					typeof createDomainLabels
+				>[1],
+				domain.customEntrypoint || "web",
 			);
-		else
-			evidence = await inspectSwarmRuntime(
-				docker,
-				composeRow.appName,
-				serviceName,
-				expected,
-				networkLabel,
-				networkName,
-			);
+			if (!domain.customEntrypoint && domain.https) {
+				expected.push(
+					...createDomainLabels(
+						composeRow.appName,
+						{ ...domain, tlsPlan: domain.tlsPlan } as Parameters<
+							typeof createDomainLabels
+						>[1],
+						"websecure",
+					),
+				);
+			}
+			const networkName = composeRow.isolatedDeployment
+				? composeRow.suffix || composeRow.appName
+				: "notploy-network";
+			const networkLabel =
+				composeRow.composeType === "docker-compose"
+					? "traefik.docker.network"
+					: "traefik.swarm.network";
+			if (!docker)
+				evidence = {
+					ok: false,
+					source: "unavailable",
+					diagnostic: { code: "RUNTIME_DOCKER_UNAVAILABLE" },
+				};
+			else if (composeRow.composeType === "docker-compose")
+				evidence = await inspectComposeRuntime(
+					docker,
+					composeRow.appName,
+					serviceName,
+					expected,
+					networkLabel,
+					networkName,
+				);
+			else
+				evidence = await inspectSwarmRuntime(
+					docker,
+					composeRow.appName,
+					serviceName,
+					expected,
+					networkLabel,
+					networkName,
+				);
+		}
 		const routerSuffix = `${composeRow.appName}-${domain.uniqueConfigKey}-${
 			domain.customEntrypoint || (domain.https ? "websecure" : "web")
 		}`;

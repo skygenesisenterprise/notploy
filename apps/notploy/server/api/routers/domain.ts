@@ -27,6 +27,10 @@ import {
 } from "@notploy/server";
 import { checkServicePermissionAndAccess } from "@notploy/server/services/permission";
 import {
+	isCentralizedIngress,
+	resolveIngressTarget,
+} from "@notploy/server/services/ingress";
+import {
 	diagnoseDnsResolvers,
 	diagnoseDomainResolution,
 } from "@notploy/server/utils/dns/resolution";
@@ -130,6 +134,10 @@ export const domainRouter = createTRPCRouter({
 					resourceId: domain.domainId,
 					resourceName: domain.host,
 				});
+				const { syncDomainIngressRoute } = await import(
+					"@notploy/server/services/ingress-routes"
+				);
+				await syncDomainIngressRoute(domain);
 				const internalDns = await syncDomainToInternalDns({
 					host: domain.host,
 					serverId: await resolveDomainServerId(domain),
@@ -278,6 +286,12 @@ export const domainRouter = createTRPCRouter({
 						JSON.stringify(currentDomain[key]) !== JSON.stringify(domain[key]),
 				);
 			if (!routeChanged) return { ...result, internalDns: undefined };
+			if (domain.composeId) {
+				const { syncDomainIngressRoute } = await import(
+					"@notploy/server/services/ingress-routes"
+				);
+				await syncDomainIngressRoute(domain);
+			}
 			if (domain.applicationId) {
 				const application = await findApplicationById(domain.applicationId);
 				await manageDomain(application, domain);
@@ -344,6 +358,12 @@ export const domainRouter = createTRPCRouter({
 			// manageDomain creates the router when enabled and removes it when
 			// disabled. Compose domains are docker labels and only change on the
 			// next deployment, so we just persist the flag here.
+			if (domain.composeId) {
+				const { syncDomainIngressRoute } = await import(
+					"@notploy/server/services/ingress-routes"
+				);
+				await syncDomainIngressRoute(domain);
+			}
 			if (domain.applicationId) {
 				const application = await findApplicationById(domain.applicationId);
 				await manageDomain(application, domain);
@@ -411,6 +431,18 @@ export const domainRouter = createTRPCRouter({
 				const application = await findApplicationById(domain.applicationId);
 				await removeDomain(application, domain.uniqueConfigKey);
 			}
+			if (domain.composeId) {
+				const { syncDomainIngressRoute } = await import(
+					"@notploy/server/services/ingress-routes"
+				);
+				await syncDomainIngressRoute(domain);
+				const { releaseUnusedComposeAllocations } = await import(
+					"@notploy/server/services/port-allocation"
+				);
+				await releaseUnusedComposeAllocations(domain.composeId).catch(
+					() => undefined,
+				);
+			}
 
 			return result;
 		}),
@@ -433,8 +465,20 @@ export const domainRouter = createTRPCRouter({
 				}
 			}
 
-			const expectedIps = await getServerIpCandidates(input.serverId);
-			return validateDomain(input.domain, expectedIps, input.serverId);
+			let ingressServerId: string | null | undefined = input.serverId;
+			if (input.serverId) {
+				try {
+					const target = await resolveIngressTarget({
+						organizationId: ctx.session.activeOrganizationId,
+						workloadServerId: input.serverId,
+					});
+					ingressServerId = target.ingressServerId;
+				} catch {
+					// Fall back to the requested server for DNS validation.
+				}
+			}
+			const expectedIps = await getServerIpCandidates(ingressServerId);
+			return validateDomain(input.domain, expectedIps, ingressServerId);
 		}),
 
 	diagnoseDomain: protectedProcedure
@@ -456,18 +500,39 @@ export const domainRouter = createTRPCRouter({
 			}
 
 			const serverId = await resolveDomainServerId(domain);
-			const expectedIps = await getServerIpCandidates(serverId ?? undefined);
+			const organizationIdForIngress = ctx.session.activeOrganizationId;
+			let ingressTarget = null as Awaited<
+				ReturnType<typeof resolveIngressTarget>
+			> | null;
+			try {
+				ingressTarget = await resolveIngressTarget({
+					organizationId: organizationIdForIngress,
+					workloadServerId: serverId,
+				});
+			} catch {
+				ingressTarget = null;
+			}
+			const ingressServerId = ingressTarget
+				? ingressTarget.ingressServerId
+				: serverId;
+			const tlsOwnerServerId = ingressTarget
+				? ingressTarget.tlsOwnerServerId
+				: serverId;
+			const centralized = ingressTarget
+				? isCentralizedIngress(ingressTarget)
+				: false;
+			const expectedIps = await getServerIpCandidates(ingressServerId ?? undefined);
 			const dns = await validateDomain(
 				domain.host,
 				expectedIps,
-				serverId,
+				ingressServerId,
 			).catch((e) => ({
 				isValid: false,
 				resolvedAddresses: [] as string[],
 				error: e instanceof Error ? e.message : "DNS validation failed",
 				cdnProvider: null,
 			}));
-			const overview = await getTraefikRuntimeOverview(serverId);
+			const overview = await getTraefikRuntimeOverview(ingressServerId);
 			const hostNorm = domain.host.toLowerCase().replace(/\.$/, "");
 			const matchingRouters = overview.routers.filter((r) => {
 				const rule = (r.rule || "").toLowerCase();
@@ -491,7 +556,7 @@ export const domainRouter = createTRPCRouter({
 			const wildcard = hostNorm.startsWith("*.");
 			const domainDns = await diagnoseDomainResolution(
 				domain.host,
-				serverId,
+				ingressServerId,
 			).catch(() => null);
 			let verificationContext = null;
 			if (domain.https && !wildcard) {
@@ -499,7 +564,7 @@ export const domainRouter = createTRPCRouter({
 					verificationContext = await buildTlsVerificationContext({
 						hostname: domain.host,
 						organizationId,
-						serverId,
+						serverId: ingressServerId,
 					});
 				} catch {
 					/* no authorized context: diagnostics stay fail-closed */
@@ -511,7 +576,7 @@ export const domainRouter = createTRPCRouter({
 			const tlsProbe = verificationContext
 				? await probeTlsEndpoint({
 						hostname: domain.host,
-						serverId,
+						serverId: ingressServerId,
 						verificationContext,
 						expectedFingerprint: lifecycle?.fingerprint ?? undefined,
 					})
@@ -520,7 +585,7 @@ export const domainRouter = createTRPCRouter({
 				? await diagnoseIngressHealth({
 						hostname: domain.host,
 						organizationId,
-						serverId,
+						serverId: ingressServerId,
 						path: domain.path,
 						verificationContext,
 						expectedFingerprint: lifecycle?.fingerprint ?? undefined,
@@ -607,7 +672,7 @@ export const domainRouter = createTRPCRouter({
 						"@notploy/server/services/acme-config"
 					);
 					const resolved = await resolveAcmeEmail(
-						serverId,
+						tlsOwnerServerId,
 						undefined,
 						organizationId,
 					);
@@ -695,6 +760,18 @@ export const domainRouter = createTRPCRouter({
 					redeployRequired: Boolean(domain.tlsPlan?.redeployRequired),
 				},
 				serverId,
+				ingress: ingressTarget
+					? {
+							workloadServerId: ingressTarget.workloadServerId,
+							ingressServerId: ingressTarget.ingressServerId,
+							tlsOwnerServerId: ingressTarget.tlsOwnerServerId,
+							ingressMode: ingressTarget.ingressMode,
+							centralized,
+							transport: ingressTarget.transport,
+							privateRoutingAddress:
+								ingressTarget.privateRoutingAddress,
+						}
+					: null,
 				dns,
 				network: domainDns,
 				publicDns: domainDns?.public ?? null,

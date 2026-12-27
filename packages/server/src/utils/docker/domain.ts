@@ -337,6 +337,53 @@ export const addDomainToCompose = async (
 		}
 	}
 
+	// Centralized ingress: the main instance routes public traffic to a private
+	// port on the remote workload. No remote Traefik labels, resolver labels or
+	// notploy-network are required on the workload.
+	let centralizedIngress: {
+		privateAddress: string;
+		organizationId: string;
+	} | null = null;
+	if (compose.serverId) {
+		try {
+			const row = await db.query.compose.findFirst({
+				where: (table: any, { eq: eqFn }: any) =>
+					eqFn(table.composeId, compose.composeId),
+				columns: { composeId: true },
+				with: {
+					environment: {
+						with: { project: { columns: { organizationId: true } } },
+					},
+				},
+			});
+			const organizationId = (row as any)?.environment?.project?.organizationId;
+			if (organizationId) {
+				const { isCentralizedIngress, resolveIngressTarget, IngressError } =
+					await import("../../services/ingress");
+				const target = await resolveIngressTarget({
+					organizationId,
+					workloadServerId: compose.serverId,
+				});
+				if (isCentralizedIngress(target)) {
+					if (!target.privateRoutingAddress)
+						throw new IngressError(
+							"REMOTE_PRIVATE_ADDRESS_MISSING",
+							`Server ${compose.serverId} has no usable private routing address.`,
+							compose.serverId,
+						);
+					centralizedIngress = {
+						privateAddress: target.privateRoutingAddress,
+						organizationId,
+					};
+				}
+			}
+		} catch (error) {
+			const { IngressError } = await import("../../services/ingress");
+			if (error instanceof IngressError) throw error;
+			// Server/org lookup unavailable: preserve distributed behaviour.
+		}
+	}
+
 	for (const domain of domains.filter((d) => d.enabled)) {
 		const { serviceName, https } = domain;
 		if (!serviceName) {
@@ -346,6 +393,51 @@ export const addDomainToCompose = async (
 			throw new Error(
 				`Domain "${domain.host}" is attached to service "${serviceName}" which does not exist in the compose`,
 			);
+		}
+
+		if (centralizedIngress) {
+			const { allocatePrivatePort } = await import(
+				"../../services/port-allocation"
+			);
+			const containerPort = domain.port || 3000;
+			const allocation = await allocatePrivatePort({
+				organizationId: centralizedIngress.organizationId,
+				serverId: compose.serverId!,
+				composeId: compose.composeId,
+				serviceName,
+				containerPort,
+			});
+			const service = result.services[serviceName];
+			service.ports = service.ports ?? [];
+			if (compose.composeType === "docker-compose") {
+				const entry = `${centralizedIngress.privateAddress}:${allocation.allocatedPort}:${containerPort}/tcp`;
+				if (
+					!service.ports.some(
+						(binding) =>
+							typeof binding === "string" && binding === entry,
+					)
+				)
+					service.ports.push(entry as any);
+			} else {
+				if (
+					!service.ports.some(
+						(binding) =>
+							typeof binding === "object" &&
+							binding !== null &&
+							binding.published === allocation.allocatedPort &&
+							binding.target === containerPort,
+					)
+				)
+					service.ports.push({
+						target: containerPort,
+						published: allocation.allocatedPort,
+						protocol: "tcp",
+						mode: "host",
+					} as any);
+			}
+			// Keep user-defined labels and networks; only Notploy routing labels
+			// were removed above. No notploy-network is required for centralized.
+			continue;
 		}
 
 		const httpLabels = createDomainLabels(

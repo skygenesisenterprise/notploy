@@ -1,0 +1,248 @@
+import { and, eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import { db } from "../db";
+import { compose, server, serverPortAllocation } from "../db/schema";
+
+export type PortAllocation = typeof serverPortAllocation.$inferSelect;
+
+export const DEFAULT_PORT_RANGE_START = 32000;
+export const DEFAULT_PORT_RANGE_END = 32999;
+
+export type PortAllocationErrorCode =
+	| "PORT_ALLOCATION_EXHAUSTED"
+	| "REMOTE_UPSTREAM_PORT_CONFLICT"
+	| "INGRESS_SERVER_ORGANIZATION_MISMATCH";
+
+export class PortAllocationError extends Error {
+	readonly code: PortAllocationErrorCode;
+
+	constructor(code: PortAllocationErrorCode, detail: string) {
+		super(`${code}: ${detail}`);
+		this.name = "PortAllocationError";
+		this.code = code;
+	}
+}
+
+/** Pure helper: pick the first free port in the configured inclusive range. */
+export const selectAvailablePort = (params: {
+	used: Iterable<number>;
+	start: number;
+	end: number;
+	/** Optional deterministic offset to spread allocations. */
+	seed?: number;
+}): number | null => {
+	const start = Math.max(1, Math.min(65535, params.start));
+	const end = Math.max(start, Math.min(65535, params.end));
+	const used = new Set(params.used);
+	const size = end - start + 1;
+	const offset = Math.abs(Math.floor(params.seed ?? 0)) % size;
+	for (let step = 0; step < size; step++) {
+		const candidate = start + ((offset + step) % size);
+		if (!used.has(candidate)) return candidate;
+	}
+	return null;
+};
+
+const portRangeForServer = async (serverId: string) => {
+	try {
+		const row = await db.query.server.findFirst({
+			where: eq(server.serverId, serverId),
+			columns: {
+				organizationId: true,
+				portAllocationRangeStart: true,
+				portAllocationRangeEnd: true,
+			},
+		});
+		if (row) {
+			return {
+				organizationId: row.organizationId,
+				start:
+					row.portAllocationRangeStart ?? DEFAULT_PORT_RANGE_START,
+				end: row.portAllocationRangeEnd ?? DEFAULT_PORT_RANGE_END,
+			};
+		}
+	} catch {
+		// Fall through to defaults when the row is unavailable.
+	}
+	return {
+		organizationId: null as string | null,
+		start: DEFAULT_PORT_RANGE_START,
+		end: DEFAULT_PORT_RANGE_END,
+	};
+};
+
+export interface AllocatePrivatePortInput {
+	organizationId: string;
+	serverId: string;
+	composeId: string;
+	serviceName: string;
+	containerPort: number;
+	protocol?: "tcp" | "udp";
+}
+
+/**
+ * Reserve or reuse a private host port for a workload service.
+ *
+ * A transaction-scoped advisory lock on the workload server serializes
+ * concurrent allocations. An existing allocation for the same service,
+ * container port and protocol is reused so redeployments are stable.
+ */
+export async function allocatePrivatePort(
+	input: AllocatePrivatePortInput,
+): Promise<PortAllocation> {
+	const protocol = input.protocol ?? "tcp";
+	if (
+		!Number.isInteger(input.containerPort) ||
+		input.containerPort < 1 ||
+		input.containerPort > 65535
+	) {
+		throw new PortAllocationError(
+			"REMOTE_UPSTREAM_PORT_CONFLICT",
+			`Invalid container port ${input.containerPort}.`,
+		);
+	}
+
+	return await db.transaction(async (tx) => {
+		await tx.execute(
+			sql`select pg_advisory_xact_lock(hashtext(${`port-alloc:${input.serverId}`}))`,
+		);
+		const existing = await tx.query.serverPortAllocation.findFirst({
+			where: and(
+				eq(serverPortAllocation.composeId, input.composeId),
+				eq(serverPortAllocation.serviceName, input.serviceName),
+				eq(serverPortAllocation.containerPort, input.containerPort),
+				eq(serverPortAllocation.protocol, protocol),
+			),
+		});
+		if (existing) {
+			if (
+				existing.organizationId !== input.organizationId ||
+				existing.serverId !== input.serverId
+			) {
+				throw new PortAllocationError(
+					"INGRESS_SERVER_ORGANIZATION_MISMATCH",
+					"Existing port allocation belongs to another owner.",
+				);
+			}
+			return existing;
+		}
+
+		const range = await portRangeForServer(input.serverId);
+		if (
+			range.organizationId &&
+			range.organizationId !== input.organizationId
+		) {
+			throw new PortAllocationError(
+				"INGRESS_SERVER_ORGANIZATION_MISMATCH",
+				"Server does not belong to this organization.",
+			);
+		}
+		const rows = await tx.query.serverPortAllocation.findMany({
+			where: and(
+				eq(serverPortAllocation.serverId, input.serverId),
+				eq(serverPortAllocation.protocol, protocol),
+			),
+			columns: { allocatedPort: true },
+		});
+		const allocated = selectAvailablePort({
+			used: rows.map((row) => row.allocatedPort),
+			start: range.start,
+			end: range.end,
+			seed: input.serviceName.length + input.containerPort,
+		});
+		if (allocated === null) {
+			throw new PortAllocationError(
+				"PORT_ALLOCATION_EXHAUSTED",
+				`No free port in ${range.start}-${range.end} on server ${input.serverId}.`,
+			);
+		}
+		const now = new Date().toISOString();
+		const created = await tx
+			.insert(serverPortAllocation)
+			.values({
+				organizationId: input.organizationId,
+				serverId: input.serverId,
+				composeId: input.composeId,
+				serviceName: input.serviceName,
+				containerPort: input.containerPort,
+				allocatedPort: allocated,
+				protocol,
+				createdAt: now,
+				updatedAt: now,
+			})
+			.returning();
+		const row = created[0];
+		if (!row) {
+			throw new PortAllocationError(
+				"REMOTE_UPSTREAM_PORT_CONFLICT",
+				"Port allocation could not be stored.",
+			);
+		}
+		return row;
+	});
+}
+
+export async function findComposeAllocation(input: {
+	composeId: string;
+	serviceName: string;
+	containerPort: number;
+	protocol?: "tcp" | "udp";
+}): Promise<PortAllocation | null> {
+	const rows = await db.query.serverPortAllocation.findMany({
+		where: and(
+			eq(serverPortAllocation.composeId, input.composeId),
+			eq(serverPortAllocation.serviceName, input.serviceName),
+			eq(serverPortAllocation.containerPort, input.containerPort),
+			eq(serverPortAllocation.protocol, input.protocol ?? "tcp"),
+		),
+	});
+	return rows[0] ?? null;
+}
+
+export async function releaseComposeAllocations(composeId: string) {
+	await db
+		.delete(serverPortAllocation)
+		.where(eq(serverPortAllocation.composeId, composeId));
+}
+
+/**
+ * Release allocations for a compose domain that no longer has any enabled
+ * domain pointing at the same service/port. Unused allocations are removed;
+ * allocations still referenced by another domain are preserved.
+ */
+export async function releaseUnusedComposeAllocations(
+	composeId: string,
+): Promise<void> {
+	const composeRow = await db.query.compose.findFirst({
+		where: eq(compose.composeId, composeId),
+		columns: { composeId: true },
+		with: {
+			domains: {
+				columns: { serviceName: true, port: true },
+				where: (domain: any, { eq }: any) => eq(domain.enabled, true),
+			},
+		},
+	});
+	const active = new Set(
+		(composeRow?.domains ?? [])
+			.filter((domain) => domain.serviceName)
+			.map(
+				(domain) =>
+					`${domain.serviceName}:${domain.port ?? 3000}`,
+			),
+	);
+	const allocations = await db.query.serverPortAllocation.findMany({
+		where: eq(serverPortAllocation.composeId, composeId),
+	});
+	for (const allocation of allocations) {
+		if (
+			!active.has(
+				`${allocation.serviceName}:${allocation.containerPort}`,
+			)
+		) {
+			await db
+				.delete(serverPortAllocation)
+				.where(eq(serverPortAllocation.id, allocation.id));
+		}
+	}
+}

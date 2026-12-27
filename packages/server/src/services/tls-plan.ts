@@ -35,6 +35,10 @@ import {
 	getWebServerSettings,
 	recoverDashboardAssignment,
 } from "./web-server-settings";
+import {
+	isCentralizedIngress,
+	resolveIngressTarget,
+} from "./ingress";
 
 interface Target {
 	applicationId?: string | null;
@@ -181,11 +185,18 @@ export async function planTls(
 	);
 	if (!valid) throw new Error("INVALID_HOSTNAME");
 	const { serverId, organizationId } = target;
+	const ingress = await resolveIngressTarget({
+		organizationId,
+		workloadServerId: serverId,
+	});
+	const ingressServerId = ingress.ingressServerId;
+	const tlsOwnerServerId = ingress.tlsOwnerServerId;
+	const centralized = isCentralizedIngress(ingress);
 	const entrypoint =
 		route.customEntrypoint || (route.https ? "websecure" : "web");
 	const validate = async (fileCertificate = false) => {
 		const result = await validateTraefikRoutingConfig({
-			serverId,
+			serverId: ingressServerId,
 			organizationId,
 			entrypoint,
 			https: !!route.https,
@@ -209,7 +220,12 @@ export async function planTls(
 		if (route.customEntrypoint) await validate();
 		return null;
 	}
-	const plan = { serverId, organizationId, hostname };
+	const plan = {
+		serverId,
+		organizationId,
+		hostname,
+		...(centralized ? { ingressServerId } : {}),
+	};
 	if (route.certificateType === "custom") {
 		if (!route.customCertResolver) throw new Error("CUSTOM_RESOLVER_REQUIRED");
 		const manual = await db.query.certificates.findFirst({
@@ -218,7 +234,7 @@ export async function planTls(
 		if (manual) {
 			if (
 				manual.organizationId !== organizationId ||
-				manual.serverId !== serverId
+				manual.serverId !== tlsOwnerServerId
 			)
 				throw new Error("CERTIFICATE_OWNERSHIP_CONFLICT");
 			if (
@@ -253,7 +269,7 @@ export async function planTls(
 	});
 	for (const cert of existing) {
 		if (
-			cert.serverId !== serverId ||
+			cert.serverId !== tlsOwnerServerId ||
 			!cert.notAfter ||
 			cert.notAfter <= new Date()
 		)
@@ -282,9 +298,9 @@ export async function planTls(
 			certificatePath: cert.certificatePath,
 		};
 	}
-	const { config } = await getStaticConfig(serverId);
+	const { config } = await getStaticConfig(ingressServerId);
 	const acme = config?.certificatesResolvers?.letsencrypt?.acme;
-	const view = await networkContext(hostname, serverId);
+	const view = await networkContext(hostname, ingressServerId);
 	const forced = process.env.NOTPLOY_DNS01_HOSTS?.split(",")
 		.map((h) => h.trim())
 		.filter(Boolean)
@@ -305,7 +321,7 @@ export async function planTls(
 	);
 	const httpAuthorizationFailed = await failedHttpAuthorization(
 		hostname,
-		serverId,
+		ingressServerId,
 	);
 	if (
 		strategy === "traefik-http-01" &&
@@ -325,7 +341,7 @@ export async function planTls(
 		route.tlsPlan.renewalOwner !== "traefik-acme"
 	)
 		strategy = "native-dns-01";
-	await effectiveEmail(serverId, email, organizationId);
+	await effectiveEmail(tlsOwnerServerId, email, organizationId);
 	if (strategy === "native-dns-01") {
 		await validate(true);
 		const prior = route.tlsPlan;
@@ -351,7 +367,7 @@ export async function planTls(
 		// unavailable (explicitly disabled or persistently failed) and an
 		// authorized DNS challenge provider is available.
 		const assessment = await assessTraefikCertificate({
-			serverId,
+			serverId: ingressServerId,
 			hostname,
 		});
 		// Unreadable ACME storage is not proof that no owner exists. Preserve
@@ -474,6 +490,7 @@ const samePlan = (a: TlsPlan | undefined | null, b: TlsPlan | null) => {
 		a.strategy === b.strategy &&
 		a.organizationId === b.organizationId &&
 		a.serverId === b.serverId &&
+		(a.ingressServerId ?? null) === (b.ingressServerId ?? null) &&
 		a.hostname === b.hostname &&
 		(a.renewalOwner ?? null) === (b.renewalOwner ?? null) &&
 		(a.certificateId ?? null) === (b.certificateId ?? null) &&

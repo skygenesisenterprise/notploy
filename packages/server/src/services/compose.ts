@@ -330,6 +330,15 @@ export const deployCompose = async ({
 		await updateCompose(composeId, {
 			composeStatus: "done",
 		});
+		// Centralized ingress publishes the managed route file on the ingress
+		// server. Distributed ingress keeps using Docker labels on the workload.
+		const { syncComposeIngressRoutes } = await import("./ingress-routes");
+		await syncComposeIngressRoutes(composeId).catch((error) => {
+			console.warn(
+				"Centralized ingress route publication failed",
+				error instanceof Error ? error.message : "unknown",
+			);
+		});
 		// Compose TLS labels are confirmed from the deployed file/runtime and
 		// the completed deployment generation only after deployment succeeded.
 		await confirmComposeDomainTlsDeployment(composeId, {
@@ -466,6 +475,15 @@ export const rebuildCompose = async ({
 		await updateCompose(composeId, {
 			composeStatus: "done",
 		});
+		const { syncComposeIngressRoutes: syncRebuildRoutes } = await import(
+			"./ingress-routes"
+		);
+		await syncRebuildRoutes(composeId).catch((error) => {
+			console.warn(
+				"Centralized ingress route publication failed",
+				error instanceof Error ? error.message : "unknown",
+			);
+		});
 		await confirmComposeDomainTlsDeployment(composeId, {
 			deploymentId: deployment.deploymentId,
 		}).catch((error) => {
@@ -504,6 +522,10 @@ export const removeCompose = async (
 	compose: Compose,
 	deleteVolumes: boolean,
 ) => {
+	// Remove managed centralized routes and private port allocations first
+	// (while domain rows still exist for resolving the ingress target).
+	const { cleanupComposeIngress } = await import("./ingress-routes");
+	await cleanupComposeIngress(compose.composeId).catch(() => undefined);
 	try {
 		const { COMPOSE_PATH } = paths(!!compose.serverId);
 		const projectPath = join(COMPOSE_PATH, compose.appName);
