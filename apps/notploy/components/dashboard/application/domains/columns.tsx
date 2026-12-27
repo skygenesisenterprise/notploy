@@ -81,6 +81,8 @@ export const toOnionDomainRow = (
 	forwardAuthEnabled: false,
 	enabled: true,
 	tls: null,
+	ingressServerId: null,
+	upstreamUrl: null,
 	kind: "onion",
 	onion,
 });

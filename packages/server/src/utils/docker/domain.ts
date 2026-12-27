@@ -396,6 +396,14 @@ export const addDomainToCompose = async (
 		}
 
 		if (centralizedIngress) {
+			if (compose.composeType !== "docker-compose") {
+				const { IngressError } = await import("../../services/ingress");
+				throw new IngressError(
+					"CENTRALIZED_SWARM_UNSUPPORTED",
+					`Centralized ingress is not supported for Docker Swarm workloads (${compose.appName}). Use distributed ingress or Docker Compose.`,
+					compose.serverId,
+				);
+			}
 			const { allocatePrivatePort } = await import(
 				"../../services/port-allocation"
 			);
@@ -409,32 +417,41 @@ export const addDomainToCompose = async (
 			});
 			const service = result.services[serviceName];
 			service.ports = service.ports ?? [];
-			if (compose.composeType === "docker-compose") {
-				const entry = `${centralizedIngress.privateAddress}:${allocation.allocatedPort}:${containerPort}/tcp`;
-				if (
-					!service.ports.some(
-						(binding) =>
-							typeof binding === "string" && binding === entry,
-					)
-				)
-					service.ports.push(entry as any);
-			} else {
-				if (
-					!service.ports.some(
-						(binding) =>
-							typeof binding === "object" &&
-							binding !== null &&
-							binding.published === allocation.allocatedPort &&
-							binding.target === containerPort,
-					)
-				)
-					service.ports.push({
-						target: containerPort,
-						published: allocation.allocatedPort,
-						protocol: "tcp",
-						mode: "host",
-					} as any);
+			// Detect conflicting explicit mappings for the same container port.
+			// Never silently remove legitimate user-defined mappings.
+			const conflicting = service.ports.some((binding) => {
+				if (typeof binding === "string") {
+					const parts = binding.split(":");
+					if (parts.length < 2) return false;
+					const target = parts[parts.length - 1]?.split("/")[0];
+					if (Number(target) !== containerPort) return false;
+					const whole = binding;
+					return !whole.endsWith(
+						`:${allocation.allocatedPort}:${containerPort}/tcp`,
+					);
+				}
+				if (binding && typeof binding === "object") {
+					const b = binding as any;
+					return (
+						Number(b.target) === containerPort &&
+						(Number(b.published) !== allocation.allocatedPort ||
+							(b.interface && b.interface !== centralizedIngress.privateAddress))
+					);
+				}
+				return false;
+			});
+			if (conflicting) {
+				throw new Error(
+					`PORT_MAPPING_CONFLICT: service "${serviceName}" already maps container port ${containerPort} to a different public port or interface. Remove that explicit mapping before using centralized ingress.`,
+				);
 			}
+			const entry = `${centralizedIngress.privateAddress}:${allocation.allocatedPort}:${containerPort}/tcp`;
+			if (
+				!service.ports.some(
+					(binding) => typeof binding === "string" && binding === entry,
+				)
+			)
+				service.ports.push(entry as any);
 			// Keep user-defined labels and networks; only Notploy routing labels
 			// were removed above. No notploy-network is required for centralized.
 			continue;

@@ -256,6 +256,10 @@ export const deployCompose = async ({
 	freshVolumes?: boolean;
 }) => {
 	const compose = await findComposeById(composeId);
+	const { assertCentralizedComposeSupported } = await import(
+		"./ingress-routes"
+	);
+	await assertCentralizedComposeSupported(compose);
 
 	const buildLink = `${await getNotployUrl()}/dashboard/project/${
 		compose.environment.projectId
@@ -333,12 +337,23 @@ export const deployCompose = async ({
 		// Centralized ingress publishes the managed route file on the ingress
 		// server. Distributed ingress keeps using Docker labels on the workload.
 		const { syncComposeIngressRoutes } = await import("./ingress-routes");
-		await syncComposeIngressRoutes(composeId).catch((error) => {
-			console.warn(
-				"Centralized ingress route publication failed",
-				error instanceof Error ? error.message : "unknown",
-			);
-		});
+		try {
+			const syncResult = await syncComposeIngressRoutes(composeId);
+			await updateCompose(composeId, {
+				ingressStatus: syncResult.synced ? "active" : "not_applicable",
+				ingressError: null,
+			});
+		} catch (error) {
+			const message =
+				error instanceof Error ? error.message : "unknown error";
+			// The workload is healthy but the route was not published. Report
+			// degraded ingress and let reconciliation retry.
+			await updateCompose(composeId, {
+				ingressStatus: "degraded",
+				ingressError: message,
+			}).catch(() => undefined);
+			console.warn("Centralized ingress route publication failed", message);
+		}
 		// Compose TLS labels are confirmed from the deployed file/runtime and
 		// the completed deployment generation only after deployment succeeded.
 		await confirmComposeDomainTlsDeployment(composeId, {
@@ -417,6 +432,9 @@ export const rebuildCompose = async ({
 	freshVolumes?: boolean;
 }) => {
 	const compose = await findComposeById(composeId);
+	const { assertCentralizedComposeSupported: assertRebuildSupported } =
+		await import("./ingress-routes");
+	await assertRebuildSupported(compose);
 
 	const deployment = await createDeploymentCompose({
 		composeId: composeId,
@@ -478,12 +496,21 @@ export const rebuildCompose = async ({
 		const { syncComposeIngressRoutes: syncRebuildRoutes } = await import(
 			"./ingress-routes"
 		);
-		await syncRebuildRoutes(composeId).catch((error) => {
-			console.warn(
-				"Centralized ingress route publication failed",
-				error instanceof Error ? error.message : "unknown",
-			);
-		});
+		try {
+			const syncResult = await syncRebuildRoutes(composeId);
+			await updateCompose(composeId, {
+				ingressStatus: syncResult.synced ? "active" : "not_applicable",
+				ingressError: null,
+			});
+		} catch (error) {
+			const message =
+				error instanceof Error ? error.message : "unknown error";
+			await updateCompose(composeId, {
+				ingressStatus: "degraded",
+				ingressError: message,
+			}).catch(() => undefined);
+			console.warn("Centralized ingress route publication failed", message);
+		}
 		await confirmComposeDomainTlsDeployment(composeId, {
 			deploymentId: deployment.deploymentId,
 		}).catch((error) => {

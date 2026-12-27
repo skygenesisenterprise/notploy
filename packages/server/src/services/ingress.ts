@@ -17,6 +17,15 @@ export type IngressTransport =
 	| "wireguard"
 	| "tunnel";
 
+export interface IngressCapabilities {
+	/** The ingress server owns Traefik and public routing. */
+	publicRouting: boolean;
+	/** The ingress server owns TLS and ACME certificate lifecycle. */
+	tls: boolean;
+	/** Workload traffic uses a private address between workload and ingress. */
+	privateNetworking: boolean;
+}
+
 export interface ResolvedIngressTarget {
 	organizationId: string;
 	/** Server that executes the workload. `null` means the local instance. */
@@ -29,12 +38,17 @@ export interface ResolvedIngressTarget {
 	transport: IngressTransport;
 	/** Address the ingress uses to reach the workload. */
 	privateRoutingAddress: string | null;
+	/** Supported operations for this resolved topology. */
+	capabilities: IngressCapabilities;
 }
 
 export type IngressErrorCode =
 	| "INGRESS_CONFIGURATION_MISSING"
 	| "INGRESS_SERVER_UNAVAILABLE"
 	| "INGRESS_SERVER_ORGANIZATION_MISMATCH"
+	| "INGRESS_MODE_UNSUPPORTED"
+	| "INGRESS_TRANSPORT_UNSUPPORTED"
+	| "CENTRALIZED_SWARM_UNSUPPORTED"
 	| "REMOTE_PRIVATE_ADDRESS_MISSING"
 	| "REMOTE_PRIVATE_ADDRESS_INVALID"
 	| "REMOTE_SERVICE_IDENTITY_MISMATCH";
@@ -62,6 +76,11 @@ const VALID_TRANSPORTS = new Set<IngressTransport>([
 	"private-network",
 	"wireguard",
 	"tunnel",
+]);
+
+/** Transports that are implemented for cross-server centralized routing. */
+const SUPPORTED_CENTRALIZED_TRANSPORTS = new Set<IngressTransport>([
+	"private-network",
 ]);
 
 const normalizeMode = (value: unknown): IngressMode | null =>
@@ -144,6 +163,11 @@ export async function resolveIngressTarget(input: {
 }): Promise<ResolvedIngressTarget> {
 	const { organizationId } = input;
 	const workloadServerId = input.workloadServerId ?? null;
+	const localCapabilities: IngressCapabilities = {
+		publicRouting: true,
+		tls: true,
+		privateNetworking: false,
+	};
 
 	if (!workloadServerId) {
 		return {
@@ -154,6 +178,7 @@ export async function resolveIngressTarget(input: {
 			tlsOwnerServerId: null,
 			transport: "local-docker",
 			privateRoutingAddress: null,
+			capabilities: localCapabilities,
 		};
 	}
 
@@ -161,7 +186,8 @@ export async function resolveIngressTarget(input: {
 
 	// Unreadable or missing server data: keep the existing distributed
 	// behaviour so unrelated flows do not change. Authorization is checked by
-	// the caller before a route is created.
+	// the caller before a route is created. Explicit ingress server references
+	// still fail closed below.
 	if (workload === "unavailable" || workload === null) {
 		return {
 			organizationId,
@@ -171,6 +197,7 @@ export async function resolveIngressTarget(input: {
 			tlsOwnerServerId: workloadServerId,
 			transport: "private-network",
 			privateRoutingAddress: null,
+			capabilities: { ...localCapabilities, privateNetworking: true },
 		};
 	}
 
@@ -182,13 +209,52 @@ export async function resolveIngressTarget(input: {
 		);
 	}
 
+	const configuredMode = workload.ingressMode;
+	if (
+		configuredMode != null &&
+		String(configuredMode).trim() !== "" &&
+		normalizeMode(configuredMode) === null
+	) {
+		throw new IngressError(
+			"INGRESS_CONFIGURATION_MISSING",
+			`Server ${workloadServerId} has an unsupported ingress mode.`,
+			workloadServerId,
+		);
+	}
 	const mode = normalizeMode(workload.ingressMode) ?? "distributed";
-	const transport =
-		normalizeTransport(workload.networkTransport) ?? "private-network";
-	const privateRoutingAddress = isUsablePrivateRoutingAddress(
-		workload.privateRoutingAddress,
-	)
-		? workload.privateRoutingAddress!.trim()
+	if (mode === "dedicated") {
+		// Dedicated ingress has no complete lifecycle yet. Never expose it as
+		// operational; existing rows fail with a structured capability error.
+		throw new IngressError(
+			"INGRESS_MODE_UNSUPPORTED",
+			`Dedicated ingress mode is not supported yet. Use centralized or distributed ingress on server ${workloadServerId}.`,
+			workloadServerId,
+		);
+	}
+	const rawTransport = workload.networkTransport;
+	const normalizedTransport = normalizeTransport(rawTransport);
+	if (
+		rawTransport != null &&
+		String(rawTransport).trim() !== "" &&
+		normalizedTransport === null
+	) {
+		throw new IngressError(
+			"INGRESS_TRANSPORT_UNSUPPORTED",
+			`Server ${workloadServerId} uses an unknown network transport.`,
+			workloadServerId,
+		);
+	}
+	const transport = normalizedTransport ?? "private-network";
+	const configuredAddress =
+		typeof workload.privateRoutingAddress === "string"
+			? workload.privateRoutingAddress.trim()
+			: "";
+	// An explicit address is authoritative: never silently replace an invalid
+	// administrator-provided address with the server connection IP.
+	const privateRoutingAddress = configuredAddress
+		? isUsablePrivateRoutingAddress(configuredAddress)
+			? configuredAddress
+			: null
 		: isUsablePrivateRoutingAddress(workload.ipAddress)
 			? workload.ipAddress!.trim()
 			: null;
@@ -202,6 +268,7 @@ export async function resolveIngressTarget(input: {
 			tlsOwnerServerId: workloadServerId,
 			transport,
 			privateRoutingAddress,
+			capabilities: { ...localCapabilities, privateNetworking: true },
 		};
 	}
 
@@ -213,13 +280,6 @@ export async function resolveIngressTarget(input: {
 			: workload.ingressServerId ?? null;
 
 	let ingressServerId: string | null = requestedIngress;
-	if (mode === "dedicated" && !ingressServerId) {
-		throw new IngressError(
-			"INGRESS_CONFIGURATION_MISSING",
-			`Server ${workloadServerId} uses dedicated ingress mode without an ingress server.`,
-			workloadServerId,
-		);
-	}
 
 	if (ingressServerId) {
 		const ingress = await fetchServerRow(ingressServerId);
@@ -255,6 +315,28 @@ export async function resolveIngressTarget(input: {
 		ingressServerId === workloadServerId ? "distributed" : mode;
 	const effectiveIngressServerId =
 		effectiveMode === "distributed" ? workloadServerId : ingressServerId;
+	const crossServer = effectiveIngressServerId !== workloadServerId;
+
+	if (crossServer) {
+		if (!SUPPORTED_CENTRALIZED_TRANSPORTS.has(transport)) {
+			throw new IngressError(
+				"INGRESS_TRANSPORT_UNSUPPORTED",
+				`Network transport ${transport} is not supported for centralized ingress on server ${workloadServerId}. Use private-network.`,
+				workloadServerId,
+			);
+		}
+		if (!privateRoutingAddress) {
+			throw new IngressError(
+				configuredAddress
+					? "REMOTE_PRIVATE_ADDRESS_INVALID"
+					: "REMOTE_PRIVATE_ADDRESS_MISSING",
+				configuredAddress
+					? `Server ${workloadServerId} has an invalid private routing address.`
+					: `Server ${workloadServerId} has no usable private routing address. Configure one before using centralized ingress.`,
+				workloadServerId,
+			);
+		}
+	}
 
 	return {
 		organizationId,
@@ -262,11 +344,13 @@ export async function resolveIngressTarget(input: {
 		ingressServerId: effectiveIngressServerId,
 		ingressMode: effectiveMode,
 		tlsOwnerServerId: effectiveIngressServerId,
-		transport:
-			effectiveIngressServerId === workloadServerId
-				? "local-docker"
-				: transport,
+		transport: crossServer ? transport : "local-docker",
 		privateRoutingAddress,
+		capabilities: {
+			publicRouting: true,
+			tls: true,
+			privateNetworking: crossServer,
+		},
 	};
 }
 

@@ -465,7 +465,7 @@ export const domainRouter = createTRPCRouter({
 				}
 			}
 
-			let ingressServerId: string | null | undefined = input.serverId;
+						let ingressServerId: string | null | undefined = input.serverId;
 			if (input.serverId) {
 				try {
 					const target = await resolveIngressTarget({
@@ -473,8 +473,16 @@ export const domainRouter = createTRPCRouter({
 						workloadServerId: input.serverId,
 					});
 					ingressServerId = target.ingressServerId;
-				} catch {
-					// Fall back to the requested server for DNS validation.
+				} catch (error) {
+					// Never silently validate DNS against the workload server when an
+					// explicit ingress configuration is broken.
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message:
+							error instanceof Error
+								? error.message
+								: "Ingress configuration could not be resolved.",
+					});
 				}
 			}
 			const expectedIps = await getServerIpCandidates(ingressServerId);
@@ -504,13 +512,16 @@ export const domainRouter = createTRPCRouter({
 			let ingressTarget = null as Awaited<
 				ReturnType<typeof resolveIngressTarget>
 			> | null;
+			let ingressResolutionError: string | null = null;
 			try {
 				ingressTarget = await resolveIngressTarget({
 					organizationId: organizationIdForIngress,
 					workloadServerId: serverId,
 				});
-			} catch {
+			} catch (error) {
 				ingressTarget = null;
+				ingressResolutionError =
+					error instanceof Error ? error.message : "Ingress resolution failed";
 			}
 			const ingressServerId = ingressTarget
 				? ingressTarget.ingressServerId
@@ -592,6 +603,8 @@ export const domainRouter = createTRPCRouter({
 					}).catch(() => null)
 				: null;
 			const issues: string[] = [];
+			if (ingressResolutionError)
+				issues.push(`Ingress configuration: ${ingressResolutionError}`);
 			if (lifecycle?.failureCode ?? lifecycle?.code)
 				issues.push((lifecycle?.failureCode ?? lifecycle?.code)!);
 			for (const resolver of dnsResolvers) {

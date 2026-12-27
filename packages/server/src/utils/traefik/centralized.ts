@@ -37,10 +37,78 @@ export interface CentralizedDomainLike {
 export interface CentralizedComposeLike {
 	composeId: string;
 	appName: string;
+	composeType?: string | null;
 }
 
-export const centralizedComposeFileName = (appName: string) =>
-	`compose-${appName}`;
+/**
+ * Deterministic, collision-resistant Traefik file name for a Compose workload.
+ * Characters that could escape the managed file directory are replaced.
+ */
+export const centralizedComposeFileName = (appName: string) => {
+	const safe = String(appName ?? "")
+		.normalize("NFKD")
+		.replace(/[^a-zA-Z0-9_-]/g, "_")
+		.replace(/_+/g, "_")
+		.replace(/^_+|_+$/g, "")
+		.slice(0, 120);
+	return `compose-${safe || "workload"}`;
+};
+
+/** Normalize a Traefik resource name by removing provider suffixes like @file. */
+export const normalizeTraefikIdentity = (name: string | null | undefined) =>
+	String(name ?? "")
+		.trim()
+		.replace(/@[A-Za-z0-9_-]+$/, "")
+		.toLowerCase();
+
+/** Shared deterministic identity generator used by route generation, confirmation, diagnostics and cleanup. */
+export const centralizedRouterName = (
+	appName: string,
+	uniqueConfigKey: number | string,
+	entrypoint: string,
+) => `${appName}-${uniqueConfigKey}-${entrypoint}`;
+
+export const centralizedServiceName = (
+	appName: string,
+	uniqueConfigKey: number | string,
+) => `${appName}-service-${uniqueConfigKey}`;
+
+export const centralizedMiddlewareNames = (
+	appName: string,
+	uniqueConfigKey: number | string,
+) => ({
+	stripPrefix: `stripprefix-${appName}-${uniqueConfigKey}`,
+	addPrefix: `addprefix-${appName}-${uniqueConfigKey}`,
+});
+
+export interface CentralizedComposeIdentity {
+	serviceName: string;
+	routerName: string;
+	entrypoint: string;
+}
+
+/** Resolve the exact router/service names that must exist for one domain. */
+export const centralizedComposeIdentity = (params: {
+	appName: string;
+	uniqueConfigKey: number | string;
+	customEntrypoint?: string | null;
+	https?: boolean | null;
+}): CentralizedComposeIdentity => {
+	const entrypoint =
+		params.customEntrypoint || (params.https ? "websecure" : "web");
+	return {
+		serviceName: centralizedServiceName(
+			params.appName,
+			params.uniqueConfigKey,
+		),
+		routerName: centralizedRouterName(
+			params.appName,
+			params.uniqueConfigKey,
+			entrypoint,
+		),
+		entrypoint,
+	};
+};
 
 const toPunycode = (host: string): string => {
 	try {
@@ -48,6 +116,20 @@ const toPunycode = (host: string): string => {
 	} catch {
 		return host;
 	}
+};
+
+const assertSafeHost = (host: string): string => {
+	if (!host || /[`\s\r\n/\\"']/.test(host)) {
+		throw new Error("INVALID_ROUTE_HOST");
+	}
+	return host;
+};
+
+const assertSafePath = (path: string): string => {
+	if (!path.startsWith("/") || /[`\r\n]/.test(path)) {
+		throw new Error("INVALID_ROUTE_PATH");
+	}
+	return path;
 };
 
 export const allocationKey = (
@@ -79,12 +161,12 @@ export function buildCentralizedComposeConfig(params: {
 		const allocatedPort = allocations[allocationKey(serviceName, containerPort)];
 		if (!allocatedPort) continue;
 		const key = String(domain.uniqueConfigKey);
-		const host = toPunycode(domain.host);
+		const host = assertSafeHost(toPunycode(domain.host));
 		const routePath =
-			domain.path && domain.path !== "/" ? domain.path : null;
+			domain.path && domain.path !== "/" ? assertSafePath(domain.path) : null;
 		const rule = `${hostRule(host)}${routePath ? ` && PathPrefix(\`${domain.path}\`)` : ""}`;
 
-		const serviceId = `${appName}-service-${key}`;
+		const serviceId = centralizedServiceName(appName, key);
 		config.http!.services![serviceId] = {
 			loadBalancer: {
 				servers: [{ url: `http://${privateAddress}:${allocatedPort}` }],
@@ -92,8 +174,8 @@ export function buildCentralizedComposeConfig(params: {
 			},
 		};
 
-		const stripName = `stripprefix-${appName}-${key}`;
-		const addName = `addprefix-${appName}-${key}`;
+		const { stripPrefix: stripName, addPrefix: addName } =
+			centralizedMiddlewareNames(appName, key);
 		if (domain.stripPath && routePath) {
 			config.http!.middlewares![stripName] = {
 				stripPrefix: { prefixes: [domain.path!] },
@@ -136,7 +218,7 @@ export function buildCentralizedComposeConfig(params: {
 			: {};
 
 		if (customEntrypoint) {
-			const routerName = `${appName}-${key}-${customEntrypoint}`;
+			const routerName = centralizedRouterName(appName, key, customEntrypoint);
 			config.http!.routers![routerName] = {
 				rule,
 				service: serviceId,
@@ -145,7 +227,7 @@ export function buildCentralizedComposeConfig(params: {
 				...(https ? { tls } : {}),
 			};
 		} else {
-			const webRouterName = `${appName}-${key}-web`;
+			const webRouterName = centralizedRouterName(appName, key, "web");
 			if (https) {
 				config.http!.routers![webRouterName] = {
 					rule,
@@ -153,7 +235,11 @@ export function buildCentralizedComposeConfig(params: {
 					entryPoints: ["web"],
 					middlewares: ["redirect-to-https"],
 				};
-				const secureRouterName = `${appName}-${key}-websecure`;
+				const secureRouterName = centralizedRouterName(
+					appName,
+					key,
+					"websecure",
+				);
 				config.http!.routers![secureRouterName] = {
 					rule,
 					service: serviceId,
@@ -209,6 +295,13 @@ export async function publishCentralizedComposeRoutes(params: {
 		params.organizationId ?? (await workloadOrganizationId(compose));
 	if (!organizationId || !compose.serverId) {
 		return { published: false, ingressServerId: null };
+	}
+	if (compose.composeType && compose.composeType !== "docker-compose") {
+		throw new IngressError(
+			"CENTRALIZED_SWARM_UNSUPPORTED",
+			`Centralized ingress is not supported for Docker Swarm workloads (${compose.appName}). Use distributed ingress or Docker Compose.`,
+			compose.serverId,
+		);
 	}
 	const ingress = await resolveIngressTarget({
 		organizationId,

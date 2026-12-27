@@ -101,6 +101,9 @@ export const compose = pgTable("compose", {
 	pullImages: boolean("pullImages").notNull().default(false),
 	triggerType: triggerType("triggerType").default("push"),
 	composeStatus: applicationStatus("composeStatus").notNull().default("idle"),
+	/** Centralized ingress publication status: not_applicable, active or degraded. */
+	ingressStatus: text("ingressStatus").notNull().default("not_applicable"),
+	ingressError: text("ingressError"),
 	icon: text("icon"),
 	environmentId: text("environmentId")
 		.notNull()

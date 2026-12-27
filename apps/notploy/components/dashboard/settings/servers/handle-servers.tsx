@@ -54,6 +54,12 @@ const Schema = z.object({
 	serverType: z.enum(["deploy", "build"]).default("deploy"),
 	enableDockerCleanup: z.boolean().default(true),
 	sshPassword: z.string().optional(),
+	ingressMode: z.enum(["centralized", "distributed"]).default("distributed"),
+	ingressServerId: z.string().optional(),
+	privateRoutingAddress: z.string().optional(),
+	networkTransport: z.literal("private-network").default("private-network"),
+	portAllocationRangeStart: z.number().int().min(1).max(65535).optional(),
+	portAllocationRangeEnd: z.number().int().min(1).max(65535).optional(),
 });
 
 type Schema = z.infer<typeof Schema>;
@@ -68,6 +74,22 @@ export const HandleServers = ({ serverId, asButton = false }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const { data: canCreateMoreServers, refetch } =
 		api.stripe.canCreateMoreServers.useQuery();
+	const { data: allServers } = api.server.all.useQuery(undefined, {
+		enabled: !!serverId,
+	});
+	const [connectivity, setConnectivity] = useState<{
+		checks: Array<{
+			id: string;
+			label: string;
+			status: string;
+			detail: string;
+		}>;
+		checkedAt: string;
+	} | null>(null);
+	const testConnectivity = api.server.testIngressConnectivity.useMutation({
+		onSuccess: (result) => setConnectivity(result),
+		onError: (error) => toast.error(error.message),
+	});
 
 	const { data, refetch: refetchServer } = api.server.one.useQuery(
 		{
@@ -104,11 +126,18 @@ export const HandleServers = ({ serverId, asButton = false }: Props) => {
 			serverType: "deploy",
 			enableDockerCleanup: true,
 			sshPassword: "",
+			ingressMode: "distributed",
+			ingressServerId: "",
+			privateRoutingAddress: "",
+			networkTransport: "private-network",
+			portAllocationRangeStart: 32000,
+			portAllocationRangeEnd: 32999,
 		},
 		resolver: zodResolver(Schema),
 	});
 
 	useEffect(() => {
+		const mode = data?.ingressMode;
 		form.reset({
 			description: data?.description || "",
 			name: data?.name || "",
@@ -118,6 +147,15 @@ export const HandleServers = ({ serverId, asButton = false }: Props) => {
 			serverType: data?.serverType || "deploy",
 			enableDockerCleanup: data?.enableDockerCleanup ?? true,
 			sshPassword: "",
+			ingressMode:
+				mode === "centralized" || mode === "dedicated"
+					? "centralized"
+					: "distributed",
+			ingressServerId: data?.ingressServerId || "",
+			privateRoutingAddress: data?.privateRoutingAddress || "",
+			networkTransport: "private-network",
+			portAllocationRangeStart: data?.portAllocationRangeStart ?? 32000,
+			portAllocationRangeEnd: data?.portAllocationRangeEnd ?? 32999,
 		});
 	}, [form, form.reset, form.formState.isSubmitSuccessful, data]);
 
@@ -139,6 +177,18 @@ export const HandleServers = ({ serverId, asButton = false }: Props) => {
 					serverType: data.serverType,
 					enableDockerCleanup: data.enableDockerCleanup,
 					serverId,
+					ingressMode: data.ingressMode,
+					ingressServerId:
+						data.ingressMode === "centralized" && data.ingressServerId
+							? data.ingressServerId
+							: null,
+					privateRoutingAddress:
+						data.ingressMode === "centralized"
+							? data.privateRoutingAddress?.trim() || null
+							: null,
+					networkTransport: data.networkTransport,
+					portAllocationRangeStart: data.portAllocationRangeStart,
+					portAllocationRangeEnd: data.portAllocationRangeEnd,
 				});
 			} else {
 				if (!data.sshPassword) {
@@ -399,6 +449,213 @@ export const HandleServers = ({ serverId, asButton = false }: Props) => {
 									</FormItem>
 								)}
 							/>
+						)}
+						{serverId && (
+							<div className="space-y-4 rounded-lg border p-4">
+								<div className="space-y-1">
+									<h3 className="text-sm font-semibold">
+										Networking &amp; Ingress
+									</h3>
+									<p className="text-xs text-muted-foreground">
+										Choose who manages public routing, TLS and certificates for
+										workloads on this server.
+									</p>
+								</div>
+								<FormField
+									control={form.control}
+									name="ingressMode"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Ingress mode</FormLabel>
+											<Select
+												onValueChange={field.onChange}
+												value={field.value}
+											>
+												<SelectTrigger>
+													<SelectValue placeholder="Select an ingress mode" />
+												</SelectTrigger>
+												<SelectContent>
+													<SelectItem value="centralized">
+														Centralized (recommended for private servers)
+													</SelectItem>
+													<SelectItem value="distributed">
+														Distributed
+													</SelectItem>
+												</SelectContent>
+											</Select>
+											<FormDescription>
+												{field.value === "centralized"
+													? "The main Notploy instance manages public routing, TLS and certificates. This server hosts workloads through a private network."
+													: "This server manages its own Traefik ingress, public routing and certificates."}
+											</FormDescription>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+								{form.watch("ingressMode") === "centralized" && (
+									<>
+										<FormField
+											control={form.control}
+											name="ingressServerId"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>Ingress server</FormLabel>
+													<Select
+														onValueChange={(value) =>
+															field.onChange(value === "__local__" ? "" : value)
+														}
+														value={field.value || "__local__"}
+													>
+														<SelectTrigger>
+															<SelectValue placeholder="Main Notploy instance" />
+														</SelectTrigger>
+														<SelectContent>
+															<SelectItem value="__local__">
+																Main Notploy instance (default)
+															</SelectItem>
+															{(allServers ?? [])
+																.filter(
+																	(item) => item.serverId !== serverId,
+																)
+																.map((item) => (
+																	<SelectItem
+																		key={item.serverId}
+																		value={item.serverId}
+																	>
+																		{item.name}
+																	</SelectItem>
+																	))}
+														</SelectContent>
+													</Select>
+													<FormDescription>
+														Routing, TLS and ACME belong to this server.
+													</FormDescription>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+										<FormField
+											control={form.control}
+											name="privateRoutingAddress"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>Private routing address</FormLabel>
+													<FormControl>
+														<Input placeholder="10.10.10.20" {...field} />
+													</FormControl>
+													<FormDescription>
+														Private IPv4 or IPv6 address the ingress uses to reach
+														this server. Loopback and link-local addresses are not
+														allowed.
+													</FormDescription>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+										<FormField
+											control={form.control}
+											name="networkTransport"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>Network transport</FormLabel>
+													<FormControl>
+														<Input {...field} disabled />
+													</FormControl>
+													<FormDescription>
+														Private network is the only supported transport.
+													</FormDescription>
+												</FormItem>
+											)}
+										/>
+										<div className="grid grid-cols-2 gap-4">
+											<FormField
+												control={form.control}
+												name="portAllocationRangeStart"
+												render={({ field }) => (
+													<FormItem>
+														<FormLabel>Port range start</FormLabel>
+														<FormControl>
+															<Input
+																type="number"
+																value={field.value ?? ""}
+																onChange={(event) =>
+																	field.onChange(
+																		Number.parseInt(event.target.value, 10) ||
+																			undefined,
+																	)
+																}
+															/>
+														</FormControl>
+														<FormMessage />
+													</FormItem>
+												)}
+											/>
+											<FormField
+												control={form.control}
+												name="portAllocationRangeEnd"
+												render={({ field }) => (
+													<FormItem>
+														<FormLabel>Port range end</FormLabel>
+														<FormControl>
+															<Input
+																type="number"
+																value={field.value ?? ""}
+																onChange={(event) =>
+																	field.onChange(
+																		Number.parseInt(event.target.value, 10) ||
+																			undefined,
+																	)
+																}
+															/>
+														</FormControl>
+														<FormMessage />
+													</FormItem>
+												)}
+											/>
+										</div>
+										<div className="flex flex-wrap items-center gap-3">
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												isLoading={testConnectivity.isPending}
+												onClick={() =>
+													serverId &&
+													testConnectivity.mutate({ serverId })
+												}
+											>
+												Test connectivity
+											</Button>
+											<span className="text-xs text-muted-foreground">
+												Tests the saved configuration.
+											</span>
+										</div>
+										{connectivity && (
+											<div className="space-y-1 rounded-md border p-3 text-xs">
+												{connectivity.checks.map((check) => (
+													<div
+														key={check.id}
+														className="flex flex-wrap items-center justify-between gap-2"
+													>
+														<span className="font-medium">{check.label}</span>
+														<span
+															className={
+																check.status === "passed"
+																	? "text-green-600"
+																	: check.status === "failed"
+																		? "text-destructive"
+																		: "text-muted-foreground"
+															}
+														>
+															{check.status} — {check.detail}
+														</span>
+													</div>
+												))}
+											</div>
+										)}
+									</>
+								)}
+							</div>
 						)}
 						<FormField
 							control={form.control}

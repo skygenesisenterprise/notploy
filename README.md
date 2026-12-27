@@ -552,10 +552,27 @@ resolver lives in `packages/server/src/services/ingress.ts`.
 - **dedicated** — reserved for a dedicated ingress server. It is not available
   until the full lifecycle is implemented and tested.
 
-Set the mode per server with `ingressMode`, `ingressServerId`,
+Set the mode per server in **Servers → Edit server → Networking & Ingress**
+or through the API with `ingressMode`, `ingressServerId`,
 `privateRoutingAddress`, `networkTransport` and the port range fields
 (`portAllocationRangeStart` / `portAllocationRangeEnd`, default
-`32000-32999`). The schema change is additive (`0230_ingress_routing.sql`).
+`32000-32999`). The schema changes are additive
+(`0230_ingress_routing.sql`, `0231_ingress_cleanup_safety.sql`).
+
+Dedicated mode is hidden from the UI and rejected by the API
+(`INGRESS_MODE_UNSUPPORTED`). Only `private-network` transport is supported
+for centralized ingress. Docker Swarm/Stack workloads reject centralized
+ingress explicitly (`CENTRALIZED_SWARM_UNSUPPORTED`); distributed Swarm is
+unchanged.
+
+### Supported workload matrix
+
+| Workload | Distributed ingress | Centralized ingress |
+| --- | --- | --- |
+| Local application | Supported | Not applicable |
+| Remote Compose (`docker-compose`) | Supported | Supported |
+| Remote Docker Swarm / Stack | Supported | Rejected explicitly |
+| Non-Compose Applications | Supported | Not implemented (keeps existing behaviour) |
 
 ### Private networking and ports
 
@@ -565,7 +582,13 @@ are rejected. Each Compose service/container port gets a stable private host
 port from `server_port_allocation`, reused on redeployment and released when
 unused. Mappings bind the private address only (`IP:allocated:container`), never
 `0.0.0.0`. A private bind alone is not firewall authorization; restrict the
-ingress-to-workload path to the ingress server.
+ingress-to-workload path to the ingress server (for example, allow only the
+ingress private IP to the allocated port range and deny other sources).
+
+When an allocation cannot be cleaned up because the ingress server is
+unreachable, the route and port reservation are kept in
+`ingress_pending_cleanup` and the port is marked `pendingCleanup`. The port is
+not reused until cleanup succeeds during reconciliation.
 
 ### DNS and ACME
 
@@ -578,6 +601,18 @@ configuration and the primary instance's Web Server email. A remote server's
 missing ACME email does not block deployment. In distributed mode remote ACME
 isolation and `NOTPLOY_REMOTE_ACME_INHERITANCE=instance` are unchanged.
 
+### Reconciliation
+
+The certificate reconciliation scheduler also runs centralized ingress
+reconciliation every minute and at startup. It retries pending cleanups and
+republishes route files from the desired database configuration with stable
+identities and port allocations. Deployment confirmation checks the exact
+router and service names, entrypoint, Host rule, upstream URL, TLS settings
+and private container binding; missing runtime information keeps
+`redeployRequired` set instead of reporting success. The server dialog also has
+a **Test connectivity** action that checks the ingress configuration, Docker,
+Traefik, ACME readiness, port allocation capacity and private route reachability.
+
 ### Migrating an existing server
 
 Existing remote servers stay in `distributed` mode. To switch explicitly,
@@ -587,6 +622,23 @@ Compose so the effective configuration switches from Traefik labels to private
 port bindings and the centralized route file. Domains, DNS records and
 certificates are not rewritten automatically.
 
+Switching a centralized server back to `distributed` is blocked while
+centralized port allocations remain (`INGRESS_MIGRATION_REQUIRED`). Remove its
+centralized domains and reconcile first. There is no automatic bulk migration
+of existing servers; a preview workflow is not included in this release.
+
+### Rollback
+
+1. Set the server back to `distributed` only after its centralized domains and
+   allocations have been withdrawn.
+2. Redeploy the Compose so Traefik labels and `notploy-network` are applied on
+   the workload server.
+3. Restore DNS to point at the workload server if needed.
+4. The centralized route file `compose-<appName>.yml` is removed by cleanup or
+   by reconciling the next deployment. ACME stores are never deleted.
+5. Database migrations `0231` and `0230` are additive; rolling back the image
+   does not require dropping the added columns or table.
+
 ### Troubleshooting
 
 - Verify the ingress server has Traefik running, the resolver and its ACME
@@ -595,8 +647,15 @@ certificates are not rewritten automatically.
   that the allocated port is bound on that address.
 - A missing route, an unreachable backend and a pending certificate are separate
   states in domain diagnostics (`ingress`, `backendHealth`, `tlsDetails`).
-- To roll back, set the server back to `distributed` and redeploy. The
-  centralized file is removed only after the workload returns to distributed.
+- A Compose with `ingressStatus: degraded` keeps the running workload and stores
+  `ingressError`; reconciliation retries publication. Pending cleanups appear in
+  `ingress_pending_cleanup` and reserve their ports until withdrawn.
+- Firewall isolation is an external requirement: Notploy does not modify host
+  firewall rules automatically and reports isolation as unverified.
+- Wildcard DNS, wildcard TLS certificates, Traefik domain routing, application
+  authentication and private backend networking are separate controls; a
+  wildcard DNS record does not expose unregistered applications or bypass
+  application authentication.
 
 ## 📈 Operations
 

@@ -78,9 +78,16 @@ export const EditScript = ({ serverId }: Props) => {
 	const onSubmit = async (formData: Schema) => {
 		if (server) {
 			await mutateAsync({
-				...server,
-				command: formData.command || "",
 				serverId,
+				name: server.name,
+				description: server.description ?? null,
+				ipAddress: server.ipAddress,
+				port: server.port,
+				username: server.username,
+				sshKeyId: server.sshKeyId ?? null,
+				serverType: server.serverType,
+				enableDockerCleanup: server.enableDockerCleanup,
+				command: formData.command || "",
 			})
 				.then((_data) => {
 					toast.success("Script modified successfully");

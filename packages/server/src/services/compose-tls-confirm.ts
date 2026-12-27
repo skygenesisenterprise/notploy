@@ -4,8 +4,19 @@ import { getRemoteDocker } from "../utils/servers/remote-docker";
 import { db, deployments, domains } from "../db";
 import { and, eq, sql } from "drizzle-orm";
 import { getTraefikRuntimeOverview } from "./traefik-runtime";
-import { isCentralizedIngress, resolveIngressTarget } from "./ingress";
+import {
+	IngressError,
+	isCentralizedIngress,
+	resolveIngressTarget,
+} from "./ingress";
 import { findComposeAllocation } from "./port-allocation";
+import {
+	allocationKey,
+	buildCentralizedComposeConfig,
+	centralizedComposeIdentity,
+	centralizedComposeFileName,
+	normalizeTraefikIdentity,
+} from "../utils/traefik/centralized";
 
 type RuntimeDiagnostic = {
 	code: string;
@@ -353,7 +364,12 @@ const inspectCentralizedRuntime = async (
 	docker: Dockerode,
 	appName: string,
 	serviceName: string,
-	expectedPort: number | null,
+	expected: {
+		address: string;
+		allocatedPort: number;
+		containerPort: number;
+		protocol: "tcp" | "udp";
+	} | null,
 ): Promise<RuntimeEvidence> => {
 	try {
 		const containers = (await docker.listContainers({
@@ -364,13 +380,21 @@ const inspectCentralizedRuntime = async (
 					`com.docker.compose.service=${serviceName}`,
 				],
 			},
-		})) as unknown as Array<ContainerLike & { Ports?: Array<{ PublicPort?: number; PrivatePort?: number; Type?: string }> }>;
+		})) as unknown as Array<
+			ContainerLike & {
+				Ports?: Array<{
+					IP?: string;
+					PublicPort?: number;
+					PrivatePort?: number;
+					Type?: string;
+				}>;
+			}
+		>;
 		const candidates = containers.filter((container) => {
 			const labels = container.Labels ?? {};
 			return (
 				labels["com.docker.compose.project"] === appName &&
-				(labels["com.docker.compose.service"] === serviceName ||
-					labels["com.docker.compose.service"] === undefined)
+				labels["com.docker.compose.service"] === serviceName
 			);
 		});
 		if (candidates.length === 0)
@@ -378,6 +402,12 @@ const inspectCentralizedRuntime = async (
 				ok: false,
 				source: "docker-compose",
 				diagnostic: { code: "RUNTIME_SERVICE_NOT_RUNNING" },
+			};
+		if (!expected)
+			return {
+				ok: false,
+				source: "docker-compose",
+				diagnostic: { code: "RUNTIME_PORT_ALLOCATION_MISSING" },
 			};
 		for (const container of candidates) {
 			if (container.State && container.State !== "running")
@@ -389,20 +419,47 @@ const inspectCentralizedRuntime = async (
 						detail: `state=${container.State}`,
 					},
 				};
-			if (
-				expectedPort &&
-				Array.isArray(container.Ports) &&
-				container.Ports.length > 0 &&
-				!container.Ports.some(
-					(port) => port.PublicPort === expectedPort,
-				)
-			)
+			const ports = Array.isArray(container.Ports) ? container.Ports : [];
+			if (ports.length === 0)
+				return {
+					ok: false,
+					source: "docker-compose",
+					diagnostic: {
+						code: "RUNTIME_PORT_BINDING_MISSING",
+						detail: `no published port; expected ${expected.address}:${expected.allocatedPort}:${expected.containerPort}/${expected.protocol}`,
+					},
+				};
+			const matching = ports.some(
+				(port) =>
+					port.PublicPort === expected.allocatedPort &&
+					(port.PrivatePort === undefined ||
+						port.PrivatePort === expected.containerPort) &&
+					(!port.Type ||
+						port.Type.toLowerCase() === expected.protocol) &&
+					(!port.IP || port.IP === expected.address),
+			);
+			if (!matching)
 				return {
 					ok: false,
 					source: "docker-compose",
 					diagnostic: {
 						code: "RUNTIME_PORT_BINDING_MISMATCH",
-						detail: `expected private port ${expectedPort}`,
+						detail: `expected ${expected.address}:${expected.allocatedPort}:${expected.containerPort}/${expected.protocol}`,
+					},
+				};
+			// A binding on all interfaces is unsafe even if the public port matches.
+			const exposedPublic = ports.some(
+				(port) =>
+					port.PublicPort === expected.allocatedPort &&
+					(port.IP === "0.0.0.0" || port.IP === "::"),
+			);
+			if (exposedPublic)
+				return {
+					ok: false,
+					source: "docker-compose",
+					diagnostic: {
+						code: "RUNTIME_PORT_PUBLIC_BINDING",
+						detail: `port ${expected.allocatedPort} is bound to a public interface`,
 					},
 				};
 		}
@@ -483,6 +540,7 @@ export async function confirmComposeDomainTlsDeployment(
 	confirmed: string[];
 	pending: string[];
 	diagnostics: Record<string, RuntimeDiagnostic>;
+	states: Record<string, "ready" | "pending" | "degraded" | "failed" | "unknown">;
 }> {
 	const composeRow = await db.query.compose.findFirst({
 		where: (c, { eq }) => eq(c.composeId, composeId),
@@ -494,12 +552,12 @@ export async function confirmComposeDomainTlsDeployment(
 		},
 	});
 	if (!composeRow)
-		return { confirmed: [], pending: [], diagnostics: {} };
+		return { confirmed: [], pending: [], diagnostics: {}, states: {} };
 	const pendingDomains = (composeRow.domains ?? []).filter(
 		(domain) => domain.enabled && domain.tlsPlan?.redeployRequired,
 	);
 	if (!pendingDomains.length)
-		return { confirmed: [], pending: [], diagnostics: {} };
+		return { confirmed: [], pending: [], diagnostics: {}, states: {} };
 	const pendingIds = pendingDomains.map((domain) => domain.domainId);
 	const deployment = await verifyDeploymentGeneration(
 		composeId,
@@ -519,6 +577,7 @@ export async function confirmComposeDomainTlsDeployment(
 					{ code: "DEPLOYMENT_GENERATION_NOT_CURRENT", detail: deployment.reason },
 				]),
 			),
+			states: Object.fromEntries(pendingIds.map((id) => [id, "pending" as const])),
 		};
 	}
 	// Centralized ingress: workload runtime evidence is collected on the
@@ -527,6 +586,7 @@ export async function confirmComposeDomainTlsDeployment(
 		ingressServerId: string | null;
 		privateAddress: string;
 	} | null = null;
+	let ingressResolutionDiagnostic: RuntimeDiagnostic | null = null;
 	const organizationId = (composeRow as any)?.environment?.project?.organizationId;
 	if (composeRow.serverId && organizationId) {
 		try {
@@ -539,13 +599,36 @@ export async function confirmComposeDomainTlsDeployment(
 					ingressServerId: target.ingressServerId ?? null,
 					privateAddress: target.privateRoutingAddress,
 				};
-		} catch {
-			centralizedIngress = null;
+		} catch (error) {
+			// Never fall back to distributed confirmation when an explicit
+			// ingress configuration is broken.
+			if (error instanceof IngressError)
+				ingressResolutionDiagnostic = {
+					code: error.code,
+					detail: error.message,
+				};
+			else
+				ingressResolutionDiagnostic = {
+					code: "INGRESS_CONFIGURATION_MISSING",
+					detail: error instanceof Error ? error.message : "unknown error",
+				};
 		}
 	}
 	let runtimeAvailable = false;
-	let routers: Array<{ name: string; status?: string; service?: string | null }> =
-		[];
+	let routers: Array<{
+		name: string;
+		status?: string;
+		service?: string | null;
+		entryPoints?: string[];
+		rule?: string | null;
+		tls?: boolean;
+		certResolver?: string | null;
+	}> = [];
+	let traefikServices: Array<{
+		name: string;
+		status?: string;
+		servers?: string[] | null;
+	}> = [];
 	try {
 		const overview = await getTraefikRuntimeOverview(
 			centralizedIngress
@@ -555,6 +638,7 @@ export async function confirmComposeDomainTlsDeployment(
 		);
 		runtimeAvailable = overview.runtimeAvailable;
 		routers = overview.routers;
+		traefikServices = overview.services;
 	} catch {
 		runtimeAvailable = false;
 	}
@@ -567,20 +651,77 @@ export async function confirmComposeDomainTlsDeployment(
 	const confirmed: string[] = [];
 	const pending: string[] = [];
 	const diagnostics: Record<string, RuntimeDiagnostic> = {};
+	const states: Record<
+		string,
+		"ready" | "pending" | "degraded" | "failed" | "unknown"
+	> = {};
 	for (const domain of pendingDomains) {
 		const serviceName = domain.serviceName ?? "";
+		if (ingressResolutionDiagnostic) {
+			pending.push(domain.domainId);
+			diagnostics[domain.domainId] = ingressResolutionDiagnostic;
+			states[domain.domainId] =
+				ingressResolutionDiagnostic.code === "INGRESS_SERVER_UNAVAILABLE"
+					? "unknown"
+					: "failed";
+			continue;
+		}
+		if (
+			centralizedIngress &&
+			composeRow.composeType &&
+			composeRow.composeType !== "docker-compose"
+		) {
+			pending.push(domain.domainId);
+			diagnostics[domain.domainId] = {
+				code: "CENTRALIZED_SWARM_UNSUPPORTED",
+				detail: "Centralized ingress requires Docker Compose; Swarm workloads must use distributed ingress.",
+			};
+			states[domain.domainId] = "failed";
+			continue;
+		}
+		let expectedCentralizedUpstream: string | null = null;
+		let expectedCentralizedRouter: Record<string, unknown> | null = null;
+		const identity = centralizedComposeIdentity({
+			appName: composeRow.appName,
+			uniqueConfigKey: domain.uniqueConfigKey,
+			customEntrypoint: domain.customEntrypoint,
+			https: domain.https,
+		});
 		let evidence: RuntimeEvidence;
 		if (centralizedIngress) {
-			let expectedPort: number | null = null;
+			let allocation: { allocatedPort: number } | null = null;
 			try {
-				const allocation = await findComposeAllocation({
+				allocation = await findComposeAllocation({
 					composeId,
 					serviceName,
 					containerPort: domain.port ?? 3000,
 				});
-				expectedPort = allocation?.allocatedPort ?? null;
 			} catch {
-				expectedPort = null;
+				allocation = null;
+			}
+			const expected = allocation
+				? {
+						address: centralizedIngress.privateAddress,
+						allocatedPort: allocation.allocatedPort,
+						containerPort: domain.port ?? 3000,
+						protocol: "tcp" as const,
+					}
+				: null;
+			if (allocation) {
+				expectedCentralizedUpstream = `http://${centralizedIngress.privateAddress}:${allocation.allocatedPort}`;
+				const expectedConfig = buildCentralizedComposeConfig({
+					appName: composeRow.appName,
+					domains: [domain as any],
+					privateAddress: centralizedIngress.privateAddress,
+					allocations: {
+						[allocationKey(serviceName, domain.port ?? 3000)]:
+							allocation.allocatedPort,
+					},
+				});
+				expectedCentralizedRouter =
+					(expectedConfig.http?.routers?.[identity.routerName] as
+						| Record<string, unknown>
+						| undefined) ?? null;
 			}
 			if (!docker)
 				evidence = {
@@ -593,7 +734,7 @@ export async function confirmComposeDomainTlsDeployment(
 					docker,
 					composeRow.appName,
 					serviceName,
-					expectedPort,
+					expected,
 				);
 		} else {
 			const expected = createDomainLabels(
@@ -649,20 +790,123 @@ export async function confirmComposeDomainTlsDeployment(
 		const routerSuffix = `${composeRow.appName}-${domain.uniqueConfigKey}-${
 			domain.customEntrypoint || (domain.https ? "websecure" : "web")
 		}`;
-		const runtimeRouter = routers.find((router) =>
-			router.name.startsWith(routerSuffix),
-		);
-		const routerOk =
-			!runtimeAvailable ||
-			(Boolean(runtimeRouter) &&
-				runtimeRouter?.status !== "disabled" &&
-				(!runtimeRouter?.service ||
-					runtimeRouter.service.startsWith(routerSuffix)));
-		const routerDiagnostic: RuntimeDiagnostic | null = routerOk
-			? null
-			: {
-					code: runtimeRouter ? "RUNTIME_ROUTER_DISABLED_OR_MISMATCHED" : "RUNTIME_ROUTER_MISSING",
+		let runtimeRouter: (typeof routers)[number] | undefined;
+		let routerOk: boolean;
+		let routerDiagnostic: RuntimeDiagnostic | null;
+		if (centralizedIngress) {
+			const expectedRouterId = normalizeTraefikIdentity(identity.routerName);
+			const expectedServiceId = normalizeTraefikIdentity(identity.serviceName);
+			runtimeRouter = routers.find(
+				(router) => normalizeTraefikIdentity(router.name) === expectedRouterId,
+			);
+			const runtimeService = traefikServices.find(
+				(service) =>
+					normalizeTraefikIdentity(service.name) === expectedServiceId,
+			);
+			const host = String(domain.host ?? "")
+				.trim()
+				.toLowerCase()
+				.replace(/\.$/, "");
+			const expectedTls = Boolean(
+				(expectedCentralizedRouter as any)?.tls,
+			);
+			const expectedResolver =
+				((expectedCentralizedRouter as any)?.tls?.certResolver as
+					| string
+					| undefined) ?? null;
+			diagnostics[domain.domainId] = { code: "VERIFYING" };
+			if (!runtimeAvailable) {
+				routerOk = false;
+				routerDiagnostic = {
+					code: "RUNTIME_TRAEFIK_UNAVAILABLE",
+					detail: "Traefik runtime information is unavailable; route confirmation is pending.",
 				};
+			} else if (!runtimeRouter) {
+				routerOk = false;
+				routerDiagnostic = {
+					code: "RUNTIME_ROUTER_MISSING",
+					detail: `missing router ${identity.routerName}`,
+				};
+			} else if (runtimeRouter.status !== "enabled") {
+				routerOk = false;
+				routerDiagnostic = { code: "RUNTIME_ROUTER_DISABLED" };
+			} else if (
+				runtimeRouter.entryPoints?.length &&
+				!runtimeRouter.entryPoints.includes(identity.entrypoint)
+			) {
+				routerOk = false;
+				routerDiagnostic = {
+					code: "RUNTIME_ROUTER_ENTRYPOINT_MISMATCH",
+					detail: `expected ${identity.entrypoint}`,
+				};
+			} else if (
+				normalizeTraefikIdentity(runtimeRouter.service) !== expectedServiceId
+			) {
+				routerOk = false;
+				routerDiagnostic = {
+					code: "RUNTIME_ROUTER_SERVICE_MISMATCH",
+					detail: `expected ${identity.serviceName}`,
+				};
+			} else if (
+				!String(runtimeRouter.rule ?? "")
+					.toLowerCase()
+					.includes(`host(\`${host}\`)`)
+			) {
+				routerOk = false;
+				routerDiagnostic = {
+					code: "RUNTIME_ROUTER_RULE_MISMATCH",
+				};
+			} else if (!runtimeService) {
+				routerOk = false;
+				routerDiagnostic = { code: "RUNTIME_SERVICE_MISSING" };
+			} else if (runtimeService.status === "disabled") {
+				routerOk = false;
+				routerDiagnostic = { code: "RUNTIME_SERVICE_DISABLED" };
+			} else if (
+				!expectedCentralizedUpstream ||
+				!Array.isArray(runtimeService.servers) ||
+				!runtimeService.servers.includes(expectedCentralizedUpstream)
+			) {
+				routerOk = false;
+				routerDiagnostic = {
+					code: "RUNTIME_SERVICE_UPSTREAM_MISMATCH",
+					detail: expectedCentralizedUpstream
+						? `expected ${expectedCentralizedUpstream}`
+						: "private port allocation is missing",
+				};
+			} else if (Boolean(runtimeRouter.tls) !== expectedTls) {
+				routerOk = false;
+				routerDiagnostic = { code: "RUNTIME_TLS_CONFIGURATION_MISMATCH" };
+			} else if (
+				expectedResolver &&
+				runtimeRouter.certResolver !== expectedResolver
+			) {
+				routerOk = false;
+				routerDiagnostic = {
+					code: "RUNTIME_TLS_RESOLVER_MISMATCH",
+				};
+			} else {
+				routerOk = true;
+				routerDiagnostic = null;
+			}
+		} else {
+			runtimeRouter = routers.find((router) =>
+				router.name.startsWith(routerSuffix),
+			);
+			routerOk =
+				!runtimeAvailable ||
+				(Boolean(runtimeRouter) &&
+					runtimeRouter?.status !== "disabled" &&
+					(!runtimeRouter?.service ||
+						runtimeRouter.service.startsWith(routerSuffix)));
+			routerDiagnostic = routerOk
+				? null
+				: {
+						code: runtimeRouter
+							? "RUNTIME_ROUTER_DISABLED_OR_MISMATCHED"
+							: "RUNTIME_ROUTER_MISSING",
+					};
+		}
 		if (evidence.ok && routerOk) {
 			// Re-check the deployment generation after runtime inspection to
 			// catch a deployment that started while evidence was collected.
@@ -686,6 +930,7 @@ export async function confirmComposeDomainTlsDeployment(
 						? `verified ${deployment.deployment.deploymentId}, current ${current.deployment.deploymentId}`
 						: current.reason,
 				};
+				states[domain.domainId] = "pending";
 				continue;
 			}
 			const snapshot = domain.tlsPlan!;
@@ -738,12 +983,14 @@ export async function confirmComposeDomainTlsDeployment(
 				diagnostics[domain.domainId] = {
 					code: "CONCURRENT_CHANGE_OR_STALE_GENERATION",
 				};
+				states[domain.domainId] = "pending";
 				console.info(
 					`[TLS] Compose ${composeId} domain ${domain.host}: plan or deployment generation changed concurrently, keeping redeployRequired`,
 				);
 				continue;
 			}
 			confirmed.push(domain.domainId);
+			states[domain.domainId] = "ready";
 			console.info(
 				`[TLS] Compose ${composeId} domain ${domain.host}: runtime deployment confirmed (${evidence.source}), redeployRequired cleared`,
 			);
@@ -755,6 +1002,16 @@ export async function confirmComposeDomainTlsDeployment(
 				: (routerDiagnostic ?? { code: "RUNTIME_EVIDENCE_INCONCLUSIVE" });
 		pending.push(domain.domainId);
 		diagnostics[domain.domainId] = diagnostic;
+		states[domain.domainId] =
+			!evidence.ok && evidence.source === "unavailable"
+				? "unknown"
+				: diagnostic.code.startsWith("RUNTIME_SERVICE_UPSTREAM") ||
+						diagnostic.code.startsWith("RUNTIME_PORT") ||
+						diagnostic.code.startsWith("RUNTIME_ROUTER")
+					? "degraded"
+					: diagnostic.code.startsWith("RUNTIME_TRAEFIK_UNAVAILABLE")
+						? "unknown"
+						: "pending";
 		console.info(
 			`[TLS] Compose ${composeId} domain ${domain.host}: keeping redeployRequired`,
 			{
@@ -766,7 +1023,7 @@ export async function confirmComposeDomainTlsDeployment(
 			},
 		);
 	}
-	return { confirmed, pending, diagnostics };
+	return { confirmed, pending, diagnostics, states };
 }
 
 export async function confirmPendingComposeTlsDeployments(): Promise<void> {

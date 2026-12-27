@@ -355,6 +355,15 @@ export async function reconcileCertificates(){
 	catch(error) { console.warn("Native ACME route reconciliation failed", error instanceof Error?error.message:"unknown"); return; }
 	try { await confirmPendingComposeTlsDeployments(); }
 	catch(error) { console.warn("Native ACME compose confirmation failed", error instanceof Error?error.message:"unknown"); }
+	try {
+		const { reconcileCentralizedIngress } = await import("./ingress-reconcile");
+		const result = await reconcileCentralizedIngress();
+		if (result.failed || result.pendingCleanup.failed) {
+			console.warn("Centralized ingress reconciliation", result);
+		}
+	} catch (error) {
+		console.warn("Centralized ingress reconciliation failed", error instanceof Error ? error.message : "unknown");
+	}
 	// Traefik-owned and legacy routes have no native ACME plan to process.
 	// Evaluate their recovery requirements every tick so a valid stored but
 	// unserved certificate is reinstalled/reloaded and blocked prerequisites

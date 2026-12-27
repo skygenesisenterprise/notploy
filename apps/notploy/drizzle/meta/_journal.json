@@ -1605,12 +1605,19 @@
       "tag": "0229_instance_admin_bootstrap",
       "breakpoints": true
     },
-    {
-      "idx": 230,
-      "version": "7",
-      "when": 1798350000000,
-      "tag": "0230_ingress_routing",
-      "breakpoints": true
-    }
-  ]
+    		{
+			"idx": 230,
+			"version": "7",
+			"when": 1798350000000,
+			"tag": "0230_ingress_routing",
+			"breakpoints": true
+		},
+		{
+			"idx": 231,
+			"version": "7",
+			"when": 1798350100000,
+			"tag": "0231_ingress_cleanup_safety",
+			"breakpoints": true
+		}
+	]
 }

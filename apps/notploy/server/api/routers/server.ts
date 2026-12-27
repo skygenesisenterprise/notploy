@@ -55,6 +55,7 @@ import {
 	postgres,
 	redis,
 	server,
+	serverPortAllocation,
 	sshKeys,
 } from "@/server/db/schema";
 import { applyDockerCleanupSchedule } from "@/server/utils/docker-cleanup";
@@ -899,6 +900,36 @@ export const serverRouter = createTRPCRouter({
 						message: "Server is inactive",
 					});
 				}
+				if (input.ingressMode === "dedicated") {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message:
+							"INGRESS_MODE_UNSUPPORTED: Dedicated ingress mode is not supported yet. Use centralized or distributed ingress.",
+					});
+				}
+				if (
+					input.networkTransport !== undefined &&
+					input.networkTransport !== "private-network" &&
+					input.networkTransport !== "local-docker"
+				) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message:
+							"INGRESS_TRANSPORT_UNSUPPORTED: Only private-network is supported for centralized ingress.",
+					});
+				}
+				if (input.privateRoutingAddress) {
+					const { isUsablePrivateRoutingAddress } = await import(
+						"@notploy/server/services/ingress"
+					);
+					if (!isUsablePrivateRoutingAddress(input.privateRoutingAddress)) {
+						throw new TRPCError({
+							code: "BAD_REQUEST",
+							message:
+								"REMOTE_PRIVATE_ADDRESS_INVALID: Enter a concrete private IPv4 or IPv6 address that is not loopback or link-local.",
+						});
+					}
+				}
 				if (input.ingressServerId) {
 					if (input.ingressServerId === input.serverId) {
 						throw new TRPCError({
@@ -917,15 +948,38 @@ export const serverRouter = createTRPCRouter({
 						});
 					}
 				}
-				if (
-					input.portAllocationRangeStart !== undefined &&
-					input.portAllocationRangeEnd !== undefined &&
-					input.portAllocationRangeStart > input.portAllocationRangeEnd
-				) {
+				const rangeStart =
+					input.portAllocationRangeStart ?? server.portAllocationRangeStart;
+				const rangeEnd =
+					input.portAllocationRangeEnd ?? server.portAllocationRangeEnd;
+				if (rangeStart > rangeEnd) {
 					throw new TRPCError({
 						code: "BAD_REQUEST",
 						message: "Port allocation range start must be below range end.",
 					});
+				}
+				// Switching away from centralized ingress is only safe after all
+				// centralized routes/allocations are withdrawn. Block the unsafe
+				// transition until the migration workflow is completed explicitly.
+				if (
+					server.ingressMode === "centralized" &&
+					input.ingressMode === "distributed"
+				) {
+					const allocations = await db.query.serverPortAllocation.findMany({
+						where: and(
+							eq(serverPortAllocation.serverId, input.serverId),
+							eq(serverPortAllocation.pendingCleanup, false),
+						),
+						columns: { id: true },
+						limit: 1,
+					});
+					if (allocations.length > 0) {
+						throw new TRPCError({
+							code: "BAD_REQUEST",
+							message:
+								"INGRESS_MIGRATION_REQUIRED: This server still has centralized port allocations. Remove its centralized domains and redeploy before switching to distributed ingress.",
+						});
+					}
 				}
 				const currentServer = await updateServerById(input.serverId, {
 					...input,
@@ -947,6 +1001,275 @@ export const serverRouter = createTRPCRouter({
 			} catch (error) {
 				throw error;
 			}
+		}),
+	testIngressConnectivity: withPermission("server", "read")
+		.input(apiFindOneServer)
+		.mutation(async ({ input, ctx }) => {
+			const currentServer = await findServerById(input.serverId);
+			if (currentServer.organizationId !== ctx.session.activeOrganizationId) {
+				throw new TRPCError({
+					code: "UNAUTHORIZED",
+					message: "You are not authorized to access this server",
+				});
+			}
+			const accessibleIds = await getAccessibleServerIds(ctx.session);
+			if (!accessibleIds.has(input.serverId)) {
+				throw new TRPCError({
+					code: "UNAUTHORIZED",
+					message: "You are not authorized to access this server",
+				});
+			}
+			const { resolveIngressTarget, isUsablePrivateRoutingAddress } =
+				await import("@notploy/server/services/ingress");
+			type CheckStatus =
+				| "passed"
+				| "failed"
+				| "pending"
+				| "not_configured"
+				| "not_applicable"
+				| "unknown";
+			const checks: Array<{
+				id: string;
+				label: string;
+				status: CheckStatus;
+				detail: string;
+			}> = [];
+			let target: Awaited<ReturnType<typeof resolveIngressTarget>> | null =
+				null;
+			try {
+				target = await resolveIngressTarget({
+					organizationId: ctx.session.activeOrganizationId,
+					workloadServerId: input.serverId,
+				});
+				checks.push({
+					id: "ingress_configuration",
+					label: "Ingress configuration",
+					status: "passed",
+					detail: `mode=${target.ingressMode}`,
+				});
+			} catch (error) {
+				checks.push({
+					id: "ingress_configuration",
+					label: "Ingress configuration",
+					status: "failed",
+					detail: error instanceof Error ? error.message : "unknown error",
+				});
+			}
+			checks.push({
+				id: "workload_server",
+				label: "Workload server availability",
+				status:
+					currentServer.serverStatus === "active" ? "passed" : "failed",
+				detail: `status=${currentServer.serverStatus}`,
+			});
+			const centralized =
+				target !== null &&
+				target.ingressMode !== "distributed" &&
+				target.ingressServerId !== target.workloadServerId;
+			if (target) {
+				if (!centralized) {
+					checks.push({
+						id: "private_routing_address",
+						label: "Private routing address",
+						status: "not_applicable",
+						detail: "Distributed ingress does not use a private workload endpoint.",
+					});
+				} else if (isUsablePrivateRoutingAddress(target.privateRoutingAddress)) {
+					checks.push({
+						id: "private_routing_address",
+						label: "Private routing address",
+						status: "passed",
+						detail: String(target.privateRoutingAddress),
+					});
+				} else {
+					checks.push({
+						id: "private_routing_address",
+						label: "Private routing address",
+						status: "not_configured",
+						detail: "Configure a private routing address for this server.",
+					});
+				}
+				try {
+					const { getRemoteDocker } = await import(
+						"@notploy/server/utils/servers/remote-docker"
+					);
+					const docker = await getRemoteDocker(input.serverId);
+					await Promise.race([
+						docker.ping(),
+						new Promise((_, reject) =>
+							setTimeout(() => reject(new Error("timeout")), 4000),
+						),
+					]);
+					checks.push({
+						id: "docker",
+						label: "Docker availability (workload server)",
+						status: "passed",
+						detail: "Docker answered.",
+					});
+				} catch (error) {
+					checks.push({
+						id: "docker",
+						label: "Docker availability (workload server)",
+						status: "failed",
+						detail: error instanceof Error ? error.message : "unknown error",
+					});
+				}
+				try {
+					const { getTraefikRuntimeOverview } = await import(
+						"@notploy/server/services/traefik-runtime"
+					);
+					const overview = await getTraefikRuntimeOverview(
+						target.ingressServerId,
+					);
+					checks.push({
+						id: "traefik",
+						label: "Traefik provider availability (ingress server)",
+						status:
+							overview.status === "running"
+								? "passed"
+								: overview.status === "unavailable"
+									? "unknown"
+									: "failed",
+						detail: overview.message ?? `status=${overview.status}`,
+					});
+				} catch (error) {
+					checks.push({
+						id: "traefik",
+						label: "Traefik provider availability (ingress server)",
+						status: "unknown",
+						detail: error instanceof Error ? error.message : "unknown error",
+					});
+				}
+				try {
+					const { resolveAcmeEmail } = await import(
+						"@notploy/server/services/acme-config"
+					);
+					const acme = await resolveAcmeEmail(
+						target.tlsOwnerServerId,
+						undefined,
+						ctx.session.activeOrganizationId,
+					);
+					checks.push({
+						id: "acme",
+						label: "ACME configuration readiness (TLS owner)",
+						status:
+							acme.state === "configured"
+								? "passed"
+								: acme.state === "missing"
+									? "not_configured"
+									: "failed",
+						detail: `state=${acme.state}`,
+					});
+				} catch (error) {
+					checks.push({
+						id: "acme",
+						label: "ACME configuration readiness (TLS owner)",
+						status: "failed",
+						detail: error instanceof Error ? error.message : "unknown error",
+					});
+				}
+				const allocations = await db
+					.select({
+						allocatedPort: serverPortAllocation.allocatedPort,
+						pendingCleanup: serverPortAllocation.pendingCleanup,
+					})
+					.from(serverPortAllocation)
+					.where(eq(serverPortAllocation.serverId, input.serverId));
+				const rangeStart = currentServer.portAllocationRangeStart ?? 32000;
+				const rangeEnd = currentServer.portAllocationRangeEnd ?? 32999;
+				const capacity = Math.max(0, rangeEnd - rangeStart + 1);
+				checks.push({
+					id: "port_allocation",
+					label: "Port allocation availability",
+					status:
+						allocations.length >= capacity && capacity > 0
+							? "failed"
+							: "passed",
+					detail: `${allocations.length} allocated of ${capacity} (${rangeStart}-${rangeEnd})`,
+				});
+				const activeAllocation = allocations.find(
+					(allocation) => !allocation.pendingCleanup,
+				);
+				if (!centralized || !target.privateRoutingAddress) {
+					checks.push({
+						id: "private_route",
+						label: "Private route reachability",
+						status: "not_applicable",
+						detail: "No centralized private endpoint to test.",
+					});
+				} else if (!activeAllocation) {
+					checks.push({
+						id: "private_route",
+						label: "Private route reachability",
+						status: "not_applicable",
+						detail: "No workload endpoint has been allocated yet.",
+					});
+				} else {
+					try {
+						const address = target.privateRoutingAddress;
+						const port = Number(activeAllocation.allocatedPort);
+						if (!isUsablePrivateRoutingAddress(address)) {
+							throw new Error("Invalid private routing address.");
+						}
+						if (target.ingressServerId) {
+							const { execAsyncRemote } = await import(
+								"@notploy/server/utils/process/execAsync"
+							);
+							await execAsyncRemote(
+								target.ingressServerId,
+								`timeout 3 bash -c 'cat < /dev/null > /dev/tcp/${address}/${port}'`,
+							);
+						} else {
+							const net = await import("node:net");
+							await new Promise<void>((resolve, reject) => {
+								const socket = net.connect({ host: address, port });
+								const timer = setTimeout(() => {
+									socket.destroy();
+									reject(new Error("timeout"));
+								}, 3000);
+								socket.once("connect", () => {
+									clearTimeout(timer);
+									socket.end();
+									resolve();
+								});
+								socket.once("error", (socketError) => {
+									clearTimeout(timer);
+									reject(socketError);
+								});
+							});
+						}
+						checks.push({
+							id: "private_route",
+							label: "Private route reachability",
+							status: "passed",
+							detail: `${address}:${port} is reachable from the ingress.`,
+						});
+					} catch (error) {
+						checks.push({
+							id: "private_route",
+							label: "Private route reachability",
+							status: "failed",
+							detail: error instanceof Error ? error.message : "unknown error",
+						});
+					}
+				}
+			}
+			return {
+				serverId: input.serverId,
+				ingress: target
+					? {
+							workloadServerId: target.workloadServerId,
+							ingressServerId: target.ingressServerId,
+							tlsOwnerServerId: target.tlsOwnerServerId,
+							ingressMode: target.ingressMode,
+							centralized,
+							transport: target.transport,
+							privateRoutingAddress: target.privateRoutingAddress,
+						}
+					: null,
+				checks,
+				checkedAt: new Date().toISOString(),
+			};
 		}),
 	updateBuildsConcurrency: withPermission("server", "create")
 		.input(apiUpdateServerBuildsConcurrency)

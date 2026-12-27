@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { db } from "../db";
 import { compose, server, serverPortAllocation } from "../db/schema";
@@ -43,6 +43,34 @@ export const selectAvailablePort = (params: {
 	return null;
 };
 
+/**
+ * Best-effort read of host ports already published by Docker containers on a
+ * workload server. Runs outside the allocation transaction so no database lock
+ * is held during Docker network calls.
+ */
+export const collectDockerPublishedPorts = async (
+	serverId: string,
+): Promise<number[]> => {
+	try {
+		const { getRemoteDocker } = await import(
+			"../utils/servers/remote-docker"
+		);
+		const docker = await getRemoteDocker(serverId);
+		const containers = (await docker.listContainers({ all: true })) as Array<{
+			Ports?: Array<{ PublicPort?: number }>;
+		}>;
+		const used = new Set<number>();
+		for (const container of containers ?? []) {
+			for (const port of container.Ports ?? []) {
+				if (typeof port.PublicPort === "number") used.add(port.PublicPort);
+			}
+		}
+		return [...used];
+	} catch {
+		return [];
+	}
+};
+
 const portRangeForServer = async (serverId: string) => {
 	try {
 		const row = await db.query.server.findFirst({
@@ -85,7 +113,9 @@ export interface AllocatePrivatePortInput {
  *
  * A transaction-scoped advisory lock on the workload server serializes
  * concurrent allocations. An existing allocation for the same service,
- * container port and protocol is reused so redeployments are stable.
+ * container port and protocol is reused so redeployments are stable. When the
+ * workload moved to another server, the old allocation is released and a new
+ * port is reserved on the target server.
  */
 export async function allocatePrivatePort(
 	input: AllocatePrivatePortInput,
@@ -102,6 +132,8 @@ export async function allocatePrivatePort(
 		);
 	}
 
+	const runtimePorts = await collectDockerPublishedPorts(input.serverId);
+
 	return await db.transaction(async (tx) => {
 		await tx.execute(
 			sql`select pg_advisory_xact_lock(hashtext(${`port-alloc:${input.serverId}`}))`,
@@ -115,23 +147,24 @@ export async function allocatePrivatePort(
 			),
 		});
 		if (existing) {
-			if (
-				existing.organizationId !== input.organizationId ||
-				existing.serverId !== input.serverId
-			) {
+			if (existing.organizationId !== input.organizationId) {
 				throw new PortAllocationError(
 					"INGRESS_SERVER_ORGANIZATION_MISMATCH",
 					"Existing port allocation belongs to another owner.",
 				);
 			}
-			return existing;
+			if (!existing.pendingCleanup && existing.serverId === input.serverId) {
+				return existing;
+			}
+			// Stale tombstone or moved workload: release the previous reservation
+			// before allocating on the target server.
+			await tx
+				.delete(serverPortAllocation)
+				.where(eq(serverPortAllocation.id, existing.id));
 		}
 
 		const range = await portRangeForServer(input.serverId);
-		if (
-			range.organizationId &&
-			range.organizationId !== input.organizationId
-		) {
+		if (range.organizationId && range.organizationId !== input.organizationId) {
 			throw new PortAllocationError(
 				"INGRESS_SERVER_ORGANIZATION_MISMATCH",
 				"Server does not belong to this organization.",
@@ -144,8 +177,12 @@ export async function allocatePrivatePort(
 			),
 			columns: { allocatedPort: true },
 		});
+		const used = new Set<number>([
+			...rows.map((row) => row.allocatedPort),
+			...runtimePorts,
+		]);
 		const allocated = selectAvailablePort({
-			used: rows.map((row) => row.allocatedPort),
+			used,
 			start: range.start,
 			end: range.end,
 			seed: input.serviceName.length + input.containerPort,
@@ -167,6 +204,7 @@ export async function allocatePrivatePort(
 				containerPort: input.containerPort,
 				allocatedPort: allocated,
 				protocol,
+				pendingCleanup: false,
 				createdAt: now,
 				updatedAt: now,
 			})
@@ -199,16 +237,64 @@ export async function findComposeAllocation(input: {
 	return rows[0] ?? null;
 }
 
+/** Release allocations for a Compose workload that is being removed. */
 export async function releaseComposeAllocations(composeId: string) {
 	await db
 		.delete(serverPortAllocation)
-		.where(eq(serverPortAllocation.composeId, composeId));
+		.where(
+			and(
+				eq(serverPortAllocation.composeId, composeId),
+				eq(serverPortAllocation.pendingCleanup, false),
+			),
+		);
 }
 
 /**
- * Release allocations for a compose domain that no longer has any enabled
- * domain pointing at the same service/port. Unused allocations are removed;
- * allocations still referenced by another domain are preserved.
+ * Keep allocations reserved while ingress cleanup is pending. The composeId is
+ * cleared so database cascade deletion of the Compose row cannot free a port
+ * that is still referenced by a published route.
+ */
+export async function markComposeAllocationsPendingCleanup(
+	composeId: string,
+): Promise<string[]> {
+	const rows = await db.query.serverPortAllocation.findMany({
+		where: and(
+			eq(serverPortAllocation.composeId, composeId),
+			eq(serverPortAllocation.pendingCleanup, false),
+		),
+		columns: { id: true },
+	});
+	const ids = rows.map((row) => row.id);
+	if (!ids.length) return [];
+	await db
+		.update(serverPortAllocation)
+		.set({
+			pendingCleanup: true,
+			composeId: null,
+			updatedAt: new Date().toISOString(),
+		})
+		.where(inArray(serverPortAllocation.id, ids));
+	return ids;
+}
+
+export async function releasePendingCleanupAllocations(
+	allocationIds: string[],
+): Promise<void> {
+	if (!allocationIds.length) return;
+	await db
+		.delete(serverPortAllocation)
+		.where(
+			and(
+				inArray(serverPortAllocation.id, allocationIds),
+				eq(serverPortAllocation.pendingCleanup, true),
+			),
+		);
+}
+
+/**
+ * Release allocations for a compose domain that no longer has any domain
+ * (enabled or disabled) pointing at the same service/port. Unused allocations
+ * are removed; allocations still referenced by another domain are preserved.
  */
 export async function releaseUnusedComposeAllocations(
 	composeId: string,
@@ -219,26 +305,23 @@ export async function releaseUnusedComposeAllocations(
 		with: {
 			domains: {
 				columns: { serviceName: true, port: true },
-				where: (domain: any, { eq }: any) => eq(domain.enabled, true),
 			},
 		},
 	});
 	const active = new Set(
 		(composeRow?.domains ?? [])
 			.filter((domain) => domain.serviceName)
-			.map(
-				(domain) =>
-					`${domain.serviceName}:${domain.port ?? 3000}`,
-			),
+			.map((domain) => `${domain.serviceName}:${domain.port ?? 3000}`),
 	);
 	const allocations = await db.query.serverPortAllocation.findMany({
-		where: eq(serverPortAllocation.composeId, composeId),
+		where: and(
+			eq(serverPortAllocation.composeId, composeId),
+			eq(serverPortAllocation.pendingCleanup, false),
+		),
 	});
 	for (const allocation of allocations) {
 		if (
-			!active.has(
-				`${allocation.serviceName}:${allocation.containerPort}`,
-			)
+			!active.has(`${allocation.serviceName}:${allocation.containerPort}`)
 		) {
 			await db
 				.delete(serverPortAllocation)

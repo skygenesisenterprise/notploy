@@ -76,6 +76,8 @@ export interface TraefikServiceRuntime {
 	type: string;
 	status: "enabled" | "disabled" | "unknown";
 	serverCount: number | null;
+	/** Backend server URLs reported by Traefik, when available. */
+	servers?: string[] | null;
 	serverStatus?: Record<string, string>;
 	usedBy?: string[];
 }
@@ -608,6 +610,11 @@ const scanDynamicConfig = async (serverId: string | null | undefined) => {
 				type,
 				status: "unknown",
 				serverCount: servers ? servers.length : null,
+				servers: servers
+					? servers
+							.map((entry) => asString(asRecord(entry)?.url))
+							.filter((url): url is string => Boolean(url))
+					: null,
 			});
 		}
 		for (const [name, rawMw] of Object.entries(
@@ -862,6 +869,11 @@ export const getTraefikRuntimeOverview = async (
 			status: (asString(s.status) as any) || "unknown",
 			serverCount: Array.isArray(s?.loadBalancer?.servers)
 				? s.loadBalancer.servers.length
+				: null,
+			servers: Array.isArray(s?.loadBalancer?.servers)
+				? (s.loadBalancer.servers as unknown[])
+						.map((entry) => asString(asRecord(entry)?.url))
+						.filter((url): url is string => Boolean(url))
 				: null,
 			serverStatus: asRecord(s.serverStatus) as
 				| Record<string, string>

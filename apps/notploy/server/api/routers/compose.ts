@@ -265,6 +265,21 @@ export const composeRouter = createTRPCRouter({
 				});
 			}
 
+			// Capture and withdraw centralized ingress ownership before the row is
+			// deleted. A failure keeps a durable tombstone and reserved ports.
+			const { cleanupComposeIngress } = await import(
+				"@notploy/server/services/ingress-routes"
+			);
+			await cleanupComposeIngress(input.composeId, {
+				compose: composeResult,
+				organizationId: composeResult.environment.project.organizationId,
+			}).catch((error) => {
+				console.error(
+					"Centralized ingress cleanup before compose deletion failed",
+					error instanceof Error ? error.message : "unknown error",
+				);
+			});
+
 			const result = await db
 				.delete(composeTable)
 				.where(eq(composeTable.composeId, input.composeId))
