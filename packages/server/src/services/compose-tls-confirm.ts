@@ -14,6 +14,7 @@ import {
 	IngressError,
 	isCentralizedIngress,
 	resolveIngressTarget,
+	ingressHost,
 } from "./ingress";
 import { findComposeAllocation } from "./port-allocation";
 import { getTraefikRuntimeOverview } from "./traefik-runtime";
@@ -603,6 +604,7 @@ export async function confirmComposeDomainTlsDeployment(
 			const target = await resolveIngressTarget({
 				organizationId,
 				workloadServerId: composeRow.serverId,
+				composeType: composeRow.composeType,
 			});
 			if (isCentralizedIngress(target) && target.privateRoutingAddress)
 				centralizedIngress = {
@@ -719,7 +721,7 @@ export async function confirmComposeDomainTlsDeployment(
 					}
 				: null;
 			if (allocation) {
-				expectedCentralizedUpstream = `http://${centralizedIngress.privateAddress}:${allocation.allocatedPort}`;
+				expectedCentralizedUpstream = `http://${ingressHost(centralizedIngress.privateAddress)}:${allocation.allocatedPort}`;
 				const expectedConfig = buildCentralizedComposeConfig({
 					appName: composeRow.appName,
 					domains: [domain as any],

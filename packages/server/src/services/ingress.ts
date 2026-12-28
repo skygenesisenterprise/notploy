@@ -110,6 +110,9 @@ export const isUsablePrivateRoutingAddress = (
 	return true;
 };
 
+export const ingressHost = (address: string) =>
+	isIP(address) === 6 ? `[${address}]` : address;
+
 interface ServerRow {
 	serverId: string;
 	organizationId: string;
@@ -150,7 +153,8 @@ const fetchServerRow = async (
  *
  * Deterministic defaults preserve existing installations:
  * - local workload -> local ingress (`distributed` behaviour).
- * - remote workload without explicit ingress settings -> `distributed`
+ * - remote Docker Compose -> primary instance, independent of server mode.
+ * - other remote workload without explicit ingress settings -> `distributed`
  *   (workload server owns Traefik and TLS).
  * - remote workload with `ingressMode = "centralized"` -> the main instance
  *   (or `ingressServerId`) owns routing and TLS.
@@ -158,6 +162,7 @@ const fetchServerRow = async (
 export async function resolveIngressTarget(input: {
 	organizationId: string;
 	workloadServerId?: string | null;
+	composeType?: string | null;
 	/** Optional persisted override, e.g. from a domain row. */
 	ingressServerIdOverride?: string | null;
 }): Promise<ResolvedIngressTarget> {
@@ -189,6 +194,12 @@ export async function resolveIngressTarget(input: {
 	// the caller before a route is created. Explicit ingress server references
 	// still fail closed below.
 	if (workload === "unavailable" || workload === null) {
+		if (input.composeType === "docker-compose")
+			throw new IngressError(
+				"INGRESS_SERVER_UNAVAILABLE",
+				"Cannot verify the remote Compose server.",
+				workloadServerId,
+			);
 		return {
 			organizationId,
 			workloadServerId,
@@ -221,7 +232,9 @@ export async function resolveIngressTarget(input: {
 			workloadServerId,
 		);
 	}
-	const mode = normalizeMode(workload.ingressMode) ?? "distributed";
+	const serverMode = normalizeMode(workload.ingressMode) ?? "distributed";
+	const primaryCompose = input.composeType === "docker-compose";
+	const mode = primaryCompose ? "centralized" : serverMode;
 	if (mode === "dedicated") {
 		// Dedicated ingress has no complete lifecycle yet. Never expose it as
 		// operational; existing rows fail with a structured capability error.
@@ -274,8 +287,9 @@ export async function resolveIngressTarget(input: {
 
 	// Centralized: the main instance is the ingress unless an explicit ingress
 	// server is configured. `null` refers to the primary Notploy instance.
-	const requestedIngress =
-		input.ingressServerIdOverride !== undefined
+	const requestedIngress = primaryCompose
+		? null
+		: input.ingressServerIdOverride !== undefined
 			? input.ingressServerIdOverride
 			: workload.ingressServerId ?? null;
 
@@ -318,6 +332,17 @@ export async function resolveIngressTarget(input: {
 	const crossServer = effectiveIngressServerId !== workloadServerId;
 
 	if (crossServer) {
+		if (
+			primaryCompose &&
+			(!privateRoutingAddress ||
+				!/^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|f[cd][\da-f]{2}:)/i.test(privateRoutingAddress))
+		) {
+			throw new IngressError(
+				"REMOTE_PRIVATE_ADDRESS_INVALID",
+				"Configure a private network address for the remote Compose service before routing through the main instance.",
+				workloadServerId,
+			);
+		}
 		if (!SUPPORTED_CENTRALIZED_TRANSPORTS.has(transport)) {
 			throw new IngressError(
 				"INGRESS_TRANSPORT_UNSUPPORTED",

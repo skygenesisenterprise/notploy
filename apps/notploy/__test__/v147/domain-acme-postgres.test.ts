@@ -173,6 +173,7 @@ import {
 	organization,
 	projects,
 	server,
+	serverPortAllocation,
 	user,
 	webServerSettings,
 } from "@notploy/server/db/schema";
@@ -259,6 +260,7 @@ beforeEach(async () => {
 	mocks.execLocal.mockResolvedValue({ stdout: "", stderr: "" });
 
 	// Isolated throwaway database: reset the fixture tables between scenarios.
+	await db.delete(serverPortAllocation);
 	await db.delete(domains);
 	await db.delete(compose);
 	await db.delete(environments);
@@ -304,6 +306,7 @@ beforeEach(async () => {
 		serverId: REMOTE_SERVER,
 		name: "remote-v147",
 		ipAddress: "203.0.113.50",
+		privateRoutingAddress: "10.10.10.20",
 		port: 22,
 		createdAt: new Date().toISOString(),
 		organizationId: ORG_ID,
@@ -391,8 +394,8 @@ suite("v1.4.7 real tRPC + PostgreSQL domain/ACME integration", () => {
 			}),
 		});
 
-		// Remote Compose target: effective ACME config comes from the remote
-		// Traefik static configuration, not from the Control Plane instance.
+		// The workload hosts the service; the primary owns routing and TLS.
+		mocks.remoteConfig = REMOTE_WITHOUT_EMAIL;
 		const remote = await api.create({
 			host: "remote-app.example.com",
 			composeId: REMOTE_COMPOSE,
@@ -406,6 +409,7 @@ suite("v1.4.7 real tRPC + PostgreSQL domain/ACME integration", () => {
 			strategy: "traefik-http-01",
 			hostname: "remote-app.example.com",
 			serverId: REMOTE_SERVER,
+			ingressServerId: null,
 			organizationId: ORG_ID,
 			redeployRequired: true,
 		});
@@ -415,15 +419,34 @@ suite("v1.4.7 real tRPC + PostgreSQL domain/ACME integration", () => {
 					serverId === REMOTE_SERVER &&
 					String(command).includes("traefik.yml"),
 			),
-		).toBe(true);
+		).toBe(false);
+		expect(mocks.writeRemote).not.toHaveBeenCalled();
 
 		const persistedRemote = await db.query.domains.findFirst({
 			where: eq(domains.domainId, remote.domainId),
 		});
+		expect(persistedRemote).toMatchObject({
+			composeId: REMOTE_COMPOSE,
+			serviceName: "web",
+			port: 8080,
+		});
 		expect(persistedRemote?.tlsPlan).toMatchObject({
 			hostname: "remote-app.example.com",
 			serverId: REMOTE_SERVER,
+			ingressServerId: null,
 			redeployRequired: true,
+		});
+		const changed = await api.update({
+			domainId: remote.domainId,
+			host: remote.host,
+			serviceName: "api",
+			port: 9000,
+		});
+		expect(changed).toMatchObject({
+			composeId: REMOTE_COMPOSE,
+			serviceName: "api",
+			port: 9000,
+			tlsPlan: { serverId: REMOTE_SERVER, ingressServerId: null, redeployRequired: true },
 		});
 
 		// Example emails never leak into persisted plans or API responses.
@@ -590,7 +613,9 @@ suite("v1.4.7 real tRPC + PostgreSQL domain/ACME integration", () => {
 		}
 	});
 
-	it("Scenario D: remote servers stay isolated, inherit only explicitly, and never inherit when unavailable", async () => {
+	it("Scenario D: distributed Swarm stays isolated, inherits only explicitly, and never inherits when unavailable", async () => {
+		await db.update(compose).set({ composeType: "stack" })
+			.where(eq(compose.composeId, REMOTE_COMPOSE));
 		const api = caller();
 		// Remote Traefik has no email and inheritance is disabled by default.
 		mocks.remoteConfig = REMOTE_WITHOUT_EMAIL;

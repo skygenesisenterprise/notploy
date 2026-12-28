@@ -12,6 +12,7 @@ import {
 	IngressError,
 	isCentralizedIngress,
 	resolveIngressTarget,
+	ingressHost,
 } from "../../services/ingress";
 import { allocatePrivatePort } from "../../services/port-allocation";
 import { hostRule, routerTls, type TlsPlan } from "../tls/strategy";
@@ -177,7 +178,7 @@ export function buildCentralizedComposeConfig(params: {
 		const serviceId = centralizedServiceName(appName, key);
 		config.http!.services![serviceId] = {
 			loadBalancer: {
-				servers: [{ url: `http://${privateAddress}:${allocatedPort}` }],
+				servers: [{ url: `http://${ingressHost(privateAddress)}:${allocatedPort}` }],
 				passHostHeader: true,
 			},
 		};
@@ -1146,6 +1147,7 @@ export async function publishCentralizedComposeRoutes(params: {
 	const ingress = await resolveIngressTarget({
 		organizationId,
 		workloadServerId: compose.serverId,
+		composeType: compose.composeType,
 	});
 	if (!isCentralizedIngress(ingress)) {
 		return { ...base, ingressServerId: ingress.ingressServerId };
@@ -1199,7 +1201,7 @@ export async function publishCentralizedComposeRoutes(params: {
 					allocation.allocatedPort;
 				upstreamByDomain.set(
 					String(domain.uniqueConfigKey),
-					`http://${privateAddress}:${allocation.allocatedPort}`,
+					`http://${ingressHost(privateAddress)}:${allocation.allocatedPort}`,
 				);
 				if (!allocationIds.includes(allocation.id)) {
 					allocationIds.push(allocation.id);
@@ -1635,6 +1637,7 @@ export async function removeCentralizedComposeRoutes(params: {
 	const ingress = await resolveIngressTarget({
 		organizationId,
 		workloadServerId: compose.serverId,
+		composeType: compose.composeType,
 	});
 	if (!isCentralizedIngress(ingress) && !params.ownership) return empty;
 	const ingressServerId = ingress.ingressServerId;

@@ -173,10 +173,13 @@ export async function syncComposeIngressRoutes(
 	if (!loaded) return notApplicable;
 	const { compose, organizationId } = loaded;
 	if (!organizationId || !compose.serverId) return notApplicable;
+	if (!compose.domains?.length && compose.ingressStatus === "not_applicable" &&
+		!(await loadActiveCentralizedManifest({ composeId }))) return notApplicable;
 	let target: Awaited<ReturnType<typeof resolveIngressTarget>>;
 	try {
 		target = await resolveIngressTarget({
 			organizationId,
+			composeType: compose.composeType,
 			workloadServerId: compose.serverId,
 		});
 	} catch (error) {
@@ -549,6 +552,7 @@ export async function cleanupComposeIngress(
 	try {
 		const target = await resolveIngressTarget({
 			organizationId,
+			composeType: compose.composeType,
 			workloadServerId: compose.serverId,
 		});
 		centralized = isCentralizedIngress(target);
@@ -559,7 +563,9 @@ export async function cleanupComposeIngress(
 		// Explicit centralized configuration that cannot be resolved still
 		// needs a durable cleanup tombstone: never silently drop route ownership.
 		centralized = true;
-		ingressServerId = await rawIngressServerId(compose.serverId);
+		ingressServerId = compose.composeType === "docker-compose"
+			? null
+			: await rawIngressServerId(compose.serverId);
 	}
 
 	if (!centralized) {

@@ -125,6 +125,7 @@ export async function domainTarget(route: Target) {
 		: route.composeId
 			? await db.query.compose.findFirst({
 					...fields,
+					columns: { serverId: true, composeType: true },
 					where: (c, { eq }) => eq(c.composeId, route.composeId!),
 				})
 			: undefined;
@@ -138,7 +139,12 @@ export async function domainTarget(route: Target) {
 		if (!targetServer || targetServer.organizationId !== organizationId)
 			throw new Error("SERVER_ORGANIZATION_MISMATCH");
 	}
-	return { organizationId, serverId: service.serverId };
+	return {
+		organizationId,
+		serverId: service.serverId,
+		composeType: "composeType" in service && typeof service.composeType === "string"
+			? service.composeType : undefined,
+	};
 }
 
 export async function effectiveEmail(
@@ -176,7 +182,9 @@ const TRAEFIK_ERROR_ISSUES = new Set([
 
 export async function planTls(
 	route: RouteTls & { customEntrypoint?: string | null },
-	target: Pick<TlsPlan, "serverId" | "organizationId">,
+	target: Pick<TlsPlan, "serverId" | "organizationId"> & {
+		composeType?: string | null;
+	},
 	email?: string | null,
 ): Promise<TlsPlan | null> {
 	if (!route.host) return null;
@@ -188,6 +196,7 @@ export async function planTls(
 	const ingress = await resolveIngressTarget({
 		organizationId,
 		workloadServerId: serverId,
+		composeType: target.composeType,
 	});
 	const ingressServerId = ingress.ingressServerId;
 	const tlsOwnerServerId = ingress.tlsOwnerServerId;
@@ -338,6 +347,7 @@ export async function planTls(
 		route.tlsPlan.hostname === hostname &&
 		route.tlsPlan.organizationId === organizationId &&
 		route.tlsPlan.serverId === serverId &&
+		route.tlsPlan.ingressServerId === plan.ingressServerId &&
 		route.tlsPlan.renewalOwner !== "traefik-acme"
 	)
 		strategy = "native-dns-01";
@@ -350,6 +360,7 @@ export async function planTls(
 			prior.hostname === hostname &&
 			prior.organizationId === organizationId &&
 			prior.serverId === serverId &&
+			prior.ingressServerId === plan.ingressServerId &&
 			prior.renewalOwner === "native-acme";
 		const ownedCertificate = reusable ? (prior.certificateId ?? null) : null;
 		const ownedPath = reusable ? (prior.certificatePath ?? null) : null;
@@ -479,7 +490,7 @@ export async function planTls(
 export async function planDomain(
 	route: RouteTls & Target & { customEntrypoint?: string | null },
 ) {
-	if (!route.https && !route.customEntrypoint) return null;
+	if (!route.composeId && !route.https && !route.customEntrypoint) return null;
 	return planTls(route, await domainTarget(route));
 }
 
@@ -490,7 +501,7 @@ const samePlan = (a: TlsPlan | undefined | null, b: TlsPlan | null) => {
 		a.strategy === b.strategy &&
 		a.organizationId === b.organizationId &&
 		a.serverId === b.serverId &&
-		(a.ingressServerId ?? null) === (b.ingressServerId ?? null) &&
+		a.ingressServerId === b.ingressServerId &&
 		a.hostname === b.hostname &&
 		(a.renewalOwner ?? null) === (b.renewalOwner ?? null) &&
 		(a.certificateId ?? null) === (b.certificateId ?? null) &&
@@ -560,7 +571,7 @@ export async function reconcileTlsPlans(
 	for (const route of rows) {
 		if (!route.https || route.certificateType !== "letsencrypt" || !route.host)
 			continue;
-		let target: { organizationId: string; serverId: string | null };
+		let target: Awaited<ReturnType<typeof domainTarget>>;
 		try {
 			target = await domainTarget(route);
 		} catch (error) {
@@ -573,7 +584,9 @@ export async function reconcileTlsPlans(
 			current &&
 			current.hostname === hostname &&
 			current.organizationId === target.organizationId &&
-			current.serverId === target.serverId;
+			current.serverId === target.serverId &&
+			(!target.serverId || target.composeType !== "docker-compose" ||
+				current.ingressServerId === null);
 		if (
 			validCurrent &&
 			current.strategy === "native-dns-01" &&

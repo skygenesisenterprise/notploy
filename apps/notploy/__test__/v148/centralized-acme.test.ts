@@ -17,6 +17,13 @@ const state = vi.hoisted(() => ({
 vi.mock("@notploy/server/db", () => ({
 	db: {
 		query: {
+			compose: {
+				findFirst: async () => ({
+					serverId: "remote-1",
+					composeType: "docker-compose",
+					environment: { project: { organizationId: "org-1" } },
+				}),
+			},
 			webServerSettings: {
 				findFirst: async () =>
 					state.localSettingsEmail
@@ -29,6 +36,7 @@ vi.mock("@notploy/server/db", () => ({
 			},
 			server: {
 				findFirst: async ({ where }: any) => {
+					if (typeof where !== "function") return state.serverRow;
 					let id: string | null = null;
 					where(
 						{ serverId: {} },
@@ -144,7 +152,9 @@ vi.mock("@notploy/server/utils/dns/resolution", async (load) => {
 	};
 });
 
-import { planTls } from "@notploy/server/services/tls-plan";
+import { planDomain, planTls } from "@notploy/server/services/tls-plan";
+import { getStaticConfig } from "@notploy/server/services/traefik-runtime";
+import { tlsOwner } from "@notploy/server/utils/tls/strategy";
 
 const route = {
 	host: "app.example.com",
@@ -178,6 +188,24 @@ afterEach(() => {
 });
 
 describe("Centralized ingress ACME resolution (v1.4.8)", () => {
+	it("binds a private Compose without remote ACME to the main instance and reuses it", async () => {
+		state.serverRow!.ingressMode = "distributed";
+		const input = { ...route, composeId: "compose-1" };
+		const plan = await planDomain(input);
+		expect(plan).toMatchObject({ serverId: "remote-1", ingressServerId: null });
+		expect(tlsOwner(plan!)).toBeNull();
+		state.remoteStaticEmail = "remote@example.org";
+		expect(await planDomain(input)).toEqual(plan);
+		expect(getStaticConfig).not.toHaveBeenCalledWith("remote-1");
+	});
+
+	it("never automatically publishes a Compose port on a public interface", async () => {
+		state.serverRow!.ingressMode = "distributed";
+		state.serverRow!.privateRoutingAddress = "8.8.8.8";
+		await expect(planDomain({ ...route, composeId: "compose-1" }))
+			.rejects.toMatchObject({ code: "REMOTE_PRIVATE_ADDRESS_INVALID" });
+	});
+
 	it("plans TLS from the primary ingress even when the remote has no ACME email", async () => {
 		const plan = await planTls(route, remoteTarget);
 		expect(plan).toMatchObject({

@@ -93,7 +93,10 @@ export async function reconcileCentralizedIngress(): Promise<CentralizedReconcil
 			while (cursor < targets.length) {
 				const item = targets[cursor++];
 				if (!item) continue;
-				if (!hasCentralizedServer) {
+				if (
+					(!hasCentralizedServer && item.compose.composeType !== "docker-compose") ||
+					(!item.compose.domains?.length && item.compose.ingressStatus === "not_applicable")
+				) {
 					// No centralized server is configured; still withdraw any
 					// obsolete centralized route manifest left behind.
 					const obsolete = await withdrawObsoleteCentralizedRoutes(
@@ -106,6 +109,7 @@ export async function reconcileCentralizedIngress(): Promise<CentralizedReconcil
 				try {
 					const target = await resolveIngressTarget({
 						organizationId: item.organizationId,
+						composeType: item.compose.composeType,
 						workloadServerId: item.compose.serverId,
 					});
 					if (!isCentralizedIngress(target)) {

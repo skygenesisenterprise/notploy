@@ -30,10 +30,11 @@ import { buildTlsVerificationContext } from "./tls-verification";
 import { confirmPendingComposeTlsDeployments } from "./compose-tls-confirm";
 import { reconcilePersistedCertificateRecovery } from "./certificate-recovery";
 import { domainTarget, effectiveEmail, nativeRoutes, traefikOwns } from "./tls-plan";
+import { tlsOwner } from "../utils/tls/strategy";
 
 const directory=()=>process.env.NOTPLOY_ACME_STAGING==="true" ? acme.directory.letsencrypt.staging : acme.directory.letsencrypt.production;
 const hash=(...fields:unknown[])=>createHash("sha256").update(JSON.stringify(fields)).digest("hex");
-const key=(p:TlsPlan)=>hash(directory(),p.organizationId,p.serverId,p.hostname);
+const key=(p:TlsPlan)=>hash(directory(),p.organizationId,tlsOwner(p),p.hostname);
 interface Account {accountKey:string;accountUrl?:string;email:string}
 type StoredLifecycle=CertificateLifecycle;
 export const nativeStatus=(p:TlsPlan)=>checkpoint<StoredLifecycle>(`status:${key(p)}`);
@@ -76,7 +77,8 @@ async function probeHostname(plan:TlsPlan) {
 		const host=row.host?.trim().toLowerCase().replace(/\.$/,"");
 		if(!host || host.startsWith("*.") || !hostnameMatchesCertificate(host,plan.hostname)) continue;
 		const target=await domainTarget(row);
-		if(target.organizationId===plan.organizationId && target.serverId===plan.serverId) return host;
+		const owner = target.composeType === "docker-compose" ? null : target.serverId;
+		if(target.organizationId===plan.organizationId && owner===tlsOwner(plan)) return host;
 	}
 	return null;
 }
@@ -94,7 +96,7 @@ async function verifyDeployment(plan:TlsPlan, certificatePem:string, staging:boo
 	const context=await buildTlsVerificationContext({
 		hostname,
 		organizationId:plan.organizationId,
-		serverId:plan.serverId,
+		serverId:tlsOwner(plan),
 		// A public Let's Encrypt certificate must never inherit a global custom
 		// CA trust policy configured for another private service.
 		trustPolicy:staging?"acme-staging":"public-ca",
@@ -103,7 +105,7 @@ async function verifyDeployment(plan:TlsPlan, certificatePem:string, staging:boo
 	for (let attempt=0;attempt<attempts;attempt++) {
 		const probe=await probeTlsEndpoint({
 			hostname,
-			serverId:plan.serverId,
+			serverId:tlsOwner(plan),
 			verificationContext:context,
 			expectedCertificatePem:certificatePem,
 			timeoutMs:5000,
@@ -151,7 +153,7 @@ async function recoverDeployment(
 	try {
 		await assertOwned();
 		const cert=await db.query.certificates.findFirst({where:eq(certificates.certificateId,certificateId)});
-		if(!cert || cert.organizationId!==plan.organizationId || cert.serverId!==plan.serverId) {
+		if(!cert || cert.organizationId!==plan.organizationId || cert.serverId!==tlsOwner(plan)) {
 			return {status:"VERIFYING" as const,code:"CERTIFICATE_OWNERSHIP_CONFLICT"};
 		}
 		const validation=validateCertificate(cert.certificateData,cert.privateKey,{requiredHostnames:[plan.hostname]});
@@ -170,8 +172,8 @@ async function recoverDeployment(
 }
 
 async function account(plan:TlsPlan) {
-	const email=await effectiveEmail(plan.serverId, undefined, plan.organizationId);
-	const accountHash=hash(directory(),plan.organizationId,plan.serverId);
+	const email=await effectiveEmail(tlsOwner(plan), undefined, plan.organizationId);
+	const accountHash=hash(directory(),plan.organizationId,tlsOwner(plan));
 	const id=`account:${accountHash}`;
 	const lockId=`account:${accountHash}`;
 	let lease:AcmeLease|null=null;
@@ -203,7 +205,7 @@ async function account(plan:TlsPlan) {
 
 export async function revokeNativeCertificate(plan:TlsPlan) {
 	const cert=await db.query.certificates.findFirst({where:eq(certificates.certificatePath,`native-${key(plan)}`)});
-	if(!cert || cert.organizationId!==plan.organizationId || cert.serverId!==plan.serverId) throw new Error("CERTIFICATE_OWNERSHIP_CONFLICT");
+	if(!cert || cert.organizationId!==plan.organizationId || cert.serverId!==tlsOwner(plan)) throw new Error("CERTIFICATE_OWNERSHIP_CONFLICT");
 	await (await account(plan)).revokeCertificate(cert.certificateData.split("-----END CERTIFICATE-----")[0]+"-----END CERTIFICATE-----");
 	await saveCheckpoint(`status:${key(plan)}`,{...normalizeLifecycle(await checkpoint(`status:${key(plan)}`)),status:"FAILED",failureCode:"CERTIFICATE_REVOKED",next:Number.MAX_SAFE_INTEGER,nextVerificationAt:null,nextRenewalAt:null});
 }
@@ -213,7 +215,8 @@ async function reconcile(plan:TlsPlan,assertOwned:()=>Promise<void>=async()=>und
 	const id=key(plan);
 	const path=`native-${id}`;
 	const orderId=`order:${id}`;
-	const {hostname,serverId,organizationId}=plan;
+	const {hostname,organizationId}=plan;
+	const serverId=tlsOwner(plan);
 	const staging=directory()===acme.directory.letsencrypt.staging;
 	const stored=normalizeLifecycle(await checkpoint<StoredLifecycle>(`status:${id}`));
 	const now=Date.now();
@@ -426,7 +429,7 @@ export async function reconcileCertificates(){
 			}
 			return result;
 		});
-		const cooldown=`cooldown:${hash(directory(),plan.organizationId,plan.serverId)}`;
+		const cooldown=`cooldown:${hash(directory(),plan.organizationId,tlsOwner(plan))}`;
 		try {
 			state=normalizeLifecycle(await checkpoint<StoredLifecycle>(statusId));
 			if(state && state.next>Date.now() && state.status!=="DEGRADED") {

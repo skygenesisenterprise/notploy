@@ -269,7 +269,7 @@ export async function loadRecoveryRoutes(): Promise<RecoveryRouteRecord[]> {
 				routeId: row.domainId,
 				hostname: row.host,
 				organizationId: target.organizationId,
-				serverId: target.serverId,
+				serverId: target.composeType === "docker-compose" ? null : target.serverId,
 				repair:
 					row.domainType === "compose"
 						? undefined

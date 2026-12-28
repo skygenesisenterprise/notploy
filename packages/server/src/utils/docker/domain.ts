@@ -3,6 +3,7 @@ import fs, { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { paths } from "@notploy/server/constants";
 import { db } from "@notploy/server/db";
+import { ingressHost } from "../../services/ingress";
 import { network, patch } from "@notploy/server/db/schema";
 import type { Compose } from "@notploy/server/services/compose";
 import type { Domain } from "@notploy/server/services/domain";
@@ -346,7 +347,7 @@ export const addDomainToCompose = async (
 		privateAddress: string;
 		organizationId: string;
 	} | null = null;
-	if (compose.serverId) {
+	if (compose.serverId && domains.some((domain) => domain.enabled)) {
 		try {
 			const row = await db.query.compose.findFirst({
 				where: (table: any, { eq: eqFn }: any) =>
@@ -359,12 +360,15 @@ export const addDomainToCompose = async (
 				},
 			});
 			const organizationId = (row as any)?.environment?.project?.organizationId;
+			if (!organizationId && compose.composeType === "docker-compose")
+				throw new Error("DOMAIN_TARGET_REQUIRED");
 			if (organizationId) {
 				const { isCentralizedIngress, resolveIngressTarget, IngressError } =
 					await import("../../services/ingress");
 				const target = await resolveIngressTarget({
 					organizationId,
 					workloadServerId: compose.serverId,
+					composeType: compose.composeType,
 				});
 				if (isCentralizedIngress(target)) {
 					if (!target.privateRoutingAddress)
@@ -381,7 +385,7 @@ export const addDomainToCompose = async (
 			}
 		} catch (error) {
 			const { IngressError } = await import("../../services/ingress");
-			if (error instanceof IngressError) throw error;
+			if (error instanceof IngressError || compose.composeType === "docker-compose") throw error;
 			// Server/org lookup unavailable: preserve distributed behaviour.
 		}
 	}
@@ -447,7 +451,7 @@ export const addDomainToCompose = async (
 					`PORT_MAPPING_CONFLICT: service "${serviceName}" already maps container port ${containerPort} to a different public port or interface. Remove that explicit mapping before using centralized ingress.`,
 				);
 			}
-			const entry = `${centralizedIngress.privateAddress}:${allocation.allocatedPort}:${containerPort}/tcp`;
+			const entry = `${ingressHost(centralizedIngress.privateAddress)}:${allocation.allocatedPort}:${containerPort}/tcp`;
 			if (
 				!service.ports.some(
 					(binding) => typeof binding === "string" && binding === entry,

@@ -590,7 +590,8 @@ const managedHostnamesForCertificate = async (
 				host &&
 				!host.includes("*") &&
 				target.organizationId === certificate.organizationId &&
-				(target.serverId ?? null) === (certificate.serverId ?? null)
+				(target.composeType === "docker-compose" ? null : target.serverId) ===
+					(certificate.serverId ?? null)
 			)
 				hosts.add(host);
 		} catch {
@@ -601,10 +602,10 @@ const managedHostnamesForCertificate = async (
 };
 
 const loadEnabledDomainCandidates = async (): Promise<DomainCandidateRow[]> => {
-	const findMany = (db.query as any)?.domains?.findMany;
-	if (typeof findMany !== "function") return [];
+	const query = db.query.domains;
+	if (typeof query?.findMany !== "function") return [];
 	try {
-		return await findMany({
+		return await query.findMany({
 			where: eq(domains.enabled, true),
 			columns: {
 				host: true,

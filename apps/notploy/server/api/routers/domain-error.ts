@@ -8,6 +8,11 @@ const MAP: Array<{
 	message: string;
 }> = [
 	{
+		match: (m) => /^REMOTE_PRIVATE_ADDRESS_(INVALID|MISSING)/.test(m),
+		code: "PRECONDITION_FAILED",
+		message: "Configure a private routing address reachable from the main instance for this remote Compose server.",
+	},
+	{
 		match: (m) =>
 			/^(DOMAIN_TARGET_REQUIRED|CUSTOM_RESOLVER_REQUIRED|CERTIFICATE_HOSTNAME_MISMATCH)$/.test(
 				m,

@@ -237,6 +237,18 @@ describe("Centralized Compose route generation", () => {
 		},
 	];
 
+	it("brackets a private IPv6 workload address in the upstream URL", () => {
+		const config = buildCentralizedComposeConfig({
+			appName: "np-app",
+			domains: baseDomains,
+			privateAddress: "fd00::20",
+			allocations: { "web:3000": 32001 },
+		});
+		expect(config.http?.services?.["np-app-service-1"]).toMatchObject({
+			loadBalancer: { servers: [{ url: "http://[fd00::20]:32001" }] },
+		});
+	});
+
 	it("routes HTTP to HTTPS and points the service at the private upstream", () => {
 		const config = buildCentralizedComposeConfig({
 			appName: "np-app",

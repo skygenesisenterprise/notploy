@@ -3,6 +3,10 @@ import { isGlobalAddress, temporary, type DomainNetworkContext } from "../dns/re
 
 export type TlsRenewalOwner = "native-acme" | "traefik-acme" | "custom" | "manual";
 
+// Explicit null is the main instance. Only an absent field means distributed.
+export const tlsOwner = (plan: Pick<TlsPlan, "serverId" | "ingressServerId">) =>
+	plan.ingressServerId === undefined ? plan.serverId : plan.ingressServerId;
+
 export interface TlsPlan {
 	strategy: "native-dns-01" | "existing-certificate" | "traefik-http-01";
 	organizationId: string;

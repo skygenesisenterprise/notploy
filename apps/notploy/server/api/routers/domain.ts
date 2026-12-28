@@ -74,13 +74,22 @@ const resolveDomainServerId = async (domain: {
 	applicationId?: string | null;
 	composeId?: string | null;
 	previewDeploymentId?: string | null;
-}): Promise<string | null> => {
+}, dnsOrganizationId?: string): Promise<string | null> => {
 	try {
 		if (domain.applicationId) {
 			return (await findApplicationById(domain.applicationId)).serverId ?? null;
 		}
 		if (domain.composeId) {
-			return (await findComposeById(domain.composeId)).serverId ?? null;
+			const compose = await findComposeById(domain.composeId);
+			if (dnsOrganizationId) {
+				const target = await resolveIngressTarget({
+					organizationId: dnsOrganizationId,
+					workloadServerId: compose.serverId,
+					composeType: compose.composeType,
+				});
+				return target.ingressServerId;
+			}
+			return compose.serverId ?? null;
 		}
 		if (domain.previewDeploymentId) {
 			const preview = await findPreviewDeploymentById(
@@ -143,7 +152,7 @@ export const domainRouter = createTRPCRouter({
 				await syncDomainIngressRoute(domain);
 				const internalDns = await syncDomainToInternalDns({
 					host: domain.host,
-					serverId: await resolveDomainServerId(domain),
+					serverId: await resolveDomainServerId(domain, ctx.session.activeOrganizationId),
 					organizationId: ctx.session.activeOrganizationId,
 				}).catch(() => ({ status: "no-provider" as const }));
 				return { ...domain, internalDns };
@@ -316,7 +325,7 @@ export const domainRouter = createTRPCRouter({
 				return { ...result, internalDns: undefined };
 			const internalDns = await syncDomainToInternalDns({
 				host: domain.host,
-				serverId: await resolveDomainServerId(domain),
+				serverId: await resolveDomainServerId(domain, ctx.session.activeOrganizationId),
 				organizationId: ctx.session.activeOrganizationId,
 			}).catch(() => ({ status: "no-provider" as const }));
 			return { ...result, internalDns };
@@ -581,6 +590,9 @@ export const domainRouter = createTRPCRouter({
 				ingressTarget = await resolveIngressTarget({
 					organizationId: organizationIdForIngress,
 					workloadServerId: serverId,
+					composeType: domain.composeId
+						? (await findComposeById(domain.composeId)).composeType
+						: null,
 				});
 			} catch (error) {
 				ingressTarget = null;
@@ -754,8 +766,8 @@ export const domainRouter = createTRPCRouter({
 						organizationId,
 					);
 					return {
-						targetServerId: resolved.targetServerId ?? serverId,
-						scope: resolved.scope ?? (serverId ? "remote" : "local"),
+						targetServerId: resolved.targetServerId ?? tlsOwnerServerId,
+						scope: resolved.scope ?? (tlsOwnerServerId ? "remote" : "local"),
 						state: resolved.state,
 						source: resolved.source,
 						provenance: resolved.provenance ?? "none",
@@ -849,7 +861,7 @@ export const domainRouter = createTRPCRouter({
 					certificatePresented,
 					operational: certificateOperational,
 					challengeMethod: domain.tlsPlan?.strategy ?? null,
-					targetServerId: acmeConfig?.targetServerId ?? serverId,
+					targetServerId: acmeConfig?.targetServerId ?? tlsOwnerServerId,
 					verificationState: tlsProbe?.state ?? "UNVERIFIED",
 					verificationOk: tlsProbe?.ok ?? null,
 					trust: tlsProbe?.trust ?? null,

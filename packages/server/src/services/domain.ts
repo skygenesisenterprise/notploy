@@ -233,6 +233,8 @@ export const updateDomainById = async (
 		if (
 			tlsPlan.hostname !== normalizeHost(next.host) ||
 			tlsPlan.organizationId !== target.organizationId ||
+			(target.serverId && target.composeType === "docker-compose" &&
+				tlsPlan.ingressServerId !== null) ||
 			tlsPlan.serverId !== target.serverId
 		) {
 			tlsPlan = await planDomain({ ...next, tlsPlan: null });
@@ -242,7 +244,8 @@ export const updateDomainById = async (
 	if (
 		tlsPlan &&
 		next.domainType === "compose" &&
-		(replanned || hasOwn(safeDomainData, "enabled"))
+		(replanned || hasOwn(safeDomainData, "enabled") ||
+			next.serviceName !== current.serviceName || next.port !== current.port)
 	) {
 		tlsPlan = { ...tlsPlan, redeployRequired: true };
 	}
