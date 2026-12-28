@@ -17,15 +17,15 @@ services:
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
-      PORT: 3001
+      PORT: 80
       NEXT_TELEMETRY_DISABLED: "1"
     ports:
-      - "${DOCS_PORT:-3001}:3001"
+      - "${DOCS_PORT:-3001}:80"
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "node -e \"fetch('http://127.0.0.1:3001/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))\"",
+          "node -e \"fetch('http://127.0.0.1:80/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))\"",
         ]
       interval: 30s
       timeout: 5s
