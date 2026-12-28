@@ -602,7 +602,7 @@ const managedHostnamesForCertificate = async (
 };
 
 const loadEnabledDomainCandidates = async (): Promise<DomainCandidateRow[]> => {
-	const query = db.query.domains;
+	const query = db.query?.domains;
 	if (typeof query?.findMany !== "function") return [];
 	try {
 		return await query.findMany({
