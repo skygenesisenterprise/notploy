@@ -12,6 +12,7 @@ import { myQueue } from "@/server/queues/queueSetup";
 import { deploy } from "@/server/utils/deploy";
 import {
 	claimWebhookDelivery,
+	completeWebhookDelivery,
 	getWebhookDeliveryId,
 	getWebhookEvent,
 	getWebhookProvider,
@@ -21,7 +22,6 @@ import {
 	isPushEvent,
 	isTagRef,
 	readWebhookBody,
-	releaseWebhookDelivery,
 	sendWebhookError,
 	sendWebhookQueued,
 	sendWebhookSkipped,
@@ -306,13 +306,14 @@ export default async function handler(
 		const deliveryId = getWebhookDeliveryId(headers);
 		const deliveryProvider =
 			provider ?? (sourceType === "docker" ? "dockerhub" : "raw");
+		const resourceId = application.applicationId as string;
 		const claimed = await claimWebhookDelivery({
 			provider: deliveryProvider,
 			deliveryId,
 			event: event ?? "push",
-			resourceId: application.applicationId as string,
+			resourceId,
 		});
-		if (!claimed) {
+		if (claimed === "duplicate") {
 			sendWebhookSkipped(
 				res,
 				"DUPLICATE_DELIVERY",
@@ -323,7 +324,7 @@ export default async function handler(
 
 		try {
 			const jobData: DeploymentJob = {
-				applicationId: application.applicationId as string,
+				applicationId: resourceId,
 				titleLog: deploymentTitle,
 				...(deploymentHash && { descriptionLog: `Hash: ${deploymentHash}` }),
 				type: "deploy",
@@ -333,9 +334,7 @@ export default async function handler(
 
 			if (IS_CLOUD && application.serverId) {
 				jobData.serverId = application.serverId;
-				deploy(jobData).catch((error) => {
-					console.error("Background deployment failed:", error);
-				});
+				await deploy(jobData);
 			} else {
 				await myQueue.add(
 					"deployments",
@@ -346,11 +345,22 @@ export default async function handler(
 					},
 				);
 			}
+			await completeWebhookDelivery({
+				provider: deliveryProvider,
+				resourceId,
+				deliveryId,
+				status: "processed",
+			}).catch((error) => {
+				logWebhookError("Error marking webhook delivery processed:", error);
+			});
 		} catch (error) {
 			logWebhookError("Error deploying Application:", error);
-			await releaseWebhookDelivery({
+			await completeWebhookDelivery({
 				provider: deliveryProvider,
+				resourceId,
 				deliveryId,
+				status: "failed",
+				errorMessage: "ENQUEUE_FAILED",
 			}).catch(() => undefined);
 			sendWebhookError(
 				res,

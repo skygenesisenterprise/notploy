@@ -95,7 +95,14 @@ export const setupDockerContainerLogsWebSocketServer = (
 			return;
 		}
 
-		if (!(await canAccessDockerOverWss(user, session, serverId, serviceId))) {
+		if (
+			!(await canAccessDockerOverWss(user, session, serverId, serviceId, {
+				containerId,
+				runType,
+				serviceName,
+				appName: runType === "swarm" ? swarmTarget : null,
+			}))
+		) {
 			ws.close(4003, "Not authorized");
 			return;
 		}

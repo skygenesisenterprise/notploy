@@ -593,22 +593,22 @@ export const addDomainToCompose = async (
 			// container port (for example "3002:80" from a local compose file)
 			// instead of failing the deployment; unrelated mappings are preserved.
 			const mapsTargetContainerPort = (binding: unknown) => {
-				if (typeof binding === "string") {
-					const targetWithProtocol = binding.split(":").pop() ?? "";
-					const [target, protocol = "tcp"] = targetWithProtocol.split("/");
-					return (
-						Number(target) === containerPort &&
-						protocol.toLowerCase() === "tcp"
+				if (typeof binding === "string" || typeof binding === "number") {
+					const { body, protocol } = splitComposeProtocol(
+						String(binding).trim(),
 					);
+					const parts = splitComposePortSpec(body);
+					const target = parseComposePortNumber(parts[parts.length - 1]);
+					return target === containerPort && protocol === "tcp";
 				}
-				if (typeof binding === "number") return binding === containerPort;
 				if (binding && typeof binding === "object") {
 					const candidate = binding as {
 						target?: string | number;
 						protocol?: string;
 					};
+					const target = parseComposePortNumber(candidate.target);
 					return (
-						Number(candidate.target) === containerPort &&
+						target === containerPort &&
 						(candidate.protocol ?? "tcp").toLowerCase() === "tcp"
 					);
 				}

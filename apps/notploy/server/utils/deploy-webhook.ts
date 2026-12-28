@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { NextApiRequest, NextApiResponse } from "next";
-import { and, eq } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { db } from "@notploy/server/db";
 import { webhookDelivery } from "@notploy/server/db/schema/webhook-delivery";
 import {
@@ -104,6 +104,8 @@ export const isBranchDeleted = (body: any): boolean => body?.deleted === true;
 export const getWebhookDeliveryId = (
 	headers: NextApiRequest["headers"],
 ): string | null =>
+	headerValue(headers, "webhook-id") ||
+	headerValue(headers, "idempotency-key") ||
 	headerValue(headers, "x-github-delivery") ||
 	headerValue(headers, "x-gitea-delivery") ||
 	headerValue(headers, "x-gitlab-event-uuid") ||
@@ -161,8 +163,16 @@ export const verifyWebhookSignature = async (options: {
 		if (!token) return false;
 		return safeEqual(token, secret);
 	}
-	// Bitbucket and Soft Serve have no shared-secret body signature header:
-	// the refresh token in the URL remains their authentication factor.
+	if (provider === "bitbucket") {
+		const signature = headerValue(headers, "x-hub-signature");
+		if (!signature) return false;
+		const expected = createHmac("sha256", secret)
+			.update(rawBody)
+			.digest("hex");
+		return safeEqual(signature.replace(/^sha256=/, ""), expected);
+	}
+	// Soft Serve has no shared-secret body signature header: the refresh token
+	// in the URL remains its authentication factor.
 	return true;
 };
 
@@ -180,18 +190,25 @@ export const readWebhookBody = async (
 	return { rawBody, body };
 };
 
+export const MAX_WEBHOOK_DELIVERY_ATTEMPTS = 5;
+export const WEBHOOK_DELIVERY_STALE_AFTER_MS = 10 * 60 * 1000;
+
+export type WebhookDeliveryClaim = "claimed" | "duplicate" | "retried";
+
 /**
- * Atomically claims a delivery. Returns true when this request owns the
- * delivery, false when it is a duplicate. Without a delivery id, deduplication
- * is not possible and the request is allowed through.
+ * Atomically claims a delivery for one target resource. A new delivery is
+ * claimed; an identical in-flight/processed delivery is a duplicate; a failed
+ * delivery (or one left in receive by a crashed worker past the grace period)
+ * is reclaimed for another attempt. Without a delivery id, deduplication is not
+ * possible and the request is allowed through.
  */
 export const claimWebhookDelivery = async (options: {
 	provider: string;
 	deliveryId: string | null;
 	event: string;
 	resourceId: string;
-}): Promise<boolean> => {
-	if (!options.deliveryId) return true;
+}): Promise<WebhookDeliveryClaim> => {
+	if (!options.deliveryId) return "claimed";
 	const inserted = await db
 		.insert(webhookDelivery)
 		.values({
@@ -199,23 +216,87 @@ export const claimWebhookDelivery = async (options: {
 			deliveryId: options.deliveryId,
 			event: options.event,
 			resourceId: options.resourceId,
+			status: "received",
+			attempts: 1,
+			receivedAt: new Date().toISOString(),
 		})
 		.onConflictDoNothing()
 		.returning({ deliveryId: webhookDelivery.deliveryId });
-	return inserted.length > 0;
-};
+	if (inserted.length > 0) return "claimed";
 
-/** Releases a claimed delivery when queueing failed, so a retry can succeed. */
-export const releaseWebhookDelivery = async (options: {
-	provider: string;
-	deliveryId: string | null;
-}): Promise<void> => {
-	if (!options.deliveryId) return;
-	await db
-		.delete(webhookDelivery)
+	const [existing] = await db
+		.select()
+		.from(webhookDelivery)
 		.where(
 			and(
 				eq(webhookDelivery.provider, options.provider),
+				eq(webhookDelivery.resourceId, options.resourceId),
+				eq(webhookDelivery.deliveryId, options.deliveryId),
+			),
+		)
+		.limit(1);
+
+	// The conflicting row can disappear only if a cleanup removed it between
+	// the insert and the select; try again with a fresh claim.
+	if (!existing) return "retried";
+	if (existing.attempts >= MAX_WEBHOOK_DELIVERY_ATTEMPTS) return "duplicate";
+
+	const staleBefore = new Date(
+		Date.now() - WEBHOOK_DELIVERY_STALE_AFTER_MS,
+	).toISOString();
+	const isFailed = existing.status === "failed";
+	const stale =
+		existing.status === "received" &&
+		(!existing.receivedAt || existing.receivedAt < staleBefore);
+	if (!isFailed && !stale) return "duplicate";
+
+	const reclaimed = await db
+		.update(webhookDelivery)
+		.set({
+			status: "received",
+			attempts: sql`${webhookDelivery.attempts} + 1`,
+			receivedAt: new Date().toISOString(),
+			processedAt: null,
+			errorMessage: null,
+		})
+		.where(
+			and(
+				eq(webhookDelivery.provider, options.provider),
+				eq(webhookDelivery.resourceId, options.resourceId),
+				eq(webhookDelivery.deliveryId, options.deliveryId),
+				isFailed
+					? eq(webhookDelivery.status, "failed")
+					: and(
+							eq(webhookDelivery.status, "received"),
+							lt(webhookDelivery.receivedAt, staleBefore),
+						),
+			),
+		)
+		.returning({ deliveryId: webhookDelivery.deliveryId });
+
+	return reclaimed.length > 0 ? "retried" : "duplicate";
+};
+
+/** Marks a claimed delivery processed, ignored, or failed for retry/diagnostics. */
+export const completeWebhookDelivery = async (options: {
+	provider: string;
+	resourceId: string;
+	deliveryId: string | null;
+	status: "processed" | "ignored" | "failed";
+	errorMessage?: string | null;
+}): Promise<void> => {
+	if (!options.deliveryId) return;
+	await db
+		.update(webhookDelivery)
+		.set({
+			status: options.status,
+			processedAt: options.status === "failed" ? null : new Date().toISOString(),
+			errorMessage: options.errorMessage ?? null,
+		})
+		.where(
+			and(
+				eq(webhookDelivery.provider, options.provider),
+				eq(webhookDelivery.resourceId, options.resourceId),
 				eq(webhookDelivery.deliveryId, options.deliveryId),
 			),
 		);

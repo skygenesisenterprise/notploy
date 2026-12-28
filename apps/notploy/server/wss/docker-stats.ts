@@ -111,7 +111,11 @@ export const setupDockerStatsMonitoringSocketServer = (
 			return;
 		}
 
-		if (!(await canAccessDockerOverWss(user, session, null, serviceId))) {
+		if (
+			!(await canAccessDockerOverWss(user, session, null, serviceId, {
+				appName,
+			}))
+		) {
 			console.warn(
 				`[wss] docker-stats rejected for ${appName}: user ${user.id} has no docker read permission`,
 			);

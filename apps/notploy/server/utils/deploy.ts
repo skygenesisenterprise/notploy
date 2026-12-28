@@ -18,6 +18,11 @@ export const deploy = async (jobData: DeploymentJob) => {
 		});
 
 		const data = await result.json();
+		if (!result.ok) {
+			throw new Error(
+				(data?.message || data?.error || `Deployment request failed (${result.status})`) as string,
+			);
+		}
 		return data;
 	} catch (error) {
 		throw error;

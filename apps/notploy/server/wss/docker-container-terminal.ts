@@ -74,10 +74,36 @@ export const setupDockerContainerTerminalWebSocketServer = (
 			return;
 		}
 
-		if (!(await canAccessDockerOverWss(user, session, serverId, serviceId))) {
+		if (
+			!(await canAccessDockerOverWss(user, session, serverId, serviceId, {
+				containerId,
+			}))
+		) {
 			ws.close(4003, "Not authorized");
 			return;
 		}
+
+		// Keep the terminal alive through proxies and reap abandoned sessions.
+		const pingInterval = setInterval(() => {
+			if (ws.readyState === ws.OPEN) ws.ping();
+		}, 45_000);
+		let idleTimer: ReturnType<typeof setTimeout>;
+		const resetIdle = () => {
+			clearTimeout(idleTimer);
+			idleTimer = setTimeout(() => {
+				if (ws.readyState === ws.OPEN) ws.close(4001, "Idle timeout");
+			}, 30 * 60_000);
+		};
+		const stopHeartbeat = () => {
+			clearInterval(pingInterval);
+			clearTimeout(idleTimer);
+		};
+		ws.on("message", resetIdle);
+		ws.on("pong", resetIdle);
+		ws.on("close", stopHeartbeat);
+		ws.on("error", stopHeartbeat);
+		resetIdle();
+
 		try {
 			if (serverId) {
 				const server = await findServerById(serverId);
@@ -119,16 +145,19 @@ export const setupDockerContainerTerminalWebSocketServer = (
 
 							stream
 								.on("close", (code: number, _signal: string) => {
-									ws.send(`\nContainer closed with code: ${code}\n`);
+									if (ws.readyState === ws.OPEN) {
+										ws.send(`\nContainer closed with code: ${code}\n`);
+										ws.close();
+									}
 									conn.end();
 								})
 								.on("data", (data: string) => {
 									_stdout += data.toString();
-									ws.send(data.toString());
+									if (ws.readyState === ws.OPEN) ws.send(data.toString());
 								})
 								.stderr.on("data", (data) => {
 									_stderr += data.toString();
-									ws.send(data.toString());
+									if (ws.readyState === ws.OPEN) ws.send(data.toString());
 									console.error("Error: ", data.toString());
 								});
 
@@ -244,7 +273,10 @@ export const setupDockerContainerTerminalWebSocketServer = (
 			// @ts-ignore
 			const errorMessage = error?.message as unknown as string;
 
-			ws.send(errorMessage);
+			if (ws.readyState === ws.OPEN) {
+				ws.send(errorMessage);
+				ws.close();
+			}
 		}
 	});
 };

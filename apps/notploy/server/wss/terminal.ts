@@ -92,6 +92,28 @@ export const setupTerminalWebSocketServer = (
 			return;
 		}
 
+		// Keep proxies from closing an interactive session, and close sessions
+		// that stopped receiving input instead of leaving root shells open.
+		const pingInterval = setInterval(() => {
+			if (ws.readyState === ws.OPEN) ws.ping();
+		}, 45_000);
+		let idleTimer: ReturnType<typeof setTimeout>;
+		const resetIdle = () => {
+			clearTimeout(idleTimer);
+			idleTimer = setTimeout(() => {
+				if (ws.readyState === ws.OPEN) ws.close(4001, "Idle timeout");
+			}, 30 * 60_000);
+		};
+		const stopHeartbeat = () => {
+			clearInterval(pingInterval);
+			clearTimeout(idleTimer);
+		};
+		ws.on("message", resetIdle);
+		ws.on("pong", resetIdle);
+		ws.on("close", stopHeartbeat);
+		ws.on("error", stopHeartbeat);
+		resetIdle();
+
 		const isLocalServer = serverId === "local";
 
 		// The local server shell runs directly on the API host. No SSH key,

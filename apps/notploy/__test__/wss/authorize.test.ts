@@ -3,15 +3,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Mock the permission + server helpers the wss authorizer composes.
 const mockHasPermission = vi.hoisted(() => vi.fn());
 const mockCheckServiceAccess = vi.hoisted(() => vi.fn());
+const mockFindServiceAccessTarget = vi.hoisted(() => vi.fn());
 vi.mock("@notploy/server/services/permission", () => ({
 	hasPermission: mockHasPermission,
 	checkServiceAccess: mockCheckServiceAccess,
+	findServiceAccessTarget: mockFindServiceAccessTarget,
 }));
 
 const mockGetAccessibleServerIds = vi.hoisted(() => vi.fn());
+const mockGetConfig = vi.hoisted(() => vi.fn());
 const mockIsInstanceAdmin = vi.hoisted(() => vi.fn());
 vi.mock("@notploy/server", () => ({
 	getAccessibleServerIds: mockGetAccessibleServerIds,
+	getConfig: mockGetConfig,
 }));
 vi.mock("@notploy/server/services/instance-admin", () => ({
 	isInstanceAdmin: mockIsInstanceAdmin,
@@ -27,6 +31,22 @@ const SESSION = { activeOrganizationId: "org-1" };
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	mockHasPermission.mockResolvedValue(false);
+	mockGetAccessibleServerIds.mockResolvedValue(new Set());
+	mockCheckServiceAccess.mockResolvedValue(undefined);
+	mockFindServiceAccessTarget.mockResolvedValue({
+		projectId: "project-1",
+		organizationId: "org-1",
+		serverId: null,
+		appName: "app-1",
+	});
+	mockGetConfig.mockResolvedValue({
+		Name: "/app-1-web-1",
+		Config: {
+			Hostname: "abc123",
+			Labels: { "com.docker.compose.project": "app-1" },
+		},
+	});
 });
 
 describe("canAccessDockerOverWss", () => {
@@ -63,24 +83,123 @@ describe("canAccessDockerOverWss", () => {
 
 	it("denies when the container belongs to a service the caller cannot access", async () => {
 		mockCheckServiceAccess.mockRejectedValue(new Error("no access"));
+		expect(
+			await canAccessDockerOverWss(USER, SESSION, null, "svc-1", {
+				containerId: "cid-1",
+			}),
+		).toBe(false);
+	});
+
+	it("denies a service id without a named container or app", async () => {
 		expect(await canAccessDockerOverWss(USER, SESSION, null, "svc-1")).toBe(
 			false,
 		);
+		expect(mockGetConfig).not.toHaveBeenCalled();
 	});
 
-	it("allows service access even without docker permission or server access", async () => {
-		// A member granted the service but without canAccessToDocker, whose
-		// service runs on a server they were not individually granted, must still
-		// read its logs — matches application.readLogs (service access only).
+	it("allows service access to its own container without docker permission or server access", async () => {
 		mockHasPermission.mockResolvedValue(false);
 		mockGetAccessibleServerIds.mockResolvedValue(new Set());
-		mockCheckServiceAccess.mockResolvedValue(undefined);
+		mockFindServiceAccessTarget.mockResolvedValue({
+			projectId: "project-1",
+			organizationId: "org-1",
+			serverId: "srv-remote",
+			appName: "app-1",
+		});
+		mockGetConfig.mockResolvedValue({
+			Name: "/app-1-web-1",
+			Config: {
+				Labels: { "com.docker.compose.project": "app-1" },
+			},
+		});
 		expect(
-			await canAccessDockerOverWss(USER, SESSION, "srv-remote", "svc-1"),
+			await canAccessDockerOverWss(USER, SESSION, "srv-remote", "svc-1", {
+				containerId: "cid-1",
+			}),
 		).toBe(true);
-		// Service path is authoritative — it must not fall through to docker/server.
+		expect(mockGetConfig).toHaveBeenCalledWith("cid-1", "srv-remote");
 		expect(mockHasPermission).not.toHaveBeenCalled();
 		expect(mockGetAccessibleServerIds).not.toHaveBeenCalled();
+	});
+
+	it("denies an arbitrary control-plane container through a service id", async () => {
+		mockGetConfig.mockResolvedValue({
+			Name: "/notploy",
+			Config: { Hostname: "notploy", Labels: {} },
+		});
+		expect(
+			await canAccessDockerOverWss(USER, SESSION, null, "svc-1", {
+				containerId: "control-plane-container",
+			}),
+		).toBe(false);
+	});
+
+	it("denies a container owned by another app", async () => {
+		mockGetConfig.mockResolvedValue({
+			Name: "/other-app-web-1",
+			Config: { Labels: { "com.docker.compose.project": "other-app" } },
+		});
+		expect(
+			await canAccessDockerOverWss(USER, SESSION, null, "svc-1", {
+				containerId: "other-container",
+			}),
+		).toBe(false);
+	});
+
+	it("denies a service on a different server or another organization", async () => {
+		mockFindServiceAccessTarget.mockResolvedValue({
+			projectId: "project-1",
+			organizationId: "org-1",
+			serverId: "srv-remote",
+			appName: "app-1",
+		});
+		expect(
+			await canAccessDockerOverWss(USER, SESSION, "other-server", "svc-1", {
+				containerId: "cid-1",
+			}),
+		).toBe(false);
+		expect(
+			await canAccessDockerOverWss(USER, SESSION, null, "svc-1", {
+				containerId: "cid-1",
+			}),
+		).toBe(false);
+
+		mockFindServiceAccessTarget.mockResolvedValue({
+			projectId: "project-2",
+			organizationId: "org-2",
+			serverId: null,
+			appName: "app-1",
+		});
+		expect(
+			await canAccessDockerOverWss(USER, SESSION, null, "svc-1", {
+				containerId: "cid-1",
+			}),
+		).toBe(false);
+	});
+
+	it("scopes stats and swarm logs to the service appName", async () => {
+		expect(
+			await canAccessDockerOverWss(USER, SESSION, null, "svc-1", {
+				appName: "app-1.service.1.task",
+			}),
+		).toBe(true);
+		expect(
+			await canAccessDockerOverWss(USER, SESSION, null, "svc-1", {
+				appName: "other-app",
+			}),
+		).toBe(false);
+		expect(
+			await canAccessDockerOverWss(USER, SESSION, null, "svc-1", {
+				runType: "swarm",
+				serviceName: "app-1_web",
+			}),
+		).toBe(true);
+		expect(
+			await canAccessDockerOverWss(USER, SESSION, null, "svc-1", {
+				runType: "swarm",
+				serviceName: "other_web",
+			}),
+		).toBe(false);
 	});
 });
 

@@ -3,16 +3,59 @@ import { Readable } from "node:stream";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+type DeliveryRow = {
+	provider: string;
+	resourceId: string;
+	deliveryId: string;
+	event: string;
+	status: string;
+	attempts: number;
+	receivedAt: string;
+	processedAt: string | null;
+	errorMessage: string | null;
+};
+
 const mocks = vi.hoisted(() => ({
 	composeFindFirst: vi.fn(),
 	queueAdd: vi.fn(),
 	deploy: vi.fn(),
-	claimedDeliveries: new Set<string>(),
+	isCloud: false,
+	deliveries: new Map<string, DeliveryRow>(),
 }));
 
+type Condition =
+	| { field: string; value: unknown; op?: string }
+	| { conditions: Condition[] }
+	| undefined;
+
+const fieldKey = (field: string) => field.split(".").pop() as keyof DeliveryRow;
+
+const matchesCondition = (row: DeliveryRow, condition: Condition): boolean => {
+	if (!condition) return true;
+	if ("conditions" in condition) {
+		return condition.conditions.every((child) => matchesCondition(row, child));
+	}
+	const key = fieldKey(condition.field);
+	const actual = row[key];
+	if (condition.op === "lt") return String(actual ?? "") < String(condition.value);
+	return actual === condition.value;
+};
+
+const deliveryKey = (values: {
+	provider: string;
+	resourceId: string;
+	deliveryId: string;
+}) => `${values.provider}:${values.resourceId}:${values.deliveryId}`;
+
 vi.mock("drizzle-orm", () => ({
-	eq: vi.fn((field: unknown, value: unknown) => ({ field, value })),
-	and: vi.fn((...conditions: unknown[]) => ({ conditions })),
+	eq: vi.fn((field: string, value: unknown) => ({ field, value })),
+	lt: vi.fn((field: string, value: unknown) => ({
+		field,
+		value,
+		op: "lt",
+	})),
+	and: vi.fn((...conditions: Condition[]) => ({ conditions })),
+	sql: vi.fn(() => ({ increment: 1 })),
 }));
 
 vi.mock("@/server/db/schema", () => ({
@@ -22,8 +65,14 @@ vi.mock("@/server/db/schema", () => ({
 vi.mock("@notploy/server/db/schema/webhook-delivery", () => ({
 	webhookDelivery: {
 		provider: "webhookDelivery.provider",
+		resourceId: "webhookDelivery.resourceId",
 		deliveryId: "webhookDelivery.deliveryId",
+		event: "webhookDelivery.event",
+		status: "webhookDelivery.status",
+		attempts: "webhookDelivery.attempts",
 		receivedAt: "webhookDelivery.receivedAt",
+		processedAt: "webhookDelivery.processedAt",
+		errorMessage: "webhookDelivery.errorMessage",
 	},
 }));
 
@@ -35,28 +84,93 @@ vi.mock("@notploy/server/db", () => ({
 			},
 		},
 		insert: vi.fn(() => ({
-			values: vi.fn((values: { provider: string; deliveryId: string }) => ({
+			values: vi.fn((values: Partial<DeliveryRow>) => ({
 				onConflictDoNothing: vi.fn(() => ({
 					returning: vi.fn(async () => {
-						const key = `${values.provider}:${values.deliveryId}`;
-						if (mocks.claimedDeliveries.has(key)) return [];
-						mocks.claimedDeliveries.add(key);
-						return [{ deliveryId: values.deliveryId }];
+						const row = values as DeliveryRow;
+						const key = deliveryKey(row);
+						if (mocks.deliveries.has(key)) return [];
+						mocks.deliveries.set(key, {
+							provider: row.provider,
+							resourceId: row.resourceId,
+							deliveryId: row.deliveryId,
+							event: row.event ?? "push",
+							status: row.status ?? "received",
+							attempts: row.attempts ?? 1,
+							receivedAt: row.receivedAt ?? new Date().toISOString(),
+							processedAt: null,
+							errorMessage: null,
+						});
+						return [{ deliveryId: row.deliveryId }];
 					}),
 				})),
 			})),
 		})),
-		delete: vi.fn(() => ({
-			where: vi.fn(async () => {
-				mocks.claimedDeliveries.clear();
-				return [];
-			}),
+		select: vi.fn(() => ({
+			from: vi.fn(() => ({
+				where: vi.fn((condition: Condition) => ({
+					limit: vi.fn(async () =>
+						[...mocks.deliveries.values()].filter((row) =>
+							matchesCondition(row, condition),
+						),
+					),
+				})),
+			})),
+		})),
+		update: vi.fn(() => ({
+			set: vi.fn((values: Record<string, unknown>) => ({
+				where: vi.fn((condition: Condition) => {
+					const execute = async (withReturning: boolean) => {
+						const matches = [...mocks.deliveries.values()].filter((row) =>
+							matchesCondition(row, condition),
+						);
+						for (const row of matches) {
+							if (values.status !== undefined) {
+								row.status = values.status as string;
+							}
+							if (values.receivedAt !== undefined) {
+								row.receivedAt = values.receivedAt as string;
+							}
+							if (values.processedAt !== undefined) {
+								row.processedAt = values.processedAt as string | null;
+							}
+							if (values.errorMessage !== undefined) {
+								row.errorMessage = values.errorMessage as string | null;
+							}
+							if (values.event !== undefined) {
+								row.event = values.event as string;
+							}
+							if (
+								values.attempts &&
+								typeof values.attempts === "object" &&
+								"increment" in values.attempts
+							) {
+								row.attempts += 1;
+							} else if (typeof values.attempts === "number") {
+								row.attempts = values.attempts;
+							}
+						}
+						return withReturning
+							? matches.map((row) => ({ deliveryId: row.deliveryId }))
+							: [];
+					};
+					return {
+						returning: vi.fn(() => execute(true)),
+						then: (
+							resolve: (value: unknown) => unknown,
+							reject: (reason: unknown) => unknown,
+						) => execute(false).then(resolve, reject),
+					};
+				}),
+			})),
 		})),
 	},
 }));
 
 vi.mock("@notploy/server", () => ({
-	IS_CLOUD: false,
+	get IS_CLOUD() {
+		return mocks.isCloud;
+	},
 	getBitbucketHeaders: vi.fn(() => ({})),
 	shouldDeploy: (
 		watchPaths: string[] | null,
@@ -212,8 +326,11 @@ const githubPush = (
 describe("Compose webhook /api/deploy/compose/[refreshToken]", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		mocks.claimedDeliveries.clear();
+		vi.unstubAllEnvs();
+		mocks.isCloud = false;
+		mocks.deliveries.clear();
 		mocks.queueAdd.mockResolvedValue({ id: "job-1" });
+		mocks.deploy.mockResolvedValue({ ok: true });
 	});
 
 	it("rejects non-POST methods with 405", async () => {
@@ -412,6 +529,121 @@ describe("Compose webhook /api/deploy/compose/[refreshToken]", () => {
 		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
 	});
 
+	it("scopes GitLab event UUID deduplication to each compose resource", async () => {
+		mocks.composeFindFirst
+			.mockResolvedValueOnce(
+				composeRow({ composeId: "compose-1", sourceType: "gitlab" }),
+			)
+			.mockResolvedValueOnce(
+				composeRow({ composeId: "compose-2", sourceType: "gitlab" }),
+			);
+		const req = {
+			headers: {
+				"x-gitlab-event": "Push Hook",
+				"x-gitlab-event-uuid": "shared-event-uuid",
+			},
+			body: {
+				ref: "refs/heads/main",
+				commits: [{ modified: ["src/index.ts"] }],
+			},
+		};
+		const first = await callHandler(req);
+		const second = await callHandler(req);
+		expect(first.statusCode).toBe(202);
+		expect(second.statusCode).toBe(202);
+		expect(mocks.queueAdd).toHaveBeenCalledTimes(2);
+	});
+
+	it("prefers webhook-id over GitLab event UUID when present", async () => {
+		mocks.composeFindFirst.mockResolvedValue(
+			composeRow({ sourceType: "gitlab" }),
+		);
+		const req = {
+			headers: {
+				"x-gitlab-event": "Push Hook",
+				"webhook-id": "delivery-1",
+				"x-gitlab-event-uuid": "shared-event-uuid",
+			},
+			body: {
+				ref: "refs/heads/main",
+				commits: [{ modified: ["src/index.ts"] }],
+			},
+		};
+		const first = await callHandler(req);
+		const second = await callHandler({
+			...req,
+			headers: { ...req.headers, "webhook-id": "delivery-2" },
+		});
+		expect(first.statusCode).toBe(202);
+		expect(second.statusCode).toBe(202);
+		expect(mocks.queueAdd).toHaveBeenCalledTimes(2);
+	});
+
+	it("retries a failed delivery when the provider sends it again", async () => {
+		mocks.composeFindFirst.mockResolvedValue(composeRow());
+		mocks.queueAdd.mockRejectedValueOnce(new Error("queue down"));
+		const req = githubPush("main", ["src/index.ts"], {
+			"x-github-delivery": "delivery-retry",
+		});
+		const first = await callHandler(req);
+		expect(first.statusCode).toBe(500);
+		expect(first.body).toMatchObject({ reason: "ENQUEUE_FAILED" });
+		expect(
+			mocks.deliveries.get("github:compose-1:delivery-retry")?.status,
+		).toBe("failed");
+
+		const second = await callHandler(req);
+		expect(second.statusCode).toBe(202);
+		expect(mocks.queueAdd).toHaveBeenCalledTimes(2);
+		expect(
+			mocks.deliveries.get("github:compose-1:delivery-retry")?.attempts,
+		).toBe(2);
+	});
+
+	it("reclaims a delivery left in receive by a crashed worker after the grace period", async () => {
+		mocks.composeFindFirst.mockResolvedValue(composeRow());
+		mocks.deliveries.set("github:compose-1:delivery-stale", {
+			provider: "github",
+			resourceId: "compose-1",
+			deliveryId: "delivery-stale",
+			event: "push",
+			status: "received",
+			attempts: 1,
+			receivedAt: new Date(Date.now() - 11 * 60 * 1000).toISOString(),
+			processedAt: null,
+			errorMessage: null,
+		});
+		const res = await callHandler(
+			githubPush("main", ["src/index.ts"], {
+				"x-github-delivery": "delivery-stale",
+			}),
+		);
+		expect(res.statusCode).toBe(202);
+		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
+	});
+
+	it("awaits Cloud deploy and retries it on failure", async () => {
+		mocks.isCloud = true;
+		mocks.composeFindFirst.mockResolvedValue(
+			composeRow({ serverId: "srv-1" }),
+		);
+		mocks.deploy.mockRejectedValueOnce(new Error("server unreachable"));
+		const req = githubPush("main", ["src/index.ts"], {
+			"x-github-delivery": "delivery-cloud",
+		});
+		const first = await callHandler(req);
+		expect(first.statusCode).toBe(500);
+		expect(mocks.deploy).toHaveBeenCalledTimes(1);
+		expect(
+			mocks.deliveries.get("github:compose-1:delivery-cloud")?.status,
+		).toBe("failed");
+
+		const second = await callHandler(req);
+		expect(second.statusCode).toBe(202);
+		expect(mocks.deploy).toHaveBeenCalledTimes(2);
+		expect(mocks.queueAdd).not.toHaveBeenCalled();
+	});
+
 	it("rejects a GitHub push with no signature when a webhook secret exists", async () => {
 		mocks.composeFindFirst.mockResolvedValue(
 			composeRow({ github: { githubWebhookSecret: WEBHOOK_SECRET } }),
@@ -451,6 +683,47 @@ describe("Compose webhook /api/deploy/compose/[refreshToken]", () => {
 			headers: { ...req.headers, "x-hub-signature-256": signature },
 		});
 		expect(res.statusCode).toBe(202);
+		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
+	});
+
+	it("verifies the Bitbucket X-Hub-Signature when a secret exists", async () => {
+		vi.stubEnv("NOTPLOY_WEBHOOK_SECRET", "bitbucket-secret");
+		mocks.composeFindFirst.mockResolvedValue(
+			composeRow({ sourceType: "bitbucket", bitbucketBranch: "main" }),
+		);
+		const body = {
+			push: {
+				changes: [
+					{
+						new: {
+							name: "main",
+							target: { hash: "abc123", message: "test" },
+						},
+					},
+				],
+			},
+		};
+		const invalid = await callHandler({
+			headers: {
+				"x-event-key": "repo:push",
+				"x-hub-signature": "sha256=invalid",
+			},
+			body,
+		});
+		expect(invalid.statusCode).toBe(401);
+		expect(mocks.queueAdd).not.toHaveBeenCalled();
+
+		const signature = `sha256=${createHmac("sha256", "bitbucket-secret")
+			.update(JSON.stringify(body))
+			.digest("hex")}`;
+		const valid = await callHandler({
+			headers: {
+				"x-event-key": "repo:push",
+				"x-hub-signature": signature,
+			},
+			body,
+		});
+		expect(valid.statusCode).toBe(202);
 		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
 	});
 

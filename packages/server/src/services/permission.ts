@@ -42,73 +42,95 @@ interface ResourceOwnership {
 	organizationId: string;
 }
 
+export interface ServiceAccessTarget extends ResourceOwnership {
+	serverId: string | null;
+	appName: string | null;
+}
+
 /**
- * Resolve the owning project and organization of a service through its
- * environment. Tenant isolation requires this check even for organization
- * owners/admins: a privileged role in organization A must never act on a
- * service, domain, certificate or DNS record owned by organization B.
+ * Resolve the owning project, organization, server and appName of a service.
+ * Tenant isolation requires this check even for organization owners/admins: a
+ * privileged role in organization A must never act on a service, domain,
+ * certificate or DNS record owned by organization B.
  */
-const findServiceOwnership = async (
+export const findServiceAccessTarget = async (
 	serviceId: string,
-): Promise<ResourceOwnership | null> => {
+): Promise<ServiceAccessTarget | null> => {
 	const rows = (await db.execute(sql`
-		select e."projectId" as "projectId", p."organizationId" as "organizationId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId", s."serverId" as "serverId", s."appName" as "appName"
 		from "application" s
 		join "environment" e on e."environmentId" = s."environmentId"
 		join "project" p on p."projectId" = e."projectId"
 		where s."applicationId" = ${serviceId}
 		union all
-		select e."projectId" as "projectId", p."organizationId" as "organizationId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId", s."serverId" as "serverId", s."appName" as "appName"
 		from "compose" s
 		join "environment" e on e."environmentId" = s."environmentId"
 		join "project" p on p."projectId" = e."projectId"
 		where s."composeId" = ${serviceId}
 		union all
-		select e."projectId" as "projectId", p."organizationId" as "organizationId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId", s."serverId" as "serverId", s."appName" as "appName"
 		from "game_server" s
 		join "environment" e on e."environmentId" = s."environmentId"
 		join "project" p on p."projectId" = e."projectId"
 		where s."gameServerId" = ${serviceId}
 		union all
-		select e."projectId" as "projectId", p."organizationId" as "organizationId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId", s."serverId" as "serverId", s."appName" as "appName"
 		from "postgres" s
 		join "environment" e on e."environmentId" = s."environmentId"
 		join "project" p on p."projectId" = e."projectId"
 		where s."postgresId" = ${serviceId}
 		union all
-		select e."projectId" as "projectId", p."organizationId" as "organizationId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId", s."serverId" as "serverId", s."appName" as "appName"
 		from "mysql" s
 		join "environment" e on e."environmentId" = s."environmentId"
 		join "project" p on p."projectId" = e."projectId"
 		where s."mysqlId" = ${serviceId}
 		union all
-		select e."projectId" as "projectId", p."organizationId" as "organizationId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId", s."serverId" as "serverId", s."appName" as "appName"
 		from "mariadb" s
 		join "environment" e on e."environmentId" = s."environmentId"
 		join "project" p on p."projectId" = e."projectId"
 		where s."mariadbId" = ${serviceId}
 		union all
-		select e."projectId" as "projectId", p."organizationId" as "organizationId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId", s."serverId" as "serverId", s."appName" as "appName"
 		from "mongo" s
 		join "environment" e on e."environmentId" = s."environmentId"
 		join "project" p on p."projectId" = e."projectId"
 		where s."mongoId" = ${serviceId}
 		union all
-		select e."projectId" as "projectId", p."organizationId" as "organizationId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId", s."serverId" as "serverId", s."appName" as "appName"
 		from "libsql" s
 		join "environment" e on e."environmentId" = s."environmentId"
 		join "project" p on p."projectId" = e."projectId"
 		where s."libsqlId" = ${serviceId}
 		union all
-		select e."projectId" as "projectId", p."organizationId" as "organizationId"
+		select e."projectId" as "projectId", p."organizationId" as "organizationId", s."serverId" as "serverId", s."appName" as "appName"
 		from "redis" s
 		join "environment" e on e."environmentId" = s."environmentId"
 		join "project" p on p."projectId" = e."projectId"
 		where s."redisId" = ${serviceId}
 		limit 1
-	`)) as unknown as ResourceOwnership[];
+	`)) as unknown as ServiceAccessTarget[];
 
-	return rows[0] ?? null;
+	const row = rows[0];
+	if (!row) return null;
+	return {
+		...row,
+		serverId: row.serverId || null,
+		appName: row.appName || null,
+	};
+};
+
+const findServiceOwnership = async (
+	serviceId: string,
+): Promise<ResourceOwnership | null> => {
+	const target = await findServiceAccessTarget(serviceId);
+	if (!target) return null;
+	return {
+		projectId: target.projectId,
+		organizationId: target.organizationId,
+	};
 };
 
 const findProjectOrganization = async (

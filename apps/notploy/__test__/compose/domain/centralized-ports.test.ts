@@ -106,6 +106,34 @@ describe("addDomainToCompose centralized port routing", () => {
 		});
 	});
 
+	it("replaces interpolated target ports in short and long syntax", async () => {
+		const interpolatedCompose = {
+			...compose,
+			composeFile: `
+services:
+  templates:
+    image: notploy-templates:local
+    ports:
+      - "3002:\${APP_PORT:-3002}"
+      - target: "\${WEB_PORT:-3002}"
+        published: 3003
+        protocol: tcp
+      - "8080:\${OTHER_PORT:-9999}"
+`,
+		} as unknown as Parameters<typeof addDomainToCompose>[0];
+
+		const result = await addDomainToCompose(interpolatedCompose, [domain]);
+		const ports = result?.services?.templates?.ports ?? [];
+		expect(ports).toContain("10.0.0.20:32001:3002/tcp");
+		expect(
+			ports.some((port: unknown) => String(port).includes("\${APP_PORT")),
+		).toBe(false);
+		expect(
+			ports.some((port: unknown) => String(port).includes("\${WEB_PORT")),
+		).toBe(false);
+		expect(ports).toContain("8080:\${OTHER_PORT:-9999}");
+	});
+
 	it("replaces long-syntax mappings and removes a bare container port", async () => {
 		const longSyntaxCompose = {
 			...compose,
