@@ -1,7 +1,7 @@
 import { CircleNotch } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
 	Dialog,
@@ -35,10 +35,11 @@ export const DockerLogsId = dynamic(
 );
 
 interface Props {
-	appName: string;
+	appName?: string;
 	children?: React.ReactNode;
 	serverId?: string;
 	type?: "standalone" | "swarm";
+	controlPlane?: boolean;
 }
 
 export const ShowModalLogs = ({
@@ -46,31 +47,58 @@ export const ShowModalLogs = ({
 	children,
 	serverId,
 	type = "swarm",
+	controlPlane = false,
 }: Props) => {
-	const { data, isPending } = api.docker.getContainersByAppLabel.useQuery(
+	const appQuery = api.docker.getContainersByAppLabel.useQuery(
 		{
-			appName,
+			appName: appName ?? "",
 			serverId,
 			type,
 		},
 		{
-			enabled: !!appName,
+			enabled: !controlPlane && !!appName,
 		},
+	);
+	const controlPlaneQuery = api.docker.getControlPlaneContainers.useQuery(
+		undefined,
+		{
+			enabled: controlPlane,
+		},
+	);
+	const data = controlPlane ? controlPlaneQuery.data : appQuery.data;
+	const isPending = controlPlane
+		? controlPlaneQuery.isPending
+		: appQuery.isPending;
+	const containers = useMemo(
+		() => (data ?? []).filter((container) => container.containerId),
+		[data],
 	);
 	const [containerId, setContainerId] = useState<string | undefined>();
 
 	useEffect(() => {
-		if (data && data?.length > 0) {
-			setContainerId(data[0]?.containerId);
-		}
-	}, [data]);
+		setContainerId((currentContainerId) => {
+			if (
+				currentContainerId &&
+				containers.some(
+					(container) => container.containerId === currentContainerId,
+				)
+			) {
+				return currentContainerId;
+			}
+			return containers[0]?.containerId;
+		});
+	}, [containers]);
 	return (
 		<Dialog>
 			<DialogTrigger asChild>{children}</DialogTrigger>
 			<DialogContent className="max-h-[85vh]  sm:max-w-7xl">
 				<DialogHeader>
 					<DialogTitle>View Logs</DialogTitle>
-					<DialogDescription>View the logs for {appName}</DialogDescription>
+					<DialogDescription>
+						{controlPlane
+							? "View the logs for the Notploy containers"
+							: `View the logs for ${appName ?? "this app"}`}
+					</DialogDescription>
 				</DialogHeader>
 				<div className="flex flex-col gap-4 pt-2.5">
 					<Label>Select a container to view logs</Label>
@@ -87,7 +115,7 @@ export const ShowModalLogs = ({
 						</SelectTrigger>
 						<SelectContent>
 							<SelectGroup>
-								{data?.map((container) => (
+								{containers.map((container) => (
 									<SelectItem
 										key={container.containerId}
 										value={container.containerId}
@@ -98,13 +126,13 @@ export const ShowModalLogs = ({
 										</Badge>
 									</SelectItem>
 								))}
-								<SelectLabel>Containers ({data?.length})</SelectLabel>
+								<SelectLabel>Containers ({containers.length})</SelectLabel>
 							</SelectGroup>
 						</SelectContent>
 					</Select>
 					<DockerLogsId
 						containerId={containerId || ""}
-						serverId={serverId}
+						serverId={controlPlane ? undefined : serverId}
 						runType="native"
 					/>
 				</div>

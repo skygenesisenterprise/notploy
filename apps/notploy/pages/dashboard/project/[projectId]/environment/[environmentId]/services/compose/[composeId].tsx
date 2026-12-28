@@ -90,10 +90,31 @@ const Service = (
 		}
 	}, [router.query.tab]);
 
+	const utils = api.useUtils();
 	const { data } = api.compose.one.useQuery({ composeId });
 
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
+
+	// Keep the deployment state alive across tabs: leaving Deployments must not
+	// stop polling or leave the header status stale.
+	const { data: deployments } = api.deployment.allByType.useQuery(
+		{ id: composeId, type: "compose" },
+		{
+			enabled: !!composeId && !!permissions?.deployment.read,
+			refetchInterval: 1000,
+		},
+	);
+	const latestDeploymentStatus = deployments?.[0]?.status;
+	const displayStatus =
+		data?.composeStatus === "idle"
+			? "idle"
+			: (latestDeploymentStatus ?? data?.composeStatus);
+
+	useEffect(() => {
+		if (!latestDeploymentStatus) return;
+		void utils.compose.one.invalidate({ composeId });
+	}, [latestDeploymentStatus, composeId, utils]);
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: product } = api.settings.getProduct.useQuery();
 	const { data: serverIp } = api.settings.getIp.useQuery();
@@ -148,7 +169,7 @@ const Service = (
 							<CardHeader className="flex flex-row justify-between items-center">
 								<div className="flex min-w-0 flex-col gap-1">
 									<CardTitle className="text-xl flex flex-row gap-2 items-center">
-										<StatusTooltip status={data?.composeStatus} />
+										<StatusTooltip status={displayStatus} />
 										<AdvanceBreadcrumb hideEnvironment />
 									</CardTitle>
 									{data?.description && (

@@ -5,7 +5,6 @@ import "@xterm/xterm/css/xterm.css";
 import { AttachAddon } from "@xterm/addon-attach";
 import { ClipboardAddon } from "@xterm/addon-clipboard";
 import { useTheme } from "next-themes";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fixMacOsAltKeys } from "@/lib/terminal-keyboard";
 import { getApiWebSocketUrl } from "@/lib/ws-url";
 
@@ -27,7 +26,6 @@ export const DockerTerminal: React.FC<Props> = ({
 	serviceId,
 }) => {
 	const termRef = useRef(null);
-	const [activeWay, setActiveWay] = React.useState<string | undefined>("bash");
 	const { resolvedTheme } = useTheme();
 	useEffect(() => {
 		if (!containerId || containerId === PLACEHOLDER_CONTAINER_ID) {
@@ -73,7 +71,6 @@ export const DockerTerminal: React.FC<Props> = ({
 			ws = new WebSocket(
 				getApiWebSocketUrl("/docker-container-terminal", {
 					containerId,
-					activeWay,
 					cols: term.cols,
 					rows: term.rows,
 					serverId,
@@ -105,26 +102,13 @@ export const DockerTerminal: React.FC<Props> = ({
 			}
 			term?.dispose();
 		};
-	}, [containerId, activeWay, id, serverId, serviceId]);
+	}, [containerId, id, serverId, serviceId]);
 
 	const hasContainer =
 		!!containerId && containerId !== PLACEHOLDER_CONTAINER_ID;
 
 	return (
 		<div className="flex flex-col gap-4">
-			{hasContainer && (
-				<div className="flex flex-col gap-2  mt-4">
-					<span>
-						Select way to connect to <b>{containerId}</b>
-					</span>
-					<Tabs value={activeWay} onValueChange={setActiveWay}>
-						<TabsList>
-							<TabsTrigger value="bash">Bash</TabsTrigger>
-							<TabsTrigger value="sh">/bin/sh</TabsTrigger>
-						</TabsList>
-					</Tabs>
-				</div>
-			)}
 			{hasContainer ? (
 				<div className="w-full h-[420px] rounded-lg p-2 bg-transparent border">
 					<div id={id} ref={termRef} className="h-full" />

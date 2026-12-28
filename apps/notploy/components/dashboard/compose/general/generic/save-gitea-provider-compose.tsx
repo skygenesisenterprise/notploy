@@ -202,7 +202,10 @@ export const SaveGiteaProviderCompose = ({ composeId }: Props) => {
 									>
 										<FormControl>
 											<SelectTrigger>
-												<SelectValue placeholder="Select a Gitea Account" />
+												<span className="flex items-center gap-2">
+													<GiteaIcon className="h-4 w-4 shrink-0" />
+													<SelectValue placeholder="Select a Gitea Account" />
+												</span>
 											</SelectTrigger>
 										</FormControl>
 										<SelectContent>
@@ -211,7 +214,10 @@ export const SaveGiteaProviderCompose = ({ composeId }: Props) => {
 													key={giteaProvider.giteaId}
 													value={giteaProvider.giteaId}
 												>
-													{giteaProvider.gitProvider.name}
+													<span className="flex items-center gap-2">
+														<GiteaIcon className="h-4 w-4 shrink-0" />
+														{giteaProvider.gitProvider.name}
+													</span>
 												</SelectItem>
 											))}
 										</SelectContent>

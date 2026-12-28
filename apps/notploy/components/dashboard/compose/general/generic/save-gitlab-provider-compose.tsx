@@ -215,7 +215,10 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 									>
 										<FormControl>
 											<SelectTrigger>
-												<SelectValue placeholder="Select a Gitlab Account" />
+												<span className="flex items-center gap-2">
+													<GitlabIcon className="h-4 w-4 shrink-0" />
+													<SelectValue placeholder="Select a Gitlab Account" />
+												</span>
 											</SelectTrigger>
 										</FormControl>
 										<SelectContent>
@@ -224,7 +227,10 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 													key={gitlabProvider.gitlabId}
 													value={gitlabProvider.gitlabId}
 												>
-													{gitlabProvider.gitProvider.name}
+													<span className="flex items-center gap-2">
+														<GitlabIcon className="h-4 w-4 shrink-0" />
+														{gitlabProvider.gitProvider.name}
+													</span>
 												</SelectItem>
 											))}
 										</SelectContent>

@@ -135,8 +135,8 @@ export const DashboardLayout = ({ children, metaName }: Props) => {
 	const router = useRouter();
 	const { data: haveRootAccess } = api.user.haveRootAccess.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
-	// Each environment brands the browser tab: Notploy, Notploy Cloud or
-	// Notploy Console (a whitelabel app name overrides all three).
+	// Each environment brands the browser tab: Notploy or Notploy Cloud
+	// (a whitelabel app name overrides both).
 	const appName = useAppName();
 	const pageTitle =
 		metaName ?? getDashboardPageTitle(router.pathname, router.query);

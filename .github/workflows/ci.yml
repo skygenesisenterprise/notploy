@@ -1,7 +1,11 @@
 name: CI
 
 on:
+  # Run CI for branch pushes only. Tag pushes are handled by the release
+  # workflows (Docker Publish, etc.) and must not rerun the Notploy CI.
   push:
+    branches:
+      - "**"
   pull_request:
 
 permissions:

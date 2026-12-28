@@ -7,24 +7,56 @@ import type { DeploymentJob } from "@/server/queues/queue-types";
 import { myQueue } from "@/server/queues/queueSetup";
 import { deploy } from "@/server/utils/deploy";
 import {
+	claimWebhookDelivery,
+	getWebhookDeliveryId,
+	getWebhookEvent,
+	getWebhookProvider,
+	getWebhookSecret,
+	isBranchDeleted,
+	isPingEvent,
+	isPushEvent,
+	isTagRef,
+	readWebhookBody,
+	releaseWebhookDelivery,
+	sendWebhookError,
+	sendWebhookQueued,
+	sendWebhookSkipped,
+	verifyWebhookSignature,
+} from "@/server/utils/deploy-webhook";
+import { GithubWebhookRequestError } from "@/server/utils/github-webhook";
+import {
 	extractBranchName,
 	extractCommitMessage,
 	extractCommittedPaths,
 	extractHash,
-	getProviderByHeader,
 	logWebhookError,
 } from "../[refreshToken]";
+
+// Signatures are computed over the raw bytes sent by the provider, so the body
+// must not be parsed and re-serialized before verification.
+export const config = {
+	api: {
+		bodyParser: false,
+	},
+};
 
 export default async function handler(
 	req: NextApiRequest,
 	res: NextApiResponse,
 ) {
 	const { refreshToken } = req.query;
+
+	if (req.method !== "POST") {
+		sendWebhookError(
+			res,
+			405,
+			"METHOD_NOT_ALLOWED",
+			"Webhook endpoint only accepts POST requests",
+		);
+		return;
+	}
+
 	try {
-		if (req.headers["x-github-event"] === "ping") {
-			res.status(200).json({ message: "Ping received, webhook is active" });
-			return;
-		}
 		const composeResult = await db.query.compose.findFirst({
 			where: eq(compose.refreshToken, refreshToken as string),
 			with: {
@@ -34,152 +66,201 @@ export default async function handler(
 					},
 				},
 				bitbucket: true,
+				github: {
+					columns: { githubWebhookSecret: true },
+				},
 			},
 		});
 
 		if (!composeResult) {
-			res.status(404).json({ message: "Compose Not Found" });
-			return;
-		}
-		if (!composeResult?.autoDeploy) {
-			res.status(400).json({
-				message: "Automatic deployments are disabled for this compose",
-			});
+			sendWebhookError(res, 404, "NOT_FOUND", "Compose Not Found");
 			return;
 		}
 
-		const deploymentTitle = extractCommitMessage(req.headers, req.body);
-		const deploymentHash = extractHash(req.headers, req.body);
+		let rawBody: string;
+		let body: any;
+		try {
+			({ rawBody, body } = await readWebhookBody(req));
+		} catch (error) {
+			const status =
+				error instanceof GithubWebhookRequestError ? error.status : 400;
+			sendWebhookError(
+				res,
+				status,
+				"INVALID_REQUEST",
+				"Invalid webhook request",
+			);
+			return;
+		}
+
+		const headers = req.headers;
+		const provider = getWebhookProvider(headers);
+		const event = getWebhookEvent(headers, provider);
+		const secret = getWebhookSecret(
+			provider === "github"
+				? (composeResult.github?.githubWebhookSecret ?? null)
+				: null,
+		);
+
+		const signatureValid = await verifyWebhookSignature({
+			provider,
+			headers,
+			rawBody,
+			secret,
+		});
+		if (!signatureValid) {
+			sendWebhookError(res, 401, "INVALID_SIGNATURE", "Unauthorized");
+			return;
+		}
+
+		if (isPingEvent(provider, event)) {
+			res.status(200).json({ message: "Ping received, webhook is active" });
+			return;
+		}
+
+		if (!composeResult.autoDeploy) {
+			sendWebhookSkipped(
+				res,
+				"AUTO_DEPLOY_DISABLED",
+				"Automatic deployments are disabled for this compose",
+			);
+			return;
+		}
+
 		const sourceType = composeResult.sourceType;
+		const expectedProvider =
+			sourceType === "github" || sourceType === "gitlab"
+				? sourceType
+				: sourceType === "bitbucket" || sourceType === "gitea"
+					? sourceType
+					: sourceType === "git"
+						? "git"
+						: null;
 
-		if (sourceType === "github") {
-			const branchName = extractBranchName(req.headers, req.body);
-			const normalizedCommits = req.body?.commits?.flatMap((commit: any) => [
-				...(commit.added || []),
-				...(commit.modified || []),
-				...(commit.removed || []),
-			]);
-
-			const shouldDeployPaths = shouldDeploy(
-				composeResult.watchPaths,
-				normalizedCommits,
-			);
-
-			if (!shouldDeployPaths) {
-				res.status(301).json({ message: "Watch Paths Not Match" });
+		if (expectedProvider) {
+			if (!provider) {
+				sendWebhookError(
+					res,
+					400,
+					"MISSING_PROVIDER_HEADER",
+					"Missing or unsupported webhook provider header",
+				);
+				return;
+			}
+			if (expectedProvider !== "git" && provider !== expectedProvider) {
+				sendWebhookError(
+					res,
+					400,
+					"INVALID_PROVIDER",
+					"Webhook provider does not match compose source",
+				);
+				return;
+			}
+			if (!isPushEvent(provider, event)) {
+				sendWebhookSkipped(
+					res,
+					"UNSUPPORTED_EVENT",
+					"Webhook event is not a push event",
+				);
+				return;
+			}
+			if (isBranchDeleted(body)) {
+				sendWebhookSkipped(
+					res,
+					"BRANCH_DELETED",
+					"Branch deletion ignored",
+				);
 				return;
 			}
 
-			if (!branchName || branchName !== composeResult.branch) {
-				res.status(301).json({ message: "Branch Not Match" });
-				return;
+			if (isTagRef(body)) {
+				if (composeResult.triggerType !== "tag") {
+					sendWebhookSkipped(
+						res,
+						"TAG_NOT_ENABLED",
+						"Tag pushes are not enabled for this compose",
+					);
+					return;
+				}
+			} else {
+				const branchName = extractBranchName(headers, body);
+				const expectedBranch =
+					sourceType === "github"
+						? composeResult.branch
+						: sourceType === "gitlab"
+							? composeResult.gitlabBranch
+							: sourceType === "bitbucket"
+								? composeResult.bitbucketBranch
+								: sourceType === "gitea"
+									? composeResult.giteaBranch
+									: composeResult.customGitBranch;
+				if (!branchName || branchName !== expectedBranch) {
+					sendWebhookSkipped(
+						res,
+						"BRANCH_MISMATCH",
+						"Webhook branch does not match configured branch",
+					);
+					return;
+				}
 			}
-		} else if (sourceType === "gitlab") {
-			const branchName = extractBranchName(req.headers, req.body);
-			const normalizedCommits = req.body?.commits?.flatMap((commit: any) => [
-				...(commit.added || []),
-				...(commit.modified || []),
-				...(commit.removed || []),
-			]);
+		}
 
-			const shouldDeployPaths = shouldDeploy(
-				composeResult.watchPaths,
-				normalizedCommits,
-			);
+		if (sourceType !== "raw") {
+			const normalizedCommits: string[] = Array.isArray(body?.commits)
+				? body.commits.flatMap((commit: any) => [
+						...(commit.added || []),
+						...(commit.modified || []),
+						...(commit.removed || []),
+					])
+				: [];
 
-			if (!shouldDeployPaths) {
-				res.status(301).json({ message: "Watch Paths Not Match" });
-				return;
+			let committedPaths: string[] = normalizedCommits;
+			if (
+				provider === "bitbucket" &&
+				composeResult.watchPaths &&
+				composeResult.watchPaths.length > 0
+			) {
+				committedPaths = await extractCommittedPaths(
+					body,
+					composeResult.bitbucket,
+					composeResult.bitbucketRepositorySlug ||
+						composeResult.bitbucketRepository ||
+						"",
+				);
 			}
-			if (!branchName || branchName !== composeResult.gitlabBranch) {
-				res.status(301).json({ message: "Branch Not Match" });
-				return;
-			}
-		} else if (sourceType === "bitbucket") {
-			const branchName = extractBranchName(req.headers, req.body);
-			if (!branchName || branchName !== composeResult.bitbucketBranch) {
-				res.status(301).json({ message: "Branch Not Match" });
-				return;
-			}
-
-			const committedPaths = await extractCommittedPaths(
-				req.body,
-				composeResult.bitbucket,
-				composeResult.bitbucketRepositorySlug ||
-					composeResult.bitbucketRepository ||
-					"",
-			);
 
 			const shouldDeployPaths = shouldDeploy(
 				composeResult.watchPaths,
 				committedPaths,
 			);
-
 			if (!shouldDeployPaths) {
-				res.status(301).json({ message: "Watch Paths Not Match" });
+				sendWebhookSkipped(
+					res,
+					"WATCH_PATHS_MISMATCH",
+					"Changed paths do not match configured watch paths",
+				);
 				return;
 			}
-		} else if (sourceType === "git") {
-			const branchName = extractBranchName(req.headers, req.body);
-			if (!branchName || branchName !== composeResult.customGitBranch) {
-				res.status(301).json({ message: "Branch Not Match" });
-				return;
-			}
-			const provider = getProviderByHeader(req.headers);
-			let normalizedCommits: string[] = [];
+		}
 
-			if (provider === "github") {
-				normalizedCommits = req.body?.commits?.flatMap((commit: any) => [
-					...(commit.added || []),
-					...(commit.modified || []),
-					...(commit.removed || []),
-				]);
-			} else if (provider === "gitlab") {
-				normalizedCommits = req.body?.commits?.flatMap((commit: any) => [
-					...(commit.added || []),
-					...(commit.modified || []),
-					...(commit.removed || []),
-				]);
-			} else if (provider === "gitea") {
-				normalizedCommits = req.body?.commits?.flatMap((commit: any) => [
-					...(commit.added || []),
-					...(commit.modified || []),
-					...(commit.removed || []),
-				]);
-			}
+		const deploymentTitle = extractCommitMessage(headers, body);
+		const deploymentHash = extractHash(headers, body);
 
-			const shouldDeployPaths = shouldDeploy(
-				composeResult.watchPaths,
-				normalizedCommits,
+		const deliveryId = getWebhookDeliveryId(headers);
+		const deliveryProvider = provider ?? "raw";
+		const claimed = await claimWebhookDelivery({
+			provider: deliveryProvider,
+			deliveryId,
+			event: event ?? "push",
+			resourceId: composeResult.composeId as string,
+		});
+		if (!claimed) {
+			sendWebhookSkipped(
+				res,
+				"DUPLICATE_DELIVERY",
+				"Duplicate delivery ignored",
 			);
-
-			if (!shouldDeployPaths) {
-				res.status(301).json({ message: "Watch Paths Not Match" });
-				return;
-			}
-		} else if (sourceType === "gitea") {
-			const branchName = extractBranchName(req.headers, req.body);
-
-			const normalizedCommits = req.body?.commits?.flatMap((commit: any) => [
-				...(commit.added || []),
-				...(commit.modified || []),
-				...(commit.removed || []),
-			]);
-
-			const shouldDeployPaths = shouldDeploy(
-				composeResult.watchPaths,
-				normalizedCommits,
-			);
-
-			if (!shouldDeployPaths) {
-				res.status(301).json({ message: "Watch Paths Not Match" });
-				return;
-			}
-
-			if (!branchName || branchName !== composeResult.giteaBranch) {
-				res.status(301).json({ message: "Branch Not Match" });
-				return;
-			}
+			return;
 		}
 
 		try {
@@ -209,13 +290,22 @@ export default async function handler(
 			}
 		} catch (error) {
 			logWebhookError("Error deploying Compose:", error);
-			res.status(400).json({ message: "Error deploying Compose" });
+			await releaseWebhookDelivery({
+				provider: deliveryProvider,
+				deliveryId,
+			}).catch(() => undefined);
+			sendWebhookError(
+				res,
+				500,
+				"ENQUEUE_FAILED",
+				"Error deploying Compose",
+			);
 			return;
 		}
 
-		res.status(200).json({ message: "Compose deployed successfully" });
+		sendWebhookQueued(res);
 	} catch (error) {
 		logWebhookError("Error deploying Compose:", error);
-		res.status(400).json({ message: "Error deploying Compose" });
+		sendWebhookError(res, 500, "INTERNAL_ERROR", "Error deploying Compose");
 	}
 }

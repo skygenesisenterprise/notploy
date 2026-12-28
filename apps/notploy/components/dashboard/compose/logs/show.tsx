@@ -1,6 +1,6 @@
 import { CircleNotch } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { badgeStateColor } from "@/components/dashboard/application/logs/show";
 import { resolveContainerSelection } from "@/components/dashboard/docker/logs/utils";
 import { Badge } from "@/components/ui/badge";
@@ -57,12 +57,16 @@ export const ShowDockerLogsCompose = ({
 		},
 	);
 	const [containerId, setContainerId] = useState<string | undefined>();
+	const containers = useMemo(
+		() => (data ?? []).filter((container) => container.containerId),
+		[data],
+	);
 
 	useEffect(() => {
 		setContainerId((currentContainerId) =>
-			resolveContainerSelection(currentContainerId, data),
+			resolveContainerSelection(currentContainerId, containers),
 		);
-	}, [data]);
+	}, [containers]);
 
 	return (
 		<Card className="bg-background">
@@ -88,7 +92,7 @@ export const ShowDockerLogsCompose = ({
 					</SelectTrigger>
 					<SelectContent>
 						<SelectGroup>
-							{data?.map((container) => (
+							{containers.map((container) => (
 								<SelectItem
 									key={container.containerId}
 									value={container.containerId}
@@ -100,7 +104,7 @@ export const ShowDockerLogsCompose = ({
 									{container.status ? ` ${container.status}` : ""}
 								</SelectItem>
 							))}
-							<SelectLabel>Containers ({data?.length})</SelectLabel>
+							<SelectLabel>Containers ({containers.length})</SelectLabel>
 						</SelectGroup>
 					</SelectContent>
 				</Select>

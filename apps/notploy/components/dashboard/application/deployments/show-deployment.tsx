@@ -212,6 +212,10 @@ export const ShowDeployment = ({
 								noTimestamp
 							/>
 						))
+					) : !logPath ? (
+						<div className="flex justify-center items-center h-full text-muted-foreground">
+							No logs available for this deployment.
+						</div>
 					) : (
 						<div className="flex justify-center items-center h-full text-muted-foreground">
 							<CircleNotch className="h-6 w-6 animate-spin" />

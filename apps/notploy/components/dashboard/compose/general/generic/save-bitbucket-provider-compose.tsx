@@ -205,7 +205,10 @@ export const SaveBitbucketProviderCompose = ({ composeId }: Props) => {
 									>
 										<FormControl>
 											<SelectTrigger>
-												<SelectValue placeholder="Select a Bitbucket Account" />
+												<span className="flex items-center gap-2">
+													<BitbucketIcon className="h-4 w-4 shrink-0" />
+													<SelectValue placeholder="Select a Bitbucket Account" />
+												</span>
 											</SelectTrigger>
 										</FormControl>
 										<SelectContent>
@@ -214,7 +217,10 @@ export const SaveBitbucketProviderCompose = ({ composeId }: Props) => {
 													key={bitbucketProvider.bitbucketId}
 													value={bitbucketProvider.bitbucketId}
 												>
-													{bitbucketProvider.gitProvider.name}
+													<span className="flex items-center gap-2">
+														<BitbucketIcon className="h-4 w-4 shrink-0" />
+														{bitbucketProvider.gitProvider.name}
+													</span>
 												</SelectItem>
 											))}
 										</SelectContent>

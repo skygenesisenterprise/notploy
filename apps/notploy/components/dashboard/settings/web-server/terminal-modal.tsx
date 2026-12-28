@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/dialog";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { api } from "@/utils/api";
-import LocalServerConfig from "./local-server-config";
 
 const Terminal = dynamic(() => import("./terminal").then((e) => e.Terminal), {
 	ssr: false,
@@ -45,11 +44,6 @@ export const TerminalModal = ({
 		{ enabled: !!serverId && !isLocalServer },
 	);
 
-	const handleLocalServerConfigSave = () => {
-		// Rerender Terminal component to reconnect using new component key when saving local server config
-		setTerminalKey(getTerminalKey());
-	};
-
 	return (
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			{asButton ? (
@@ -73,10 +67,6 @@ export const TerminalModal = ({
 					<DialogTitle>Terminal ({data?.name ?? serverId})</DialogTitle>
 					<DialogDescription>Easy way to access the server</DialogDescription>
 				</DialogHeader>
-
-				{isLocalServer && (
-					<LocalServerConfig onSave={handleLocalServerConfigSave} />
-				)}
 
 				<div className="flex flex-col gap-4 h-[552px]">
 					<Terminal id="terminal" key={terminalKey} serverId={serverId} />

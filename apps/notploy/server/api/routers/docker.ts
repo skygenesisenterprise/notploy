@@ -36,9 +36,23 @@ import {
 	assertOwnedAppName,
 	assertOwnedContainer,
 } from "../utils/docker-authorization";
-import { createTRPCRouter, protectedProcedure, withPermission } from "../trpc";
+import {
+	createTRPCRouter,
+	instanceAdminProcedure,
+	protectedProcedure,
+	withPermission,
+} from "../trpc";
 
 export const containerIdRegex = /^[a-zA-Z0-9.\-_]+$/;
+
+// Control-plane containers that are not organization services in the database.
+const CONTROL_PLANE_CONTAINER_NAMES = new Set([
+	"notploy",
+	"notploy-client",
+	"notploy-api",
+	"notploy-postgres",
+	"notploy-traefik",
+]);
 
 const containerPathSchema = z
 	.string()
@@ -119,6 +133,60 @@ export const dockerRouter = createTRPCRouter({
 			await assertDockerServerTarget(ctx, input.serverId);
 			return await getContainers(input.serverId);
 		}),
+
+	// The Web Server actions need the control-plane containers themselves, not
+	// organization-owned services. Only instance administrators can reach this.
+	getControlPlaneContainers: instanceAdminProcedure.query(async () => {
+		const containers = await getContainers();
+		const isControlPlaneContainer = (container: (typeof containers)[number]) => {
+			const name = container.name.toLowerCase();
+			const labels = (container.labels ?? {}) as Record<string, string | undefined>;
+			const swarmService = (labels["com.docker.swarm.service.name"] ?? "").toLowerCase();
+			const composeService = (labels["com.docker.compose.service"] ?? "").toLowerCase();
+			const composeProject = (labels["com.docker.compose.project"] ?? "").toLowerCase();
+			// Internal gateway error page sidecar: never offered in terminal or logs.
+			if (
+				name.includes("gateway-errors") ||
+				swarmService.includes("gateway-errors") ||
+				composeService.includes("gateway-errors") ||
+				labels["notploy.gateway-errors"] === "true"
+			) {
+				return false;
+			}
+			const controlPlaneNames = [
+				"notploy",
+				"notploy-client",
+				"notploy-api",
+				"notploy-postgres",
+			];
+			if (controlPlaneNames.includes(name)) return true;
+			if (/^notploy(-client|-api|-postgres)?\.\d+\./.test(name)) return true;
+			if (controlPlaneNames.includes(swarmService)) return true;
+			return (
+				composeProject === "notploy" &&
+				["notploy", "client", "api", "postgres"].includes(composeService)
+			);
+		};
+
+		return containers
+			.filter(isControlPlaneContainer)
+			.map((container) => ({
+				containerId: container.containerId,
+				name: container.name,
+				state: container.state,
+				status: container.status,
+			}))
+			.sort((a, b) => {
+				const rank = (name: string) => {
+					const value = name.toLowerCase();
+					if (value.includes("client") || value === "notploy") return 0;
+					if (value.includes("api")) return 1;
+					if (value.includes("postgres")) return 2;
+					return 3;
+				};
+				return rank(a.name) - rank(b.name);
+			});
+	}),
 
 	getFleetContainers: withPermission("docker", "read").query(
 		async ({ ctx }) => {
@@ -324,7 +392,11 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			await assertOwnedAppName(ctx, input.appName, input.serverId);
+			if (CONTROL_PLANE_CONTAINER_NAMES.has(input.appName.toLowerCase())) {
+				await assertDockerServerTarget(ctx, input.serverId);
+			} else {
+				await assertOwnedAppName(ctx, input.appName, input.serverId);
+			}
 			return await getContainersByAppNameMatch(
 				input.appName,
 				input.appType,
@@ -341,7 +413,11 @@ export const dockerRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			await assertOwnedAppName(ctx, input.appName, input.serverId);
+			if (CONTROL_PLANE_CONTAINER_NAMES.has(input.appName.toLowerCase())) {
+				await assertDockerServerTarget(ctx, input.serverId);
+			} else {
+				await assertOwnedAppName(ctx, input.appName, input.serverId);
+			}
 			return await getContainersByAppLabel(
 				input.appName,
 				input.type,

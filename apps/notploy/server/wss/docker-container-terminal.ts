@@ -181,21 +181,42 @@ export const setupDockerContainerTerminalWebSocketServer = (
 					ws.close();
 					return;
 				}
-				const ptyProcess = spawn(
-					"docker",
-					["exec", "-it", "-w", "/", containerId, shell],
-					{ cols, rows },
-				);
+				let currentProcess: ReturnType<typeof spawn> | null = null;
 
-				ptyProcess.onData((data) => {
-					ws.send(data);
-				});
-				ptyProcess.onExit(({ exitCode }) => {
-					ws.send(`\nContainer closed with code: ${exitCode}\n`);
-					ws.close();
-				});
+				const startShell = (shellName: string, allowFallback: boolean) => {
+					const ptyProcess = spawn(
+						"docker",
+						["exec", "-it", "-w", "/", containerId, shellName],
+						{ cols, rows },
+					);
+					currentProcess = ptyProcess;
+
+					ptyProcess.onData((data) => {
+						if (ws.readyState === ws.OPEN) ws.send(data);
+					});
+					ptyProcess.onExit(({ exitCode }) => {
+						if (currentProcess !== ptyProcess || ws.readyState !== ws.OPEN) {
+							return;
+						}
+						// Images such as Traefik have no bash. Retry with the other
+						// common shell instead of leaving the terminal closed.
+						if (
+							allowFallback &&
+							(exitCode === 126 || exitCode === 127)
+						) {
+							ws.send("\x1bc");
+							startShell(shellName === "sh" ? "bash" : "sh", false);
+							return;
+						}
+						ws.send(`\nContainer closed with code: ${exitCode}\n`);
+						ws.close();
+					});
+				};
+
+				startShell(shell, true);
+
 				ws.on("close", () => {
-					ptyProcess.kill();
+					currentProcess?.kill();
 				});
 				ws.on("message", (message) => {
 					try {
@@ -208,10 +229,10 @@ export const setupDockerContainerTerminalWebSocketServer = (
 						const text = command.toString();
 						const resize = parseResizeMessage(text);
 						if (resize) {
-							ptyProcess.resize(resize.cols, resize.rows);
+							currentProcess?.resize(resize.cols, resize.rows);
 							return;
 						}
-						ptyProcess.write(text);
+						currentProcess?.write(text);
 					} catch (error) {
 						// @ts-ignore
 						const errorMessage = error?.message as unknown as string;

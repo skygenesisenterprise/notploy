@@ -11,8 +11,8 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { api } from "@/utils/api";
+import { DockerTerminalModal } from "../../web-server/docker-terminal-modal";
 import { ShowModalLogs } from "../../web-server/show-modal-logs";
-import { TerminalModal } from "../../web-server/terminal-modal";
 import { GPUSupportModal } from "../gpu-support-modal";
 
 export const ShowNotployActions = () => {
@@ -47,10 +47,15 @@ export const ShowNotployActions = () => {
 					>
 						<span>Reload</span>
 					</DropdownMenuItem>
-					<TerminalModal serverId="local">
-						<span>Terminal</span>
-					</TerminalModal>
-					<ShowModalLogs appName="notploy">
+					<DockerTerminalModal controlPlane>
+						<DropdownMenuItem
+							className="cursor-pointer"
+							onSelect={(e) => e.preventDefault()}
+						>
+							<span>Terminal</span>
+						</DropdownMenuItem>
+					</DockerTerminalModal>
+					<ShowModalLogs controlPlane>
 						<DropdownMenuItem
 							className="cursor-pointer"
 							onSelect={(e) => e.preventDefault()}

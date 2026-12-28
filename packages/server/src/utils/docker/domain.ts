@@ -285,15 +285,145 @@ const removeDomainLabels = (
 	return labels;
 };
 
-export const addDomainToCompose = async (
+const parseComposePortNumber = (value: unknown): number | null => {
+	if (typeof value === "number") {
+		return Number.isInteger(value) && value > 0 && value <= 65535
+			? value
+			: null;
+	}
+	if (typeof value !== "string") return null;
+	const raw = value.trim();
+	if (/^\d+$/.test(raw)) {
+		const port = Number(raw);
+		return port > 0 && port <= 65535 ? port : null;
+	}
+	const envDefault = raw.match(/\$\{[A-Za-z_][A-Za-z0-9_]*(?::?-)(\d+)\}/);
+	if (envDefault?.[1]) {
+		const port = Number(envDefault[1]);
+		return port > 0 && port <= 65535 ? port : null;
+	}
+	return null;
+};
+
+const splitComposePortSpec = (value: string) => {
+	const parts: string[] = [];
+	let current = "";
+	let braces = 0;
+	let brackets = 0;
+	for (const char of value) {
+		if (char === "{") braces += 1;
+		else if (char === "}") braces = Math.max(0, braces - 1);
+		else if (char === "[") brackets += 1;
+		else if (char === "]") brackets = Math.max(0, brackets - 1);
+		if (char === ":" && braces === 0 && brackets === 0) {
+			parts.push(current);
+			current = "";
+			continue;
+		}
+		current += char;
+	}
+	parts.push(current);
+	return parts;
+};
+
+const splitComposeProtocol = (value: string) => {
+	const slash = value.lastIndexOf("/");
+	const suffix = slash === -1 ? "" : value.slice(slash + 1).toLowerCase();
+	if (slash !== -1 && (suffix === "tcp" || suffix === "udp")) {
+		return { body: value.slice(0, slash), protocol: suffix };
+	}
+	return { body: value, protocol: "tcp" };
+};
+
+interface ComposePortBinding {
+	target: number;
+	published: number | null;
+	protocol: string;
+}
+
+const parseComposeServicePortBindings = (
+	service: DefinitionsService | undefined,
+): ComposePortBinding[] => {
+	const bindings: ComposePortBinding[] = [];
+	for (const entry of service?.ports ?? []) {
+		if (typeof entry === "string" || typeof entry === "number") {
+			const { body, protocol } = splitComposeProtocol(String(entry).trim());
+			const parts = splitComposePortSpec(body);
+			const target = parseComposePortNumber(parts[parts.length - 1]);
+			const published =
+				parts.length >= 2
+					? parseComposePortNumber(parts[parts.length - 2])
+					: null;
+			if (target) bindings.push({ target, published, protocol });
+			continue;
+		}
+		if (entry && typeof entry === "object") {
+			const candidate = entry as {
+				target?: string | number;
+				published?: string | number;
+				protocol?: string;
+			};
+			const target = parseComposePortNumber(candidate.target);
+			if (!target) continue;
+			bindings.push({
+				target,
+				published: parseComposePortNumber(candidate.published),
+				protocol: (candidate.protocol ?? "tcp").toLowerCase(),
+			});
+		}
+	}
+	return bindings;
+};
+
+const parseExposedServicePorts = (
+	service: DefinitionsService | undefined,
+): number[] => {
+	const exposed: number[] = [];
+	for (const entry of service?.expose ?? []) {
+		const { body, protocol } = splitComposeProtocol(String(entry).trim());
+		if (protocol !== "tcp") continue;
+		const port = parseComposePortNumber(body);
+		if (port) exposed.push(port);
+	}
+	return exposed;
+};
+
+/**
+ * Resolve the TCP port the application listens on inside the container.
+ *
+ * Domain ports historically reference the container port, but users often
+ * copy the published port from a compose file (for example "3002:80") or
+ * leave the default while the service listens on another port. Prefer an
+ * exact target match, then a published-port match, then the only TCP port the
+ * service exposes; otherwise keep the requested port.
+ */
+export const resolveComposeServiceContainerPort = (
+	service: DefinitionsService | undefined,
+	requestedPort?: number | null,
+): number => {
+	const requested = requestedPort ?? 3000;
+	const bindings = parseComposeServicePortBindings(service).filter(
+		(binding) => binding.protocol === "tcp",
+	);
+	if (bindings.some((binding) => binding.target === requested)) {
+		return requested;
+	}
+	const publishedMatch = bindings.find(
+		(binding) => binding.published === requested,
+	);
+	if (publishedMatch) return publishedMatch.target;
+	const targets = [...new Set(bindings.map((binding) => binding.target))];
+	if (targets.length === 1) return targets[0]!;
+	const exposed = parseExposedServicePorts(service);
+	if (exposed.includes(requested)) return requested;
+	if (exposed.length === 1) return exposed[0]!;
+	return requested;
+};
+
+export const loadComposeSpecificationForRouting = async (
 	compose: Compose,
-	domains: Domain[],
-	options: { deploymentRevision?: string | null } = {},
-) => {
-	const { appName } = compose;
-
+): Promise<ComposeSpecification | null> => {
 	let result: ComposeSpecification | null;
-
 	if (compose.sourceType === "raw") {
 		result = parse(compose.composeFile, {
 			maxAliasCount: 10000,
@@ -303,23 +433,49 @@ export const addDomainToCompose = async (
 	} else {
 		result = await loadDockerCompose(compose);
 	}
-
-	if (!result) {
-		return null;
-	}
-
+	if (!result) return null;
 	result = (await applyComposeFilePatch(compose)) ?? result;
-
 	if (compose.isolatedDeployment) {
-		const randomized = randomizeDeployableSpecificationFile(
+		result = randomizeDeployableSpecificationFile(
 			result,
 			compose.isolatedDeploymentsVolume,
 			compose.suffix || compose.appName,
 		);
-		result = randomized;
 	} else if (compose.randomize) {
-		const randomized = randomizeSpecificationFile(result, compose.suffix);
-		result = randomized;
+		result = randomizeSpecificationFile(result, compose.suffix);
+	}
+	return result;
+};
+
+export const resolveComposeDomainPorts = (
+	spec: ComposeSpecification | null,
+	domains: Array<
+		Pick<Domain, "port" | "serviceName" | "enabled"> & { domainId: string }
+	>,
+): Array<{ domainId: string; port: number }> => {
+	const updates: Array<{ domainId: string; port: number }> = [];
+	if (!spec?.services) return updates;
+	for (const domain of domains) {
+		if (!domain.enabled || !domain.serviceName || !domain.domainId) continue;
+		const service = spec.services[domain.serviceName];
+		if (!service) continue;
+		const requested = domain.port ?? 3000;
+		const port = resolveComposeServiceContainerPort(service, requested);
+		if (port !== requested) updates.push({ domainId: domain.domainId, port });
+	}
+	return updates;
+};
+
+export const addDomainToCompose = async (
+	compose: Compose,
+	domains: Domain[],
+	options: { deploymentRevision?: string | null } = {},
+) => {
+	const { appName } = compose;
+	const result = await loadComposeSpecificationForRouting(compose);
+
+	if (!result) {
+		return null;
 	}
 
 	for (const domain of domains) {
@@ -340,6 +496,14 @@ export const addDomainToCompose = async (
 		}
 	}
 
+	const resolvedDomains = domains.map((domain) => {
+		if (!domain.enabled || !domain.serviceName) return domain;
+		const service = result.services?.[domain.serviceName];
+		if (!service) return domain;
+		const port = resolveComposeServiceContainerPort(service, domain.port);
+		return port === domain.port ? domain : { ...domain, port };
+	});
+
 	// Centralized ingress: the main instance routes public traffic to a private
 	// port on the remote workload. No remote Traefik labels, resolver labels or
 	// notploy-network are required on the workload.
@@ -347,7 +511,7 @@ export const addDomainToCompose = async (
 		privateAddress: string;
 		organizationId: string;
 	} | null = null;
-	if (compose.serverId && domains.some((domain) => domain.enabled)) {
+	if (compose.serverId && resolvedDomains.some((domain) => domain.enabled)) {
 		try {
 			const row = await db.query.compose.findFirst({
 				where: (table: any, { eq: eqFn }: any) =>
@@ -390,7 +554,7 @@ export const addDomainToCompose = async (
 		}
 	}
 
-	for (const domain of domains.filter((d) => d.enabled)) {
+	for (const domain of resolvedDomains.filter((d) => d.enabled)) {
 		const { serviceName, https } = domain;
 		if (!serviceName) {
 			throw new Error(`Domain "${domain.host}" is missing a service name`);
@@ -423,41 +587,46 @@ export const addDomainToCompose = async (
 			});
 			const service = result.services[serviceName];
 			service.ports = service.ports ?? [];
-			// Detect conflicting explicit mappings for the same container port.
-			// Never silently remove legitimate user-defined mappings.
-			const conflicting = service.ports.some((binding) => {
+			const entry = `${ingressHost(centralizedIngress.privateAddress)}:${allocation.allocatedPort}:${containerPort}/tcp`;
+			// Centralized ingress exposes the domain's container port only on the
+			// private routing address. Replace explicit/public mappings of that
+			// container port (for example "3002:80" from a local compose file)
+			// instead of failing the deployment; unrelated mappings are preserved.
+			const mapsTargetContainerPort = (binding: unknown) => {
 				if (typeof binding === "string") {
-					const parts = binding.split(":");
-					if (parts.length < 2) return false;
-					const target = parts[parts.length - 1]?.split("/")[0];
-					if (Number(target) !== containerPort) return false;
-					const whole = binding;
-					return !whole.endsWith(
-						`:${allocation.allocatedPort}:${containerPort}/tcp`,
+					const targetWithProtocol = binding.split(":").pop() ?? "";
+					const [target, protocol = "tcp"] = targetWithProtocol.split("/");
+					return (
+						Number(target) === containerPort &&
+						protocol.toLowerCase() === "tcp"
 					);
 				}
+				if (typeof binding === "number") return binding === containerPort;
 				if (binding && typeof binding === "object") {
-					const b = binding as any;
+					const candidate = binding as {
+						target?: string | number;
+						protocol?: string;
+					};
 					return (
-						Number(b.target) === containerPort &&
-						(Number(b.published) !== allocation.allocatedPort ||
-							(b.interface && b.interface !== centralizedIngress.privateAddress))
+						Number(candidate.target) === containerPort &&
+						(candidate.protocol ?? "tcp").toLowerCase() === "tcp"
 					);
 				}
 				return false;
-			});
-			if (conflicting) {
-				throw new Error(
-					`PORT_MAPPING_CONFLICT: service "${serviceName}" already maps container port ${containerPort} to a different public port or interface. Remove that explicit mapping before using centralized ingress.`,
+			};
+			const replacedExplicitMapping = service.ports.some(
+				(binding) =>
+					!(typeof binding === "string" && binding === entry) &&
+					mapsTargetContainerPort(binding),
+			);
+			if (replacedExplicitMapping)
+				console.info(
+					`Centralized ingress: replaced explicit mapping for ${serviceName}:${containerPort} with ${entry}`,
 				);
-			}
-			const entry = `${ingressHost(centralizedIngress.privateAddress)}:${allocation.allocatedPort}:${containerPort}/tcp`;
-			if (
-				!service.ports.some(
-					(binding) => typeof binding === "string" && binding === entry,
-				)
-			)
-				service.ports.push(entry as any);
+			service.ports = service.ports.filter(
+				(binding) => !mapsTargetContainerPort(binding),
+			);
+			service.ports.push(entry as any);
 
 			// Trusted Notploy ownership labels identify the exact Compose
 			// lifetime (and deployment revision) that owns the private binding.

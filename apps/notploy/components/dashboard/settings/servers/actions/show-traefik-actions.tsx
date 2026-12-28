@@ -24,6 +24,7 @@ import { useHealthCheckAfterMutation } from "@/hooks/use-health-check-after-muta
 import { api } from "@/utils/api";
 import { EditTraefikEnv } from "../../web-server/edit-traefik-env";
 import { ManageTraefikPorts } from "../../web-server/manage-traefik-ports";
+import { DockerTerminalModal } from "../../web-server/docker-terminal-modal";
 import { ShowModalLogs } from "../../web-server/show-modal-logs";
 
 interface Props {
@@ -178,6 +179,17 @@ export const ShowTraefikActions = ({ serverId }: Props) => {
 							View Logs
 						</DropdownMenuItem>
 					</ShowModalLogs>
+					<DockerTerminalModal
+						appName="notploy-traefik"
+						serverId={serverId}
+					>
+						<DropdownMenuItem
+							onSelect={(e) => e.preventDefault()}
+							className="cursor-pointer"
+						>
+							Terminal
+						</DropdownMenuItem>
+					</DockerTerminalModal>
 					<EditTraefikEnv serverId={serverId}>
 						<DropdownMenuItem
 							onSelect={(e) => e.preventDefault()}

@@ -5,33 +5,17 @@ import {
 	isManagedCloud,
 	validateRequest,
 } from "@notploy/server";
+import { spawn as spawnPty } from "node-pty";
 import { publicIpv4, publicIpv6 } from "public-ip";
 import { Client, type ConnectConfig } from "ssh2";
 import { WebSocketServer } from "ws";
-import { getDockerHost } from "../utils/docker";
 import { canAccessTerminalOverWss } from "./authorize";
 import { createCleanup } from "./cleanup";
 import {
+	getShell,
 	parseResizeMessage,
 	parseTerminalSize,
-	setupLocalServerSSHKey,
 } from "./utils";
-
-const COMMAND_TO_ALLOW_LOCAL_ACCESS = `
-# ----------------------------------------
-mkdir -p $HOME/.ssh && \\
-chmod 700 $HOME/.ssh && \\
-touch $HOME/.ssh/authorized_keys && \\
-chmod 600 $HOME/.ssh/authorized_keys && \\
-cat /etc/notploy/ssh/auto_generated-notploy-local.pub >> $HOME/.ssh/authorized_keys && \\
-echo "✓ Notploy SSH key added successfully. Reopen the terminal in Notploy to reconnect."
-# ----------------------------------------`;
-
-const COMMAND_TO_GRANT_PERMISSION_ACCESS = `
-# ----------------------------------------
-sudo chown -R $USER:$USER /etc/notploy/ssh
-# ----------------------------------------
-`;
 
 export const getPublicIpWithFallback = async () => {
 	// @ts-ignore
@@ -108,85 +92,83 @@ export const setupTerminalWebSocketServer = (
 			return;
 		}
 
-		let connectionDetails: ConnectConfig = {};
-
 		const isLocalServer = serverId === "local";
 
+		// The local server shell runs directly on the API host. No SSH key,
+		// port or username setup is needed.
 		if (isLocalServer) {
 			if (isManagedCloud()) {
 				ws.send("This feature is not available in the cloud version.");
 				ws.close();
 				return;
 			}
-			const port = Number(url.searchParams.get("port"));
-			const username = url.searchParams.get("username");
 
-			if (!port || !username) {
-				ws.close();
-				return;
-			}
+			const ptyProcess = spawnPty(getShell(), [], {
+				name: "xterm-256color",
+				cwd: process.env.HOME,
+				env: process.env,
+				cols,
+				rows,
+			});
+			const cleanup = createCleanup(() => ptyProcess.kill());
+			ws.on("close", cleanup);
+			ws.on("error", cleanup);
 
-			try {
-				ws.send("Setting up private SSH key...\n");
-				const privateKey = await setupLocalServerSSHKey();
-
-				if (!privateKey) {
-					ws.close();
-					return;
+			ptyProcess.onData((data) => {
+				if (ws.readyState === ws.OPEN) {
+					ws.send(data);
 				}
-
-				const dockerHost = await getDockerHost();
-
-				ws.send(`Found Docker host: ${dockerHost}\n`);
-
-				connectionDetails = {
-					host: dockerHost,
-					port,
-					username,
-					privateKey,
-				};
-			} catch (error) {
-				console.error(`Error setting up private SSH key: ${error}`);
-				ws.send(`Error setting up private SSH key: ${error}\n`);
-
-				if (
-					error instanceof Error &&
-					error.message.includes("Permission denied")
-				) {
-					ws.send(
-						`Please run the following command on your server to grant permission access and then reopen this window to reconnect:${COMMAND_TO_GRANT_PERMISSION_ACCESS}`,
-					);
+			});
+			ptyProcess.onExit(({ exitCode }) => {
+				if (ws.readyState === ws.OPEN) {
+					ws.send(`\nTerminal closed with code: ${exitCode}\n`);
 				}
-
+				cleanup();
 				ws.close();
-				return;
-			}
-		} else {
-			const server = await findServerById(serverId);
-
-			if (!server) {
-				ws.close();
-				return;
-			}
-
-			if (server.organizationId !== session.activeOrganizationId) {
-				ws.close();
-				return;
-			}
-
-			const { ipAddress: host, port, username, sshKey, sshKeyId } = server;
-
-			if (!sshKeyId) {
-				throw new Error("No SSH key available for this server");
-			}
-
-			connectionDetails = {
-				host,
-				port,
-				username,
-				privateKey: sshKey?.privateKey,
-			};
+			});
+			ws.on("message", (message) => {
+				try {
+					const command = Buffer.isBuffer(message)
+						? message.toString("utf8")
+						: message.toString();
+					const resize = parseResizeMessage(command);
+					if (resize) {
+						ptyProcess.resize(resize.cols, resize.rows);
+						return;
+					}
+					ptyProcess.write(command);
+				} catch (error) {
+					if (ws.readyState === ws.OPEN) {
+						ws.send(error instanceof Error ? error.message : String(error));
+					}
+				}
+			});
+			return;
 		}
+
+		const server = await findServerById(serverId);
+		if (!server) {
+			ws.close();
+			return;
+		}
+
+		if (server.organizationId !== session.activeOrganizationId) {
+			ws.close();
+			return;
+		}
+
+		const { ipAddress: host, port, username, sshKey, sshKeyId } = server;
+		if (!sshKeyId) {
+			ws.close(4000, "No SSH key available for this server");
+			return;
+		}
+
+		const connectionDetails: ConnectConfig = {
+			host,
+			port,
+			username,
+			privateKey: sshKey?.privateKey,
+		};
 
 		const conn = new Client();
 		let _stdout = "";
@@ -195,7 +177,7 @@ export const setupTerminalWebSocketServer = (
 
 		// Closing the browser tab must tear down the SSH connection even if the
 		// shell was never opened (slow host, auth delay). `createCleanup` is
-		// idempotent because close, error and remote close can race.
+		// idempotent because close and remote close can race.
 		const cleanup = createCleanup(
 			() => shellStream?.end(),
 			() => conn.end(),
@@ -225,7 +207,7 @@ export const setupTerminalWebSocketServer = (
 					stream
 						.on("close", (code: number, _signal: string) => {
 							if (ws.readyState === ws.OPEN) {
-								ws.send(`\nContainer closed with code: ${code}\n`);
+								ws.send(`\nShell closed with code: ${code}\n`);
 							}
 							cleanup();
 							ws.close();
@@ -246,24 +228,18 @@ export const setupTerminalWebSocketServer = (
 
 					ws.on("message", (message) => {
 						try {
-							let command: string | Buffer[] | Buffer | ArrayBuffer;
-							if (Buffer.isBuffer(message)) {
-								command = message.toString("utf8");
-							} else {
-								command = message;
-							}
-							const text = command.toString();
-							const resize = parseResizeMessage(text);
+							const command = Buffer.isBuffer(message)
+								? message.toString("utf8")
+								: message.toString();
+							const resize = parseResizeMessage(command);
 							if (resize) {
 								stream.setWindow(resize.rows, resize.cols, 0, 0);
 								return;
 							}
-							stream.write(text);
+							stream.write(command);
 						} catch (error) {
 							if (ws.readyState === ws.OPEN) {
-								// @ts-ignore
-								const errorMessage = error?.message as unknown as string;
-								ws.send(errorMessage);
+								ws.send(error instanceof Error ? error.message : String(error));
 							}
 						}
 					});
@@ -271,19 +247,7 @@ export const setupTerminalWebSocketServer = (
 			})
 			.on("error", (err) => {
 				if (ws.readyState === ws.OPEN) {
-					if (err.level === "client-authentication") {
-						if (isLocalServer) {
-							ws.send(
-								`Authentication failed: Please run the command below on your server to allow access. Make sure to run it as the same user as the one configured in connection settings:${COMMAND_TO_ALLOW_LOCAL_ACCESS}\nAfter running the command, reopen this window to reconnect. This procedure is required only once.`,
-							);
-						} else {
-							ws.send(
-								`Authentication failed: Unauthorized private SSH key or username.\n❌  Error: ${err.message} ${err.level}`,
-							);
-						}
-					} else {
-						ws.send(`SSH connection error: ${err.message} ❌ `);
-					}
+					ws.send(`SSH connection error: ${err.message}`);
 				}
 				cleanup();
 				ws.close();

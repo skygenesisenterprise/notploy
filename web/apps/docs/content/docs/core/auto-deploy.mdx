@@ -52,9 +52,24 @@ Webhooks allow you to automatically deploy your application whenever changes are
 
 #### Important Notes
 
-- **Branch Matching**: When using Git-based providers (GitHub, GitLab, Gitea, etc.), ensure that the branch configured in Notploy matches the branch you intend to push to. Misalignment will result in a "Branch Not Match" error.
+- **Branch Matching**: When using Git-based providers (GitHub, GitLab, Gitea, etc.), ensure that the branch configured in Notploy matches the branch you intend to push to. A push on another branch is acknowledged and skipped (`BRANCH_MISMATCH`).
+- **Tag Pushes**: A tag push (`refs/tags/...`) only deploys when the service `triggerType` is set to `tag`. Otherwise it is acknowledged and skipped (`TAG_NOT_ENABLED`).
+- **Ping Event**: The webhook `ping` event returns HTTP 200 only when the webhook URL token matches an existing service. It does not prove that future deployments will pass branch or path filters.
 - **Docker Tags**: For deployments using DockerHub, ensure the tag pushed matches the one specified in Notploy.
 - The steps are the same for all the providers.
+
+#### Webhook Responses
+
+The refresh-token webhook endpoints accept `POST` only and return structured JSON:
+
+- `202` `{ "status": "queued", "message": "Deployment has been queued" }` when a deployment is queued.
+- `200` `{ "status": "skipped", "reason": "...", "message": "..." }` for business skips (disabled auto deploy, branch mismatch, watch paths mismatch, unsupported event, tag not enabled, duplicate delivery). GitHub treats the delivery as successful so it is not marked as failed.
+- `401` when a configured signature is missing or invalid.
+- `404` when the refresh token does not match a service.
+- `405` for non-POST requests.
+- `400` for an invalid payload or a provider mismatch.
+
+If a service is linked to a GitHub App provider with a webhook secret, the `X-Hub-Signature-256` signature is verified. For other providers, set `NOTPLOY_WEBHOOK_SECRET` to enforce `X-Gitlab-Token` or `X-Gitea-Signature` signatures. Duplicate deliveries are ignored using the provider delivery id (for example `X-GitHub-Delivery`).
 
 
 <Callout type="info">

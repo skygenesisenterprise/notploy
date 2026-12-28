@@ -58,9 +58,8 @@ type PermissionsOutput =
  *
  * - `self`    self-hosted Notploy
  * - `cloud`   managed Notploy Cloud
- * - `console` platform operator console
  */
-export type NavigationEnvironment = "self" | "cloud" | "console";
+export type NavigationEnvironment = "self" | "cloud";
 
 /**
  * Workspace licence tiers, from the free plan up to a managed Enterprise
@@ -422,7 +421,7 @@ type NavigationDestinationId = keyof typeof NAVIGATION_DESTINATIONS;
  *
  * Scope and semantics:
  * - Only the `cloud` product is gated. Self-hosted instances are unlicensed and
- *   Console is an internal operator surface, so neither reads this table.
+ *   never read this table.
  * - `free` is the Cloud baseline (no paid subscription); it is not a gate, so a
  *   missing licence still exposes Free destinations.
  * - `pro` corresponds to the marketed Startup plan and `enterprise` to the
@@ -509,10 +508,10 @@ type NavigationGroupDefinition = {
 type NavigationSectionId = "overview" | "infrastructure" | "organization";
 
 /**
- * One shared section model across Self, Cloud and Console. Sections and groups
- * keep the same identity, labels and order in every environment; destinations
- * simply appear where they are needed. Empty groups and sections are removed
- * after filtering.
+ * One shared section model across Self and Cloud. Sections and groups keep the
+ * same identity, labels and order in both environments; destinations simply
+ * appear where they are needed. Empty groups and sections are removed after
+ * filtering.
  */
 type NavigationSectionDefinition = {
 	id: NavigationSectionId;
@@ -538,13 +537,10 @@ const NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
 				id: "operations",
 				label: "Operations",
 				items: [
-					{ destination: "incidents", environments: ["console"] },
-					{ destination: "operations", environments: ["console"] },
 					{
 						destination: "monitoring",
-						environments: ["self", "console"],
+						environments: ["self"],
 					},
-					{ destination: "traffic", environments: ["console"] },
 				],
 			},
 			{
@@ -571,19 +567,16 @@ const NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
 				items: [
 					{
 						destination: "servers",
-						environments: ["self", "cloud", "console"],
+						environments: ["self", "cloud"],
 					},
 					{
 						destination: "docker",
-						environments: ["self", "cloud", "console"],
-						label: { self: "Docker", console: "Compute", cloud: "Docker" },
+						environments: ["self", "cloud"],
 					},
 					{
 						destination: "swarm",
-						environments: ["self", "cloud", "console"],
-						label: { self: "Swarm", console: "Clusters", cloud: "Swarm" },
+						environments: ["self", "cloud"],
 					},
-					{ destination: "runtime", environments: ["console"] },
 				],
 			},
 			{
@@ -592,23 +585,17 @@ const NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
 				items: [
 					{
 						destination: "networks",
-						environments: ["self", "cloud", "console"],
+						environments: ["self", "cloud"],
 					},
 					{ destination: "traefik", environments: ["self", "cloud"] },
-					{
-						destination: "dnsProviders",
-						label: { console: "DNS" },
-					},
-					{ destination: "webServer", environments: ["self", "console"] },
+					{ destination: "dnsProviders" },
+					{ destination: "webServer", environments: ["self"] },
 				],
 			},
 			{
 				id: "storage-data",
 				label: "Storage & Data",
-				items: [
-					{ destination: "storage", environments: ["console"] },
-					{ destination: "objectStorage" },
-				],
+				items: [{ destination: "objectStorage" }],
 			},
 			{
 				id: "security-secrets",
@@ -616,24 +603,15 @@ const NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
 				items: [
 					{ destination: "certificates" },
 					{ destination: "sso" },
-					{
-						destination: "secrets",
-						label: { console: "Secrets" },
-					},
+					{destination: "secrets"},
 				],
 			},
 			{
 				id: "integrations-providers",
 				label: "Integrations & Providers",
 				items: [
-					{
-						destination: "gitProviders",
-						label: { console: "Git" },
-					},
-					{
-						destination: "containerRegistries",
-						label: { console: "Registries" },
-					},
+					{destination: "gitProviders"},
+					{destination: "containerRegistries"},
 					{ destination: "aiProviders", environments: ["self", "cloud"] },
 				],
 			},
@@ -666,9 +644,6 @@ const NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
 				id: "governance",
 				label: "Governance",
 				items: [
-					{ destination: "workspaces", environments: ["console"] },
-					{ destination: "applications", environments: ["console"] },
-					{ destination: "domains", environments: ["console"] },
 					{
 						destination: "auditLogs",
 						environments: ["self", "cloud"],
@@ -684,23 +659,10 @@ const NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
 				id: "usage-billing",
 				label: "Usage & Billing",
 				items: [
-					{ destination: "usage", environments: ["console"] },
-					{ destination: "capacity", environments: ["console"] },
 					{
 						destination: "billing",
-						environments: ["cloud", "console"],
+						environments: ["cloud"],
 					},
-				],
-			},
-			{
-				id: "platform-operations",
-				label: "Platform Operations",
-				items: [
-					{
-						destination: "platformServices",
-						environments: ["console"],
-					},
-					{ destination: "maintenance", environments: ["console"] },
 				],
 			},
 			{
@@ -712,15 +674,6 @@ const NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
 						environments: ["self", "cloud"],
 					},
 					{ destination: "profile", environments: ["cloud"] },
-				],
-			},
-			{
-				id: "public-site",
-				label: "Public Site",
-				items: [
-					{ destination: "community", environments: ["console"] },
-					{ destination: "blog", environments: ["console"] },
-					{ destination: "careers", environments: ["console"] },
 				],
 			},
 		],
@@ -877,8 +830,8 @@ function minLicenseForEnvironment(
 
 /**
  * Licence required for a placement in a given environment. Cloud reads the
- * shared entitlement matrix; Self and Console stay unlicensed unless a
- * placement explicitly opts into a tier.
+ * shared entitlement matrix; Self stays unlicensed unless a placement
+ * explicitly opts into a tier.
  *
  * `free` is the baseline, so it resolves to no minimum rather than requiring a
  * non-null licence. This keeps an unlicensed Cloud context (for example while

@@ -224,7 +224,10 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 									>
 										<FormControl>
 											<SelectTrigger>
-												<SelectValue placeholder="Select a Github Account" />
+												<span className="flex items-center gap-2">
+													<GithubIcon className="h-4 w-4 shrink-0" />
+													<SelectValue placeholder="Select a Github Account" />
+												</span>
 											</SelectTrigger>
 										</FormControl>
 										<SelectContent>
@@ -233,7 +236,10 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 													key={githubProvider.githubId}
 													value={githubProvider.githubId}
 												>
-													{githubProvider.name}
+													<span className="flex items-center gap-2">
+														<GithubIcon className="h-4 w-4 shrink-0" />
+														{githubProvider.name}
+													</span>
 												</SelectItem>
 											))}
 										</SelectContent>

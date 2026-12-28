@@ -16,7 +16,7 @@ const Server = () => (
 export default Server;
 
 Server.getLayout = (page: ReactElement) => (
-	<DashboardLayout metaName="Server">{page}</DashboardLayout>
+	<DashboardLayout metaName="Web Server">{page}</DashboardLayout>
 );
 
 export async function getServerSideProps(ctx: GetServerSidePropsContext) {

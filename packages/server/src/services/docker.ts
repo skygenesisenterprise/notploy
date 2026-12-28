@@ -1,3 +1,4 @@
+import { paths } from "@notploy/server/constants";
 import {
 	ExecError,
 	execAsync,
@@ -66,6 +67,18 @@ export const getConfig = async (
 	} catch {}
 };
 
+const runDockerPsCommand = async (command: string, serverId?: string) => {
+	try {
+		const { stdout, stderr } = serverId
+			? await execAsyncRemote(serverId, command)
+			: await execAsync(command);
+		if (stderr || !stdout?.trim()) return [];
+		return stdout.trim().split("\n");
+	} catch {
+		return [];
+	}
+};
+
 export const getContainersByAppNameMatch = async (
 	appName: string,
 	appType?: "stack" | "docker-compose",
@@ -79,29 +92,26 @@ export const getContainersByAppNameMatch = async (
 		const cmd =
 			"docker ps -a --format 'CONTAINER ID : {{.ID}} | Name: {{.Names}} | State: {{.State}} | Status: {{.Status}}'";
 
-		const command =
-			appType === "docker-compose"
-				? `${cmd} --filter='label=com.docker.compose.project=${appName}'`
-				: `${cmd} | grep '^.*Name: ${appName}'`;
-		if (serverId) {
-			const { stdout, stderr } = await execAsyncRemote(serverId, command);
-
-			if (stderr) {
-				return [];
+		if (appType === "docker-compose") {
+			// The compose project name is normally `appName`, but a custom
+			// compose command can deploy under another project name. The
+			// working directory label and the container name prefix still
+			// identify the compose containers so logs and terminal work.
+			const { COMPOSE_PATH } = paths(!!serverId);
+			const escapedName = appName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+			const attempts = [
+				`${cmd} --filter ${quote([`label=com.docker.compose.project=${appName}`])}`,
+				`${cmd} --filter ${quote([`label=com.docker.compose.project.working_dir=${COMPOSE_PATH}/${appName}/code`])}`,
+				`${cmd} --filter ${quote([`label=com.docker.compose.project.working_dir=${COMPOSE_PATH}/${appName}`])}`,
+				`${cmd} | grep -E ${quote([`Name: ${escapedName}[-_]`])}`,
+			];
+			for (const attempt of attempts) {
+				result = await runDockerPsCommand(attempt, serverId);
+				if (result.length > 0) break;
 			}
-
-			if (!stdout) return [];
-			result = stdout.trim().split("\n");
 		} else {
-			const { stdout, stderr } = await execAsync(command);
-
-			if (stderr) {
-				return [];
-			}
-
-			if (!stdout) return [];
-
-			result = stdout.trim().split("\n");
+			const command = `${cmd} | grep '^.*Name: ${appName}'`;
+			result = await runDockerPsCommand(command, serverId);
 		}
 
 		const containers = result.map((line) => {

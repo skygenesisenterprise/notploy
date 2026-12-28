@@ -1,5 +1,4 @@
 import {
-	type Bitbucket,
 	getBitbucketHeaders,
 	IS_CLOUD,
 	shouldDeploy,
@@ -11,6 +10,24 @@ import { applications } from "@/server/db/schema";
 import type { DeploymentJob } from "@/server/queues/queue-types";
 import { myQueue } from "@/server/queues/queueSetup";
 import { deploy } from "@/server/utils/deploy";
+import {
+	claimWebhookDelivery,
+	getWebhookDeliveryId,
+	getWebhookEvent,
+	getWebhookProvider,
+	getWebhookSecret,
+	isBranchDeleted,
+	isPingEvent,
+	isPushEvent,
+	isTagRef,
+	readWebhookBody,
+	releaseWebhookDelivery,
+	sendWebhookError,
+	sendWebhookQueued,
+	sendWebhookSkipped,
+	verifyWebhookSignature,
+} from "@/server/utils/deploy-webhook";
+import { GithubWebhookRequestError } from "@/server/utils/github-webhook";
 
 /**
  * Log a webhook handler error server-side without leaking its shape to the HTTP
@@ -32,16 +49,31 @@ const getPackageVersion = (headers: any, body: any) => {
 	return null;
 };
 
+// Signatures are computed over the raw bytes sent by the provider, so the body
+// must not be parsed and re-serialized before verification.
+export const config = {
+	api: {
+		bodyParser: false,
+	},
+};
+
 export default async function handler(
 	req: NextApiRequest,
 	res: NextApiResponse,
 ) {
 	const { refreshToken } = req.query;
+
+	if (req.method !== "POST") {
+		sendWebhookError(
+			res,
+			405,
+			"METHOD_NOT_ALLOWED",
+			"Webhook endpoint only accepts POST requests",
+		);
+		return;
+	}
+
 	try {
-		if (req.headers["x-github-event"] === "ping") {
-			res.status(200).json({ message: "Ping received, webhook is active" });
-			return;
-		}
 		const application = await db.query.applications.findFirst({
 			where: eq(applications.refreshToken, refreshToken as string),
 			with: {
@@ -51,212 +83,242 @@ export default async function handler(
 					},
 				},
 				bitbucket: true,
+				github: {
+					columns: { githubWebhookSecret: true },
+				},
 			},
 		});
 
 		if (!application) {
-			res.status(404).json({ message: "Application Not Found" });
-			return;
-		}
-		if (!application?.autoDeploy) {
-			res.status(400).json({
-				message: "Automatic deployments are disabled for this application",
-			});
+			sendWebhookError(res, 404, "NOT_FOUND", "Application Not Found");
 			return;
 		}
 
-		const deploymentTitle = extractCommitMessage(req.headers, req.body);
+		let rawBody: string;
+		let body: any;
+		try {
+			({ rawBody, body } = await readWebhookBody(req));
+		} catch (error) {
+			const status =
+				error instanceof GithubWebhookRequestError ? error.status : 400;
+			sendWebhookError(
+				res,
+				status,
+				"INVALID_REQUEST",
+				"Invalid webhook request",
+			);
+			return;
+		}
 
-		const deploymentHash = extractHash(req.headers, req.body);
+		const headers = req.headers;
+		const provider = getWebhookProvider(headers);
+		const event = getWebhookEvent(headers, provider);
+		const secret = getWebhookSecret(
+			provider === "github"
+				? (application.github?.githubWebhookSecret ?? null)
+				: null,
+		);
+
+		const signatureValid = await verifyWebhookSignature({
+			provider,
+			headers,
+			rawBody,
+			secret,
+		});
+		if (!signatureValid) {
+			sendWebhookError(res, 401, "INVALID_SIGNATURE", "Unauthorized");
+			return;
+		}
+
+		if (isPingEvent(provider, event)) {
+			res.status(200).json({ message: "Ping received, webhook is active" });
+			return;
+		}
+
+		if (!application.autoDeploy) {
+			sendWebhookSkipped(
+				res,
+				"AUTO_DEPLOY_DISABLED",
+				"Automatic deployments are disabled for this application",
+			);
+			return;
+		}
+
+		const deploymentTitle = extractCommitMessage(headers, body);
+		const deploymentHash = extractHash(headers, body);
 		const sourceType = application.sourceType;
 
 		if (sourceType === "docker") {
 			const applicationImageName = extractImageName(application.dockerImage);
 			const applicationDockerTag = extractImageTag(application.dockerImage);
 
-			const webhookImageName = extractImageNameFromRequest(
-				req.headers,
-				req.body,
-			);
-			const webhookDockerTag = extractImageTagFromRequest(
-				req.headers,
-				req.body,
-			);
+			const webhookImageName = extractImageNameFromRequest(headers, body);
+			const webhookDockerTag = extractImageTagFromRequest(headers, body);
 
 			if (!applicationImageName) {
-				res.status(301).json({
-					message: "Application Docker Image Name Not Found",
-				});
+				sendWebhookSkipped(
+					res,
+					"DOCKER_IMAGE_NOT_CONFIGURED",
+					"Application Docker Image Name Not Found",
+				);
 				return;
 			}
 
 			// If webhook provides image information, validate it matches the configured image
 			// If webhook doesn't provide image information, fall back to using the configured image (backward compatibility)
 			if (webhookImageName) {
-				// Validate image name matches
 				if (webhookImageName !== applicationImageName) {
-					res.status(301).json({
-						message: `Application Image Name (${applicationImageName}) doesn't match request event payload Image Name (${webhookImageName}).`,
-					});
+					sendWebhookSkipped(
+						res,
+						"IMAGE_NAME_MISMATCH",
+						`Application Image Name (${applicationImageName}) doesn't match request event payload Image Name (${webhookImageName}).`,
+					);
 					return;
 				}
 
 				if (!applicationDockerTag) {
-					res.status(301).json({
-						message: "Application Docker Tag Not Found",
-					});
+					sendWebhookSkipped(
+						res,
+						"IMAGE_TAG_MISMATCH",
+						"Application Docker Tag Not Found",
+					);
 					return;
 				}
 
-				if (webhookDockerTag) {
-					if (webhookDockerTag !== applicationDockerTag) {
-						res.status(301).json({
-							message: `Application Image Tag (${applicationDockerTag}) doesn't match request event payload Image Tag (${webhookDockerTag}).`,
-						});
-						return;
-					}
+				if (webhookDockerTag && webhookDockerTag !== applicationDockerTag) {
+					sendWebhookSkipped(
+						res,
+						"IMAGE_TAG_MISMATCH",
+						`Application Image Tag (${applicationDockerTag}) doesn't match request event payload Image Tag (${webhookDockerTag}).`,
+					);
+					return;
 				}
 			}
-			// If webhook doesn't provide image info, we'll use the configured image (old behavior)
-		} else if (sourceType === "github") {
-			const normalizedCommits = req.body?.commits?.flatMap((commit: any) => [
-				...(commit.added || []),
-				...(commit.modified || []),
-				...(commit.removed || []),
-			]);
+		} else {
+			const expectedProvider =
+				sourceType === "github" || sourceType === "gitlab"
+					? sourceType
+					: sourceType === "bitbucket" || sourceType === "gitea"
+						? sourceType
+						: sourceType === "git"
+							? "git"
+							: null;
 
-			const shouldDeployPaths = shouldDeploy(
-				application.watchPaths,
-				normalizedCommits,
-			);
-
-			if (!shouldDeployPaths) {
-				res.status(301).json({ message: "Watch Paths Not Match" });
+			if (!provider) {
+				sendWebhookError(
+					res,
+					400,
+					"MISSING_PROVIDER_HEADER",
+					"Missing or unsupported webhook provider header",
+				);
+				return;
+			}
+			if (expectedProvider && expectedProvider !== "git" && provider !== expectedProvider) {
+				sendWebhookError(
+					res,
+					400,
+					"INVALID_PROVIDER",
+					"Webhook provider does not match application source",
+				);
+				return;
+			}
+			if (!isPushEvent(provider, event)) {
+				sendWebhookSkipped(
+					res,
+					"UNSUPPORTED_EVENT",
+					"Webhook event is not a push event",
+				);
+				return;
+			}
+			if (isBranchDeleted(body)) {
+				sendWebhookSkipped(res, "BRANCH_DELETED", "Branch deletion ignored");
 				return;
 			}
 
-			const branchName = extractBranchName(req.headers, req.body);
-			if (!branchName || branchName !== application.branch) {
-				res.status(301).json({ message: "Branch Not Match" });
-				return;
-			}
-		} else if (sourceType === "git") {
-			const branchName = extractBranchName(req.headers, req.body);
-
-			if (!branchName || branchName !== application.customGitBranch) {
-				res.status(301).json({ message: "Branch Not Match" });
-				return;
-			}
-
-			const provider = getProviderByHeader(req.headers);
-			let normalizedCommits: string[] = [];
-
-			if (provider === "github") {
-				normalizedCommits = req.body?.commits?.flatMap((commit: any) => [
-					...(commit.added || []),
-					...(commit.modified || []),
-					...(commit.removed || []),
-				]);
-			} else if (provider === "gitlab") {
-				normalizedCommits = req.body?.commits?.flatMap((commit: any) => [
-					...(commit.added || []),
-					...(commit.modified || []),
-					...(commit.removed || []),
-				]);
-			} else if (provider === "gitea") {
-				normalizedCommits = req.body?.commits?.flatMap((commit: any) => [
-					...(commit.added || []),
-					...(commit.modified || []),
-					...(commit.removed || []),
-				]);
-			} else if (provider === "soft-serve") {
-				normalizedCommits = req.body?.commits?.flatMap((commit: any) => [
-					...(commit.added || []),
-					...(commit.modified || []),
-					...(commit.removed || []),
-				]);
+			if (isTagRef(body)) {
+				if (application.triggerType !== "tag") {
+					sendWebhookSkipped(
+						res,
+						"TAG_NOT_ENABLED",
+						"Tag pushes are not enabled for this application",
+					);
+					return;
+				}
+			} else {
+				const branchName = extractBranchName(headers, body);
+				const expectedBranch =
+					sourceType === "github"
+						? application.branch
+						: sourceType === "gitlab"
+							? application.gitlabBranch
+							: sourceType === "bitbucket"
+								? application.bitbucketBranch
+								: sourceType === "gitea"
+									? application.giteaBranch
+									: application.customGitBranch;
+				if (!branchName || branchName !== expectedBranch) {
+					sendWebhookSkipped(
+						res,
+						"BRANCH_MISMATCH",
+						"Webhook branch does not match configured branch",
+					);
+					return;
+				}
 			}
 
-			const shouldDeployPaths = shouldDeploy(
-				application.watchPaths,
-				normalizedCommits,
-			);
+			const normalizedCommits: string[] = Array.isArray(body?.commits)
+				? body.commits.flatMap((commit: any) => [
+						...(commit.added || []),
+						...(commit.modified || []),
+						...(commit.removed || []),
+					])
+				: [];
 
-			if (!shouldDeployPaths) {
-				res.status(301).json({ message: "Watch Paths Not Match" });
-				return;
+			let committedPaths: string[] = normalizedCommits;
+			if (
+				provider === "bitbucket" &&
+				application.watchPaths &&
+				application.watchPaths.length > 0
+			) {
+				committedPaths = await extractCommittedPaths(
+					body,
+					application.bitbucket,
+					application.bitbucketRepositorySlug ||
+						application.bitbucketRepository ||
+						"",
+				);
 			}
-		} else if (sourceType === "gitlab") {
-			const branchName = extractBranchName(req.headers, req.body);
-
-			const normalizedCommits = req.body?.commits?.flatMap((commit: any) => [
-				...(commit.added || []),
-				...(commit.modified || []),
-				...(commit.removed || []),
-			]);
-
-			const shouldDeployPaths = shouldDeploy(
-				application.watchPaths,
-				normalizedCommits,
-			);
-
-			if (!shouldDeployPaths) {
-				res.status(301).json({ message: "Watch Paths Not Match" });
-				return;
-			}
-
-			if (!branchName || branchName !== application.gitlabBranch) {
-				res.status(301).json({ message: "Branch Not Match" });
-				return;
-			}
-		} else if (sourceType === "bitbucket") {
-			const branchName = extractBranchName(req.headers, req.body);
-
-			if (!branchName || branchName !== application.bitbucketBranch) {
-				res.status(301).json({ message: "Branch Not Match" });
-				return;
-			}
-
-			const committedPaths = await extractCommittedPaths(
-				req.body,
-				application.bitbucket,
-				application.bitbucketRepositorySlug ||
-					application.bitbucketRepository ||
-					"",
-			);
 
 			const shouldDeployPaths = shouldDeploy(
 				application.watchPaths,
 				committedPaths,
 			);
-
 			if (!shouldDeployPaths) {
-				res.status(301).json({ message: "Watch Paths Not Match" });
+				sendWebhookSkipped(
+					res,
+					"WATCH_PATHS_MISMATCH",
+					"Changed paths do not match configured watch paths",
+				);
 				return;
 			}
-		} else if (sourceType === "gitea") {
-			const branchName = extractBranchName(req.headers, req.body);
+		}
 
-			const normalizedCommits = req.body?.commits?.flatMap((commit: any) => [
-				...(commit.added || []),
-				...(commit.modified || []),
-				...(commit.removed || []),
-			]);
-
-			const shouldDeployPaths = shouldDeploy(
-				application.watchPaths,
-				normalizedCommits,
+		const deliveryId = getWebhookDeliveryId(headers);
+		const deliveryProvider =
+			provider ?? (sourceType === "docker" ? "dockerhub" : "raw");
+		const claimed = await claimWebhookDelivery({
+			provider: deliveryProvider,
+			deliveryId,
+			event: event ?? "push",
+			resourceId: application.applicationId as string,
+		});
+		if (!claimed) {
+			sendWebhookSkipped(
+				res,
+				"DUPLICATE_DELIVERY",
+				"Duplicate delivery ignored",
 			);
-
-			if (!shouldDeployPaths) {
-				res.status(301).json({ message: "Watch Paths Not Match" });
-				return;
-			}
-
-			if (!branchName || branchName !== application.giteaBranch) {
-				res.status(301).json({ message: "Branch Not Match" });
-				return;
-			}
+			return;
 		}
 
 		try {
@@ -286,14 +348,28 @@ export default async function handler(
 			}
 		} catch (error) {
 			logWebhookError("Error deploying Application:", error);
-			res.status(400).json({ message: "Error deploying Application" });
+			await releaseWebhookDelivery({
+				provider: deliveryProvider,
+				deliveryId,
+			}).catch(() => undefined);
+			sendWebhookError(
+				res,
+				500,
+				"ENQUEUE_FAILED",
+				"Error deploying Application",
+			);
 			return;
 		}
 
-		res.status(200).json({ message: "Application deployed successfully" });
+		sendWebhookQueued(res);
 	} catch (error) {
 		logWebhookError("Error deploying Application:", error);
-		res.status(400).json({ message: "Error deploying Application" });
+		sendWebhookError(
+			res,
+			500,
+			"INTERNAL_ERROR",
+			"Error deploying Application",
+		);
 	}
 }
 
@@ -532,18 +608,26 @@ export const extractHash = (headers: any, body: any) => {
 
 export const extractBranchName = (headers: any, body: any) => {
 	if (headers["x-github-event"] || headers["x-gitea-event"]) {
-		return body?.ref?.replace("refs/heads/", "");
+		if (typeof body?.ref !== "string") return null;
+		return body.ref.startsWith("refs/heads/")
+			? body.ref.slice("refs/heads/".length)
+			: null;
 	}
 
 	if (
 		headers["x-gitlab-event"] ||
 		headers["x-softserve-event"]?.includes("push")
 	) {
-		return body?.ref ? body?.ref.replace("refs/heads/", "") : null;
+		if (typeof body?.ref !== "string") return null;
+		return body.ref.startsWith("refs/heads/")
+			? body.ref.slice("refs/heads/".length)
+			: null;
 	}
 
 	if (headers["x-event-key"]?.includes("repo:push")) {
-		return body?.push?.changes[0]?.new?.name;
+		const change = body?.push?.changes?.[0];
+		if (change?.new?.type === "tag") return null;
+		return change?.new?.name ?? null;
 	}
 
 	return null;
@@ -575,7 +659,7 @@ export const getProviderByHeader = (headers: any) => {
 
 export const extractCommittedPaths = async (
 	body: any,
-	bitbucket: Bitbucket | null,
+	bitbucket: any,
 	repository: string,
 ) => {
 	const changes = body.push?.changes || [];

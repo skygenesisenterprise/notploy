@@ -154,8 +154,8 @@ interface Props {
 	/**
 	 * Human readable title of the current page, resolved by `DashboardLayout`.
 	 * Used as a standalone breadcrumb for pages that are not part of the
-	 * sidebar navigation (for example `settings/profile` on self-hosted and
-	 * console, where it is reached from the account menu).
+	 * sidebar navigation (for example `settings/profile` on self-hosted, where
+	 * it is reached from the account menu).
 	 */
 	pageTitle?: string;
 }
@@ -204,9 +204,9 @@ function LicenseBadge({
 /**
  * Resolves the cloud licence tier of the active workspace.
  *
- * Licence tiers are a Cloud concept: self-hosted instances are unlicensed and the
- * Console is an internal operator surface, so both always return `null`. Only the
- * `cloud` product reports a tier (and only there is the subscription queried).
+ * Licence tiers are a Cloud concept: self-hosted instances are unlicensed, so
+ * they always return `null`. Only the `cloud` product reports a tier (and only
+ * there is the subscription queried).
  *
  * Local development has no real subscription, so it defaults to the Enterprise
  * licence: that keeps licence gating from blocking developers. The dev stack is
@@ -232,16 +232,9 @@ function LogoWrapper() {
 	return <SidebarLogo />;
 }
 
-/**
- * Default workspace name shown by the operator Console when no organization is
- * active: the Console is a single-tenant surface run by Sky Genesis Enterprise.
- */
-const CONSOLE_ORGANIZATION_NAME = "Sky Genesis Enterprise";
-
 function SidebarLogo() {
 	const { state } = useSidebar();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
-	const { data: product } = api.settings.getProduct.useQuery();
 	const { data: user } = api.user.get.useQuery();
 	const { data: session } = api.user.session.useQuery();
 	const {
@@ -257,13 +250,8 @@ function SidebarLogo() {
 	const isCollapsed = state === "collapsed" && !isMobile;
 	const { data: activeOrganization } = api.organization.active.useQuery();
 
-	// The Console is the internal operator surface. It is branded after the
-	// company when no organization is active, but can manage multiple
-	// organizations like the self-hosted and Cloud surfaces.
-	const isConsole = product === "console";
 	const organizationDisplayName =
-		activeOrganization?.name ??
-		(isConsole ? CONSOLE_ORGANIZATION_NAME : "Select Organization");
+		activeOrganization?.name ?? "Select Organization";
 
 	// Workspace licence, resolved once and shared with the navigation engine.
 	const license = useWorkspaceLicense();
@@ -499,8 +487,8 @@ function SidebarLogo() {
 											})}
 										</CommandGroup>
 									</CommandList>
-									{/* Every product surface — Self-hosted, Cloud and Console —
-									    exposes organization creation to the same roles. */}
+																			{/* Both Self-hosted and Cloud expose organization creation
+										    to the same roles. */}
 									{(user?.role === "owner" ||
 										user?.role === "admin" ||
 										isCloud) && (
@@ -904,18 +892,18 @@ export default function Page({ children, pageTitle }: Props) {
 	const isNavigationReady =
 		!authLoading && !permissionsLoading && !isCloudLoading && !productLoading;
 
-	// Cloud and Console both report `isCloud`, so only the product tells the two
-	// operator surfaces apart. Shared with the homepage so both surfaces always
-	// resolve the same environment.
-	const environment: NavigationEnvironment = resolveAppEnvironment({
+	// Navigation only has two surfaces: self-hosted and Cloud. Any other
+	// product value falls back to Cloud here.
+	const resolvedEnvironment = resolveAppEnvironment({
 		product,
 		isCloud,
 	});
+	const environment: NavigationEnvironment =
+		resolvedEnvironment === "self" ? "self" : "cloud";
 
 	const navigation = createNavigation({
 		// Self-hosted exposes the infrastructure control plane, Cloud keeps its
-		// deployment-centric menu, and Console — the internal operator surface —
-		// gets its own four-pole tree.
+		// deployment-centric menu.
 		environment,
 		auth,
 		permissions,
@@ -1029,8 +1017,8 @@ export default function Page({ children, pageTitle }: Props) {
 								{whitelabeling.footerText}
 							</div>
 						)}{" "}
-						{/* Cloud surfaces its own product version elsewhere. Self-hosted and
-						    the operator console both show the build version under the account
+						{/* Cloud surfaces its own product version elsewhere. Self-hosted
+						    shows the build version under the account
 						    block. */}
 						{environment !== "cloud" && notployVersion && (
 							<div className="px-3 text-center text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">

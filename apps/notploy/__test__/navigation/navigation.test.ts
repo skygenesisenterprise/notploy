@@ -83,9 +83,7 @@ const CANONICAL_GROUPS: Record<string, readonly string[]> = {
 		"members-access",
 		"governance",
 		"usage-billing",
-		"platform-operations",
 		"account",
-		"public-site",
 	],
 };
 
@@ -194,58 +192,6 @@ describe("navigation environments", () => {
 		);
 	});
 
-	it("shows only operator destinations in console", () => {
-		const navigation = create("console");
-		const ids = itemIds(navigation);
-
-		expect(ids).toEqual(
-			expect.arrayContaining([
-				"home",
-				"incidents",
-				"operations",
-				"monitoring",
-				"traffic",
-				"deployments",
-				"projects",
-				"servers",
-				"swarm",
-				"runtime",
-				"docker",
-				"networks",
-				"dnsProviders",
-				"webServer",
-				"certificates",
-				"sso",
-				"secrets",
-				"gitProviders",
-				"containerRegistries",
-				"storage",
-				"objectStorage",
-				"workspaces",
-				"applications",
-				"domains",
-				"usage",
-				"capacity",
-				"billing",
-				"platformServices",
-				"maintenance",
-				"community",
-				"blog",
-				"careers",
-			]),
-		);
-		expect(ids).not.toEqual(
-			expect.arrayContaining([
-				"schedules",
-				"tags",
-				"team",
-				"auditLogs",
-				"sessions",
-				"aiProviders",
-			]),
-		);
-	});
-
 	it("keeps the exact self-hosted set and never leaks Cloud or Console entries", () => {
 		expect(itemIds(create("self"))).toEqual([
 			"home",
@@ -276,42 +222,6 @@ describe("navigation environments", () => {
 		]);
 	});
 
-	it("keeps the exact Console set and never leaks Self or Cloud entries", () => {
-		expect(itemIds(create("console"))).toEqual([
-			"home",
-			"projects",
-			"incidents",
-			"operations",
-			"monitoring",
-			"traffic",
-			"deployments",
-			"servers",
-			"docker",
-			"swarm",
-			"runtime",
-			"networks",
-			"dnsProviders",
-			"webServer",
-			"storage",
-			"objectStorage",
-			"certificates",
-			"sso",
-			"secrets",
-			"gitProviders",
-			"containerRegistries",
-			"workspaces",
-			"applications",
-			"domains",
-			"usage",
-			"capacity",
-			"billing",
-			"platformServices",
-			"maintenance",
-			"community",
-			"blog",
-			"careers",
-		]);
-	});
 });
 
 describe("navigation licences", () => {
@@ -482,13 +392,11 @@ describe("navigation licences", () => {
 		expect(unlicensed).toEqual(free);
 	});
 
-	it("never applies Cloud entitlements to Self or Console", () => {
-		for (const environment of ["self", "console"] as const) {
-			const baseline = itemIds(create(environment, { license: null }));
+	it("never applies Cloud entitlements to Self", () => {
+		const baseline = itemIds(create("self", { license: null }));
 
-			for (const license of ["free", "pro", "enterprise"] as const) {
-				expect(itemIds(create(environment, { license }))).toEqual(baseline);
-			}
+		for (const license of ["free", "pro", "enterprise"] as const) {
+			expect(itemIds(create("self", { license }))).toEqual(baseline);
 		}
 	});
 
@@ -594,7 +502,7 @@ describe("navigation permissions", () => {
 });
 
 describe("navigation structure", () => {
-	it.each<NavigationEnvironment>(["self", "cloud", "console"])(
+	it.each<NavigationEnvironment>(["self", "cloud"])(
 		"keeps section order and removes empty containers in %s",
 		(environment) => {
 			const navigation = create(environment);
@@ -620,7 +528,7 @@ describe("navigation structure", () => {
 		},
 	);
 
-	it.each<NavigationEnvironment>(["self", "cloud", "console"])(
+	it.each<NavigationEnvironment>(["self", "cloud"])(
 		"keeps the same group logic in %s",
 		(environment) => {
 			const navigation = create(environment);
@@ -671,7 +579,7 @@ describe("navigation structure", () => {
 		]);
 	});
 
-	it.each<NavigationEnvironment>(["self", "cloud", "console"])(
+	it.each<NavigationEnvironment>(["self", "cloud"])(
 		"keeps groups nested instead of promoting them to sections in %s",
 		(environment) => {
 			const navigation = create(environment);
@@ -687,7 +595,7 @@ describe("navigation structure", () => {
 		},
 	);
 
-	it.each<NavigationEnvironment>(["self", "cloud", "console"])(
+	it.each<NavigationEnvironment>(["self", "cloud"])(
 		"uses stable destination ids without duplicates in %s",
 		(environment) => {
 			const navigation = create(environment);
@@ -705,22 +613,17 @@ describe("navigation structure", () => {
 	it("keeps environment-specific labels on shared destinations", () => {
 		const self = create("self");
 		const cloud = create("cloud");
-		const console = create("console");
 
 		expect(findItem(self, "swarm")?.label).toBe("Swarm");
-		expect(findItem(console, "swarm")?.label).toBe("Clusters");
 		expect(findItem(self, "docker")?.label).toBe("Docker");
-		expect(findItem(console, "docker")?.label).toBe("Compute");
 		expect(findItem(self, "tags")?.label).toBe("Tags");
 		expect(findItem(cloud, "tags")?.label).toBe("Workspace & Tags");
 		expect(findItem(self, "team")?.label).toBe("Users");
 		expect(findItem(cloud, "team")?.label).toBe("Team & Access");
 		expect(findItem(self, "secrets")?.label).toBe("Secrets Manager");
-		expect(findItem(console, "secrets")?.label).toBe("Secrets");
 		expect(findItem(self, "containerRegistries")?.label).toBe(
 			"Container Registries",
 		);
-		expect(findItem(console, "containerRegistries")?.label).toBe("Registries");
 	});
 });
 
@@ -835,8 +738,8 @@ describe("navigation routes", () => {
 		expect(active?.item.id).toBe("certificates");
 	});
 
-	it("finds the active destination on console", () => {
-		const navigation = create("console");
+	it("finds the active destination on cloud", () => {
+		const navigation = create("cloud");
 		const active = findActiveNavigation(navigation, {
 			pathname: "/dashboard/settings/billing",
 		});

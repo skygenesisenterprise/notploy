@@ -195,10 +195,6 @@ export const WebDomain = () => {
 					<Globe className="size-5 text-muted-foreground" aria-hidden />
 					Instance URL
 				</h2>
-				<p className="text-sm text-muted-foreground">
-					Configure the hostname of the Notploy control plane. Use a public
-					hostname or an internal/LAN one (e.g. console.notploy.lan).
-				</p>
 			</header>
 			<Form {...form}>
 				<form

@@ -6,13 +6,16 @@ import {
 	buildAppName,
 	cleanAppName,
 	compose,
+	domains,
 } from "@notploy/server/db/schema";
 import { getBuildComposeCommand } from "@notploy/server/utils/builders/compose";
 import { randomizeSpecificationFile } from "@notploy/server/utils/docker/compose";
 import {
 	cloneCompose,
+	loadComposeSpecificationForRouting,
 	loadDockerCompose,
 	loadDockerComposeRemote,
+	resolveComposeDomainPorts,
 } from "@notploy/server/utils/docker/domain";
 import type { ComposeSpecification } from "@notploy/server/utils/docker/types";
 import { sendBuildErrorNotifications } from "@notploy/server/utils/notifications/build-error";
@@ -244,6 +247,25 @@ export const updateCompose = async (
 	return composeResult[0];
 };
 
+const resolveAndPersistComposeDomainPorts = async (
+	composeEntity: Awaited<ReturnType<typeof findComposeById>>,
+) => {
+	const domainRows = composeEntity.domains ?? [];
+	if (!domainRows.length) return;
+	const spec = await loadComposeSpecificationForRouting(composeEntity);
+	const updates = resolveComposeDomainPorts(spec, domainRows);
+	for (const update of updates) {
+		const row = domainRows.find((item) => item.domainId === update.domainId);
+		if (!row || row.port === update.port) continue;
+		await db
+			.update(domains)
+			.set({ port: update.port })
+			.where(eq(domains.domainId, update.domainId));
+		// Keep the in-memory compose entity consistent for this deployment.
+		row.port = update.port;
+	}
+};
+
 export const deployCompose = async ({
 	composeId,
 	titleLog = "Manual deployment",
@@ -310,6 +332,8 @@ export const deployCompose = async ({
 				await execAsync(commandWithLog);
 			}
 		}
+
+		await resolveAndPersistComposeDomainPorts(compose);
 
 		if (freshVolumes && compose.composeType === "docker-compose") {
 			const downCommand = `set -e; env -i PATH="$PATH" docker compose -p ${compose.appName} down --volumes 2>&1 || true;`;
@@ -470,6 +494,8 @@ export const rebuildCompose = async ({
 				await execAsync(commandWithLog);
 			}
 		}
+
+		await resolveAndPersistComposeDomainPorts(compose);
 
 		if (freshVolumes && compose.composeType === "docker-compose") {
 			const downCommand = `set -e; env -i PATH="$PATH" docker compose -p ${compose.appName} down --volumes 2>&1 || true;`;

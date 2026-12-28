@@ -1,7 +1,7 @@
 import { CircleNotch } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,11 +36,12 @@ const Terminal = dynamic(
 );
 
 interface Props {
-	appName: string;
+	appName?: string;
 	children?: React.ReactNode;
 	serverId?: string;
 	appType?: "stack" | "docker-compose";
 	serviceId?: string;
+	controlPlane?: boolean;
 }
 
 export const DockerTerminalModal = ({
@@ -49,19 +50,34 @@ export const DockerTerminalModal = ({
 	serverId,
 	appType,
 	serviceId,
+	controlPlane = false,
 }: Props) => {
-	const { data, isPending } = api.docker.getContainersByAppNameMatch.useQuery(
+	const appQuery = api.docker.getContainersByAppNameMatch.useQuery(
 		{
-			appName,
+			appName: appName ?? "",
 			appType,
 			serverId,
 		},
 		{
-			enabled: !!appName,
+			enabled: !controlPlane && !!appName,
 		},
 	);
+	const controlPlaneQuery = api.docker.getControlPlaneContainers.useQuery(
+		undefined,
+		{
+			enabled: controlPlane,
+		},
+	);
+	const data = controlPlane ? controlPlaneQuery.data : appQuery.data;
+	const isPending = controlPlane
+		? controlPlaneQuery.isPending
+		: appQuery.isPending;
 
 	const [containerId, setContainerId] = useState<string | undefined>();
+	const containers = useMemo(
+		() => (data ?? []).filter((container) => container.containerId),
+		[data],
+	);
 	const [mainDialogOpen, setMainDialogOpen] = useState(false);
 	const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
 
@@ -83,10 +99,18 @@ export const DockerTerminalModal = ({
 	};
 
 	useEffect(() => {
-		if (data && data?.length > 0) {
-			setContainerId(data[0]?.containerId);
-		}
-	}, [data]);
+		setContainerId((currentContainerId) => {
+			if (
+				currentContainerId &&
+				containers.some(
+					(container) => container.containerId === currentContainerId,
+				)
+			) {
+				return currentContainerId;
+			}
+			return containers[0]?.containerId;
+		});
+	}, [containers]);
 
 	return (
 		<Dialog open={mainDialogOpen} onOpenChange={handleMainDialogOpenChange}>
@@ -114,7 +138,7 @@ export const DockerTerminalModal = ({
 					</SelectTrigger>
 					<SelectContent>
 						<SelectGroup>
-							{data?.map((container) => (
+							{containers.map((container) => (
 								<SelectItem
 									key={container.containerId}
 									value={container.containerId}
@@ -125,7 +149,7 @@ export const DockerTerminalModal = ({
 									</Badge>
 								</SelectItem>
 							))}
-							<SelectLabel>Containers ({data?.length})</SelectLabel>
+							<SelectLabel>Containers ({containers.length})</SelectLabel>
 						</SelectGroup>
 					</SelectContent>
 				</Select>

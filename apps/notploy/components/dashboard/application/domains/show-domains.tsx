@@ -651,7 +651,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 														</TooltipProvider>
 													)}
 
-													{item.tls?.strategy && (
+													{type !== "compose" && item.tls?.strategy && (
 														<Badge variant="secondary">
 															ACME: {item.tls.strategy}
 														</Badge>
@@ -680,7 +680,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 														</TooltipProvider>
 													)}
 
-													{item.tls?.redeployRequired && (
+													{type !== "compose" && item.tls?.redeployRequired && (
 														<Badge
 															variant="outline"
 															className="bg-amber-500/10 text-amber-600"

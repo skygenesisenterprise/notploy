@@ -8,7 +8,6 @@ import { ClipboardAddon } from "@xterm/addon-clipboard";
 import { useTheme } from "next-themes";
 import { fixMacOsAltKeys } from "@/lib/terminal-keyboard";
 import { getApiWebSocketUrl } from "@/lib/ws-url";
-import { getLocalServerData } from "./local-server-config";
 
 interface Props {
 	id: string;
@@ -57,12 +56,6 @@ export const Terminal: React.FC<Props> = ({ id, serverId }) => {
 			cols: term.cols,
 			rows: term.rows,
 		};
-
-		if (serverId === "local") {
-			const { port, username } = getLocalServerData();
-			params.port = port;
-			params.username = username;
-		}
 
 		const ws = new WebSocket(getApiWebSocketUrl("/terminal", params));
 		const addonAttach = new AttachAddon(ws);
