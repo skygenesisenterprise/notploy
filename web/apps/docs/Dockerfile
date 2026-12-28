@@ -4,14 +4,14 @@
 # Build context: repository root.
 #
 #   docker build -f web/apps/docs/Dockerfile -t notploy-docs .
-#   docker run --rm -p 3001:3001 notploy-docs
+#   docker run --rm -p 3001:80 notploy-docs
 
 FROM node:24.4.0-slim AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH"
 # Match the monorepo packageManager (pnpm-lock.yaml).
 ARG PNPM_VERSION=12.23.0
-RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
+RUN npm install --global pnpm@${PNPM_VERSION}
 WORKDIR /app
 
 # ---------------------------------------------------------------------------
@@ -54,27 +54,27 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates nginx supervisor \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 1001 nodejs \
-    && useradd --system --uid 1001 --gid nodejs nextjs
+    && useradd --system --uid 1001 --gid nodejs nextjs \
+    && rm -f /etc/nginx/sites-enabled/default
 
-# Standalone server + traced node_modules. The server runs from this directory
-# and expects static assets alongside it.
-COPY --from=builder --chown=nextjs:nodejs /app/web/apps/docs/.next/standalone/web/apps/docs/ ./
-COPY --from=builder --chown=nextjs:nodejs /app/web/apps/docs/.next/static ./.next/static
-COPY --from=builder --chown=nextjs:nodejs /app/web/apps/docs/public ./public
+# Preserve the standalone workspace layout so server.js resolves its traced
+# node_modules from the workspace root.
+COPY --from=builder --chown=nextjs:nodejs /app/web/apps/docs/.next/standalone/ ./
+COPY --from=builder --chown=nextjs:nodejs /app/web/apps/docs/.next/static ./web/apps/docs/.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/web/apps/docs/public ./web/apps/docs/public
 
-COPY --chown=nextjs:nodejs web/apps/docs/entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh
+COPY web/apps/docs/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --chmod=0755 web/apps/docs/entrypoint.sh /usr/local/bin/entrypoint.sh
 
-USER nextjs
-EXPOSE 3001
-ENV PORT=3001
-ENV HOST=0.0.0.0
+WORKDIR /app/web/apps/docs
+EXPOSE 80
+ENV PORT=80
 
-# / redirects to /docs/core (307); accept any non-5xx response as healthy.
+# Check through nginx so this also verifies the Node.js upstream.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3001)+'/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||80)+'/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
