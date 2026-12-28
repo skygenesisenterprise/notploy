@@ -268,12 +268,19 @@ export const createColumns = ({
 							{domain.certificateType}
 						</Badge>
 					)}
-					<DomainHttpsDetails domainId={domain.domainId} host={domain.host} />
-					<DomainRoutingDetails
-						domainId={domain.domainId}
-						host={domain.host}
-						canReconcile={canCreateDomain}
-					/>
+					{type === "application" && (
+						<>
+							<DomainHttpsDetails
+								domainId={domain.domainId}
+								host={domain.host}
+							/>
+							<DomainRoutingDetails
+								domainId={domain.domainId}
+								host={domain.host}
+								canReconcile={canCreateDomain}
+							/>
+						</>
+					)}
 					{requiresPublicDns && !domain.host.includes("sslip.io") && (
 						<TooltipProvider>
 							<Tooltip>

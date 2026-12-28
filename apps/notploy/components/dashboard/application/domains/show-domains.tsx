@@ -689,15 +689,19 @@ export const ShowDomains = ({ id, type }: Props) => {
 														</Badge>
 													)}
 
-													<DomainHttpsDetails
-														domainId={item.domainId}
-														host={item.host}
-													/>
-													<DomainRoutingDetails
-														domainId={item.domainId}
-														host={item.host}
-														canReconcile={canCreateDomain}
-													/>
+													{type === "application" && (
+														<>
+															<DomainHttpsDetails
+																domainId={item.domainId}
+																host={item.host}
+															/>
+															<DomainRoutingDetails
+																domainId={item.domainId}
+																host={item.host}
+																canReconcile={canCreateDomain}
+															/>
+														</>
+													)}
 
 													{item.middlewares?.map((middleware, index) => (
 														<TooltipProvider key={`${middleware}-${index}`}>

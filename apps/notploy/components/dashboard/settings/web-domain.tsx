@@ -93,15 +93,10 @@ type AddServerDomain = z.infer<typeof addServerDomain>;
 
 export const WebDomain = () => {
 	const { data, refetch } = api.settings.getControlPlaneRuntime.useQuery();
-	const {
-		data: acmeStatus,
-		refetch: refetchAcme,
-		isLoading: isAcmeLoading,
-	} = api.settings.getAcmeEmailStatus.useQuery();
+	const { data: acmeStatus, refetch: refetchAcme } =
+		api.settings.getAcmeEmailStatus.useQuery();
 	const { mutateAsync, isPending } =
 		api.settings.assignDomainServer.useMutation();
-	const { mutateAsync: updateAcmeEmail, isPending: isAcmeSaving } =
-		api.settings.updateAcmeEmail.useMutation();
 
 	const form = useForm<AddServerDomain>({
 		defaultValues: {
@@ -193,23 +188,6 @@ export const WebDomain = () => {
 			});
 	};
 
-	const reconcileAcme = async () => {
-		const email = (form.getValues("letsEncryptEmail") || "").trim();
-		if (!email) {
-			toast.error("Enter a valid ACME contact email first.");
-			return;
-		}
-		await updateAcmeEmail({ letsEncryptEmail: email })
-			.then(async () => {
-				await refetch();
-				await refetchAcme();
-				toast.success("ACME contact email reconciled with Traefik.");
-			})
-			.catch((e) =>
-				toast.error(e?.message || "Could not reconcile ACME email"),
-			);
-	};
-
 	return (
 		<section className="space-y-4 rounded-md border p-4">
 			<header className="space-y-1">
@@ -241,10 +219,6 @@ export const WebDomain = () => {
 											{...field}
 										/>
 									</FormControl>
-									<FormDescription>
-										Public or internal (LAN) hostname used as the Notploy URL in
-										generated callbacks.
-									</FormDescription>
 									<FormMessage />
 								</FormItem>
 							);
@@ -265,57 +239,6 @@ export const WebDomain = () => {
 											{...field}
 										/>
 									</FormControl>
-									<FormDescription>
-										Used for Let's Encrypt certificate issuance/renewal
-										notifications.
-									</FormDescription>
-									<div
-										aria-live="polite"
-										className="space-y-2 text-xs text-muted-foreground"
-									>
-										{isAcmeLoading ? (
-											<p>Checking effective ACME configuration…</p>
-										) : acmeStatus ? (
-											<>
-												<p>
-													Status:{" "}
-													<span className="font-medium">
-														{acmeStatus.state}
-													</span>
-													{acmeStatus.source
-														? ` (source: ${acmeStatus.source})`
-														: ""}
-												</p>
-												{acmeStatus.message && <p>{acmeStatus.message}</p>}
-												{acmeStatus.state === "conflicting" && (
-													<p className="text-amber-600">
-														DB/Traefik mismatch: DB "{acmeStatus.databaseEmail}"
-														vs Traefik "{acmeStatus.traefikEmail}".
-													</p>
-												)}
-												{acmeStatus.databaseEmail &&
-													!acmeStatus.traefikEmail && (
-														<p>
-															Traefik has no contact. Reconcile before using
-															HTTP-01.
-														</p>
-													)}
-											</>
-										) : (
-											<p>
-												Cannot read ACME status. Check server access and retry.
-											</p>
-										)}
-										<Button
-											type="button"
-											variant="outline"
-											size="sm"
-											isLoading={isAcmeSaving}
-											onClick={() => void reconcileAcme()}
-										>
-											Reconcile ACME email
-										</Button>
-									</div>
 									<FormMessage />
 								</FormItem>
 							);
