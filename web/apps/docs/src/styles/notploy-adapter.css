@@ -1,0 +1,116 @@
+/*
+ * Notploy Docs - Fumadocs token adapter
+ *
+ * Maps the semantic tokens consumed by Fumadocs (and the local docs utility
+ * tokens) onto the official Notploy design system tokens shipped by
+ * `@notploy/react/styles.css`.
+ *
+ * Rules:
+ * - No raw color values here: every value points at a `--*notploy*` token.
+ * - No circular references: Notploy tokens never depend on `--color-fd-*`
+ *   or on the local `--docs-*` variables.
+ * - Unlayered on purpose so the adapter wins over Fumadocs' `:root` defaults.
+ * - Docs is dark-only (forced on <html data-notploy-mode="dark">), so the
+ *   dark-mode Notploy values resolve through `color-scheme: dark`.
+ *
+ * Surface hierarchy (dark mode, using only Notploy tokens):
+ *   page / header / rails -> --color-notploy-canvas   (#242424)
+ *   cards / panels        -> --color-notploy-base     (#292929)
+ *   raised / dialogs      -> --color-notploy-elevated (#333333)
+ *   hover                 -> --color-notploy-tint     (#383838)
+ *   selected              -> --color-notploy-interact (#3d3d3d)
+ *   hairline border       -> --color-notploy-hairline (#3d3d3d)
+ *   strong border         -> --color-notploy-line     (#525252)
+ *
+ * The page uses the same canvas as the header, sidebar and TOC so the whole
+ * docs shell reads as one flat surface, like the original layout.
+ */
+
+:root,
+.dark {
+  /* -------------------------------------------------------------------------
+   * Fumadocs theme tokens (fumadocs-ui)
+   * ---------------------------------------------------------------------- */
+  --color-fd-background: var(--color-notploy-canvas);
+  --color-fd-foreground: var(--text-color-notploy-default);
+  --color-fd-muted: var(--color-notploy-base);
+  --color-fd-muted-foreground: var(--text-color-notploy-subtle);
+  --color-fd-popover: var(--color-notploy-elevated);
+  --color-fd-popover-foreground: var(--text-color-notploy-default);
+  --color-fd-card: var(--color-notploy-base);
+  --color-fd-card-foreground: var(--text-color-notploy-default);
+  --color-fd-border: var(--color-notploy-hairline);
+  --color-fd-primary: var(--color-notploy-contrast);
+  --color-fd-primary-foreground: var(--color-notploy-grey-14);
+  --color-fd-secondary: var(--color-notploy-canvas);
+  --color-fd-secondary-foreground: var(--text-color-notploy-default);
+  --color-fd-accent: var(--color-notploy-tint);
+  --color-fd-accent-foreground: var(--text-color-notploy-default);
+  --color-fd-ring: var(--color-notploy-focus);
+  --color-fd-overlay: color-mix(
+    in srgb,
+    var(--color-notploy-black) 60%,
+    transparent
+  );
+
+  /* Callout and HTTP method accents from the Notploy status tokens */
+  --color-fd-info: var(--text-color-notploy-info);
+  --color-fd-warning: var(--text-color-notploy-warning);
+  --color-fd-error: var(--text-color-notploy-danger);
+  --color-fd-success: var(--text-color-notploy-success);
+  --color-fd-idea: var(--text-color-notploy-brand);
+
+  /* -------------------------------------------------------------------------
+   * shadcn-style aliases used by app.css `@theme inline`
+   * ---------------------------------------------------------------------- */
+  --background: var(--color-notploy-canvas);
+  --foreground: var(--text-color-notploy-default);
+  --card: var(--color-notploy-base);
+  --card-foreground: var(--text-color-notploy-default);
+  --popover: var(--color-notploy-elevated);
+  --popover-foreground: var(--text-color-notploy-default);
+  --primary: var(--color-notploy-contrast);
+  --primary-foreground: var(--color-notploy-grey-14);
+  --secondary: var(--color-notploy-canvas);
+  --secondary-foreground: var(--text-color-notploy-default);
+  --muted: var(--color-notploy-base);
+  --muted-foreground: var(--text-color-notploy-subtle);
+  --accent: var(--color-notploy-tint);
+  --accent-foreground: var(--text-color-notploy-default);
+  --destructive: var(--color-notploy-danger);
+  --border: var(--color-notploy-hairline);
+  --input: var(--color-notploy-line);
+  --ring: var(--color-notploy-focus);
+  --chart-1: var(--color-notploy-brand);
+  --chart-2: var(--color-notploy-success);
+  --chart-3: var(--color-notploy-warning);
+  --chart-4: var(--color-notploy-info);
+  --chart-5: var(--color-notploy-danger);
+  --sidebar: var(--color-notploy-canvas);
+  --sidebar-foreground: var(--text-color-notploy-default);
+  --sidebar-primary: var(--color-notploy-contrast);
+  --sidebar-primary-foreground: var(--color-notploy-grey-14);
+  --sidebar-accent: var(--color-notploy-tint);
+  --sidebar-accent-foreground: var(--text-color-notploy-default);
+  --sidebar-border: var(--color-notploy-hairline);
+  --sidebar-ring: var(--color-notploy-focus);
+
+  /* -------------------------------------------------------------------------
+   * Docs local tokens (content.css / app.css)
+   * ---------------------------------------------------------------------- */
+  --radius: var(--radius-notploy-lg);
+  --docs-panel: var(--color-notploy-base);
+  --docs-panel-header: var(--color-notploy-canvas);
+  --docs-line: var(--color-notploy-hairline);
+  --docs-line-strong: var(--color-notploy-line);
+  --docs-radius: var(--radius-notploy-lg);
+  --docs-mono: var(--font-notploy-mono);
+
+  /* Typography follows the Notploy type tokens */
+  --font-sans: var(--font-notploy-sans);
+  --font-mono: var(--font-notploy-mono);
+
+  /* The layout grid tops out wider than the default so the header spans */
+  --fd-layout-width: 90rem;
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+}

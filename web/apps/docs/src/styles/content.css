@@ -1,39 +1,31 @@
 /*
  * Docs content: MDX components (code blocks, callouts, tabs, cards, steps,
- * tables, images, headings) and the OpenAPI reference, in the style of the
- * website redesign (near-black panels, hairline/dashed borders, mono labels).
+ * tables, images, headings) and the OpenAPI reference.
  *
  * Unlayered on purpose: it has to win over the Fumadocs utility classes.
- * Colors build on the `--color-fd-*` theme tokens from app.css.
+ * Colors build exclusively on the Fumadocs tokens mapped to Notploy tokens in
+ * `notploy-adapter.css` (`--color-fd-*`, `--docs-*`, `--color-notploy-*`).
  */
-
-:root {
-  --docs-panel: hsl(0 0% 3.9%);
-  --docs-panel-header: hsl(0 0% 2.4%);
-  --docs-line: hsl(0 0% 12.2%);
-  --docs-line-strong: hsl(0 0% 18%);
-  --docs-radius: 0.5rem;
-  --docs-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-
-  /* callout + method accents (muted, readable on black) */
-  --color-fd-info: hsl(212 92% 64%);
-  --color-fd-warning: hsl(38 92% 56%);
-  --color-fd-error: hsl(357 90% 62%);
-  --color-fd-success: hsl(146 60% 50%);
-  --color-fd-idea: hsl(270 80% 72%);
-}
 
 /* ---------------------------------------------------------------------------
  * Typography inside the page body
  * ------------------------------------------------------------------------- */
 
 .prose {
-  --tw-prose-body: var(--color-fd-muted-foreground);
+  --tw-prose-body: color-mix(
+    in srgb,
+    var(--text-color-notploy-default) 88%,
+    transparent
+  );
   --tw-prose-headings: var(--color-fd-foreground);
-  --tw-prose-links: var(--color-fd-foreground);
+  --tw-prose-links: var(--text-color-notploy-link);
   --tw-prose-bold: var(--color-fd-foreground);
   --tw-prose-counters: var(--color-fd-muted-foreground);
-  --tw-prose-bullets: hsl(0 0% 30%);
+  --tw-prose-bullets: color-mix(
+    in srgb,
+    var(--text-color-notploy-default) 32%,
+    transparent
+  );
   --tw-prose-hr: var(--docs-line);
   --tw-prose-quotes: var(--color-fd-foreground);
   --tw-prose-th-borders: var(--docs-line);
@@ -42,18 +34,24 @@
   line-height: 1.75;
 }
 
-.prose :where(p, li) {
+.prose :where(p, li):not(:where(.not-prose *)) {
+  color: color-mix(
+    in srgb,
+    var(--text-color-notploy-default) 88%,
+    transparent
+  );
   line-height: 1.75;
 }
 
-/* Section headings: tight tracking, dashed rule above h2 like the website sections. */
+/* Section headings: tight tracking, quiet rule above h2. */
 .prose > h2 {
   margin-top: 2.5rem;
   padding-top: 1.75rem;
-  border-top: 1px dashed var(--docs-line);
-  font-size: 1.375rem;
-  font-weight: 500;
-  letter-spacing: -0.03em;
+  border-top: 1px solid var(--docs-line);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
 }
 .prose > h2:first-child {
   margin-top: 0.5rem;
@@ -61,54 +59,76 @@
   border-top: 0;
 }
 .prose :where(h3, h4):not(:where(.not-prose *)) {
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 .prose :where(h3):not(:where(.not-prose *)) {
-  font-size: 1.125rem;
+  font-size: 1.1875rem;
+  line-height: 1.4;
+}
+.prose :where(h4):not(:where(.not-prose *)) {
+  font-size: 1rem;
+  line-height: 1.45;
 }
 .prose :where(h1, h2, h3, h4, h5, h6) svg {
-  color: hsl(0 0% 40%);
+  color: color-mix(
+    in srgb,
+    var(--text-color-notploy-default) 45%,
+    transparent
+  );
 }
 
-/* Links: underline with a soft hairline, solid on hover. */
+/* Links: Notploy link color with a quiet underline, solid on hover. */
 .prose :where(a):not(:where(.not-prose *, [data-card], h1 *, h2 *, h3 *, h4 *, h5 *, h6 *)) {
-  color: var(--color-fd-foreground);
+  color: var(--text-color-notploy-link);
   font-weight: 450;
   text-decoration-line: underline;
-  text-decoration-color: hsl(0 0% 98% / 0.3);
+  text-decoration-color: color-mix(
+    in srgb,
+    var(--text-color-notploy-link) 40%,
+    transparent
+  );
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
-  transition: text-decoration-color 0.15s;
+  transition: color 0.15s, text-decoration-color 0.15s;
 }
 .prose :where(a):not(:where(.not-prose *, [data-card], h1 *, h2 *, h3 *, h4 *, h5 *, h6 *)):hover {
-  text-decoration-color: var(--color-fd-foreground);
+  color: var(--text-color-notploy-brand);
+  text-decoration-color: currentColor;
 }
 
 .prose :where(strong):not(:where(.not-prose *)) {
   color: var(--color-fd-foreground);
-  font-weight: 550;
+  font-weight: 600;
 }
 
 .prose :where(ul > li)::marker {
-  color: hsl(0 0% 32%);
+  color: color-mix(
+    in srgb,
+    var(--text-color-notploy-default) 32%,
+    transparent
+  );
 }
 .prose :where(ol > li)::marker {
   font-family: var(--docs-mono);
   font-size: 0.8em;
-  color: hsl(0 0% 45%);
+  color: color-mix(
+    in srgb,
+    var(--text-color-notploy-default) 45%,
+    transparent
+  );
 }
 
 .prose :where(hr):not(:where(.not-prose *)) {
-  border-top: 1px dashed var(--docs-line);
+  border-top: 1px solid var(--docs-line);
 }
 
-/* Inline code: hairline chip, mono, same as the blog. */
+/* Inline code: hairline chip, mono. */
 .prose :where(:not(pre) > code):not(:where(.not-prose *, [data-docs-code] *)) {
   padding: 0.1em 0.4em;
-  border: 1px solid hsl(0 0% 15%);
-  border-radius: 0.25rem;
-  background: hsl(0 0% 4%);
+  border: 1px solid var(--docs-line);
+  border-radius: var(--radius-notploy-sm);
+  background: var(--docs-panel-header);
   color: var(--color-fd-foreground);
   font-family: var(--docs-mono);
   font-size: 0.84em;
@@ -121,13 +141,18 @@
   content: none;
 }
 
-/* Blockquote: left rule on a dark panel (blog style). */
+/* Blockquote: left rule on a raised panel. */
 .prose :where(blockquote):not(:where(.not-prose *)) {
   margin-block: 1.5rem;
   padding: 0.75rem 1.25rem;
-  border-inline-start: 2px solid hsl(0 0% 98% / 0.4);
+  border-inline-start: 2px solid
+    color-mix(in srgb, var(--text-color-notploy-default) 35%, transparent);
   background: var(--docs-panel);
-  color: hsl(0 0% 85%);
+  color: color-mix(
+    in srgb,
+    var(--text-color-notploy-default) 85%,
+    transparent
+  );
   font-style: normal;
 }
 .prose :where(blockquote p):not(:where(.not-prose *))::before,
@@ -142,7 +167,7 @@
 figure.shiki {
   border-radius: var(--docs-radius);
   border: 1px solid var(--docs-line);
-  background: hsl(0 0% 2.4%);
+  background: var(--docs-panel-header);
   box-shadow: none;
 }
 .prose figure.shiki:not([data-docs-code] figure, [role="tabpanel"] figure) {
@@ -172,30 +197,34 @@ figure.shiki[data-title] figcaption {
   display: inline-flex;
   width: 0.875rem;
   height: 0.875rem;
-  color: hsl(0 0% 45%);
+  color: color-mix(
+    in srgb,
+    var(--text-color-notploy-default) 45%,
+    transparent
+  );
 }
 .docs-code-icon svg {
   width: 100%;
   height: 100%;
 }
 
-/* copy button: square hairline like the website CopyButton */
+/* copy button: square hairline */
 figure.shiki button[aria-live="polite"] {
   width: 1.75rem;
   height: 1.75rem;
   border: 1px solid transparent;
-  border-radius: 0.375rem;
+  border-radius: var(--radius-notploy-md);
   color: var(--color-fd-muted-foreground);
   transition: color 0.15s, border-color 0.15s, background-color 0.15s;
 }
 figure.shiki button[aria-live="polite"]:hover {
   border-color: var(--docs-line-strong);
-  background: hsl(0 0% 8%);
+  background: var(--color-notploy-tint);
   color: var(--color-fd-foreground);
 }
 figure.shiki button[aria-live="polite"][data-checked] {
   color: var(--color-fd-success);
-  border-color: hsl(146 60% 50% / 0.35);
+  border-color: color-mix(in srgb, var(--color-fd-success) 35%, transparent);
 }
 figure.shiki button[aria-live="polite"] svg {
   width: 0.875rem;
@@ -216,11 +245,16 @@ figure.shiki .line {
   padding-inline: 1rem;
 }
 figure.shiki .highlighted {
-  background: hsl(0 0% 98% / 0.05);
-  box-shadow: inset 2px 0 0 hsl(0 0% 98% / 0.5);
+  background: color-mix(
+    in srgb,
+    var(--text-color-notploy-default) 5%,
+    transparent
+  );
+  box-shadow: inset 2px 0 0
+    color-mix(in srgb, var(--text-color-notploy-default) 50%, transparent);
 }
 
-/* Code block tabs (```bash tab="npm") */
+/* Code block tabs (```bash tab="npm"`) */
 div:has(> [role="tablist"]) > figure.shiki,
 [role="tabpanel"] > figure.shiki {
   border-radius: 0;
@@ -237,9 +271,7 @@ div[style*="--callout-color"] {
   padding: 0.875rem 1rem 0.875rem 1rem;
   border: 1px solid var(--docs-line);
   border-radius: var(--docs-radius);
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--callout-color) 7%, transparent), transparent 55%),
-    var(--docs-panel);
+  background: var(--docs-panel);
   font-size: 14px;
   line-height: 1.65;
   overflow: hidden;
@@ -290,7 +322,11 @@ div[style*="--callout-color"] > div:last-child > p:first-child {
   color: var(--color-fd-foreground);
 }
 div[style*="--callout-color"] :where(p, li) {
-  color: hsl(0 0% 72%);
+  color: color-mix(
+    in srgb,
+    var(--text-color-notploy-default) 82%,
+    transparent
+  );
 }
 div[style*="--callout-color"] figure.shiki {
   margin-block: 0.5rem;
@@ -318,6 +354,7 @@ div[style*="--callout-color"] figure.shiki {
   font-size: 13px;
   font-weight: 450;
   color: var(--color-fd-muted-foreground);
+  transition: color 0.15s, border-color 0.15s;
 }
 .prose [role="tablist"] > button[role="tab"]:hover {
   color: var(--color-fd-foreground);
@@ -325,11 +362,11 @@ div[style*="--callout-color"] figure.shiki {
 .prose [role="tablist"] > button[role="tab"][data-active],
 .prose [role="tablist"] > button[role="tab"][aria-selected="true"] {
   color: var(--color-fd-foreground);
-  border-color: var(--color-fd-foreground);
+  border-color: var(--color-notploy-brand);
 }
 .prose [role="tabpanel"] {
   border-radius: 0 0 var(--docs-radius) var(--docs-radius);
-  background: hsl(0 0% 1.5%);
+  background: var(--docs-panel-header);
   font-size: 14.5px;
 }
 
@@ -348,7 +385,7 @@ div[style*="--callout-color"] figure.shiki {
 }
 .prose a[data-card]:not(:is(h1, h2, h3, h4, h5, h6) > *):hover {
   border-color: var(--docs-line-strong);
-  background: hsl(0 0% 6%);
+  background: var(--color-notploy-tint);
 }
 .prose a[data-card]:not(:is(h1, h2, h3, h4, h5, h6) > *)::after {
   content: "→";
@@ -357,7 +394,11 @@ div[style*="--callout-color"] figure.shiki {
   right: 1rem;
   font-family: var(--docs-mono);
   font-size: 13px;
-  color: hsl(0 0% 40%);
+  color: color-mix(
+    in srgb,
+    var(--text-color-notploy-default) 40%,
+    transparent
+  );
   transition: transform 0.15s, color 0.15s;
 }
 .prose a[data-card]:not(:is(h1, h2, h3, h4, h5, h6) > *):hover::after {
@@ -365,32 +406,32 @@ div[style*="--callout-color"] figure.shiki {
   transform: translateX(2px);
 }
 .prose [data-card] > div:first-child:has(svg) {
-  border-radius: 0.375rem;
+  border-radius: var(--radius-notploy-md);
   border-color: var(--docs-line);
-  background: hsl(0 0% 7%);
+  background: var(--color-notploy-fill);
   box-shadow: none;
 }
 .prose [data-card] h3 {
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--color-fd-foreground);
 }
 
 /* ---------------------------------------------------------------------------
- * Steps — mono numbered squares on a dashed rail
+ * Steps — mono numbered squares on a quiet rail
  * ------------------------------------------------------------------------- */
 
 .fd-steps {
-  border-inline-start: 1px dashed var(--docs-line-strong);
+  border-inline-start: 1px solid var(--docs-line);
 }
 .fd-step::before {
   content: counter(step, decimal-leading-zero);
   width: 2rem;
   height: 2rem;
   border: 1px solid var(--docs-line-strong);
-  border-radius: 0.375rem;
-  background: var(--color-fd-background);
+  border-radius: var(--radius-notploy-md);
+  background: var(--color-notploy-base);
   color: var(--color-fd-foreground);
   font-family: var(--docs-mono);
   font-size: 11px;
@@ -410,7 +451,7 @@ div[style*="--callout-color"] figure.shiki {
   overflow-x: auto;
   border: 1px solid var(--docs-line);
   border-radius: var(--docs-radius);
-  background: var(--color-fd-background);
+  background: var(--docs-panel);
 }
 .prose .docs-table table {
   width: 100%;
@@ -419,7 +460,7 @@ div[style*="--callout-color"] figure.shiki {
   font-size: 14px;
 }
 .prose .docs-table thead {
-  background: var(--docs-panel);
+  background: var(--docs-panel-header);
   border-bottom: 1px solid var(--docs-line);
 }
 .prose .docs-table th {
@@ -436,7 +477,11 @@ div[style*="--callout-color"] figure.shiki {
 .prose .docs-table td {
   padding: 0.625rem 1rem;
   vertical-align: top;
-  color: hsl(0 0% 78%);
+  color: color-mix(
+    in srgb,
+    var(--text-color-notploy-default) 82%,
+    transparent
+  );
   border: 0;
   border-top: 1px solid var(--docs-line);
 }
@@ -447,7 +492,36 @@ div[style*="--callout-color"] figure.shiki {
   transition: background-color 0.15s;
 }
 .prose .docs-table tbody tr:hover {
-  background: hsl(0 0% 3%);
+  background: color-mix(
+    in srgb,
+    var(--text-color-notploy-default) 3%,
+    transparent
+  );
+}
+
+/* Support markers in comparison tables (comparison-table.tsx) */
+.docs-support-yes {
+  color: var(--text-color-notploy-success);
+}
+.docs-support-no {
+  color: color-mix(
+    in srgb,
+    var(--text-color-notploy-subtle) 55%,
+    transparent
+  );
+}
+.docs-support-partial {
+  color: var(--text-color-notploy-warning);
+}
+.docs-tag-unique {
+  border: 1px solid
+    color-mix(in srgb, var(--text-color-notploy-success) 30%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--text-color-notploy-success) 10%,
+    transparent
+  );
+  color: var(--text-color-notploy-success);
 }
 
 /* ---------------------------------------------------------------------------
@@ -467,11 +541,19 @@ div[style*="--callout-color"] figure.shiki {
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: hsl(0 0% 45%);
+  color: color-mix(
+    in srgb,
+    var(--text-color-notploy-default) 45%,
+    transparent
+  );
 }
 /* zoomed image overlay */
 [data-rmiz-modal-overlay="visible"] {
-  background: hsl(0 0% 0% / 0.9) !important;
+  background: color-mix(
+    in srgb,
+    var(--color-notploy-black) 90%,
+    transparent
+  ) !important;
 }
 [data-rmiz-modal-img] {
   border-radius: var(--docs-radius);
@@ -485,41 +567,6 @@ div[style*="--callout-color"] figure.shiki {
   border: 1px solid var(--docs-line);
   border-radius: var(--docs-radius);
   background: var(--docs-panel);
-}
-
-/* ---------------------------------------------------------------------------
- * Copy as Markdown / page actions
- * ------------------------------------------------------------------------- */
-
-.docs-page-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 2rem;
-  padding-inline: 0.75rem;
-  border: 1px solid var(--docs-line);
-  border-radius: 0.375rem;
-  background: var(--docs-panel);
-  color: var(--color-fd-muted-foreground);
-  font-family: var(--docs-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  transition: color 0.15s, border-color 0.15s, background-color 0.15s;
-}
-.docs-page-action:hover {
-  border-color: var(--docs-line-strong);
-  background: hsl(0 0% 7%);
-  color: var(--color-fd-foreground);
-}
-.docs-page-action[data-checked] {
-  color: var(--color-fd-success);
-  border-color: hsl(146 60% 50% / 0.35);
-}
-.docs-page-action svg {
-  width: 0.875rem;
-  height: 0.875rem;
 }
 
 /* first heading inside a tab panel / step: no section rule */
@@ -554,7 +601,7 @@ div[style*="--callout-color"] figure.shiki {
   height: 1.375rem;
   padding-inline: 0.375rem;
   border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
-  border-radius: 0.25rem;
+  border-radius: var(--radius-notploy-sm);
   background: color-mix(in srgb, currentColor 10%, transparent);
   font-size: 10.5px;
   font-weight: 600;
@@ -562,12 +609,12 @@ div[style*="--callout-color"] figure.shiki {
   line-height: 1;
   text-transform: uppercase;
 }
-#nd-page .text-green-600 { color: hsl(146 60% 55%); }
-#nd-page .text-blue-600 { color: hsl(212 92% 66%); }
-#nd-page .text-yellow-600 { color: hsl(42 92% 58%); }
-#nd-page .text-orange-600 { color: hsl(24 92% 60%); }
-#nd-page .text-red-600 { color: hsl(357 90% 64%); }
-#nd-page .text-cyan-600 { color: hsl(186 80% 55%); }
+#nd-page .text-green-600 { color: var(--color-notploy-emerald-400); }
+#nd-page .text-blue-600 { color: var(--text-color-notploy-info); }
+#nd-page .text-yellow-600 { color: var(--color-notploy-yellow-500); }
+#nd-page .text-orange-600 { color: var(--color-notploy-orange-400); }
+#nd-page .text-red-600 { color: var(--color-notploy-red-400); }
+#nd-page .text-cyan-600 { color: var(--color-notploy-teal-200); }
 
 /* endpoint bar: method + path + "Try in Playground" */
 #nd-page .not-prose.min-h-11 {
@@ -576,7 +623,7 @@ div[style*="--callout-color"] figure.shiki {
   font-family: var(--docs-mono);
 }
 #nd-page .not-prose.min-h-11 > button[aria-haspopup="dialog"] {
-  border-radius: 0.375rem;
+  border-radius: var(--radius-notploy-md);
   font-weight: 500;
 }
 

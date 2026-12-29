@@ -337,7 +337,7 @@ export default defineConfig({
       attw: {
         profile: "esm-only",
         level: "error",
-        excludeEntrypoints: [/styles/, /component-registry/],
+        excludeEntrypoints: [/styles/, /\.css$/, /component-registry/],
       },
       publint: true,
     },

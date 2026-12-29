@@ -1,5 +1,6 @@
 # Notploy documentation site (web/apps/docs).
 # Build context is the repository root (pnpm workspace).
+# Runtime: Nitro node-server (web/apps/docs/.output/server/index.mjs) behind nginx.
 #
 #   docker compose -f web/apps/docs/docker-compose.yml up --build
 #   # then open http://localhost:3001  (redirects to /docs/core)

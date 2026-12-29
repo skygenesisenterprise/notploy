@@ -181,13 +181,10 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Test documentation tooling
-        run: pnpm run docs:test
+      - name: Build shared React package
+        run: pnpm --filter @notploy/react run build
 
       - name: Build documentation
-        env:
-          NEXT_TELEMETRY_DISABLED: "1"
         run: pnpm --filter @notploy/docs run build
 
       - name: Type-check

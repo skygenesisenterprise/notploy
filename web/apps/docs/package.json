@@ -26,7 +26,8 @@
 		"react-dom": "^19.2.0",
 		"shiki": "4.6.1",
 		"tailwind-merge": "^2.5.4",
-		"takumi-js": "^2.23.2"
+		"takumi-js": "^2.23.2", 
+		"@notploy/react": "workspace:*"
 	},
 	"devDependencies": {
 		"@tailwindcss/vite": "^4.3.5",

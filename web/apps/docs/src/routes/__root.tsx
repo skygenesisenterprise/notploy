@@ -43,7 +43,23 @@ export const Route = createRootRoute({
 				sizes: "48x48",
 				type: "image/x-icon",
 			},
-			{ rel: "icon", href: "/icon.svg", sizes: "any", type: "image/svg+xml" },
+			{
+				rel: "icon",
+				href: "/favicon-32x32.png",
+				sizes: "32x32",
+				type: "image/png",
+			},
+			{
+				rel: "icon",
+				href: "/favicon-16x16.png",
+				sizes: "16x16",
+				type: "image/png",
+			},
+			{
+				rel: "apple-touch-icon",
+				href: "/apple-touch-icon.png",
+				sizes: "180x180",
+			},
 		],
 		scripts: [
 			{
@@ -68,7 +84,12 @@ function RootComponent() {
 
 function RootDocument({ children }: { children: ReactNode }) {
 	return (
-		<html lang="en" className="dark" suppressHydrationWarning>
+		<html
+			lang="en"
+			className="dark"
+			data-notploy-mode="dark"
+			suppressHydrationWarning
+		>
 			<head>
 				<HeadContent />
 			</head>

@@ -1,3 +1,4 @@
+import { LinkButton } from "@notploy/react/components/button";
 import type { LinkItemType } from "fumadocs-ui/layouts/shared";
 import { useEffect, useState } from "react";
 
@@ -41,25 +42,26 @@ export function GithubStars({ className }: { className?: string }) {
 	}, []);
 
 	return (
-		<a
+		<LinkButton
 			href={`https://github.com/${REPO}`}
-			target="_blank"
-			rel="noopener noreferrer"
+			external
+			variant="secondary"
+			size="sm"
 			aria-label={
 				stars
 					? `Star Notploy on GitHub, ${stars} stars`
 					: "Star Notploy on GitHub"
 			}
-			className={`inline-flex h-8 items-center gap-2 rounded-md border border-fd-border px-2.5 text-[13px] text-fd-foreground transition-colors hover:bg-fd-accent ${className ?? ""}`}
+			icon={<GithubMark className="size-4" />}
+			className={`h-8 gap-2 rounded-md px-2.5 text-[13px] ${className ?? ""}`}
 		>
-			<GithubMark className="size-4" />
 			<span>Star</span>
 			{stars && (
 				<span className="border-s border-fd-border ps-2 font-mono text-xs text-fd-muted-foreground tabular-nums">
 					{stars}
 				</span>
 			)}
-		</a>
+		</LinkButton>
 	);
 }
 
@@ -116,14 +118,15 @@ export const navLinks: LinkItemType[] = [
 		type: "custom",
 		on: "nav",
 		children: (
-			<a
+			<LinkButton
 				href="https://app.notploy.com/register"
-				target="_blank"
-				rel="noopener noreferrer"
-				className="inline-flex h-8 items-center whitespace-nowrap rounded-md bg-fd-primary px-3 text-[13px] font-medium text-fd-primary-foreground transition-opacity hover:opacity-90"
+				external
+				variant="primary"
+				size="sm"
+				className="h-8 whitespace-nowrap rounded-md px-3 text-[13px]"
 			>
 				Sign Up
-			</a>
+			</LinkButton>
 		),
 	},
 ];

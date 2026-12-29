@@ -3,6 +3,8 @@
 # Notploy docs (web/apps/docs) — production image.
 # Build context: repository root.
 #
+# Stack: Vite + TanStack Start + Fumadocs, output by Nitro (node-server).
+#
 #   docker build -f web/apps/docs/Dockerfile -t notploy-docs .
 #   docker run --rm -p 3001:80 notploy-docs
 
@@ -21,50 +23,51 @@ FROM base AS deps
 # Workspace manifests (needed for a frozen, workspace-aware install).
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
 COPY web/apps/docs/package.json ./web/apps/docs/package.json
+# @notploy/react is a workspace dependency of the docs.
+COPY packages/react/packages/react/package.json ./packages/react/packages/react/package.json
 
-# --ignore-scripts: fumadocs-mdx postinstall needs source files copied later.
+# --ignore-scripts: Fumadocs MDX and workspace packages are prepared in the
+# builder stage, after source files are copied.
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile --filter=@notploy/docs... --ignore-scripts
 
 # ---------------------------------------------------------------------------
-# Build (Next.js standalone output)
+# Build (Vite + Nitro node-server output)
 # ---------------------------------------------------------------------------
 FROM base AS builder
 WORKDIR /app
 
+# pnpm links workspace packages through their own node_modules directories.
 COPY --from=deps /app/node_modules ./node_modules
-COPY web/apps/docs ./web/apps/docs
-# next.config.mjs computes the standalone trace root from the repo root.
+COPY --from=deps /app/web/apps/docs/node_modules ./web/apps/docs/node_modules
+COPY --from=deps /app/packages/react/packages/react/node_modules ./packages/react/packages/react/node_modules
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+COPY packages/react/packages/react ./packages/react/packages/react
+COPY web/apps/docs ./web/apps/docs
 
 ENV NODE_ENV=production
-ENV NEXT_TELEMETRY_DISABLED=1
-# Force the server/standalone target (the config also supports static export).
-ENV NEXT_OUTPUT=standalone
 
-# Re-run the fumadocs-mdx codegen that postinstall would have done.
-RUN pnpm --filter=@notploy/docs exec fumadocs-mdx
-RUN pnpm --filter=@notploy/docs build
+# The docs import @notploy/react, whose dist/ is gitignored and excluded from
+# the build context. Build its CSS and JS from source first.
+RUN pnpm --filter=@notploy/react exec sh -c "tsx scripts/css-build.ts && node scripts/run-pack.mjs"
+# Vite build with Nitro node-server preset: emits web/apps/docs/.output/
+RUN pnpm --filter=@notploy/docs run build
 
 # ---------------------------------------------------------------------------
-# Runtime (standalone)
+# Runtime (Nitro node-server + nginx + supervisor)
 # ---------------------------------------------------------------------------
 FROM node:24.4.0-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
-ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates nginx supervisor \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 1001 nodejs \
-    && useradd --system --uid 1001 --gid nodejs nextjs \
+    && useradd --system --uid 1001 nextjs \
     && rm -f /etc/nginx/sites-enabled/default
 
-# Preserve the standalone workspace layout so server.js resolves its traced
-# node_modules from the workspace root.
-COPY --from=builder --chown=nextjs:nodejs /app/web/apps/docs/.next/standalone/ ./
-COPY --from=builder --chown=nextjs:nodejs /app/web/apps/docs/.next/static ./web/apps/docs/.next/static
-COPY --from=builder --chown=nextjs:nodejs /app/web/apps/docs/public ./web/apps/docs/public
+# Nitro output is self-contained: .output/server/index.mjs + .output/public.
+COPY --from=builder --chown=nextjs:nodejs /app/web/apps/docs/.output ./web/apps/docs/.output
 
 COPY web/apps/docs/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --chmod=0755 web/apps/docs/entrypoint.sh /usr/local/bin/entrypoint.sh

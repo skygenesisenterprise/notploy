@@ -11,7 +11,14 @@ import {
 	DocsTitle,
 } from "fumadocs-ui/layouts/notebook/page";
 import type { MDXComponents } from "mdx/types";
-import { Suspense, lazy, use } from "react";
+import * as React from "react";
+import { Suspense, lazy } from "react";
+
+// React 19 ships `use` at runtime, but the workspace still pins @types/react to
+// 18. Keep the call typed locally so the docs typecheck matches runtime.
+const usePromise = (
+	React as unknown as { use: <T>(usable: Promise<T>) => T }
+).use;
 
 // only API reference pages need the OpenAPI UI: keep it out of the bundle of other pages
 const loadAPIPage = () => import("@/components/api-page");
@@ -150,7 +157,7 @@ function Content({
 	const page = docsClient.getPage(path);
 	if (!page) throw new Error(`unknown page: ${path}`);
 
-	const { toc } = use(page.load());
+	const { toc } = usePromise(page.load());
 	const MDX = page.body;
 
 	return (
@@ -160,9 +167,11 @@ function Content({
 			breadcrumb={{ className: "docs-breadcrumb" }}
 			footer={{ className: "docs-footer" }}
 		>
-			<header className="flex flex-col gap-3 border-b border-dashed border-fd-border pb-6">
+			<header className="flex flex-col gap-3 border-b border-fd-border pb-6">
 				<div className="flex flex-wrap items-start justify-between gap-3">
-					<DocsTitle className="text-3xl sm:text-4xl">{title}</DocsTitle>
+					<DocsTitle className="text-[2rem] leading-[1.2] sm:text-[2.25rem]">
+						{title}
+					</DocsTitle>
 					<CopyMarkdownButton markdown={markdown} />
 				</div>
 				<DocsDescription className="mb-0 text-base sm:text-lg">

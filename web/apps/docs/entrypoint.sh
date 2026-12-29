@@ -21,9 +21,9 @@ pidfile=/tmp/supervisord.pid
 
 [program:docs-app]
 directory=/app/web/apps/docs
-command=node server.js
+command=node .output/server/index.mjs
 user=nextjs
-environment=NODE_ENV="production",NEXT_TELEMETRY_DISABLED="1",HOSTNAME="0.0.0.0",PORT="3001"
+environment=NODE_ENV="production",HOST="0.0.0.0",PORT="3001"
 autorestart=true
 startsecs=5
 startretries=3

@@ -30,9 +30,7 @@ function Cell({ value, highlight }: { value: Support; highlight: boolean }) {
 			<span className="inline-flex items-center justify-center">
 				<Check
 					aria-label="Yes"
-					className={
-						highlight ? "size-4 text-emerald-400" : "size-4 text-emerald-500/80"
-					}
+					className={`size-4 ${highlight ? "docs-support-yes" : "docs-support-yes opacity-80"}`}
 					strokeWidth={2.5}
 				/>
 			</span>
@@ -42,7 +40,7 @@ function Cell({ value, highlight }: { value: Support; highlight: boolean }) {
 			<span className="inline-flex items-center justify-center">
 				<X
 					aria-label="No"
-					className="size-4 text-fd-muted-foreground/50"
+					className="docs-support-no size-4"
 					strokeWidth={2}
 				/>
 			</span>
@@ -51,7 +49,7 @@ function Cell({ value, highlight }: { value: Support; highlight: boolean }) {
 		<span className="inline-flex flex-col items-center gap-0.5">
 			<Minus
 				aria-label="Partial"
-				className="size-4 text-amber-400/90"
+				className="docs-support-partial size-4"
 				strokeWidth={2.5}
 			/>
 			<span className="text-[11px] leading-tight text-fd-muted-foreground">
@@ -117,7 +115,7 @@ export function ComparisonTable({ products, groups }: ComparisonTableProps) {
 												row.feature
 											)}
 											{row.unique && (
-												<span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-px font-mono text-[10px] uppercase tracking-wider text-emerald-400">
+												<span className="docs-tag-unique rounded px-1.5 py-px font-mono text-[10px] uppercase tracking-wider">
 													Only in Notploy
 												</span>
 											)}

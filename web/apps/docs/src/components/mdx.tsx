@@ -113,12 +113,6 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
 		pre: DocsCodeBlock,
 		table: Table,
 		...components,
-		p: ({ children }) => <p className="text-fd-muted-foreground">{children}</p>,
-		li: ({ children, id }) => (
-			<li {...{ id }} className="text-fd-muted-foreground">
-				{children}
-			</li>
-		),
 	};
 }
 

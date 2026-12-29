@@ -7,7 +7,7 @@ export function baseOptions(): BaseLayoutProps {
 		nav: {
 			title: (
 				<span className="flex items-center gap-2 text-fd-foreground">
-					<Logo className="size-7" />
+					<Logo className="h-7 w-auto" />
 					<span className="text-[15px] font-semibold tracking-[-0.02em]">
 						Notploy
 					</span>

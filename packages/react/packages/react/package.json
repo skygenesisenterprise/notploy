@@ -17,7 +17,7 @@
     "directory": "packages/react"
   },
   "bin": {
-    "react": "./bin/react.js"
+    "react": "./bin/kumo.js"
   },
   "files": [
     "dist",
@@ -458,7 +458,7 @@
   },
   "scripts": {
     "prepublishOnly": "pnpm run build && pnpm run test:unit",
-    "build": "pnpm run codegen:registry && tsx scripts/css-build.ts && vp pack && tsx src/command-line/build-cli.ts",
+    "build": "pnpm run codegen:registry && tsx scripts/css-build.ts && node scripts/run-pack.mjs && tsx src/command-line/build-cli.ts",
     "dev": "vp pack --watch",
     "new:component": "plop component",
     "clean": "rm -rf dist",

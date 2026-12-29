@@ -206,7 +206,7 @@ function Tile({
 }: { children: React.ReactNode; label: string }) {
 	return (
 		<div className="flex w-24 shrink-0 flex-col items-center gap-2 sm:w-40">
-			<div className="flex size-14 items-center justify-center rounded-xl border border-fd-border bg-fd-background shadow-[0_0_0_4px_hsl(0_0%_100%/0.02)] sm:size-16">
+			<div className="flex size-14 items-center justify-center rounded-[var(--radius-notploy-xl)] border border-fd-border bg-fd-background sm:size-16">
 				{children}
 			</div>
 			<span className="w-full text-balance text-center leading-snug font-mono text-[10px] uppercase tracking-wider text-fd-muted-foreground sm:text-[11px]">
@@ -227,17 +227,13 @@ export function IntegrationHero({ provider }: { provider: string }) {
 
 	return (
 		<div
-			className="not-prose relative my-6 overflow-hidden rounded-xl border border-fd-border bg-fd-card"
+			className="not-prose relative my-6 overflow-hidden rounded-[var(--radius-notploy-xl)] border border-fd-border bg-fd-card"
 			aria-label={`Notploy integration with ${p.name}`}
 			role="img"
 		>
-			<div
-				aria-hidden
-				className="docs-scan pointer-events-none absolute inset-0 opacity-70"
-			/>
 			<div className="relative flex items-start justify-center gap-3 px-4 pb-4 pt-6 sm:gap-6 sm:pt-7">
 				<Tile label="Notploy">
-					<Logo className="size-8 sm:size-9" aria-hidden />
+					<Logo className="h-7 w-auto sm:h-8" aria-hidden />
 				</Tile>
 
 				<div

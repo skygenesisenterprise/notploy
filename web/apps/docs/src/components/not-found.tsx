@@ -19,7 +19,6 @@ function NotFoundContent({ className }: { className?: string }) {
 		<main
 			className={`relative isolate flex flex-col items-center justify-center overflow-hidden px-4 py-32 text-center ${className ?? ""}`}
 		>
-			<div aria-hidden className="docs-scan absolute inset-0 -z-10" />
 			<p className="docs-eyebrow flex items-center gap-3">
 				<span className="text-fd-foreground">404</span>
 				<span aria-hidden className="h-px w-4 bg-fd-muted-foreground/50" />
