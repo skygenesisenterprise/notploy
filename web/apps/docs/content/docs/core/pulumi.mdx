@@ -8,10 +8,10 @@ import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
 The official Pulumi provider for Notploy manages your projects, applications, databases, domains and backups as code, from TypeScript/JavaScript, Python, Go or .NET. It works on a self-hosted Notploy and on Notploy Cloud.
 
-It is bridged from the [Terraform provider](/docs/core/terraform), so both support the same resources and behave the same way. The source lives in [Notploy/pulumi-notploy](https://github.com/Notploy/pulumi-notploy).
+It is bridged from the [Terraform provider](/docs/core/terraform), so both support the same resources and behave the same way. The source lives in [Notploy/pulumi-notploy](https://github.com/skygenesisenterprise/notploy/pulumi-notploy).
 
 <Callout type="info">
-The Pulumi provider is in preview. Until the packages are published, follow the [repository](https://github.com/Notploy/pulumi-notploy) for releases.
+The Pulumi provider is in preview. Until the packages are published, follow the [repository](https://github.com/skygenesisenterprise/notploy/pulumi-notploy) for releases.
 </Callout>
 
 ## What you can manage
@@ -34,13 +34,13 @@ Every resource except `Deployment` can be imported from an existing Notploy inst
 |---|---|
 | TypeScript / JavaScript | `npm install @notploy/pulumi` |
 | Python | `pip install notploy-pulumi` |
-| Go | `go get github.com/Notploy/pulumi-notploy/sdk/go/notploy` |
+| Go | `go get github.com/skygenesisenterprise/notploy/pulumi-notploy/sdk/go/notploy` |
 | .NET | `dotnet add package Notploy.Pulumi` |
 
 The provider plugin is downloaded automatically from the repository's GitHub releases. To install it by hand:
 
 ```bash
-pulumi plugin install resource notploy <version> --server github://api.github.com/Notploy/pulumi-notploy
+pulumi plugin install resource notploy <version> --server github://api.github.com/skygenesisenterprise/notploy/pulumi-notploy
 ```
 
 ## Configuration

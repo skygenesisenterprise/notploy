@@ -56,7 +56,7 @@ detect_version() {
     # If no version specified, get latest stable version from GitHub releases
     if [ -z "$version" ]; then
         version=$(curl -fsSL --connect-timeout 10 -o /dev/null -w '%{url_effective}\n' \
-            https://github.com/notploy/notploy/releases/latest 2>/dev/null | \
+            https://github.com/skygenesisenterprise/notploy/notploy/releases/latest 2>/dev/null | \
             sed 's#.*/tag/##')
 
         # Accept only values that look like a release tag (e.g. v0.31.13)
@@ -465,10 +465,10 @@ The installation script automatically detects the latest stable version from Git
 
 **Install a Specific Version (Recommended):**
 
-Every [Notploy release](https://github.com/Notploy/notploy/releases) includes its own `install.sh` as a release asset, which installs exactly that version with the setup it expects. Just replace the version tag in the URL with the one you want:
+Every [Notploy release](https://github.com/skygenesisenterprise/notploy/notploy/releases) includes its own `install.sh` as a release asset, which installs exactly that version with the setup it expects. Just replace the version tag in the URL with the one you want:
 
 ```bash
-curl -sL https://github.com/Notploy/notploy/releases/download/v0.31.13/install.sh | sh
+curl -sL https://github.com/skygenesisenterprise/notploy/notploy/releases/download/v0.31.13/install.sh | sh
 ```
 
 <Callout type='info'>
@@ -554,5 +554,5 @@ docker network connect notploy-network notploy-traefik
 ```
 
 <Callout type='warn'>
-  **Breaking changes:** Some Traefik versions introduce breaking changes that may not be compatible with the configuration and structure Notploy uses. Before upgrading, check the [Traefik release notes](https://github.com/traefik/traefik/releases) and [Notploy releases](https://github.com/Notploy/notploy/releases) for any announced breaking changes. Using an incompatible version can cause routing issues (e.g. 404s for applications using domains).
+  **Breaking changes:** Some Traefik versions introduce breaking changes that may not be compatible with the configuration and structure Notploy uses. Before upgrading, check the [Traefik release notes](https://github.com/traefik/traefik/releases) and [Notploy releases](https://github.com/skygenesisenterprise/notploy/notploy/releases) for any announced breaking changes. Using an incompatible version can cause routing issues (e.g. 404s for applications using domains).
 </Callout>

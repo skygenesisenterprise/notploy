@@ -53,7 +53,7 @@ Every app you've connected is listed in **Settings → Profile**, in the **Conne
 
 ## Standalone Package (`@notploy/mcp`)
 
-The standalone server exposes the Notploy API as MCP tools and authenticates with an API key. Use it if you need tools the built-in server doesn't offer, or a client that can't do OAuth. Its source lives in [Notploy/mcp](https://github.com/Notploy/mcp).
+The standalone server exposes the Notploy API as MCP tools and authenticates with an API key. Use it if you need tools the built-in server doesn't offer, or a client that can't do OAuth. Its source lives in [Notploy/mcp](https://github.com/skygenesisenterprise/notploy/mcp).
 
 ### Requirements
 
@@ -112,7 +112,7 @@ and provide `NOTPLOY_URL` and `NOTPLOY_API_KEY` as environment variables.
 | `NOTPLOY_ENABLED_TAGS` | No | Comma-separated list of API tags to load, e.g. `project,application,postgres`. Takes precedence over the preset. |
 | `NOTPLOY_DISABLED_TAGS` | No | Comma-separated list of tags to exclude. Applied last. |
 | `NOTPLOY_REDACT_ENV` | No | Redacts secret-bearing fields (environment variables, compose files, passwords, tokens, keys) from responses before they reach the model. Defaults to `true`. |
-| `NOTPLOY_REDACT_FIELDS` | No | Comma-separated list of response field names to redact when `NOTPLOY_REDACT_ENV=true`, matched case-insensitively at any depth. Replaces the default list (`env`, `composeFile`, `password`, `token`, `apiKey`, `privateKey`, and others; see the [README](https://github.com/Notploy/mcp#environment-variables)). |
+| `NOTPLOY_REDACT_FIELDS` | No | Comma-separated list of response field names to redact when `NOTPLOY_REDACT_ENV=true`, matched case-insensitively at any depth. Replaces the default list (`env`, `composeFile`, `password`, `token`, `apiKey`, `privateKey`, and others; see the [README](https://github.com/skygenesisenterprise/notploy/mcp#environment-variables)). |
 | `NOTPLOY_CUSTOM_HEADERS` | No | JSON object of extra request headers, for instances behind Cloudflare Access or a similar proxy. `x-api-key`, `content-type` and `accept` can't be overridden. |
 | `NOTPLOY_TIMEOUT` | No | Request timeout in milliseconds. Defaults to `30000`. |
 | `NOTPLOY_RETRY_ATTEMPTS` | No | Number of retry attempts. Defaults to `3`. |
@@ -150,10 +150,10 @@ It then serves the Streamable HTTP transport on `/mcp` (and the legacy SSE trans
 
 ### Docker
 
-The repository includes a Dockerfile that supports both stdio and HTTP mode. Build the image from the [source](https://github.com/Notploy/mcp):
+The repository includes a Dockerfile that supports both stdio and HTTP mode. Build the image from the [source](https://github.com/skygenesisenterprise/notploy/mcp):
 
 ```bash
-git clone https://github.com/Notploy/mcp.git
+git clone https://github.com/skygenesisenterprise/notploy/mcp.git
 cd mcp
 docker build -t notploy-mcp .
 ```
