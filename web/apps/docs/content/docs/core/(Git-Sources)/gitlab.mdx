@@ -1,0 +1,79 @@
+---
+title: Gitlab
+description: 'Connect GitLab.com or a self-managed GitLab to Notploy with an OAuth application, deploy from your repositories and set up automatic deployments with a webhook.'
+---
+
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<IntegrationHero provider="gitlab" />
+
+Notploy connects to GitLab through an OAuth application. You can use your personal account or GitLab groups, on GitLab.com or on a self-managed GitLab instance.
+
+## Add the provider
+
+In Notploy, go to **Settings → Git**, click **Add provider** and select **GitLab**. The form has these fields:
+
+| Field | Description |
+|-------|-------------|
+| **Name** | A name to identify this provider in Notploy, e.g. `my-gitlab`. |
+| **GitLab URL** | The URL of your GitLab instance. Defaults to `https://gitlab.com`; change it for a self-managed GitLab. |
+| **Application ID** | The Application ID of the GitLab application. |
+| **Secret** | The Secret of the GitLab application. |
+| **Groups** (under **Advanced**) | Optional. Comma-separated group slugs, e.g. `my-org, my-other-org`. Nested groups work too, e.g. `notploy-panel/frontend`. Only repositories in these groups are listed. |
+| **Internal URL** (under **Advanced**) | Optional. When GitLab runs next to Notploy (e.g. `http://gitlab:80`), Notploy uses this URL for the OAuth token exchange. |
+
+Follow these steps:
+
+1. In GitLab, go to **User settings → Applications** (`https://gitlab.com/-/profile/applications`, or the same path on your GitLab URL) and add a new application. The Notploy form links to this page.
+2. Set a name, e.g. `Notploy-Gitlab-App`.
+3. Set **Redirect URI** to the one shown in the Notploy form, e.g. `https://notploy.example.com/api/providers/gitlab/callback`.
+4. Select the scopes `api`, `read_user` and `read_repository`.
+5. Save the application.
+6. Copy the **Application ID** and **Secret** from GitLab into the Notploy form.
+7. (Optional) To use groups, open **Advanced** and fill in **Groups**. To find a group slug, open the group in GitLab and look at the URL: for `https://gitlab.com/notploy-panel/frontend`, the slug is `notploy-panel/frontend`.
+8. Click **Add GitLab**.
+9. The provider shows **Action required** in **Settings → Git**. Click the **Authorize GitLab** icon on it.
+10. In GitLab, click **Authorize**. You are redirected back to Notploy.
+11. You can now use your GitLab repositories in **Applications** and **Docker Compose** services: in the service, go to **Settings → Source**, choose **Repository**, then **GitLab**, and select the account, repository and branch. You can also set the **Build Path** (applications) or **Compose Path** (Docker Compose), **Watch Paths** and **Enable Submodules** (see [Git submodules](/docs/core/providers#git-submodules)).
+
+To edit the provider or check it, click the **Edit** (pencil) icon on it in **Settings → Git**, then **Test connection**.
+
+## Setup Automatic Deployments
+
+Notploy doesn't create the GitLab webhook for you. To deploy on each push, add a webhook to your repository manually. This works for:
+
+1. **Applications**
+2. **Docker Compose**
+
+The steps are the same for both services.
+
+1. In the service, go to **Settings → Source** and make sure the **Autodeploy** switch is on. If it is off, Notploy ignores the webhook.
+2. Go to the **Deployments** tab, open the **⋯** menu and click **Copy webhook URL**.
+3. In GitLab, open the repository.
+4. In the left menu, go to **Settings → Webhooks**.
+5. Click **Add new webhook**.
+6. Set **URL** to the webhook URL you copied.
+7. Under **Trigger**, select **Push events**.
+8. Save the webhook.
+
+Now every push to the configured branch triggers a deployment. [Watch paths](/docs/core/watch-paths) are supported.
+
+## Clarification on Automatic Deployments
+
+Notploy only deploys pushes to the branch you have selected in the service.
+
+For example, suppose you have an application set up like this:
+
+Repository: `my-app`
+Branch: `feature`
+
+If you push to another branch, e.g. `main`, Notploy won't deploy your application, because the application has `feature` as its branch.
+
+<Callout>
+If you want several environments from the same repository (e.g. development, staging and production), create one application per environment in Notploy and select a different branch in each of them.
+</Callout>
+
+## Managing the provider
+
+You can share the provider with your organization and hide repositories from it. See [Managing Git providers](/docs/core/providers#managing-git-providers).

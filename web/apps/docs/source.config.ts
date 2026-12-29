@@ -1,27 +1,7 @@
-import {
-	defineConfig,
-	defineDocs,
-	frontmatterSchema,
-	metaSchema,
-} from "fumadocs-mdx/config";
+import { defineConfig } from "fumadocs-mdx/config";
 
-// You can customise Zod schemas for frontmatter and `meta.json` here
-// see https://fumadocs.dev/docs/mdx/collections
-export const docs = defineDocs({
-	dir: "content/docs",
-	docs: {
-		schema: frontmatterSchema,
-		postprocess: {
-			includeProcessedMarkdown: true,
-		},
-	},
-	meta: {
-		schema: metaSchema,
-	},
-});
-
+// Global Fumadocs MDX options. Collections are declared with the macro API in
+// `src/lib/collections.ts` (see https://fumadocs.dev/docs/mdx/collections).
 export default defineConfig({
-	mdxOptions: {
-		// MDX options
-	},
+	mdxOptions: {},
 });

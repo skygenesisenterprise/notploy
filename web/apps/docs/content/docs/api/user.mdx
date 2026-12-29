@@ -2,6 +2,8 @@
 title: User
 full: true
 _openapi:
+  preload:
+    - ./public/openapi.json
   toc:
     - depth: 2
       title: User all
@@ -10,11 +12,29 @@ _openapi:
       title: User one
       url: '#user-one'
     - depth: 2
+      title: User session
+      url: '#user-session'
+    - depth: 2
       title: User get
       url: '#user-get'
     - depth: 2
+      title: User sign In Requirement Status
+      url: '#user-sign-in-requirement-status'
+    - depth: 2
+      title: User sign In Requirement Orgs
+      url: '#user-sign-in-requirement-orgs'
+    - depth: 2
+      title: User get Permissions
+      url: '#user-get-permissions'
+    - depth: 2
+      title: User list Passkeys
+      url: '#user-list-passkeys'
+    - depth: 2
       title: User have Root Access
       url: '#user-have-root-access'
+    - depth: 2
+      title: User list Impersonatable Users
+      url: '#user-list-impersonatable-users'
     - depth: 2
       title: User get Backups
       url: '#user-get-backups'
@@ -25,23 +45,38 @@ _openapi:
       title: User update
       url: '#user-update'
     - depth: 2
+      title: User list Sessions
+      url: '#user-list-sessions'
+    - depth: 2
+      title: User revoke Session
+      url: '#user-revoke-session'
+    - depth: 2
       title: User get User By Token
       url: '#user-get-user-by-token'
     - depth: 2
-      title: User get Metrics Token
-      url: '#user-get-metrics-token'
+      title: User get Monitoring Status
+      url: '#user-get-monitoring-status'
     - depth: 2
       title: User remove
       url: '#user-remove'
+    - depth: 2
+      title: User has Password
+      url: '#user-has-password'
+    - depth: 2
+      title: User request Account Deletion Code
+      url: '#user-request-account-deletion-code'
+    - depth: 2
+      title: User delete Account
+      url: '#user-delete-account'
+    - depth: 2
+      title: User delete Account By Email
+      url: '#user-delete-account-by-email'
     - depth: 2
       title: User assign Permissions
       url: '#user-assign-permissions'
     - depth: 2
       title: User get Invitations
       url: '#user-get-invitations'
-    - depth: 2
-      title: User get Container Metrics
-      url: '#user-get-container-metrics'
     - depth: 2
       title: User generate Token
       url: '#user-generate-token'
@@ -55,36 +90,67 @@ _openapi:
       title: User check User Organizations
       url: '#user-check-user-organizations'
     - depth: 2
+      title: User create User With Credentials
+      url: '#user-create-user-with-credentials'
+    - depth: 2
       title: User send Invitation
       url: '#user-send-invitation'
+    - depth: 2
+      title: User get Bookmarked Templates
+      url: '#user-get-bookmarked-templates'
+    - depth: 2
+      title: User toggle Template Bookmark
+      url: '#user-toggle-template-bookmark'
   structuredData:
     headings:
       - content: User all
         id: user-all
       - content: User one
         id: user-one
+      - content: User session
+        id: user-session
       - content: User get
         id: user-get
+      - content: User sign In Requirement Status
+        id: user-sign-in-requirement-status
+      - content: User sign In Requirement Orgs
+        id: user-sign-in-requirement-orgs
+      - content: User get Permissions
+        id: user-get-permissions
+      - content: User list Passkeys
+        id: user-list-passkeys
       - content: User have Root Access
         id: user-have-root-access
+      - content: User list Impersonatable Users
+        id: user-list-impersonatable-users
       - content: User get Backups
         id: user-get-backups
       - content: User get Server Metrics
         id: user-get-server-metrics
       - content: User update
         id: user-update
+      - content: User list Sessions
+        id: user-list-sessions
+      - content: User revoke Session
+        id: user-revoke-session
       - content: User get User By Token
         id: user-get-user-by-token
-      - content: User get Metrics Token
-        id: user-get-metrics-token
+      - content: User get Monitoring Status
+        id: user-get-monitoring-status
       - content: User remove
         id: user-remove
+      - content: User has Password
+        id: user-has-password
+      - content: User request Account Deletion Code
+        id: user-request-account-deletion-code
+      - content: User delete Account
+        id: user-delete-account
+      - content: User delete Account By Email
+        id: user-delete-account-by-email
       - content: User assign Permissions
         id: user-assign-permissions
       - content: User get Invitations
         id: user-get-invitations
-      - content: User get Container Metrics
-        id: user-get-container-metrics
       - content: User generate Token
         id: user-generate-token
       - content: User delete Api Key
@@ -93,11 +159,25 @@ _openapi:
         id: user-create-api-key
       - content: User check User Organizations
         id: user-check-user-organizations
+      - content: User create User With Credentials
+        id: user-create-user-with-credentials
       - content: User send Invitation
         id: user-send-invitation
+      - content: User get Bookmarked Templates
+        id: user-get-bookmarked-templates
+      - content: User toggle Template Bookmark
+        id: user-toggle-template-bookmark
     contents: []
 ---
 
 {/* This file was generated by Fumadocs. Do not edit this file directly. Any changes should be made by running the generation command again. */}
 
-<APIPage document={"./public/openapi.json"} webhooks={[]} operations={[{"path":"/user.all","method":"get"},{"path":"/user.one","method":"get"},{"path":"/user.get","method":"get"},{"path":"/user.haveRootAccess","method":"get"},{"path":"/user.getBackups","method":"get"},{"path":"/user.getServerMetrics","method":"get"},{"path":"/user.update","method":"post"},{"path":"/user.getUserByToken","method":"get"},{"path":"/user.getMetricsToken","method":"get"},{"path":"/user.remove","method":"post"},{"path":"/user.assignPermissions","method":"post"},{"path":"/user.getInvitations","method":"get"},{"path":"/user.getContainerMetrics","method":"get"},{"path":"/user.generateToken","method":"post"},{"path":"/user.deleteApiKey","method":"post"},{"path":"/user.createApiKey","method":"post"},{"path":"/user.checkUserOrganizations","method":"get"},{"path":"/user.sendInvitation","method":"post"}]} showTitle={true} />
+export default function Layout(props) {
+  const { OpenAPIPage } = props.components ?? {};
+  return (
+    <>
+      {props.children}
+      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/user.all","method":"get"},{"path":"/user.one","method":"get"},{"path":"/user.session","method":"get"},{"path":"/user.get","method":"get"},{"path":"/user.signInRequirementStatus","method":"get"},{"path":"/user.signInRequirementOrgs","method":"get"},{"path":"/user.getPermissions","method":"get"},{"path":"/user.listPasskeys","method":"get"},{"path":"/user.haveRootAccess","method":"get"},{"path":"/user.listImpersonatableUsers","method":"get"},{"path":"/user.getBackups","method":"get"},{"path":"/user.getServerMetrics","method":"get"},{"path":"/user.update","method":"post"},{"path":"/user.listSessions","method":"get"},{"path":"/user.revokeSession","method":"post"},{"path":"/user.getUserByToken","method":"get"},{"path":"/user.getMonitoringStatus","method":"get"},{"path":"/user.remove","method":"post"},{"path":"/user.hasPassword","method":"get"},{"path":"/user.requestAccountDeletionCode","method":"post"},{"path":"/user.deleteAccount","method":"post"},{"path":"/user.deleteAccountByEmail","method":"post"},{"path":"/user.assignPermissions","method":"post"},{"path":"/user.getInvitations","method":"get"},{"path":"/user.generateToken","method":"post"},{"path":"/user.deleteApiKey","method":"post"},{"path":"/user.createApiKey","method":"post"},{"path":"/user.checkUserOrganizations","method":"get"},{"path":"/user.createUserWithCredentials","method":"post"},{"path":"/user.sendInvitation","method":"post"},{"path":"/user.getBookmarkedTemplates","method":"get"},{"path":"/user.toggleTemplateBookmark","method":"post"}]} showTitle showDescription />
+    </>
+  );
+}

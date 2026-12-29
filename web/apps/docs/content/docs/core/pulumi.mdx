@@ -1,0 +1,153 @@
+---
+title: Pulumi
+description: "Manage Notploy as code from TypeScript, Python, Go or .NET with the official Pulumi provider."
+---
+
+import { Callout } from "fumadocs-ui/components/callout";
+import { Tab, Tabs } from "fumadocs-ui/components/tabs";
+
+The official Pulumi provider for Notploy manages your projects, applications, databases, domains and backups as code, from TypeScript/JavaScript, Python, Go or .NET. It works on a self-hosted Notploy and on Notploy Cloud.
+
+It is bridged from the [Terraform provider](/docs/core/terraform), so both support the same resources and behave the same way. The source lives in [Notploy/pulumi-notploy](https://github.com/Notploy/pulumi-notploy).
+
+<Callout type="info">
+The Pulumi provider is in preview. Until the packages are published, follow the [repository](https://github.com/Notploy/pulumi-notploy) for releases.
+</Callout>
+
+## What you can manage
+
+- **Projects and environments**, with shared variables and `${{project.X}}` references.
+- **Applications** from a Docker image, Git, GitHub, GitLab, Bitbucket or Gitea, with env, build args, build secrets, ports and mounts.
+- **Docker Compose** from a raw file or a Git provider, with isolated deployments and per-service domains.
+- **Databases**: PostgreSQL, MySQL, MariaDB, MongoDB and Redis, with password rotation.
+- **Domains** for applications and compose services, with HTTPS and certificates.
+- **Backups** of databases and volumes to any S3-compatible destination.
+- **Schedules**: cron jobs on applications, compose services, servers or Notploy itself.
+- **Infrastructure**: remote servers, SSH keys and Docker registries.
+- **Deployments**: deploy on change, wait for the result, and redeploy on demand with `Deployment` triggers.
+
+Every resource except `Deployment` can be imported from an existing Notploy instance.
+
+## Installation
+
+| Language | Package |
+|---|---|
+| TypeScript / JavaScript | `npm install @notploy/pulumi` |
+| Python | `pip install notploy-pulumi` |
+| Go | `go get github.com/Notploy/pulumi-notploy/sdk/go/notploy` |
+| .NET | `dotnet add package Notploy.Pulumi` |
+
+The provider plugin is downloaded automatically from the repository's GitHub releases. To install it by hand:
+
+```bash
+pulumi plugin install resource notploy <version> --server github://api.github.com/Notploy/pulumi-notploy
+```
+
+## Configuration
+
+Create an API key in **Settings → Profile** (the **API keys** card) and set it on your stack:
+
+```bash
+pulumi config set notploy:url https://notploy.example.com
+pulumi config set --secret notploy:apiKey <key>
+```
+
+| Key | Environment variable | Description |
+|---|---|---|
+| `notploy:url` | `NOTPLOY_URL` | Notploy URL, for example `https://notploy.example.com`. For Notploy Cloud use `https://app.notploy.com`. |
+| `notploy:apiKey` | `NOTPLOY_API_KEY` | API key. An owner or admin key is recommended. |
+| `notploy:maxRequestsPerMinute` | | Client-side rate limit (240 by default on Notploy Cloud). |
+
+One provider configuration manages one organization: the one the API key belongs to.
+
+## Example
+
+A project with a PostgreSQL database, an application connected to it and a domain with HTTPS:
+
+<Tabs items={["TypeScript", "Python"]}>
+<Tab value="TypeScript">
+
+```ts title="index.ts"
+import * as pulumi from "@pulumi/pulumi";
+import * as notploy from "@notploy/pulumi";
+
+const config = new pulumi.Config();
+
+const shop = new notploy.Project("shop", { name: "shop" });
+
+const db = new notploy.Postgres("db", {
+	name: "shop-db",
+	environmentId: shop.defaultEnvironmentId,
+	databaseName: "shop",
+	databaseUser: "shop",
+	databasePassword: config.requireSecret("dbPassword"),
+	dockerImage: "postgres:18.1",
+});
+
+const web = new notploy.Application("web", {
+	name: "shop-web",
+	environmentId: shop.defaultEnvironmentId,
+	docker: { image: "traefik/whoami:v1.10.3" },
+	env: { DATABASE_URL: db.internalConnectionUrl },
+});
+
+new notploy.Domain("web", {
+	applicationId: web.id,
+	host: "shop.example.com",
+	port: 80,
+	https: true,
+});
+```
+
+</Tab>
+<Tab value="Python">
+
+```python title="__main__.py"
+import pulumi
+import notploy_pulumi as notploy
+
+config = pulumi.Config()
+
+shop = notploy.Project("shop", name="shop")
+
+db = notploy.Postgres(
+    "db",
+    name="shop-db",
+    environment_id=shop.default_environment_id,
+    database_name="shop",
+    database_user="shop",
+    database_password=config.require_secret("dbPassword"),
+    docker_image="postgres:18.1",
+)
+
+web = notploy.Application(
+    "web",
+    name="shop-web",
+    environment_id=shop.default_environment_id,
+    docker={"image": "traefik/whoami:v1.10.3"},
+    env={"DATABASE_URL": db.internal_connection_url},
+)
+
+notploy.Domain("web", application_id=web.id, host="shop.example.com", port=80, https=True)
+```
+
+</Tab>
+</Tabs>
+
+Then run `pulumi up`.
+
+## Things to know
+
+<Callout type="warn">
+The state contains secrets such as environment variables, passwords and keys. Use a backend with encryption, such as Pulumi Cloud or a self-managed backend with a KMS or passphrase secrets provider.
+</Callout>
+
+- Notploy references such as `${{project.X}}` are plain strings in Pulumi: no escaping needed.
+- Write-only attributes (`*Wo`) are still stored in the state, encrypted as secrets, and changing them shows no diff. Bump the matching `*WoVersion` to apply a new value.
+- `customTimeouts` has no effect on this provider. Use the `deployTimeout` attribute on resources that deploy.
+
+## Related
+
+- [Terraform & OpenTofu](/docs/core/terraform)
+- [TypeScript SDK](/docs/core/sdk)
+- [API reference](/docs/api)

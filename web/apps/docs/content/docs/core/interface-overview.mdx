@@ -5,189 +5,297 @@ description: 'A visual tour of the Notploy dashboard — screenshots of every ma
 
 This page is a visual tour of the Notploy dashboard. Use it to get familiar with each section of the panel before diving into the feature guides. Click any image to zoom in.
 
-## Home
+## Navigation
 
-The home dashboard summarizes your organization at a glance: projects, services, recent deployments and their status.
+The top bar has three areas:
 
-<ImageZoom src="/assets/images/ui/home.png" alt="Notploy home dashboard with projects, services and recent deployments" width={1600} height={775} className="rounded-lg"/>
+- **Projects**: your projects and their services. This is the page you land on after signing in.
+- **Infrastructure**: the Notploy server and your remote servers, with server-level tools such as monitoring, Docker, Traefik and sandboxes.
+- **Settings**: your account, organization, integrations and platform settings.
+
+### Command palette
+
+Press `⌘J` (macOS) or `Ctrl+J` (Windows/Linux), or click **Search or jump to…** in the top bar, to open the command palette. Search services, projects or settings pages and jump straight to them, or go to **Projects**, **Deployments**, **Infrastructure** or **Settings**.
 
 ## Projects
 
-Projects group your services. Each project can hold applications, databases and Docker Compose services, organized per environment.
+Projects group your services. Each project can hold applications, databases and Docker Compose services, organized per environment. The **Projects** page lists them, together with your **Recent deployments**:
 
-<ImageZoom src="/assets/images/ui/projects.png" alt="Projects list" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/home.webp" alt="Notploy home dashboard with projects, services and recent deployments" width={1600} height={775} className="rounded-lg"/>
 
-Inside a project you see every service with its live status:
+<ImageZoom src="/assets/images/ui/projects.webp" alt="Projects list" width={1600} height={775} className="rounded-lg"/>
 
-<ImageZoom src="/assets/images/ui/project-services.png" alt="Project services grid" width={1600} height={775} className="rounded-lg"/>
+Inside a project, the **Canvas** view shows every service with its live status. The **Variables** view holds the shared variables, and **Settings** holds the project settings. Click a service to open its panel, and use **Create** to add a new application, database, Docker Compose service or template.
+
+<ImageZoom src="/assets/images/ui/project-services.webp" alt="Project services grid" width={1600} height={775} className="rounded-lg"/>
 
 ### Environments
 
-Every project supports multiple environments (for example `production` and `staging`), each with its own set of services and shared variables.
+Every project supports multiple environments (for example `production` and `staging`), each with its own set of services and shared variables. Switch between them from the environment selector in the header, and manage them in the project's **Settings** view. See [Environments](/docs/core/environments).
 
-<ImageZoom src="/assets/images/ui/environments.png" alt="Environment selector with production and staging" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/environments.webp" alt="Environment selector with production and staging" width={1600} height={775} className="rounded-lg"/>
+
+### Deployments
+
+The [Deployments](/docs/core/services-overview) page lists the deployments of every service in your organization, with **All**, **Building**, **Failed** and **Queue** views. Open it with **View all** next to **Recent deployments**, or from the command palette.
 
 ## Applications
 
-The application view centralizes everything about a deployed app.
+The application panel centralizes everything about a deployed app. It has **Deployments**, **Logs**, **Monitoring** and **Environment** tabs, plus settings sections: **Source**, **Build**, **Networking**, **Deploy**, **Volumes**, **Preview deployments**, **Schedules**, **Volume backups** and **Patches**.
 
-### General & Providers
+### Source
 
-Connect GitHub, GitLab, Bitbucket, Gitea, any Git URL, a Docker image, or drop files directly:
+Connect GitHub, GitLab, Bitbucket, Gitea, Azure DevOps, any Git URL, a Docker image, or drop files directly:
 
-<ImageZoom src="/assets/images/ui/application-general.png" alt="Application general tab with provider configuration" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/application-general.webp" alt="Application general tab with provider configuration" width={1600} height={775} className="rounded-lg"/>
 
 ### Environment Variables
 
-<ImageZoom src="/assets/images/ui/application-environment.png" alt="Application environment variables editor" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/application-environment.webp" alt="Application environment variables editor" width={1600} height={775} className="rounded-lg"/>
 
 ### Domains
 
-Add domains with automatic HTTPS via Let's Encrypt:
+Add domains with automatic HTTPS via Let's Encrypt from the **Networking** section:
 
-<ImageZoom src="/assets/images/ui/application-domains.png" alt="Application domains with automatic HTTPS" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/application-domains.webp" alt="Application domains with automatic HTTPS" width={1600} height={775} className="rounded-lg"/>
 
 ### Deployments
 
 Every deployment is tracked, with a webhook URL for auto-deploys and full build logs:
 
-<ImageZoom src="/assets/images/ui/application-deployments.png" alt="Application deployments history" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/application-deployments.webp" alt="Application deployments history" width={1600} height={775} className="rounded-lg"/>
 
-<ImageZoom src="/assets/images/ui/build-logs.png" alt="Build and deployment logs" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/build-logs.webp" alt="Build and deployment logs" width={1600} height={775} className="rounded-lg"/>
 
 ### Logs
 
 Real-time runtime logs with container selection, search and filters:
 
-<ImageZoom src="/assets/images/ui/application-logs.png" alt="Real-time application logs" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/application-logs.webp" alt="Real-time application logs" width={1600} height={775} className="rounded-lg"/>
 
 ### Monitoring
 
 Per-service CPU, memory, network and disk metrics:
 
-<ImageZoom src="/assets/images/ui/application-monitoring.png" alt="Per-service monitoring" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/application-monitoring.webp" alt="Per-service monitoring" width={1600} height={775} className="rounded-lg"/>
 
-### Advanced
+### Deploy & Volumes
 
-Custom commands, cluster settings, resources, and mounts:
+Start command, resources, high availability and Swarm settings live in the **Deploy** section; mounts live in **Volumes**:
 
-<ImageZoom src="/assets/images/ui/application-advanced.png" alt="Application advanced settings" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/application-advanced.webp" alt="Application advanced settings" width={1600} height={775} className="rounded-lg"/>
+
+### Build
+
+Pick how the image is built (Nixpacks, Railpack, Dockerfile, Heroku or Paketo Buildpacks, or Static) and, optionally, a dedicated build server so builds don't load your production nodes:
+
+<ImageZoom src="/assets/images/features/build-type-selector.webp" alt="Build type selector with Nixpacks selected" width={1882} height={612} className="rounded-lg"/>
+
+<ImageZoom src="/assets/images/features/build-server-selector.webp" alt="Build server and registry selector" width={1882} height={442} className="rounded-lg"/>
+
+### Rollbacks & Zero Downtime
+
+Keep previous images to roll back in one click, and use Swarm health checks and rollback settings for zero-downtime updates:
+
+<ImageZoom src="/assets/images/features/rollbacks-swarm-rollback-config.webp" alt="Swarm rollback configuration dialog" width={1282} height={856} className="rounded-lg"/>
+
+<ImageZoom src="/assets/images/features/zero-downtime-health-check.webp" alt="Health check settings for zero-downtime deployments" width={1282} height={1156} className="rounded-lg"/>
+
+### High Availability
+
+Run 2+ replicas across nodes with rolling updates. Notploy checks the requirements for you:
+
+<ImageZoom src="/assets/images/features/high-availability-card.webp" alt="High availability card with requirement checks" width={1882} height={772} className="rounded-lg"/>
+
+### Networks
+
+Attach services to custom Docker networks or detach them from the shared `notploy-network`:
+
+<ImageZoom src="/assets/images/features/networks-service-card.webp" alt="Service networks settings" width={1882} height={534} className="rounded-lg"/>
+
+### Volume Backups
+
+Back up named volumes on a schedule to S3, and restore them when needed:
+
+<ImageZoom src="/assets/images/features/volume-backups-create-dialog.webp" alt="Create volume backup dialog" width={1026} height={1036} className="rounded-lg"/>
+
+<ImageZoom src="/assets/images/features/volume-backups-restore-dialog.webp" alt="Restore volume backup dialog" width={1026} height={840} className="rounded-lg"/>
 
 ## Databases
 
-Deploy PostgreSQL, MySQL, MariaDB, MongoDB and Redis with a few clicks:
+Deploy PostgreSQL, MySQL, MariaDB, MongoDB, Redis and libSQL with a few clicks:
 
-<ImageZoom src="/assets/images/ui/database-postgres.png" alt="PostgreSQL database view" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/database-postgres.webp" alt="PostgreSQL database view" width={1600} height={775} className="rounded-lg"/>
+
+Connection details for internal and external access:
+
+<ImageZoom src="/assets/images/features/databases-connection-tab.webp" alt="Database connection tab with internal connection URL" width={1920} height={930} className="rounded-lg"/>
 
 ### Backups
 
 Schedule automatic backups to any S3-compatible destination:
 
-<ImageZoom src="/assets/images/ui/database-backups.png" alt="Scheduled database backups" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/database-backups.webp" alt="Scheduled database backups" width={1600} height={775} className="rounded-lg"/>
 
-<ImageZoom src="/assets/images/ui/create-backup.png" alt="Create backup modal" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/create-backup.webp" alt="Create backup modal" width={1600} height={775} className="rounded-lg"/>
+
+Restore any backup into the database from the same panel:
+
+<ImageZoom src="/assets/images/features/databases-restore-dialog.webp" alt="Restore database backup dialog" width={1154} height={728} className="rounded-lg"/>
 
 ## Docker Compose
 
 Deploy multi-service stacks from a Git repository or a raw compose file, with a built-in editor:
 
-<ImageZoom src="/assets/images/ui/compose-editor.png" alt="Docker Compose editor" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/compose-editor.webp" alt="Docker Compose editor" width={1600} height={775} className="rounded-lg"/>
 
 ## Templates
 
 Deploy hundreds of open-source apps with one click:
 
-<ImageZoom src="/assets/images/ui/templates.png" alt="Open source templates gallery" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/templates.webp" alt="Open source templates gallery" width={1600} height={775} className="rounded-lg"/>
 
-## Monitoring
+## Infrastructure
 
-Server-level metrics: CPU, memory, disk and Docker usage:
+**Infrastructure** lists the Notploy server and your [remote servers](/docs/core/remote-servers). Deploy to any VPS over SSH by adding it here:
 
-<ImageZoom src="/assets/images/ui/server-monitoring.png" alt="Server monitoring dashboard" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/settings-remote-servers.webp" alt="Remote servers" width={1600} height={775} className="rounded-lg"/>
 
-## Traefik File System
+Open a server to see its sections. The server header holds the server actions (for the Notploy server: the **Server**, **Traefik** and **Space** menus). The sections you see depend on the server type and your permissions:
 
-Edit the Traefik configuration directly from the panel:
+- **Monitoring**, **Docker**, **Networks**, **Traefik**, **Schedules** and **Sandboxes**
+- **Security**: remote servers only
+- **Requests**: Notploy server only, on self-hosted instances
 
-<ImageZoom src="/assets/images/ui/traefik-file-system.png" alt="Traefik file system editor" width={1600} height={775} className="rounded-lg"/>
+### Monitoring
 
-## Docker & Swarm
+Server-level metrics: CPU, memory, disk, network and per-container usage, collected by the [monitoring agent](/docs/core/monitoring):
 
-Inspect containers, images and Swarm nodes:
+<ImageZoom src="/assets/images/ui/server-monitoring.webp" alt="Server monitoring dashboard" width={1600} height={775} className="rounded-lg"/>
 
-<ImageZoom src="/assets/images/ui/docker.png" alt="Docker containers view" width={1600} height={775} className="rounded-lg"/>
+### Traefik
 
-<ImageZoom src="/assets/images/ui/swarm.png" alt="Docker Swarm nodes" width={1600} height={775} className="rounded-lg"/>
+Edit the Traefik configuration files directly from the panel:
 
-## Requests
+<ImageZoom src="/assets/images/ui/traefik-file-system.webp" alt="Traefik file system editor" width={1600} height={775} className="rounded-lg"/>
+
+### Docker
+
+Inspect containers, Swarm nodes and images in the **Containers**, **Swarm** and **Images** tabs:
+
+<ImageZoom src="/assets/images/ui/docker.webp" alt="Docker containers view" width={1600} height={775} className="rounded-lg"/>
+
+<ImageZoom src="/assets/images/ui/swarm.webp" alt="Docker Swarm nodes" width={1600} height={775} className="rounded-lg"/>
+
+### Requests
 
 Analyze incoming HTTP requests handled by Traefik:
 
-<ImageZoom src="/assets/images/ui/requests.png" alt="Requests analytics" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/requests.webp" alt="Requests analytics" width={1600} height={775} className="rounded-lg"/>
 
-## Schedules
+### Schedules
 
-Run cron jobs against your services:
+Run cron jobs on the server:
 
-<ImageZoom src="/assets/images/ui/schedules.png" alt="Scheduled jobs" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/schedules.webp" alt="Scheduled jobs" width={1600} height={775} className="rounded-lg"/>
+
+### Sandboxes
+
+Ephemeral, isolated containers for AI agents, code execution and automations. Create them from a template (Python, Node, Go, Bun) or a custom image, with CPU, memory, idle timeout and network limits:
+
+<ImageZoom src="/assets/images/features/sandboxes-list.webp" alt="Sandboxes list on the server view" width={1920} height={930} className="rounded-lg"/>
+
+<ImageZoom src="/assets/images/features/sandboxes-new-dialog.webp" alt="Create sandbox dialog with template, resources and network options" width={1154} height={1104} className="rounded-lg"/>
+
+### Networks
+
+Create Docker networks per server and attach services to them:
+
+<ImageZoom src="/assets/images/features/networks-create-dialog.webp" alt="Create network dialog" width={1154} height={856} className="rounded-lg"/>
 
 ## Settings
+
+Settings are grouped into **Account** (Profile, Sessions), **Organization** (Members, Tags), **Integrations** (Git, Registries, DNS Providers, S3 Destinations, Notifications, AI, Logs & Metrics), **Security** (Secrets, SSH Keys, Certificates), **Platform** (Web Server, Builds), **Billing** (Cloud only) and **Enterprise** (License, SSO, Audit Logs, Whitelabeling). The sections you see depend on your role and on whether you use Cloud or self-hosted.
 
 ### Web Server
 
 Domain, certificates, and maintenance actions for the Notploy panel itself:
 
-<ImageZoom src="/assets/images/ui/settings-web-server.png" alt="Web server settings" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/settings-web-server.webp" alt="Web server settings" width={1600} height={775} className="rounded-lg"/>
 
-### Remote Servers
+Back up and restore the Notploy instance itself:
 
-Deploy to any VPS over SSH:
+<ImageZoom src="/assets/images/features/backups-web-server-restore-dialog.webp" alt="Restore Notploy web server backup dialog" width={1154} height={728} className="rounded-lg"/>
 
-<ImageZoom src="/assets/images/ui/settings-remote-servers.png" alt="Remote servers" width={1600} height={775} className="rounded-lg"/>
-
-### Users
+### Members
 
 Invite team members and manage roles:
 
-<ImageZoom src="/assets/images/ui/settings-users.png" alt="Users and roles" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/settings-users.webp" alt="Users and roles" width={1600} height={775} className="rounded-lg"/>
+
+The **Members**, **Invitations**, **Project access**, **Roles** and **Security** tabs keep everything about your team in one place:
+
+<ImageZoom src="/assets/images/features/permissions-members.webp" alt="Organization members with roles" width={1920} height={930} className="rounded-lg"/>
 
 ### Audit Logs
 
 Track every action performed in your organization:
 
-<ImageZoom src="/assets/images/ui/settings-audit-logs.png" alt="Audit logs" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/settings-audit-logs.webp" alt="Audit logs" width={1600} height={775} className="rounded-lg"/>
 
 ### SSH Keys
 
-<ImageZoom src="/assets/images/ui/settings-ssh-keys.png" alt="SSH keys" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/settings-ssh-keys.webp" alt="SSH keys" width={1600} height={775} className="rounded-lg"/>
 
-### Git Providers
+### Git
 
-<ImageZoom src="/assets/images/ui/settings-git.png" alt="Git providers" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/settings-git.webp" alt="Git providers" width={1600} height={775} className="rounded-lg"/>
 
-### Registry
+### Registries
 
-<ImageZoom src="/assets/images/ui/settings-registry.png" alt="Docker registry settings" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/settings-registry.webp" alt="Docker registry settings" width={1600} height={775} className="rounded-lg"/>
 
 ### S3 Destinations
 
-<ImageZoom src="/assets/images/ui/settings-s3-destinations.png" alt="S3 destinations for backups" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/settings-s3-destinations.webp" alt="S3 destinations for backups" width={1600} height={775} className="rounded-lg"/>
 
 ### Certificates
 
-<ImageZoom src="/assets/images/ui/settings-certificates.png" alt="Certificates" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/settings-certificates.webp" alt="Certificates" width={1600} height={775} className="rounded-lg"/>
 
 ### Notifications
 
 Connect Slack, Discord, Telegram, email and more:
 
-<ImageZoom src="/assets/images/ui/settings-notifications.png" alt="Notification channels" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/settings-notifications.webp" alt="Notification channels" width={1600} height={775} className="rounded-lg"/>
 
 ### AI
 
 Configure AI providers to enable AI-assisted features:
 
-<ImageZoom src="/assets/images/ui/settings-ai.png" alt="AI settings" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/settings-ai.webp" alt="AI settings" width={1600} height={775} className="rounded-lg"/>
+
+<ImageZoom src="/assets/images/features/ai-add-provider-dialog.webp" alt="Add AI provider dialog" width={1154} height={924} className="rounded-lg"/>
+
+### Secrets
+
+Reference secrets from HashiCorp Vault, OpenBao, Infisical, Doppler, AWS, Azure, Scaleway and Phase in your environment variables:
+
+<ImageZoom src="/assets/images/features/secrets-providers-list.webp" alt="Secrets providers list" width={1920} height={930} className="rounded-lg"/>
+
+<ImageZoom src="/assets/images/features/secrets-providers-add-dialog.webp" alt="Add secrets provider dialog" width={1154} height={1332} className="rounded-lg"/>
+
+### DNS Providers
+
+Connect a DNS provider to manage records and wildcard certificates:
+
+<ImageZoom src="/assets/images/features/dns-providers-add-dialog.webp" alt="Add DNS provider dialog" width={1154} height={636} className="rounded-lg"/>
+
+### Logs & Metrics
+
+Ship logs and metrics to an external provider:
+
+<ImageZoom src="/assets/images/features/logs-and-metrics-add-provider-dialog.webp" alt="Add logs and metrics provider dialog" width={1154} height={576} className="rounded-lg"/>
 
 ## Enterprise
 
@@ -195,20 +303,20 @@ Configure AI providers to enable AI-assisted features:
 
 Configure OIDC/SAML providers and protect deployed applications with forward auth:
 
-<ImageZoom src="/assets/images/ui/settings-sso.png" alt="SSO settings" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/settings-sso.webp" alt="SSO settings" width={1600} height={775} className="rounded-lg"/>
 
 ### Custom Roles
 
 Create roles with granular permissions, starting from presets like Viewer, Developer, Deployer or DevOps:
 
-<ImageZoom src="/assets/images/ui/create-custom-role.png" alt="Create custom role modal" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/create-custom-role.webp" alt="Create custom role modal" width={1600} height={775} className="rounded-lg"/>
 
 ### Whitelabeling
 
 Rebrand your Notploy instance with your own name, logos and colors:
 
-<ImageZoom src="/assets/images/ui/settings-whitelabeling.png" alt="Whitelabeling settings" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/settings-whitelabeling.webp" alt="Whitelabeling settings" width={1600} height={775} className="rounded-lg"/>
 
 ### License
 
-<ImageZoom src="/assets/images/ui/settings-license.png" alt="License settings" width={1600} height={775} className="rounded-lg"/>
+<ImageZoom src="/assets/images/ui/settings-license.webp" alt="License settings" width={1600} height={775} className="rounded-lg"/>

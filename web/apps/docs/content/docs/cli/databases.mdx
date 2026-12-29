@@ -1,0 +1,74 @@
+---
+title: Databases
+description: A guide to using the Notploy CLI to manage databases
+---
+
+Each database type has its own group: `postgres`, `mysql`, `mariadb`, `mongo`, `redis` and `libsql`.
+
+## Requirements
+
+You need to be [authenticated](/docs/cli/authentication) with the Notploy CLI.
+
+## Commands
+
+The `postgres`, `mysql`, `mariadb`, `mongo` and `redis` groups share the same actions. Replace `<group>` with the database type and `--<type>Id <id>` with the matching ID option (`--postgresId`, `--mysqlId`, `--mariadbId`, `--mongoId` or `--redisId`). `libsql` has a slightly different set of actions, see [LibSQL](#libsql).
+
+| Command | Description |
+| --- | --- |
+| `notploy <group> create` | Create a new database. |
+| `notploy <group> one --<type>Id <id>` | Get the details of a database. |
+| `notploy <group> search` | Search databases. |
+| `notploy <group> deploy --<type>Id <id>` | Deploy a database. |
+| `notploy <group> start --<type>Id <id>` | Start a database. |
+| `notploy <group> stop --<type>Id <id>` | Stop a running database. |
+| `notploy <group> reload --<type>Id <id> --appName <appName>` | Reload a database. |
+| `notploy <group> rebuild --<type>Id <id>` | Rebuild a database. |
+| `notploy <group> update --<type>Id <id>` | Update the settings of a database. |
+| `notploy <group> read-logs --<type>Id <id>` | Read the logs of a database. |
+| `notploy <group> change-password --<type>Id <id> --password <value>` | Change the database password. |
+| `notploy <group> change-status --<type>Id <id> --applicationStatus <status>` | Set the status (`idle`, `running`, `done`, `error`). |
+| `notploy <group> save-environment --<type>Id <id> --env <value>` | Save the environment variables of a database. |
+| `notploy <group> save-external-port --<type>Id <id> --externalPort <port>` | Set the external port of a database. |
+| `notploy <group> move --<type>Id <id> --targetEnvironmentId <id>` | Move a database to another environment. |
+| `notploy <group> remove --<type>Id <id>` | Delete a database. |
+
+## Creating a database
+
+The required options depend on the database type:
+
+| Group | Required options |
+| --- | --- |
+| `postgres` | `--name`, `--databaseName`, `--databaseUser`, `--databasePassword`, `--environmentId` |
+| `mysql` | `--name`, `--databaseName`, `--databaseUser`, `--databasePassword`, `--environmentId` |
+| `mariadb` | `--name`, `--databaseName`, `--databaseUser`, `--databasePassword`, `--environmentId` |
+| `mongo` | `--name`, `--databaseUser`, `--databasePassword`, `--environmentId` |
+| `redis` | `--name`, `--databasePassword`, `--environmentId` |
+
+All of them also accept `--appName`, `--dockerImage`, `--description` and `--serverId`.
+
+### LibSQL
+
+The `libsql` group has the actions `create`, `one`, `deploy`, `start`, `stop`, `reload`, `rebuild`, `update`, `read-logs`, `change-status`, `save-environment`, `save-external-ports`, `move` and `remove`, all using `--libsqlId`. It has no `search` or `change-password` action, and the external ports action is named `save-external-ports`.
+
+`notploy libsql create` requires `--name`, `--appName`, `--dockerImage`, `--environmentId`, `--description`, `--databaseUser`, `--databasePassword`, `--sqldNode` (`primary` or `replica`), `--sqldPrimaryUrl`, `--enableNamespaces` and `--serverId`.
+
+## Examples
+
+```bash
+# Create a postgres database
+notploy postgres create \
+  --name "my-db" \
+  --databaseName app \
+  --databaseUser app \
+  --databasePassword "a-strong-password" \
+  --environmentId env123
+
+# Deploy it
+notploy postgres deploy --postgresId pg123
+
+# Stop a redis database
+notploy redis stop --redisId redis123
+
+# Delete a mysql database
+notploy mysql remove --mysqlId mysql123
+```

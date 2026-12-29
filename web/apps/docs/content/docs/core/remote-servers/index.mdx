@@ -9,13 +9,13 @@ import { Callout } from "fumadocs-ui/components/callout";
   Not sure whether you need remote servers, Swarm nodes, or a single Notploy server? See [Deployment Options](/docs/core/deployment-options) for a comparison.
 </Callout>
 
-Remote servers allows you to deploy your apps remotely to different servers without needing to build and run them where the Notploy UI is installed.
+Remote servers let you deploy your apps to different servers, without building and running them where the Notploy UI is installed.
 
-To use the remote servers feature, you need to have Notploy UI installed either locally or on a remote server. We recommend using a remote server for better connectivity, security, and isolation, for remote instances we install only a traefik instance.
+To use remote servers, you need Notploy installed either locally or on a server. We recommend a server for better connectivity, security and isolation. Notploy itself is not installed on remote servers: the setup installs Docker, initializes Swarm, starts Traefik and installs the build tools (Nixpacks, Railpack, Buildpacks) and RClone. Build servers get only Docker and the build tools.
 
 If you plan to only deploy apps to remote servers and use Notploy UI for managing deployments, Notploy will use around 250 MB of RAM and minimal CPU, so a low-resource server should be sufficient.
 
-All the features we have documented previously are supported by Notploy Remote Servers. The only feature not supported is remote server monitoring, due to performance reasons. However, all functionalities should work the same as when deploying on the same server where Notploy UI is installed.
+All the features we have documented previously are supported by Notploy Remote Servers, and all functionalities should work the same as when deploying on the same server where Notploy UI is installed. Server-level [monitoring](/docs/core/monitoring) is configured per server from its **Monitoring** tab.
 
 ## Server Types
 
@@ -49,26 +49,32 @@ Build servers are particularly useful when you want to:
   Build servers are currently **only available for Applications**. This feature is not supported for Docker Compose deployments.
 </Callout>
 
-You can configure an application to use a build server by selecting it in the application's **Advanced** settings. The built image will be pushed to a Docker registry, and then pulled by your deployment server(s) for deployment.
+You can configure an application to use a build server in the application's **Build** tab. The built image will be pushed to a Docker registry, and then pulled by your deployment server(s) for deployment.
 
-## Selecting a deployment target
+## Managing a Server
 
-Each application and Docker Compose service has a **Deployment Target** setting (General tab). It lists only connected deployment servers (`serverType: "deploy"`) that belong to your organization and that you are authorized to use. Build-only servers are never listed as runtime targets.
+Servers are listed in **Infrastructure**. Click **+** in the server list to add one (see [Deploy Server](/docs/core/remote-servers/instructions)), and click a server to open it.
 
-- The Notploy instance stays the **control plane** (UI, API, orchestration, status). The selected server is the **execution target** (containers, volumes, networking, Traefik routes).
-- Deploy, redeploy, restart, stop/start, removal, logs and rollback all run against the configured target. Changing the target affects the next operation; deployment history records the target used for each attempt.
-- Existing services keep their current target (or local execution) until you change it. Changing the target does not migrate volumes by itself — use **Transfer to another server** when data must move.
-- Validation runs server-side before dispatch: the target must belong to your organization, be accessible to you, be enabled, have the deployment role, and have an SSH key connected. Failures return actionable errors and never silently fall back to local execution.
-- Docker Compose supports deployment targets but not dedicated build servers. Applications support both: the build server (Advanced settings) must be paired with a registry so the deployment target can pull the image.
+The header of a remote server has:
 
-## Features
+- **Open Terminal**: a shell on the server.
+- **Traefik** and **Space** menus: manage the server's Traefik (reload, logs, environment, dashboard, port mappings, version) and run Docker cleanups. See [Web Server Settings](/docs/core/web-server#traefik-menu). Not shown for build servers.
+- The ⋯ menu:
+  - **Setup server**: tabs **1. Setup** (install the requirements, see [Deployments](/docs/core/remote-servers/deployments)) and **2. Check** (see [Validate](/docs/core/remote-servers/validate)).
+  - **GPU setup**: see [GPU Support](/docs/core/gpu-support).
+  - **Edit server**: name, description, type, SSH key, IP address, port, username and Docker cleanup.
+  - **Delete server**: only allowed once the server has no services left.
 
-1. **Enter the terminal**: Allows you to access the terminal of the remote server.
-2. **Setup Server**: Allows you to configure the remote server.
-   - **SSH Keys**: Steps to add SSH keys to the remote server.
-   - **Deployments**: Steps to configure the remote server for deploying applications.
-3. **Edit Server**: Allows you to modify the remote server's details, such as SSH key, name, description, IP, etc.
-4. **View Actions**: Lets you perform actions like managing the Traefik instance, storage, and activating Docker cleanup.
-5. **Show Traefik File System**: Displays the contents of the remote server's directory.
-6. **Show Docker Containers**: Shows the Docker containers running on the remote server.
-7. **Show Docker Swarm Overview**: Shows the Docker Swarm overview of the remote server.
+Below the header, the server's tabs:
+
+| Tab | What it shows | Permission |
+| --- | --- | --- |
+| **Monitoring** | Server metrics from the monitoring agent. See [Monitoring](/docs/core/monitoring). | Monitoring and Docker |
+| **Docker** | Containers, Swarm, images, volumes, events, disk usage and health. See [Docker Dashboard](/docs/core/docker-dashboard). | Docker |
+| **Networks** | Docker networks of the server. See [Networks](/docs/core/networks). | Docker |
+| **Traefik** | The Traefik configuration files of the server. | Traefik files |
+| **Security** | Fail2ban, exposed ports, SSH, updates and activity. See [Security Management](/docs/core/remote-servers/security-management). | Read servers |
+| **Schedules** | Scheduled jobs that run on the host. See [Schedule Jobs](/docs/core/schedule-jobs). | Owners and admins |
+| **Sandboxes** | Sandboxes running on the server. See [Sandboxes](/docs/core/sandboxes). | Sandboxes |
+
+Build servers only show the **Docker** and **Security** tabs.

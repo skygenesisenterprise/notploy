@@ -1,4 +1,12 @@
 {
 	"title": "Applications",
-	"pages": ["index", "build-type", "advanced", "rollbacks", "zero-downtime", "preview-deployments", "going-production"]
+	"pages": [
+		"advanced",
+		"build-type",
+		"preview-deployments",
+		"rollbacks",
+		"zero-downtime",
+		"high-availability",
+		"going-production"
+	]
 }

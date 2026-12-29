@@ -1,0 +1,77 @@
+---
+title: Audit Logs
+description: Track all actions performed by members in your organization
+---
+
+Audit Logs give Enterprise users complete visibility into every action performed within the organization. Every create, update, delete, login, logout, deployment, and configuration change is recorded — giving you a full trail for security, compliance, and debugging.
+
+<ImageZoom src="/assets/images/ui/settings-audit-logs.webp" alt="Audit Logs with filterable table of all actions" width={1600} height={775} className="rounded-lg"/>
+
+## Overview
+
+Audit Logs are available in **Settings → Audit Logs**. Each entry captures:
+
+| Field | Description |
+| --- | --- |
+| **Date** | When the action occurred. |
+| **User** | The email of the user who performed the action. |
+| **Action** | The type of action, such as `Created`, `Updated`, `Deleted`, `Deployed`, `Redeployed`, `Cancelled`, `Downloaded`, `Login` or `Logout`. Other operations (restore, run, start, stop, reload, rebuild, move, export, import) are recorded too. |
+| **Resource** | The type of resource affected (e.g. `application`, `Custom Role`, `Settings`, `Session`, `Domain`). |
+| **Name** | The name or identifier of the resource. |
+| **Role** | The role of the user at the time of the action (e.g. `owner`, `developer`, `member`). |
+| **Metadata** | Additional context when available. |
+
+## What is Logged
+
+Audit Logs track every meaningful action in your organization:
+
+- **Authentication** — User logins, logouts, and session events.
+- **User Management** — Creating, updating, or removing users and changing role assignments.
+- **Custom Roles** — Creating, updating, or deleting custom roles.
+- **Projects & Services** — Creating, updating, deploying, and deleting applications, databases, and compose stacks.
+- **Domains** — Adding or removing custom domains.
+- **Environment Variables** — Changes to service, project, and environment-level variables.
+- **Settings** — Updates to organization settings, whitelabel configuration, and version updates.
+- **Infrastructure** — Changes to servers, registries, certificates, SSH keys, and S3 destinations.
+- **Backups & Schedules** — Creating, updating, or deleting backups, volume backups, and scheduled jobs.
+- **Notifications** — Changes to notification providers.
+- **Secrets Providers** — Creating, updating, or deleting connections to external secret managers (HashiCorp Vault / OpenBao, Infisical, AWS Secrets Manager, Doppler, Azure Key Vault, Scaleway Secret Manager). See [Secrets Providers](/docs/core/secrets-providers).
+- **DNS Providers** — Creating, updating, or deleting DNS provider connections (Cloudflare, AWS Route53). See [DNS Providers](/docs/core/dns-providers).
+- **Other resources** — Sandboxes, AI settings, Logs & Metrics providers, Swarm and cluster nodes, preview deployments, networks, mounts, ports, redirects and organizations.
+
+## Filtering
+
+You can filter audit log entries to quickly find what you're looking for:
+
+- **By user** — Search for actions performed by a specific user.
+- **By name** — Search for actions on a specific resource name.
+- **By action** — Filter by action type (Created, Updated, Deleted, Deployed, Cancelled, Redeployed, Login, Logout, Downloaded).
+- **By resource** — Filter by resource type (Projects, Settings, Custom Roles, etc.). The filter offers the most common types, not every type that is logged.
+- **By date range** — Pick a start and an end date. Entries from the whole end day are included.
+
+## Exporting
+
+Click **Export** next to **Columns** to download the audit log. The export includes every entry that matches the current filters, not only the page you're viewing; with no filters, all entries are exported. The menu shows how many entries will be exported before you pick a format:
+
+| Format | Contents |
+| --- | --- |
+| **CSV** | Comma-separated values, for Excel, Google Sheets, or Numbers. |
+| **TSV** | Tab-separated values. |
+| **JSON** | Full records, with each entry's metadata parsed into an object. |
+
+Each entry includes its ID, timestamp, user ID, email and role, action, resource type, resource ID and name, and metadata.
+
+An export contains up to the **newest 10,000 entries**. If more entries match, only the newest 10,000 are included and a warning tells you how many matched. Narrow the filters or the date range to export older entries.
+
+CSV and TSV files are UTF-8 with a byte order mark, so Excel shows non-ASCII characters correctly. User-entered values that start with `=`, `+`, `-` or `@` get a leading `'` so spreadsheet apps don't run them as formulas.
+
+Exporting requires the same **Audit Logs → Read** permission as viewing the log.
+
+## Use Cases
+
+- **Security investigations** — Identify who made a specific change and when.
+- **Compliance** — Maintain evidence of access control and change management for SOC 2, GDPR, and internal policies. [Export](#exporting) entries to keep them with your other records.
+- **Debugging** — Trace deployment failures or configuration issues back to the change that caused them.
+- **Team visibility** — Understand what actions team members are performing across the organization.
+
+For questions about audit log retention or integration with external logging systems, [contact us](https://notploy.com/contact).

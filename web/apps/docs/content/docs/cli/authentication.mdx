@@ -1,131 +1,71 @@
 ---
 title: Authentication
-description: "Create an API key, hand it to the CLI, and know which credential source wins."
+description: A guide to authenticating with the Notploy CLI
 ---
 
-import { Callout } from 'fumadocs-ui/components/callout';
-import { Step, Steps } from 'fumadocs-ui/components/steps';
-import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
+The Notploy CLI authenticates with an API key. You need the URL of your Notploy server and an API key generated from the dashboard.
 
-The CLI authenticates with an **API key** sent as an `x-api-key` header. There is no login session and no browser round-trip: a key belongs to a user and carries that user's permissions, so treat it like a password.
+## Creating an API Key
 
-## Create an API key
+Owners and admins can always create API keys. Members need the **API & CLI** permission (see [Permissions](/docs/core/permissions)); without it, the **API keys** block is hidden from their profile.
 
-<Steps>
-<Step>
-Open **Settings → API Keys** in the dashboard (the same list is available under **Settings → Profile → Developer access**), and generate a new key.
-</Step>
-<Step>
-Give it a name and, optionally, an expiration date. An expiring key is the safer choice for anything that lives outside your own machine — a CI job, a cron job, a shared laptop.
-</Step>
-<Step>
-Copy the key when it is shown. It is displayed once; only a prefix is kept afterwards.
-</Step>
-</Steps>
+Go to **Settings → Profile**, find the **API keys** block and click **Add API key**. The dialog has these fields:
 
-<Callout type="warn">
-	An API key inherits the permissions of its owner. Create keys under an notploy that has only the access the automation needs, and delete them when they are no longer used.
-</Callout>
+| Field | Description |
+| --- | --- |
+| **Name** | A name to recognize the key. |
+| **Prefix** (optional) | A prefix added to the generated key. |
+| **Expires** | By default, a key never expires. Setting an expiration date is recommended if the key will be used by a script, CI job, or anything outside your own machine. |
+| **Organization** | The organization the key acts on. The CLI works on this organization's resources, so create one key per organization. |
+| **Advanced limits** (optional) | **Rate limit** (max requests per time window, self-hosted) and **Usage quota** (total requests, optionally refilled over time). Leave them empty for unlimited use. |
 
-## Log the CLI in
+After you save, Notploy shows the key once. Copy it and store it safely: treat it like a password.
+
+<ImageZoom  src="/assets/cli/token.webp" width={800} height={388} alt='API keys block in Settings → Profile' className="rounded-lg" />
+
+## Authenticating
+
+There are three ways to provide the server URL and the API key.
+
+### Option 1: The `auth` command
 
 ```bash
 notploy auth -u https://panel.example.com -t YOUR_API_KEY
 ```
 
-Both `--url` and `--token` are required. The CLI:
+The command validates the credentials against your server and, if they are valid, saves the URL and the API key in a `config.json` file inside the CLI installation directory (the command prints the path). You only need to run it once.
 
-1. strips any trailing slash from the URL,
-2. calls `GET {url}/api/trpc/user.get` with your key to prove the credentials work,
-3. writes the credentials to its config file and prints `Authenticated successfully.`
+The key is stored in plain text. With a global npm install, writing this file may require write access to the global npm prefix.
 
-If the call fails you get `Authentication failed: <reason>` and the command exits with code 1 — nothing is stored, so a typo cannot leave the CLI in a half-configured state.
-
-## Where the credentials are stored
-
-`notploy auth` writes a `config.json` next to the installed CLI package:
-
-```json
-{
-	"url": "https://panel.example.com",
-	"token": "YOUR_API_KEY"
-}
-```
-
-Because that file lives inside the package directory (for a global install, something like `$(npm root -g)/@notploy/cli/config.json`), that directory has to be writable by your user. It usually is — and when it is not, the environment variables below are the better answer.
-
-The file is plain text, so keep it out of backups and repositories. It is not read from your project — the CLI always uses the file in its own package directory.
-
-## Environment variables
-
-For CI, containers and ephemeral machines, configure the CLI through the environment instead of writing a file:
-
-| Variable | Purpose |
+| Option | Description |
 | --- | --- |
-| `NOTPLOY_URL` | Base URL of your instance, for example `https://panel.example.com`. |
-| `NOTPLOY_API_KEY` | The API key. Preferred name. |
-| `NOTPLOY_AUTH_TOKEN` | Alternative name for the key, used when `NOTPLOY_API_KEY` is not set. |
+| `-u, --url <url>` | URL of your Notploy server |
+| `-t, --token <token>` | API key generated in your Notploy dashboard |
 
-<Tabs items={['Shell', 'CI (GitHub Actions)']}>
-<Tab value="Shell">
+### Option 2: Environment variables
+
 ```bash
 export NOTPLOY_URL="https://panel.example.com"
 export NOTPLOY_API_KEY="YOUR_API_KEY"
-
-notploy project all
 ```
-</Tab>
-<Tab value="CI (GitHub Actions)">
-```yaml
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - run: npm install -g @notploy/cli
-      - run: notploy application deploy --applicationId "$APP_ID"
-        env:
-          NOTPLOY_URL: ${{ secrets.NOTPLOY_URL }}
-          NOTPLOY_API_KEY: ${{ secrets.NOTPLOY_API_KEY }}
-```
-</Tab>
-</Tabs>
 
-Both the URL **and** the key have to be present in the environment: if only one of them is set, the CLI ignores the environment and falls back to `config.json`.
+When both variables are set, they take priority over the credentials saved by the `auth` command. If only one of them is set, the CLI falls back to `config.json`. `NOTPLOY_AUTH_TOKEN` is still accepted as a legacy alias of `NOTPLOY_API_KEY`. This is the recommended option for CI jobs and scripts.
 
-## `.env` files
+### Option 3: A `.env` file
 
-The CLI also reads a `.env` file from **the directory you run it in**, on every command:
+Create a `.env` file in the directory where you run the CLI:
 
 ```bash
 NOTPLOY_URL="https://panel.example.com"
 NOTPLOY_API_KEY="YOUR_API_KEY"
 ```
 
-- Variables already defined in the shell **win**: the file only fills in what the environment does not provide.
-- Surrounding quotes are stripped, and blank lines and `#` comments are ignored.
-- The file is resolved from the current working directory, not from the project root — run the CLI from the directory that holds the `.env` you mean.
+The CLI loads it automatically. Variables already defined in your shell take priority over the ones in the `.env` file.
 
-## Which source wins
+## Verifying the credentials
 
-| Order | Source | Notes |
-| --- | --- | --- |
-| 1 | Environment variables | Used when `NOTPLOY_URL` and either key variable are set. |
-| 2 | `.env` in the working directory | Only fills variables the shell does not already define. |
-| 3 | `config.json` from `notploy auth` | Used when the environment does not provide a complete pair. |
+Run any read command to confirm the CLI can reach your server, for example:
 
-A typical setup therefore is: `notploy auth` on your own machine, environment variables in CI, and never both in the same place.
-
-## Troubleshooting
-
-| Message | Cause |
-| --- | --- |
-| `No configuration found. Please run 'notploy auth' first or set NOTPLOY_URL and NOTPLOY_AUTH_TOKEN environment variables.` | Nothing is configured — no usable environment pair and no `config.json`. |
-| `Incomplete auth config. Run 'notploy auth' or set environment variables.` | A `config.json` exists but is missing `url` or `token`. Re-run `notploy auth`. |
-| `Authentication failed: <reason>` | `notploy auth` could not validate the key: wrong URL, wrong key, expired key, or the instance is unreachable. |
-| `error: required option '--name <value>' not specified` | A different problem: a mandatory flag is missing. See the [command reference](/docs/cli/reference). |
-
-Every one of these exits with code 1, so a script stops instead of running against the wrong instance.
-
-## Managing keys from the CLI
-
-Keys can also be managed headlessly — `notploy user create-api-key` creates one and `notploy user delete-api-key` revokes it. Both need an already-authenticated CLI, which makes them handy for rotating a key from the machine that holds it. Their flags, including expiry and rate limits, are listed under [Users](/docs/cli/user).
+```bash
+notploy project all
+```

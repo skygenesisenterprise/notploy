@@ -1,4 +1,4 @@
 {
 	"title": "DNS Providers",
-	"pages": ["index", "cloudflare", "route53"]
+	"pages": ["cloudflare", "route53", "porkbun", "infomaniak", "ovh"]
 }

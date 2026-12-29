@@ -64,7 +64,21 @@ The **Organization** is the top-level container in Notploy. Everything — users
 
 - Each Notploy instance starts with **one default organization** created during setup.
 - The user who installs Notploy becomes the **Owner** of that organization.
+- When you host Notploy yourself, that user is also the **instance owner**, the only user who can create more organizations. They can [transfer ownership](/docs/core/ownership-transfer) to another user.
 - All billing, SSO configuration, and global settings are scoped to the organization.
+
+### Creating and editing organizations
+
+Switch organizations from the organization selector in the top bar. When you host Notploy yourself, only the instance owner can click **Add organization** there to create a new one; on Notploy Cloud, every user can, up to the organization limit of their plan. Organizations you own have buttons to edit and delete them.
+
+<ImageZoom src="/assets/images/features/multi-tenancy-organization-switcher.webp" alt="Organization selector open in the top bar, listing organizations with create, edit and delete actions" width={1520} height={800} className="rounded-lg"/>
+
+An organization has:
+
+- **Name**: required.
+- **Logo URL or Upload**: paste an image URL, or drag and drop (or click to upload) a JPG, PNG, WebP, or SVG file of up to 2 MB. Uploaded JPG, PNG, and WebP images are resized to at most 256×256 pixels and stored as WebP; SVG files are sanitized. Without a logo, the Notploy logo is shown.
+
+You can't delete the last organization you own.
 
 ### Key capabilities
 
@@ -157,7 +171,7 @@ Environment-level variables take precedence over project-level variables. Servic
 | Type | Description | Examples |
 |------|-------------|---------|
 | **Application** | Your custom app deployed from Git or Docker | Next.js app, Go API, Python worker |
-| **Database** | Managed database instances | PostgreSQL, MySQL, MongoDB, Redis, MariaDB |
+| **Database** | Managed database instances | PostgreSQL, MySQL, MongoDB, Redis, MariaDB, libSQL |
 | **Docker Compose** | Multi-container stacks defined via `docker-compose.yml` | WordPress + MySQL, ELK stack |
 
 Each service gets its own:
@@ -180,7 +194,8 @@ Owner (full control)
   │
   ├── Member (limited, configurable permissions)
   │     ├── Can be granted access to specific Projects
-  │     ├── Can be granted access to specific Environments
+  │     ├── Can be granted access to specific Environments and Services
+  │     ├── Can be assigned specific Git providers and Servers (Enterprise)
   │     └── Permissions are configurable per resource type
   │
   └── Custom Role (Enterprise)
@@ -195,6 +210,7 @@ Owner (full control)
 | **Project** | Who can view/create/delete projects and their services |
 | **Environment** | Who can access specific environments (e.g., only production) |
 | **Service** | Who can deploy, view logs, manage environment variables |
+| **Git providers & Servers** | Which Git providers and servers a member can use (Enterprise) |
 
 <Callout type="info">
 For detailed permission configuration, see [Permissions](/docs/core/permissions). For enterprise custom roles, see [Custom Roles](/docs/core/enterprise/custom-roles).

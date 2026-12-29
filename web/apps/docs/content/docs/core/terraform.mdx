@@ -1,0 +1,141 @@
+---
+title: Terraform & OpenTofu
+description: "Manage Notploy projects, applications, databases, domains and backups as code with the official Terraform and OpenTofu provider."
+---
+
+import { Callout } from "fumadocs-ui/components/callout";
+
+`notploy/notploy` is the official Terraform and OpenTofu provider for Notploy. It manages your projects, applications, databases, domains and backups as code, on a self-hosted Notploy or on Notploy Cloud.
+
+The source lives in [Notploy/terraform-provider-notploy](https://github.com/Notploy/terraform-provider-notploy), and the provider is published on the [Terraform Registry](https://registry.terraform.io/providers/Notploy/notploy/latest).
+
+## What you can manage
+
+| Area | Resources |
+|---|---|
+| Projects | `notploy_project`, `notploy_environment` (including shared variables and `${{project.X}}` references) |
+| Applications | `notploy_application` from a Docker image, Git, GitHub, GitLab, Bitbucket or Gitea, with env, build args, build secrets; `notploy_port`, `notploy_mount` |
+| Docker Compose | `notploy_compose` from a raw file or a Git provider, with isolated deployments and per-service domains |
+| Databases | `notploy_postgres`, `notploy_mysql`, `notploy_mariadb`, `notploy_mongo`, `notploy_redis`, with write-only passwords and password rotation |
+| Domains | `notploy_domain`, for applications and compose services, with HTTPS and certificates |
+| Backups | `notploy_destination`, `notploy_database_backup`, `notploy_volume_backup` to any S3-compatible storage |
+| Schedules | `notploy_schedule`, cron jobs on applications, compose services, servers or Notploy itself |
+| Infrastructure | `notploy_server`, `notploy_ssh_key`, `notploy_registry` |
+| Deployments | `notploy_deployment`, deploys on change and waits for the result |
+
+Data sources are available for projects, environments, organizations, servers, SSH keys, registries and GitHub providers.
+
+## Authentication
+
+Create an API key in **Settings → Profile** (the **API keys** card), then export it together with the URL of your instance:
+
+```bash
+export NOTPLOY_URL=https://notploy.example.com
+export NOTPLOY_API_KEY=your-api-key
+```
+
+You can also set them on the provider block:
+
+| Argument | Environment variable | Description |
+|---|---|---|
+| `url` | `NOTPLOY_URL` | Notploy URL, for example `https://notploy.example.com`. For Notploy Cloud use `https://app.notploy.com`. |
+| `api_key` | `NOTPLOY_API_KEY` | API key. An owner or admin key is recommended. |
+| `max_requests_per_minute` | | Client-side rate limit. Unlimited on self-hosted Notploy, 240 on Notploy Cloud. Set `0` to disable. |
+
+One provider configuration manages one organization: the one the API key belongs to.
+
+## Example
+
+A project with a PostgreSQL database, an application connected to it and a domain with HTTPS:
+
+```hcl title="main.tf"
+terraform {
+  required_providers {
+    notploy = { source = "notploy/notploy" }
+  }
+}
+
+provider "notploy" {}
+
+resource "notploy_project" "shop" {
+  name = "shop"
+}
+
+resource "notploy_postgres" "db" {
+  name              = "shop-db"
+  environment_id    = notploy_project.shop.default_environment_id
+  database_name     = "shop"
+  database_user     = "shop"
+  database_password = var.db_password
+  docker_image      = "postgres:18.1"
+}
+
+resource "notploy_application" "web" {
+  name           = "shop-web"
+  environment_id = notploy_project.shop.default_environment_id
+
+  docker {
+    image = "traefik/whoami:v1.10.3"
+  }
+
+  env = {
+    DATABASE_URL = notploy_postgres.db.internal_connection_url
+  }
+}
+
+resource "notploy_domain" "web" {
+  application_id = notploy_application.web.id
+  host           = "shop.example.com"
+  port           = 80
+  https          = true
+}
+```
+
+Then run:
+
+```bash
+terraform init
+terraform apply
+```
+
+With OpenTofu, use `tofu init` and `tofu apply` instead.
+
+## Redeploying on changes
+
+`notploy_deployment` deploys a service when it is created and again whenever its `triggers` change, then waits for the result. Use it to redeploy a service when its children (domains, mounts, ports) change:
+
+```hcl
+resource "notploy_deployment" "web" {
+  application_id = notploy_application.web.id
+  triggers = {
+    domains = sha1(jsonencode([notploy_domain.web]))
+  }
+  timeout = "15m"
+}
+```
+
+A failed deploy fails the apply, and the next apply retries it.
+
+## Importing existing resources
+
+Every resource except `notploy_deployment` can be imported from an existing Notploy instance, so you can bring what you already run under Terraform:
+
+```bash
+terraform import notploy_project.shop <projectId>
+```
+
+## Things to know
+
+<Callout type="warn">
+The state contains secrets such as environment variables, passwords and keys. Use a remote backend with encryption.
+</Callout>
+
+- Notploy references such as `${{project.X}}` must be escaped in HCL: write `"$${{project.X}}"`.
+- The provider requires Notploy **v0.31.8 or newer**.
+- The full reference for every resource and data source is on the [Terraform Registry](https://registry.terraform.io/providers/Notploy/notploy/latest/docs).
+
+## Related
+
+- [Pulumi](/docs/core/pulumi): the same resources from TypeScript, Python, Go or .NET.
+- [TypeScript SDK](/docs/core/sdk)
+- [API reference](/docs/api)

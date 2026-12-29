@@ -1,0 +1,104 @@
+---
+title: Bitbucket
+description: 'Connect Bitbucket Cloud to Notploy with an Atlassian API token, deploy from your repositories and set up automatic deployments with a webhook.'
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<IntegrationHero provider="bitbucket" />
+
+Notploy connects to Bitbucket Cloud with an **Atlassian API token**. You can use your personal account or a workspace.
+
+## Create an API token
+
+1. Go to [https://id.atlassian.com/manage-profile/security/api-tokens](https://id.atlassian.com/manage-profile/security/api-tokens) and click **Create API token with scopes**.
+2. Give the token a name, e.g. `Notploy`, and an expiry date.
+3. Select **Bitbucket** as the app.
+4. Select these scopes:
+   - `read:repository`
+   - `read:pullrequest`
+   - `read:webhook`
+   - `read:workspace`
+   - `write:webhook`
+5. Create the token and copy it. Atlassian only shows it once.
+
+## Add the provider in Notploy
+
+1. In Notploy, go to **Settings → Git** and click **Add provider**.
+2. Select **Bitbucket**.
+3. Fill in the fields:
+
+| Field | Description |
+|-------|-------------|
+| **Name** | A name to identify this provider in Notploy, e.g. `my-bitbucket`. |
+| **Username** | Your Bitbucket username. |
+| **Email** | The email address of your Atlassian account. |
+| **API token** | The API token you created above. |
+| **Workspace** (under **Advanced**) | Optional. The workspace slug, for workspaces of an organization. |
+
+<Callout type="warn">
+The form marks **Email** as optional, but Notploy needs it in practice: Bitbucket API calls made with an API token authenticate with your Atlassian account email and the token. Without it, Notploy can't list your repositories or branches.
+</Callout>
+
+<Callout type="info">
+For **Workspace**, use the workspace slug as it appears in the URL (e.g. `notploy-workspace` in `https://bitbucket.org/notploy-workspace/`), not its display name. You can see your workspaces at [https://bitbucket.org/account/workspaces/](https://bitbucket.org/account/workspaces/).
+</Callout>
+
+4. Click **Add Bitbucket**.
+5. To check the connection, click the **Edit** (pencil) icon on the provider in **Settings → Git**, then click **Test connection**.
+6. You can now use your Bitbucket repositories in **Applications** and **Docker Compose** services: in the service, go to **Settings → Source**, choose **Repository**, then **Bitbucket**, and select the account, repository and branch. You can also set the **Build Path** (applications) or **Compose Path** (Docker Compose), **Watch Paths** and **Enable Submodules** (see [Git submodules](/docs/core/providers#git-submodules)).
+
+## Migrating from App Passwords
+
+Earlier versions of Notploy connected to Bitbucket with **App Passwords**. Atlassian has replaced App Passwords with API tokens:
+
+- Since September 9, 2025, you can no longer create new App Passwords.
+- Existing App Passwords stop working on July 28, 2026. Atlassian ran brownouts from June 9, 2026, which is the date Notploy's edit dialog shows.
+
+Providers that still use an App Password (and have no API token) show a **Deprecated** badge in **Settings → Git**. To migrate one:
+
+1. [Create an API token](#create-an-api-token) with the scopes above.
+2. In **Settings → Git**, click the **Edit** (pencil) icon on the deprecated provider.
+3. Fill in **Email** with your Atlassian account email and **API token** with the new token. The old value stays under **Advanced → App password**; when an API token is set, Notploy uses the token.
+4. Click **Test connection**, then **Save**.
+
+Your services keep using the same provider, so you don't need to reconfigure them.
+
+## Setup Automatic Deployments
+
+Notploy doesn't create the Bitbucket webhook for you. To deploy on each push, add a webhook to your repository manually. This works for:
+
+1. **Applications**
+2. **Docker Compose**
+
+The steps are the same for both services.
+
+1. In the service, go to **Settings → Source** and make sure the **Autodeploy** switch is on. If it is off, Notploy ignores the webhook.
+2. Go to the **Deployments** tab, open the **⋯** menu and click **Copy webhook URL**.
+3. In Bitbucket, open the repository.
+4. Go to **Repository settings → Webhooks**.
+5. Click **Add webhook**.
+6. Set any **Title**, and set **URL** to the webhook URL you copied.
+7. Under **Triggers**, select **Repository push**.
+8. Save the webhook.
+
+Now every push to the configured branch triggers a deployment. [Watch paths](/docs/core/watch-paths) are supported.
+
+## Clarification on Automatic Deployments
+
+Notploy only deploys pushes to the branch you have selected in the service.
+
+For example, suppose you have an application set up like this:
+
+Repository: `my-app`
+Branch: `feature`
+
+If you push to another branch, e.g. `main`, Notploy won't deploy your application, because the application has `feature` as its branch.
+
+<Callout>
+If you want several environments from the same repository (e.g. development, staging and production), create one application per environment in Notploy and select a different branch in each of them.
+</Callout>
+
+## Managing the provider
+
+You can share the provider with your organization and hide repositories from it. See [Managing Git providers](/docs/core/providers#managing-git-providers).

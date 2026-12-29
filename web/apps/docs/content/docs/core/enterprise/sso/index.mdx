@@ -1,0 +1,58 @@
+---
+title: Single Sign-On (SSO)
+description: Configure SSO with Auth0, Keycloak, or other OIDC/SAML providers
+---
+
+Enterprise supports Single Sign-On via OpenID Connect (OIDC) and SAML. You can use Auth0, Keycloak, or any compatible identity provider.
+
+<ImageZoom src="/assets/images/ui/settings-sso.webp" alt="SSO providers in Settings" width={1600} height={775} className="rounded-lg"/>
+
+<ImageZoom src="/assets/images/ui/sso-add-oidc-provider.webp" alt="Add OIDC provider modal" width={1600} height={775} className="rounded-lg"/>
+
+Choose a provider below for step-by-step configuration:
+
+- **[Auth0](/docs/core/enterprise/sso/auth0)** — Cloud identity platform
+- **[Azure AD (Microsoft Entra ID)](/docs/core/enterprise/sso/azure)** — Microsoft's cloud identity platform
+- **[Okta](/docs/core/enterprise/sso/okta)** — Cloud identity platform
+- **[Keycloak](/docs/core/enterprise/sso/keycloak)** — Open-source identity and access management
+- **[Zitadel](/docs/core/enterprise/sso/zitadel)** — Open-source identity and access management
+
+For other OIDC/SAML providers, use the same endpoints and flow; [contact us](https://notploy.com/contact) if you need help.
+
+## Adding a provider
+
+Go to **Settings → SSO** (Enterprise group, visible to members who can update the organization) and click **OIDC** or **SAML**. Each dialog asks for:
+
+- **Provider ID**: a unique name for the provider. It becomes part of the callback URL and can't be changed later.
+- **Issuer URL**, plus **Client ID** / **Client secret** (OIDC) or **IdP SSO URL** / **Signing certificate (X.509)** (SAML).
+- **Email domains**: the email domains whose members sign in with this provider, comma-separated. Each domain can belong to only one provider.
+- **Advanced**: **Scopes** and **Claim mapping** (User ID, Email, Email verified, Name, Image) for OIDC, or **IdP metadata XML** for SAML.
+
+Below the fields, the dialog shows the **Callback URL** to register in your identity provider:
+
+| Protocol | Callback URL |
+|---|---|
+| OIDC | `https://your-notploy-domain.com/api/auth/sso/callback/<Provider ID>` |
+| SAML (ACS) | `https://your-notploy-domain.com/api/auth/sso/saml2/callback/<Provider ID>` |
+
+To see a provider's settings again (issuer, domains, client ID, scopes, SSO URL and callback URL), click the **Details** button on its row.
+
+## How users sign in
+
+1. On the login page, the user clicks **SSO**.
+2. They enter their **Work email** and click **Continue with SSO**.
+3. Notploy picks the provider whose **Email domains** match the email and redirects them to it.
+
+The first time a user signs in through SSO, they join the organization with its [default role](/docs/core/enterprise/custom-roles#default-role) (**Member** unless an owner changed it). On self-hosted instances, owners can also make SSO the only way to sign in with **Enforce SSO**; see [Self-hosted Restrictions](/docs/core/enterprise/self-hosted-restrictions).
+
+## Trusted origins
+
+The **Trusted origins** button in **Settings → SSO** manages the origins allowed to receive SSO callbacks (for example `https://example.com`). If you change the **Issuer URL** of an existing provider, add the new issuer's origin here first, otherwise the change is rejected.
+
+## Application Authentication
+
+Once you have an OIDC provider configured, you can also use it to protect your **deployed applications** behind an SSO login gate, see [Application Authentication](/docs/core/enterprise/sso/application-authentication).
+
+## SCIM Provisioning
+
+SSO handles how users **log in**. To automatically create, update, and deactivate users from your identity provider as your directory changes, see [SCIM Provisioning](/docs/core/enterprise/scim).

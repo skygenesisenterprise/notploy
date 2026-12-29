@@ -1,0 +1,115 @@
+---
+title: Web Server Settings
+description: "Manage the Notploy server itself: Traefik ports, environment and version, the panel port, updates, cleanups and log rotation."
+---
+
+import { Callout } from "fumadocs-ui/components/callout";
+
+The machine Notploy is installed on is managed from two places:
+
+- **Settings → Web Server**: the panel domain, maintenance (version, server IP, daily Docker cleanup, updates) and backups of Notploy itself.
+- **Infrastructure → Notploy Server**: the **Server**, **Traefik** and **Space** menus in the page header, plus the server's tabs (Docker, Networks, Traefik, Requests…).
+
+<Callout type="info">
+  The settings page and the three menus are self-hosted only, and require permission to update the organization. Remote servers have their own **Traefik** and **Space** menus, and a ⋯ menu with setup, GPU, edit and delete actions, in **Infrastructure → &lt;server&gt;**. See [Remote Servers](/docs/core/remote-servers).
+</Callout>
+
+<ImageZoom src="/assets/images/features/web-server-settings.webp" alt="Web Server settings page with the server domain, HTTPS with Let's Encrypt, maintenance details and backups" width={1600} height={775} className="rounded-lg"/>
+
+## Settings → Web Server
+
+- **Server Domain**: the **Domain** of the panel, the **Let's Encrypt Email**, and **HTTPS** with a certificate provider (**Let's Encrypt** or **No certificate**).
+- **Maintenance**: the Notploy **Version**, the **Server IP**, the **Daily** Docker cleanup toggle and [updates](#updates).
+- **Backups**: scheduled backups of Notploy itself. See [Backups](/docs/core/backups).
+- **MCP** (instance owner only): turns on the built-in MCP server for AI clients. Requires a domain with HTTPS. See [MCP Server](/docs/core/mcp).
+
+## Server Menu
+
+- **Reload**: restarts the Notploy service.
+- **Terminal** and **View Logs**: a shell on the server and the logs of the Notploy service.
+- **GPU Setup**: see [GPU Support](/docs/core/gpu-support).
+- **Update Server IP**: changes the IP Notploy uses for the server, for example in generated domains.
+- **Enable / Disable Port 3000**: see [Panel Port](#panel-port).
+- **Clean all deployment queue**: see [Deployments Queue](/docs/core/deployments-queue).
+
+### Panel Port
+
+After installation the panel is reachable on port `3000`. Once the panel has its own domain, you can close that port so the panel is only served through Traefik over HTTPS.
+
+**Disable Port 3000** is only allowed when:
+
+- A domain is configured for the panel, and
+- You are accessing the panel through that domain.
+
+The Notploy service restarts, which takes a few seconds. If you lose access, run this on the server to publish the port again:
+
+```bash
+docker service update --publish-add published=3000,target=3000,mode=host notploy
+```
+
+## Traefik Menu
+
+- **Reload**: restarts Traefik.
+- **View Logs**
+- **Modify Environment**: edit the environment variables of the Traefik container, for example to configure a DNS challenge for Let's Encrypt.
+- **Enable / Disable Dashboard**: publishes the Traefik dashboard on port `8080`. The port must be free.
+- **Additional Port Mappings**: publish extra ports through Traefik, beyond 80 and 443. Each mapping has a **Target Port** (inside the container), a **Published Port** (on the host) and a protocol (`tcp`, `udp` or `sctp`). Use it together with custom entry points, for example for TCP or UDP services.
+- **Fix Certificate Conflicts**: only shown when Traefik is serving an old Let's Encrypt certificate instead of the one you chose for a domain. It removes the stale certificate for the affected hosts and restarts Traefik, so sites on the server are down until it is back up.
+- **Check Version**: see below.
+
+Saving **Modify Environment** or **Additional Port Mappings**, and toggling the dashboard, recreate the Traefik container in the background. Notploy starts the new container, checks that it stays up, and puts the previous one back if it doesn't. Your applications may be unreachable for a few seconds while this happens.
+
+### Updating Traefik
+
+**Check Version** compares the running Traefik with the version recommended by your Notploy release:
+
+- If it is **outdated**, you can update to the recommended version. Updating is optional and recreates the Traefik container, so your applications may be unreachable for a few seconds. Environment variables, port mappings, and the networks Traefik is connected to are kept. If the new container doesn't start, the previous one is put back.
+- If Traefik is **newer** than the recommended version, no update is needed.
+- If Traefik is not running or keeps restarting, the dialog says so — your applications are unreachable in that state. Use **View Logs** to find the error and **Reload** to start it.
+
+<Callout type="info">
+  Traefik is recreated from Notploy's settings, not copied from the old container. Its configuration files and certificates live on the host, so they are kept. Changes made to the `notploy-traefik` container outside Notploy, such as extra volume mounts, labels, static IPs or ports bound to a specific host IP, are not carried over. This applies to updates and to the actions above that recreate the container.
+</Callout>
+
+## Space Menu
+
+Manual Docker cleanups for the server:
+
+- **Clean unused images**
+- **Clean unused volumes**
+- **Clean stopped containers**
+- **Clean Patch Caches**
+- **Clean Docker Builder & System**
+- **Clean all**
+
+<Callout type="warn">
+  Cleaning unused volumes deletes the data of any volume that is not attached to a container at that moment, including volumes of stopped services.
+</Callout>
+
+**Clean all** and the daily cleanup never remove volumes: volumes are only pruned when you run **Clean unused volumes** yourself. While `notploy-traefik` is stopped, the container and system prune steps are skipped so Traefik can still be started.
+
+The **Daily** Docker cleanup (in **Settings → Web Server → Maintenance**) is **on by default**. It runs the same cleanup as **Clean all** every day: stopped containers, unused images, build cache and system resources. It can remove images built for Compose services that only run on demand, so turn it off if you rely on those.
+
+<Callout type="info">
+  If **Verify identity for sensitive actions** is enabled in **Settings → Members → Security**, destructive actions such as **Clean all** ask you to confirm with your password, a passkey or a new sign-in first.
+</Callout>
+
+## Updates
+
+**Check for updates** looks for a new Notploy release and lets you update from the panel. Review the release notes before updating.
+
+Updating from the panel happens in two steps:
+
+1. **Downloading new version**: Notploy downloads the new `notploy/notploy` image and shows its progress. The panel keeps working during the download. If the download fails, the error is shown and nothing is restarted.
+2. **Restarting Notploy**: Notploy restarts using the image it just downloaded, then reloads the page once the panel is healthy again.
+
+**Auto-check for updates** makes the panel check on its own. The preference is stored in your browser, so it applies per browser rather than to the whole instance.
+
+## Request Logs Cleanup
+
+When request logging is active in **Infrastructure → Notploy Server → Requests**, Traefik writes an access log that grows over time. There you can set the **cron schedule** of the cleanup job. At the scheduled time, the job keeps only the last 1000 entries in the access log file and signals Traefik to reopen its log files. The default schedule is daily at midnight (`0 0 * * *`).
+
+## Related
+
+- [Backups](/docs/core/backups): back up and restore Notploy itself.
+- [Concurrent Builds](/docs/core/concurrent-builds): **Settings → Builds**.

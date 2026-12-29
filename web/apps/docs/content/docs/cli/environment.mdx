@@ -1,121 +1,39 @@
 ---
-title: "Environments"
-description: "Applications and databases live inside an environment, and environments belong to a project. Generated from the `notploy` command surface."
+title: Environment
+description: A guide to using the Notploy CLI to manage environments
 ---
 
-import { Callout } from 'fumadocs-ui/components/callout';
+The `environment` group is used to manage the environments of a project (for example production and staging). Applications and databases are created inside an environment, so you need an `environmentId` to create them.
 
-Applications and databases live inside an environment, and environments belong to a project.
+## Requirements
 
-`notploy environment` exposes **7 commands**. They map one-to-one onto the `environment.*` API operations, so anything reachable from the dashboard is reachable from here.
-
-<Callout>
-	Run `notploy environment --help` to list these commands in your terminal, or
-	`notploy environment <command> --help` for a single command.
-</Callout>
+You need to be [authenticated](/docs/cli/authentication) with the Notploy CLI.
 
 ## Commands
 
-### `notploy environment by-project-id`
+| Command | Description |
+| --- | --- |
+| `notploy environment by-project-id --projectId <id>` | List the environments of a project. |
+| `notploy environment one --environmentId <id>` | Get the details of an environment. |
+| `notploy environment search` | Search environments. |
+| `notploy environment create --name <name> --projectId <id>` | Create a new environment in a project. |
+| `notploy environment update --environmentId <id>` | Update an environment. Accepts `--name`, `--description` and `--env`. |
+| `notploy environment duplicate --environmentId <id> --name <name>` | Duplicate an environment. |
+| `notploy environment remove --environmentId <id>` | Delete an environment. |
 
-Calls `GET /api/trpc/environment.byProjectId`.
-
-```bash
-notploy environment by-project-id --projectId <value> [options]
-```
-
-| Option | Type | Required | Allowed values |
-| --- | --- | --- | --- |
-| `--projectId <value>` | string | Yes | — |
-| `--profile <name>` | string | No | — |
-
-### `notploy environment create`
-
-Calls `POST /api/trpc/environment.create`.
+## Examples
 
 ```bash
-notploy environment create --name <value> --projectId <value> [options]
+# List the environments of a project
+notploy environment by-project-id --projectId abc123
+
+# Create a staging environment
+notploy environment create --name staging --projectId abc123
+
+# Set the shared variables of an environment
+notploy environment update --environmentId env123 --env "$(cat .env)"
 ```
 
-| Option | Type | Required | Allowed values |
-| --- | --- | --- | --- |
-| `--name <value>` | string | Yes | — |
-| `--description <value>` | string | No | — |
-| `--projectId <value>` | string | Yes | — |
-| `--profile <name>` | string | No | — |
+## Service environment variables
 
-### `notploy environment duplicate`
-
-Calls `POST /api/trpc/environment.duplicate`.
-
-```bash
-notploy environment duplicate --environmentId <value> --name <value> [options]
-```
-
-| Option | Type | Required | Allowed values |
-| --- | --- | --- | --- |
-| `--environmentId <value>` | string | Yes | — |
-| `--name <value>` | string | Yes | — |
-| `--description <value>` | string | No | — |
-| `--profile <name>` | string | No | — |
-
-### `notploy environment one`
-
-Calls `GET /api/trpc/environment.one`.
-
-```bash
-notploy environment one --environmentId <value> [options]
-```
-
-| Option | Type | Required | Allowed values |
-| --- | --- | --- | --- |
-| `--environmentId <value>` | string | Yes | — |
-| `--profile <name>` | string | No | — |
-
-### `notploy environment remove`
-
-Calls `POST /api/trpc/environment.remove`.
-
-```bash
-notploy environment remove --environmentId <value> [options]
-```
-
-| Option | Type | Required | Allowed values |
-| --- | --- | --- | --- |
-| `--environmentId <value>` | string | Yes | — |
-| `--profile <name>` | string | No | — |
-
-### `notploy environment search`
-
-Calls `GET /api/trpc/environment.search`.
-
-```bash
-notploy environment search [options]
-```
-
-| Option | Type | Required | Allowed values |
-| --- | --- | --- | --- |
-| `--q <value>` | string | No | — |
-| `--name <value>` | string | No | — |
-| `--description <value>` | string | No | — |
-| `--projectId <value>` | string | No | — |
-| `--limit <value>` | number | No | — |
-| `--offset <value>` | number | No | — |
-| `--profile <name>` | string | No | — |
-
-### `notploy environment update`
-
-Calls `POST /api/trpc/environment.update`.
-
-```bash
-notploy environment update --environmentId <value> [options]
-```
-
-| Option | Type | Required | Allowed values |
-| --- | --- | --- | --- |
-| `--environmentId <value>` | string | Yes | — |
-| `--name <value>` | string | No | — |
-| `--description <value>` | string | No | — |
-| `--projectId <value>` | string | No | — |
-| `--env <value>` | string | No | — |
-| `--profile <name>` | string | No | — |
+To set the environment variables of a single service, use the `save-environment` command of its group, for example `notploy application save-environment` or `notploy postgres save-environment`. See [Application](/docs/cli/application#environment-variables).

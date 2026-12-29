@@ -1,0 +1,98 @@
+---
+title: Application Authentication (Forward Auth)
+description: Protect deployed applications behind an SSO login gate, powered by oauth2-proxy and Traefik forward-auth
+---
+
+import { Callout } from "fumadocs-ui/components/callout";
+
+Application Authentication puts a Single Sign-On login gate in front of your deployed applications. Once enabled on a domain, visitors must authenticate with your identity provider before Traefik forwards their request to your app.
+
+<ImageZoom src="/assets/images/ui/application-authentication.webp" alt="Application Authentication configuration under Settings > SSO" width={1600} height={775} className="rounded-lg"/>
+
+<Callout type="info">
+  This is an **Enterprise** feature and requires a valid enterprise license, plus an OIDC identity provider already configured under [Settings → SSO](/docs/core/enterprise/sso).
+</Callout>
+
+## How It Works
+
+Application Authentication is built on top of [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) and Traefik's `forwardAuth` middleware:
+
+1. Notploy deploys a dedicated `notploy-forward-auth` service (oauth2-proxy) on a server, configured with one of your OIDC providers.
+2. A shared **auth domain** (e.g. `auth.acme.com`) is registered in Traefik, pointing to that oauth2-proxy instance.
+3. On any application domain where you enable SSO protection, Notploy adds a `forwardAuth` middleware to that domain's Traefik router, pointing at the auth domain.
+4. When a visitor requests the protected app, Traefik first checks with oauth2-proxy. If they're not authenticated, they are redirected to log in via your identity provider on the shared auth domain, then redirected back to the app once authenticated.
+
+This is deployed **per server**: one oauth2-proxy instance handles authentication for every protected application domain on that server. Individual applications "opt in" by enabling the toggle on their domain.
+
+By default, any user who can authenticate against the configured identity provider is granted access. To limit who can reach a specific application, set [access restrictions](#restricting-access-by-email-group-or-domain) on it.
+
+## Prerequisites
+
+- A valid **Enterprise license**.
+- An **OIDC provider** already registered under [Settings → SSO](/docs/core/enterprise/sso). SAML providers are not supported for this feature — only OIDC.
+- A domain you control to use as the shared **auth domain** (e.g. `auth.acme.com`), pointed via DNS to the target server.
+- The auth domain must share the **same base domain** as any application domain you want to protect (e.g. `auth.acme.com` can protect `app.acme.com`, but not `app.other.com`), since the authentication cookie is scoped to that shared base domain.
+
+## Setting Up the Authentication Proxy
+
+1. Go to **Settings → SSO**.
+2. Under **Application authentication**, find the server you want to protect applications on (this can be a remote server or, if self-hosted, the local Notploy server) and click **Set up** (or **Configure** if it's already running).
+3. In the **Auth proxy · \<server\>** dialog, set the **Auth domain** (e.g. `auth.acme.com`, or click the generator button to use an `sslip.io` domain), the **HTTPS** toggle, and the **Certificate** (**None**, **Let's Encrypt** or **Custom resolver**).
+4. Pick the OIDC provider under **Identity provider**.
+5. Register the **Callback URL** the dialog shows with your identity provider if it isn't already covered by your OIDC application configuration.
+6. Click **Deploy**.
+
+<Callout type="info">
+  Only one auth domain and one OIDC provider can be configured per server. To use different providers for different applications, deploy them on different servers.
+</Callout>
+
+## Protecting an Application Domain
+
+Once the authentication proxy is running on a server:
+
+1. Go to your **Application → Domains** tab.
+2. Click the shield icon next to the domain you want to protect. This opens the **SSO Authentication** dialog.
+3. Toggle **Protect this domain with SSO**.
+
+The domain's Traefik configuration is updated immediately to require authentication. You can enable or disable protection independently for each domain, an application with multiple domains can have SSO enabled on some and not others.
+
+<Callout type="warn">
+  Application Authentication is supported on **application domains** and **preview deployment domains**. Docker Compose service domains are not supported.
+</Callout>
+
+## Restricting Access by Email, Group or Domain
+
+You can limit which users can access an SSO-protected application.
+
+1. Go to **Application → Domains** and click the shield icon on an SSO-protected domain.
+2. Under **Access restrictions**, add entries (one per line) to any of:
+   - **Allowed emails**, e.g. `jane@acme.com`
+   - **Allowed groups**, e.g. `engineering`
+   - **Allowed email domains**, e.g. `acme.com`
+3. Click **Save**.
+
+The restrictions apply to all SSO-protected domains of the application and to its preview deployments.
+
+- Empty lists allow any authenticated user.
+- If more than one list is set, users must match all of them.
+- Users who don't match get a `403`.
+
+<Callout type="info">
+  - Emails are case-sensitive and must match what your identity provider sends.
+  - Groups require the `groups` scope on the SSO provider.
+  - `acme.com` matches only that domain. `.acme.com` also matches its subdomains.
+</Callout>
+
+## Protecting Preview Deployments
+
+You can also protect all preview deployment domains for an application. Instead of toggling each domain individually, enable it once in the preview settings:
+
+1. Go to **Application → Preview Deployments → Settings**.
+2. Toggle **Protect with SSO**.
+
+Every existing and future preview domain gets the forward-auth middleware, including the application's [access restrictions](#restricting-access-by-email-group-or-domain). The preview wildcard domain must be under the same base domain as the auth domain. See [Preview Deployments: SSO Protection](/docs/core/applications/preview-deployments#sso-protection) for full details.
+
+## Removing Protection
+
+- To stop protecting a single domain, toggle it off from the same **Domains** tab.
+- To tear down the authentication proxy for an entire server, go back to **Settings → SSO → Application authentication** and click the remove (trash) button for that server. This removes the `notploy-forward-auth` service, applications on that server will no longer be able to enable SSO protection until it's redeployed.

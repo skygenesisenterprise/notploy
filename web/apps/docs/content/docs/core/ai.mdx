@@ -1,11 +1,11 @@
 ---
 title: AI Assistant
-description: "Use AI to generate Docker Compose templates in Notploy."
+description: "Connect your own AI provider and use it to analyze deployment and runtime logs."
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
 
-Notploy integrates with AI providers to let you generate Docker Compose templates from natural language. Describe what you want to deploy, and the AI generates the configuration for you.
+Notploy integrates with AI providers so you can analyze deployment and runtime logs with AI: Notploy sends the logs to your provider and shows a summary, the likely root cause and suggested fixes.
 
 <Callout type="info">
 Notploy does not include its own AI model. You need to connect an external provider (like OpenAI, Anthropic, or any OpenAI-compatible API) with your own API key.
@@ -13,21 +13,29 @@ Notploy does not include its own AI model. You need to connect an external provi
 
 ## Setting up an AI provider
 
-1. Go to **Settings**.
-2. Navigate to the **AI** section.
-3. Click **Add AI Provider**.
-4. Fill in the configuration:
+<ImageZoom src="/assets/images/features/ai-add-provider-dialog.webp" alt="Add AI provider dialog with preset, name, API URL, API key, model and enabled toggle" width={1154} height={924} className="rounded-lg"/>
+
+1. Go to **Settings → AI**.
+2. Click **Add provider**.
+3. Fill in the configuration:
 
 | Field | Description |
 |-------|-------------|
+| **Preset** | Pick a known provider to fill in the **Name** and **API URL** for you |
 | **Name** | A label for this provider (e.g., "OpenAI", "Claude", "Local LLM") |
 | **API URL** | The API endpoint (e.g., `https://api.openai.com/v1` for OpenAI) |
-| **API Key** | Your API key for authentication |
-| **Model** | The model to use (e.g., `gpt-4o`, `claude-sonnet-4-20250514`) |
+| **API key** | Your API key for authentication (hidden when the API URL uses Ollama's port `11434`, which needs no key) |
+| **Model** | The model to use. Notploy loads the provider's model list; you can also type a custom model name |
+| **Enabled** | Use this provider for AI features |
 
-5. Click **Save**.
+4. Optionally click **Test connection**.
+5. Click **Add provider**.
 
 You can configure multiple providers and switch between them.
+
+<Callout type="info">
+After you save a provider, its API key is never shown again, not even to admins: the field displays `********`. Leave it untouched to keep the current key while you change other settings such as the model. Typing a new value replaces the key. If you change the **API URL**, enter the API key again: the model list can't be loaded with the stored key for a different URL.
+</Callout>
 
 ### Compatible providers
 
@@ -35,47 +43,44 @@ Any provider that exposes an **OpenAI-compatible API** works with Notploy. Some 
 
 | Provider | API URL | Models |
 |----------|---------|--------|
-| **OpenAI** | `https://api.openai.com/v1` | gpt-4o, gpt-4o-mini, o1, etc. |
-| **Anthropic** | `https://api.anthropic.com/v1` | claude-sonnet-4-20250514, claude-haiku-4-5-20251001, etc. |
+| **OpenAI** | `https://api.openai.com/v1` | Any model listed by your account |
+| **Anthropic** | `https://api.anthropic.com/v1` | Any Claude model listed by your account |
 | **Ollama** (local) | `http://localhost:11434/v1` | llama3, mistral, codellama, etc. |
 | **OpenRouter** | `https://openrouter.ai/api/v1` | Multiple providers through one API |
-| **Azure OpenAI** | `https://{resource}.openai.azure.com/openai` | gpt-4o, gpt-4, etc. |
+| **Azure OpenAI** | `https://{resource}.openai.azure.com/openai` | Your deployed models |
 
-## Generating Docker Compose templates
+## Analyzing deployment and runtime logs
 
-Once you have a provider configured, you can use AI to generate Docker Compose templates when creating a new Compose service.
+Once a provider is enabled, you can ask AI to explain a log and suggest a fix:
 
-### How it works
+1. Open a deployment log or a service's runtime logs.
+2. Click the **Analyze logs with AI** button (the Bot icon) in the log toolbar. The **Log Analysis** popover opens.
+3. Pick an enabled provider from **Select AI provider...**.
+4. Click **Analyze**. Notploy sends the logs currently loaded in the viewer (after your search and filters), up to the **last 200 lines**.
 
-1. Create a new **Docker Compose** service.
-2. Click the **AI Generate** button.
-3. Describe what you want to deploy in natural language.
-4. The AI generates a complete `docker-compose.yml` with:
-   - Service definitions
-   - Environment variables with sensible defaults
-   - Volumes and networks
-   - Any additional config needed
-5. Review and edit the generated configuration as needed.
-6. Deploy.
+The answer includes a summary, the issues found, the likely root cause and suggested fixes. Use **Re-analyze** to run it again, the copy button to copy the result, or the close button to pick another provider.
 
-### Example prompts
+If no provider is configured, the popover shows a **Configure AI Provider** link to **Settings → AI**.
 
-- "A WordPress site with MySQL and Redis for caching"
-- "Grafana with Prometheus for monitoring"
-- "A Node.js API with MongoDB and Redis"
-- "Plausible Analytics with PostgreSQL and ClickHouse"
-- "Gitea with a PostgreSQL database"
-
-<Callout>
-Always review the generated configuration before deploying. The AI provides a starting point — you may need to adjust environment variables, resource limits, or volumes for your specific use case.
+<Callout type="info">
+The log lines you analyze are sent to the selected AI provider. Check what your application writes to its logs (tokens, emails, personal data) before choosing a provider.
 </Callout>
 
 ## Managing providers
 
 You can manage your AI providers from **Settings → AI**:
 
-- **Add** multiple providers for different use cases
-- **Edit** existing provider configurations
-- **Delete** providers you no longer need
-- **View available models** for each provider
-- **Enable/Disable** providers without deleting them
+<ImageZoom src="/assets/images/features/ai-providers.webp" alt="AI settings page listing a configured OpenRouter provider" width={1600} height={775} className="rounded-lg"/>
+
+- **Add provider** to add more providers for different use cases
+- **Edit** (pencil icon) to change a provider's configuration, model or **Enabled** switch. Disabled providers stay in the list with a **Disabled** badge and aren't offered for log analysis
+- **Delete** (trash icon) providers you no longer need
+- **Presets** (owners and admins only) to restrict the providers your organization can use. See [Custom AI Providers](/docs/core/custom-ai-providers)
+
+## Permissions
+
+- **Owners and admins** can manage providers and use every AI feature.
+- **Members** can't use AI. The **Analyze logs with AI** button in log viewers is hidden for them.
+- With an Enterprise license, a [custom role](/docs/core/enterprise/custom-roles#ai-settings) can grant the **AI Settings** permission granularly. **Read** is required to use AI features; **Create**, **Update** and **Delete** control who can manage provider configurations.
+
+To limit which AI endpoints can be used at all, see [Custom AI Providers](/docs/core/custom-ai-providers).

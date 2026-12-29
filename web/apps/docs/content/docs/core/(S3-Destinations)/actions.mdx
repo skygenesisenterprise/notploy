@@ -5,7 +5,7 @@ description: 'Manage S3 destinations.'
 
 import { Callout } from 'fumadocs-ui/components/callout';
 
-The S3 Destinations section are essential for backing up your databases.
+S3 destinations are where Notploy stores backups: database, Docker Compose, volume and web server backups.
 
 ## Actions:
 
@@ -16,15 +16,65 @@ The S3 Destinations section are essential for backing up your databases.
 
 ### Create
 
-In order to create a new S3 Bucket, you need to fill the form.
+Go to **Settings → S3 Destinations** and click **Add destination**. Fill the form:
 
 - **Name**: This could be anything you want, it will be the name.
-- **Access Key**: This is the access key that you will use to access your bucket.
-- **Secret Key**: This is the secret key that you will use to access your bucket.
-- **Bucket**: This is the bucket that you will use to access your bucket.
-- **Region**: This is the region that you will use to access your bucket.
-- **Endpoint**: This is the endpoint that you will use to access your bucket.   
+- **Provider**: The S3-compatible provider, e.g. Amazon Web Services (AWS) S3, Cloudflare R2 Storage, DigitalOcean Spaces, Google Cloud Storage, Minio Object Storage, Scaleway Object Storage and many more. Notploy uses it to configure rclone for that provider.
+- **Access key ID**: The access key used to access your bucket.
+- **Secret access key**: The secret key used to access your bucket.
+- **Bucket**: The name of your bucket.
+- **Region**: The region of your bucket, e.g. `us-east-1`.
+- **Endpoint**: The S3 endpoint of your provider. Optional for AWS: leave it empty to use the default regional AWS endpoint.
+- **Encrypt backups** (optional): Encrypts backups before they are uploaded to this destination. See [Encryption](#encryption).
+- **Additional flags** (optional, under **Advanced**): Extra [rclone](https://rclone.org/s3/) flags, e.g. `--s3-sign-accept-encoding=false`. Click **Add flag** for each one.
+
+Click **Add destination** to save it.
 
 <Callout type='info'>
- There is a Button `Test` that will test the connection to your bucket, if it is correct it will show you a success message.
+ The **Test** button checks the connection to your bucket and shows a success message if it is correct. On Notploy Cloud, and for destinations without access keys, pick the server to test from in the **Test from…** selector next to it.
 </Callout>
+
+### Authenticating with an IAM role (no access keys)
+
+On self-hosted instances, the organization **owner** can leave both **Access key ID** and **Secret access key** empty. Notploy then authenticates with the IAM role (such as an AWS EC2 instance profile) or the environment credentials of the server that runs the backup.
+
+- The credentials must be available on each server that runs backups with this destination.
+- For the Notploy server, the instance owner must turn on **Use this server's IAM role** at the top of **Settings → S3 Destinations**. It can be enabled for one organization at a time; turning it on in another organization moves it there.
+- On AWS EC2, set the IMDSv2 hop limit to 2 or more so the Notploy container can reach the role, and scope the role to your backup buckets only.
+
+## Encryption
+
+Each destination can encrypt the backups it receives, so the files stored in your bucket can't be read without your key. It applies to every backup sent to the destination: database, Docker Compose, volume and web server backups.
+
+To enable it, turn on **Encrypt backups** when creating or editing the destination and set the **Encryption Key**:
+
+- Click **Generate** to create a random key, or paste your own (at least 16 characters).
+- The key cannot be changed once saved. To use a different key, create a new destination.
+- The key is stored encrypted in the Notploy database. You can view and copy it later from the destination form.
+
+<Callout type='warn'>
+ Store the key outside Notploy, for example in a password manager. Without it, encrypted backups cannot be restored.
+</Callout>
+
+### How it works
+
+- Backups are encrypted with [rclone crypt](https://rclone.org/crypt/) before they leave the server and are stored with a `.bin` suffix, for example `backup-2026-12-03T10-00-00-000Z.sql.gz.bin`. File names are not encrypted.
+- Existing backups are not touched. After enabling encryption, only new backups are encrypted, and the older unencrypted ones can still be restored.
+- If you turn encryption off later, new backups are uploaded unencrypted, and the encrypted ones can still be restored because the key stays saved in the destination.
+- Restoring from Notploy decrypts the file automatically. Encrypted files are marked with a lock icon in the backup list.
+- Retention (**Keep the latest**) counts encrypted and unencrypted backups together.
+
+### Decrypting a backup manually
+
+Downloading a `.bin` backup gives you the encrypted file. To decrypt it outside Notploy, install [rclone](https://rclone.org/install/) and run this in the folder where the file is, replacing `<KEY>` with your encryption key and `<FILE>` with the file name **without** the `.bin` suffix:
+
+```bash
+rclone copyto --crypt-remote=. --crypt-password="$(rclone obscure '<KEY>')" \
+  --crypt-filename-encryption=off ':crypt:<FILE>' './<FILE>'
+```
+
+For example, for `backup.sql.gz.bin` use `<FILE>` = `backup.sql.gz`. The result is the same file an unencrypted backup would have produced.
+
+### Restoring web server backups on a new server
+
+The encryption key is saved in the Notploy database, which is inside the [web server backup](/docs/core/backups) itself. To restore an encrypted web server backup on a new installation, first create a destination with the same bucket and the key you saved outside Notploy, then restore from it.
