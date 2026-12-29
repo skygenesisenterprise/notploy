@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Section header used across the homepage. Keeping the eyebrow, heading and
- * description in one place is what makes the page read as a single editorial
+ * Section header used on secondary pages. Keeping the eyebrow, heading and
+ * description in one place is what makes a page read as a single editorial
  * system rather than a stack of unrelated blocks.
  */
 export function SectionIntro({
@@ -43,11 +43,11 @@ export function SectionIntro({
 			</h2>
 			{description ? (
 				<p
-				className={cn(
-					"mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground",
-					centered && "mx-auto",
-				)}
-			>
+					className={cn(
+						"mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground",
+						centered && "mx-auto",
+					)}
+				>
 					{description}
 				</p>
 			) : null}

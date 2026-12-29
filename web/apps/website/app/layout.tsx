@@ -24,54 +24,53 @@ const lexend = Lexend({
 export const metadata: Metadata = {
 	metadataBase: new URL(SITE_URL),
 	title: {
-		default: "notploy — Cloud infrastructure. Without boundaries.",
-		template: "%s | notploy",
+		default: "Notploy — Open-Source Application Deployment Platform",
+		template: "%s | Notploy",
 	},
 	description:
-		"Hybrid cloud infrastructure from notploy: compute, storage, networking, managed services and hosting on owned and partner infrastructure. Availability and pricing published per product and region.",
-	applicationName: "notploy",
+		"Deploy and manage Docker applications, databases and services on your own infrastructure with Notploy, an open-source application deployment platform.",
+	applicationName: "Notploy",
 	icons: {
 		icon: "/icon.svg",
 		apple: "/apple-touch-icon.png",
 	},
 	openGraph: {
-		title: "notploy — Cloud infrastructure. Without boundaries.",
+		title: "Notploy — Open-Source Application Deployment Platform",
 		description:
-			"Compute, storage, networking and managed services on owned and partner infrastructure. European roots. Global ambitions.",
+			"Deploy Docker applications, databases and services on your own servers or in the cloud with one open-source platform.",
 		url: SITE_URL,
-		siteName: "notploy",
+		siteName: "Notploy",
 		locale: "en_GB",
 		type: "website",
 		images: "/og.png",
 	},
 	twitter: {
 		card: "summary_large_image",
-		title: "notploy — Cloud infrastructure. Without boundaries.",
+		title: "Notploy — Open-Source Application Deployment Platform",
 		description:
-			"Hybrid cloud infrastructure with availability published per product and region.",
+			"Deploy Docker applications, databases and services on your own servers or in the cloud.",
 		images: ["/og.png"],
 	},
 };
 
 /**
- * The public site is light-only. Declaring the mode here — `data-mode`,
- * `data-zenth-mode`, `color-scheme: light` through the light token block — makes
- * every page resolve the light values of the library's `light-dark()` tokens,
- * regardless of the visitor's OS preference or a legacy theme cookie. The dark
- * theme remains in the design system, unused by the public site.
+ * The public site is dark-only, like the product interface. Declaring the mode
+ * here — `data-mode`, `data-zenth-mode` and `color-scheme: dark` — makes every
+ * page resolve the dark values of the library's tokens, regardless of the
+ * visitor's OS preference or a legacy theme cookie.
  */
 export default function RootLayout({ children }: { children: ReactNode }) {
 	return (
 		<html
 			lang="en"
-			data-zenth-mode="light"
-			data-mode="light"
+			data-zenth-mode="dark"
+			data-mode="dark"
 			className={`${inter.variable} ${lexend.variable}`}
 			suppressHydrationWarning
 		>
 			<body className="bg-background text-foreground">
 				<ZenthProvider>
-					<ThemeProvider initialTheme="light">
+					<ThemeProvider initialTheme="dark">
 						<a
 							href="#main-content"
 							className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-100 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"

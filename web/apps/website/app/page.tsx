@@ -1,84 +1,68 @@
 import type { Metadata } from "next";
-import { SignalHero } from "@/components/site/SignalHero";
-import {
-	FamiliesSection,
-	FeaturedProductsSection,
-	WorkloadsSection,
-} from "@/components/site/home/OfferSections";
-import {
-	ArchitectureSection,
-	DeploymentSection,
-	DeveloperSection,
-	FootprintSection,
-} from "@/components/site/home/PlatformSections";
-import {
-	FaqSection,
-	FinalCtaSection,
-	ResourcesSection,
-	SecuritySection,
-	WhySection,
-} from "@/components/site/home/TrustSections";
-import { organisation } from "@/lib/content/site";
-import {
-	FAMILIES,
-	SITE_NAME,
-	SITE_URL,
-	getAllProducts,
-	pageMetadata,
-} from "@/lib/domain/queries";
+import { HeroSection } from "@/components/site/home/HeroSection";
+import { TechnologySection } from "@/components/site/home/TechnologySection";
+import { DeploymentSection } from "@/components/site/home/DeploymentSection";
+import { InfrastructureSection } from "@/components/site/home/InfrastructureSection";
+import { DatabaseSection } from "@/components/site/home/DatabaseSection";
+import { DeveloperToolsSection } from "@/components/site/home/DeveloperToolsSection";
+import { TemplatesSection } from "@/components/site/home/TemplatesSection";
+import { OpenSourceSection } from "@/components/site/home/OpenSourceSection";
+import { ObservabilitySection } from "@/components/site/home/ObservabilitySection";
+import { PlatformOverview } from "@/components/site/home/PlatformOverview";
+import { DashboardShowcase } from "@/components/site/home/DashboardShowcase";
+import { StatsSection } from "@/components/site/home/StatsSection";
+import { DeploymentOptionsSection } from "@/components/site/home/DeploymentOptionsSection";
+import { FaqSection } from "@/components/site/home/FaqSection";
+import { FinalCtaSection } from "@/components/site/home/FinalCtaSection";
+import { links } from "@/lib/content/site";
+import { SITE_NAME, SITE_URL, pageMetadata } from "@/lib/domain/queries";
 
-export const metadata: Metadata = pageMetadata({
-	title: "notploy — Enterprise cloud infrastructure",
-	description:
-		"Cloud infrastructure, networking, platform and security services on notploy-operated and partner infrastructure. Explore products, deployment models and availability published per region.",
-	path: "/",
-});
+const title = "Notploy — Open-Source Application Deployment Platform";
+const description =
+	"Deploy and manage Docker applications, databases and services on your own infrastructure with Notploy, an open-source application deployment platform.";
 
-const products = getAllProducts();
+export const metadata: Metadata = {
+	...pageMetadata({ title, description, path: "/" }),
+	title: { absolute: title },
+};
 
 const structuredData = {
 	"@context": "https://schema.org",
 	"@graph": [
 		{
 			"@type": "Organization",
-			name: SITE_NAME,
-			legalName: organisation.legalName,
+			name: "Notploy",
+			legalName: "Sky Genesis Enterprise",
 			url: SITE_URL,
 			logo: `${SITE_URL}/icon.svg`,
-			slogan: organisation.positioning,
-			description: organisation.description,
+			description: "Open-source application deployment platform developed by Sky Genesis Enterprise.",
+			sameAs: [links.github, links.skyGenesis],
 		},
 		{
 			"@type": "WebSite",
 			name: SITE_NAME,
 			url: SITE_URL,
 			inLanguage: "en",
-			potentialAction: {
-				"@type": "SearchAction",
-				target: `${SITE_URL}/products?q={search_term_string}`,
-				"query-input": "required name=search_term_string",
-			},
+			description,
 		},
 		{
-			"@type": "ItemList",
-			name: "notploy product catalogue",
-			itemListElement: products.map((product, index) => ({
-				"@type": "ListItem",
-				position: index + 1,
-				name: product.name,
-				url: `${SITE_URL}${product.route ?? FAMILIES[product.family].route}`,
-			})),
+			"@type": "SoftwareApplication",
+			name: "Notploy",
+			applicationCategory: "DeveloperApplication",
+			operatingSystem: "Linux",
+			url: SITE_URL,
+			description,
+			license: "https://www.apache.org/licenses/LICENSE-2.0",
+			codeRepository: links.github,
+			publisher: {
+				"@type": "Organization",
+				name: "Sky Genesis Enterprise",
+				url: links.skyGenesis,
+			},
 		},
 	],
 };
 
-/**
- * Homepage composition.
- *
- * The hero keeps the single saturated brand panel. Everything after it is
- * catalogue-driven: families, products, regions and commercial states come from
- * `lib/domain/queries`, while the editorial copy lives in `lib/content/home`.
- */
 export default function HomePage() {
 	return (
 		<>
@@ -87,20 +71,28 @@ export default function HomePage() {
 				dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
 			/>
 
-			<div className="bg-background text-foreground">
-				<SignalHero />
-				<FamiliesSection />
-				<FeaturedProductsSection />
-				<WorkloadsSection />
-				<ArchitectureSection />
-				<DeploymentSection />
-				<DeveloperSection />
-				<FootprintSection />
-				<SecuritySection />
-				<WhySection />
-				<ResourcesSection />
-				<FaqSection />
-				<FinalCtaSection />
+			<div className="relative overflow-hidden bg-background text-foreground">
+				<div
+					aria-hidden="true"
+					className="pointer-events-none absolute inset-y-0 left-1/2 z-[3] hidden w-full max-w-[1536px] -translate-x-1/2 border-x border-dashed border-border/70 xl:block"
+				/>
+				<main>
+					<HeroSection />
+					<TechnologySection />
+					<DeploymentSection />
+					<InfrastructureSection />
+					<DatabaseSection />
+					<DeveloperToolsSection />
+					<TemplatesSection />
+					<OpenSourceSection />
+					<ObservabilitySection />
+					<PlatformOverview />
+					<DashboardShowcase />
+					<StatsSection />
+					<DeploymentOptionsSection />
+					<FaqSection />
+					<FinalCtaSection />
+				</main>
 			</div>
 		</>
 	);

@@ -1,52 +1,155 @@
-import {
-	FAMILIES,
-	FAMILY_ORDER,
-	getAllProducts,
-} from "@/lib/domain/queries";
-import { companyPages, infrastructurePages, resourcePages, solutions } from "./pages";
+import { companyPages, resourcePages, solutions } from "./pages";
+import { links } from "./site";
 
 export type SearchEntry = {
 	title: string;
 	href: string;
 	description: string;
-	group: "Products" | "Solutions" | "Pricing" | "Infrastructure" | "Resources" | "Company";
+	group: "Platform" | "Solutions" | "Resources" | "Company" | "Documentation";
 };
 
-const products: SearchEntry[] = getAllProducts().map((product) => ({
-	title: product.name,
-	href: product.route ?? FAMILIES[product.family].route,
-	description: product.tagline,
-	group: "Products",
-}));
+/**
+ * Search entries prioritise the Notploy application platform: onboarding,
+ * deployment, Compose, databases, servers, networking and developer tools.
+ * Catalogue products from the previous infrastructure site are not listed.
+ */
+const platformEntries: SearchEntry[] = [
+	{
+		title: "Install Notploy",
+		href: "/#install",
+		description: "Install Notploy on a Linux server with one command",
+		group: "Platform",
+	},
+	{
+		title: "Platform overview",
+		href: "/#platform",
+		description: "Applications, containers, databases, infrastructure, networking and observability",
+		group: "Platform",
+	},
+	{
+		title: "Application deployment",
+		href: "/#deploy",
+		description: "Deploy applications from Git repositories and container images",
+		group: "Platform",
+	},
+	{
+		title: "Docker Compose",
+		href: "/#deploy",
+		description: "Deploy multi-service Docker Compose files and stacks",
+		group: "Platform",
+	},
+	{
+		title: "Databases",
+		href: "/#databases",
+		description: "PostgreSQL, MySQL, MariaDB, MongoDB and Redis with backups",
+		group: "Platform",
+	},
+	{
+		title: "Infrastructure management",
+		href: "/#infrastructure",
+		description: "Local servers, remote servers and Docker Swarm nodes",
+		group: "Platform",
+	},
+	{
+		title: "Networking and security",
+		href: "/products/network-edge",
+		description: "Domains, HTTPS, TLS certificates and Traefik routing",
+		group: "Platform",
+	},
+	{
+		title: "Observability",
+		href: "/#observability",
+		description: "Resource usage, container logs and deployment status",
+		group: "Platform",
+	},
+	{
+		title: "Developer tools",
+		href: "/#developers",
+		description: "CLI, API, GitHub Actions and webhooks",
+		group: "Platform",
+	},
+	{
+		title: "Templates",
+		href: "/#templates",
+		description: "Deploy open-source applications from one-click blueprints",
+		group: "Platform",
+	},
+	{
+		title: "Self-Hosted and Cloud",
+		href: "/#deployments",
+		description: "Choose how you run the Notploy control plane",
+		group: "Platform",
+	},
+	{
+		title: "Open source",
+		href: "/#open-source",
+		description: "Apache-2.0 source code and GitHub repository",
+		group: "Platform",
+	},
+	{
+		title: "Frequently asked questions",
+		href: "/#faq",
+		description: "Installation requirements, Docker Compose, databases and support",
+		group: "Platform",
+	},
+];
 
-const familyEntries: SearchEntry[] = FAMILY_ORDER.map((family) => ({
-	title: FAMILIES[family].name,
-	href: FAMILIES[family].route,
-	description: FAMILIES[family].description,
-	group: "Products",
-}));
+const documentationEntries: SearchEntry[] = [
+	{
+		title: "Documentation",
+		href: "/resources/documentation",
+		description: "Guides and product documentation",
+		group: "Documentation",
+	},
+	{
+		title: "Installation guide",
+		href: "/#install",
+		description: "Requirements and installation steps",
+		group: "Documentation",
+	},
+	{
+		title: "Applications",
+		href: "/#deploy",
+		description: "Build methods, deployments and rollbacks",
+		group: "Documentation",
+	},
+	{
+		title: "Docker Compose",
+		href: "/#deploy",
+		description: "Compose files, domains and utilities",
+		group: "Documentation",
+	},
+	{
+		title: "Databases",
+		href: "/#databases",
+		description: "Database engines, backups and restore",
+		group: "Documentation",
+	},
+	{
+		title: "Remote servers",
+		href: "/#infrastructure",
+		description: "Connect servers over SSH",
+		group: "Documentation",
+	},
+	{
+		title: "API reference",
+		href: "/resources/api",
+		description: "HTTP API documentation",
+		group: "Documentation",
+	},
+	{
+		title: "CLI",
+		href: "/#developers",
+		description: "Command-line interface",
+		group: "Documentation",
+	},
+];
 
 const solutionEntries: SearchEntry[] = solutions.map((solution) => ({
 	title: solution.title,
 	href: solution.path,
 	description: solution.description,
 	group: "Solutions",
-}));
-
-const pricingEntries: SearchEntry[] = [
-	{ title: "Pricing overview", href: "/pricing", description: "Billing models and publication state", group: "Pricing" },
-	{ title: "Compute pricing", href: "/pricing/compute", description: "Instances, GPU and dedicated capacity", group: "Pricing" },
-	{ title: "Storage pricing", href: "/pricing/storage", description: "Object, block and backup storage", group: "Pricing" },
-	{ title: "Networking pricing", href: "/pricing/networking", description: "Addresses, networks and load balancing", group: "Pricing" },
-	{ title: "Hosting pricing", href: "/pricing/hosting", description: "Web, domains, email and platform", group: "Pricing" },
-	{ title: "Enterprise pricing", href: "/pricing/enterprise", description: "Private estates and managed operations", group: "Pricing" },
-];
-
-const infrastructureEntries: SearchEntry[] = infrastructurePages.map((page) => ({
-	title: page.title,
-	href: page.path,
-	description: page.description,
-	group: "Infrastructure",
 }));
 
 const resourceEntries: SearchEntry[] = resourcePages.map((page) => ({
@@ -64,11 +167,9 @@ const companyEntries: SearchEntry[] = companyPages.map((page) => ({
 }));
 
 export const searchIndex: SearchEntry[] = [
-	...products,
-	...familyEntries,
+	...platformEntries,
+	...documentationEntries,
 	...solutionEntries,
-	...pricingEntries,
-	...infrastructureEntries,
 	...resourceEntries,
 	...companyEntries,
 ];

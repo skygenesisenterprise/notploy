@@ -152,3 +152,4 @@ yarn.lock
 
 build/
 .make-target
+test/
