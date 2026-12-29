@@ -211,7 +211,7 @@ export function TabsRenderPropDemo() {
         },
         {
           value: "tab3",
-          label: "notploy",
+          label: "Notploy",
           nativeButton: false,
           render: (props) => (
             <a {...props} href="https://github.com/skygenesisenterprise/notploy" target="_blank" />

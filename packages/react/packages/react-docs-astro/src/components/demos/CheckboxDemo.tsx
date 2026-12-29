@@ -145,7 +145,7 @@ export function CheckboxCardDemo() {
       <Checkbox.Item
         value="casb"
         label="SaaS and cloud storage"
-        description="Files stored in connected apps and cloud notploys."
+        description="Files stored in connected apps and cloud accounts."
       />
       <Checkbox.Item
         value="email"
@@ -180,7 +180,7 @@ export function CheckboxCardHorizontalDemo() {
       <Checkbox.Item
         value="casb"
         label="SaaS and cloud storage"
-        description="Files stored in connected apps and cloud notploys."
+        description="Files stored in connected apps and cloud accounts."
       />
       <Checkbox.Item
         value="email"

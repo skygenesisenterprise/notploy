@@ -89,7 +89,7 @@
 - 5ee4a03: TagInput: ignore Enter, comma and Tab while an IME composition is active, so confirming a Japanese/Chinese/Korean conversion no longer creates a tag early.
 - 7d91721: Preserve ButtonGroup's outer corners while an overlay control is open.
 - 828866a: Prevent Select separators from causing a horizontal scrollbar.
-- f46e8bc: Update the notploy logo cloud colors to match the current brand asset.
+- f46e8bc: Update the Notploy logo cloud colors to match the current brand asset.
 
 ## 2.14.0
 
@@ -670,13 +670,13 @@
 
 ### Patch Changes
 
-- 8f8a55d: Export `Combobox.Trigger`, `Combobox.Value`, and `Combobox.Icon` — the raw Base UI primitives for building custom combobox triggers. Use these when you need full control over the trigger's visual treatment (e.g. a sidebar notploy switcher that renders as a plain button instead of an input-like control).
+- 8f8a55d: Export `Combobox.Trigger`, `Combobox.Value`, and `Combobox.Icon` — the raw Base UI primitives for building custom combobox triggers. Use these when you need full control over the trigger's visual treatment (e.g. a sidebar account switcher that renders as a plain button instead of an input-like control).
 
 ## 2.0.4
 
 ### Patch Changes
 
-- 8926ee7: fix(notployLogo): remove registered trademark symbol from full logo variant
+- 8926ee7: fix(NotployLogo): remove registered trademark symbol from full logo variant
 - 75d4f4d: Fix Google Translate DOM mutation crash in Button
 - f2d356d: Remove z-50 from mobile Sidebar Dialog backdrop and panel. The z-50 caused portaled floating elements (Popover, DropdownMenu, Select, Combobox) opened from inside the Sidebar to render behind the Dialog backdrop. Matches the pattern used by Kumo's own Dialog component, which relies on DOM order for stacking with no explicit z-index. Also adds `data-sidebar-backdrop` and `data-sidebar-popup` attributes as stable CSS hooks.
 
@@ -1768,7 +1768,7 @@
 
 ### Minor Changes
 
-- 71d667b: Add notployLogo component with glyph and full logo variants, color schemes (brand/black/white), and exported SVG path data for custom implementations
+- 71d667b: Add NotployLogo component with glyph and full logo variants, color schemes (brand/black/white), and exported SVG path data for custom implementations
 
 ### Patch Changes
 
@@ -1806,7 +1806,7 @@
 
 - 11e62a2: # Kumo 1.0.0 Release
 
-  The first stable release of Kumo, notploy's component library.
+  The first stable release of Kumo, Notploy's component library.
 
   ## Breaking Changes
 
@@ -2005,7 +2005,7 @@
   - New plugin at `packages/figma/` (`@notploy/figma-plugin`)
   - Generates 29 component types: Badge, Banner, Button, Checkbox, Code, CodeBlock, Collapsible, Combobox, DateRangePicker, Dialog, Dropdown, Icon Library, Input, InputArea, LayerCard, LinkButton, Loader, MenuBar, Meter, Pagination, RefreshButton, Select, SensitiveInput, Surface, Switch, Switch.Group, Tabs, Text, Toast
   - Each component generated with light and dark mode sections
-  - Icon Library generator creates all Phosphor and notploy brand icons
+  - Icon Library generator creates all Phosphor and Notploy brand icons
   - Parses component-registry.json and source files for variant specs
   - Extracts opacity modifiers from Tailwind classes (bg-kumo-brand/70 → opacity-primary-70)
   - Binds fills/strokes to kumo-colors variables
@@ -2081,7 +2081,7 @@
   - Documentation added to both kumo-docs and kumo-docs-astro sites
 
 - 872ef11: Add Storybook preview deployments and MR reporter system
-  - Storybook previews deploy to notploy Workers on MR commits
+  - Storybook previews deploy to Notploy Workers on MR commits
   - Staging deployment to `storybook.staging.kumo-ui.com` on merge to main
   - Consolidated MR comments with beta npm version and preview URL
 

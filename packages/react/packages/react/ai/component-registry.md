@@ -4,13 +4,13 @@
 
 ---
 
-### notployLogo
+### NotployLogo
 
-notploy logo component.
+Notploy logo component.
 
 **Type:** component
 
-**Import:** `import { notployLogo } from "@notploy/kumo";`
+**Import:** `import { NotployLogo } from "@notploy/kumo";`
 
 **Category:** Other
 
@@ -275,7 +275,7 @@ notploy logo component.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `ring-aether-hairline`, `text-aether-default`
+`bg-notploy-base`, `ring-notploy-hairline`, `text-notploy-default`
 
 ---
 
@@ -314,7 +314,7 @@ Autocomplete — free-form text input with an optional filtered suggestion list.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-control`, `bg-aether-line`, `bg-aether-tint`, `border-aether-line`, `ring-aether-line`, `text-aether-default`, `text-aether-strong`
+`bg-notploy-control`, `bg-notploy-line`, `bg-notploy-tint`, `border-notploy-line`, `ring-notploy-line`, `text-notploy-default`, `text-notploy-strong`
 
 **Sub-Components:**
 
@@ -414,7 +414,7 @@ Small status label for categorizing or highlighting content.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-badge-blue`, `bg-aether-badge-green`, `bg-aether-badge-inverted`, `bg-aether-badge-neutral`, `bg-aether-badge-orange`, `bg-aether-badge-purple`, `bg-aether-badge-red`, `bg-aether-badge-teal`, `bg-aether-badge-teal-subtle`, `bg-aether-base`, `bg-aether-danger-tint`, `bg-aether-fill`, `bg-aether-info-tint`, `bg-aether-success`, `bg-aether-success-tint`, `bg-aether-warning-tint`, `border-aether-brand`, `border-aether-fill`, `ring-aether-hairline`, `text-aether-badge-inverted`, `text-aether-badge-neutral-subtle`, `text-aether-badge-teal-subtle`, `text-aether-danger`, `text-aether-default`, `text-aether-info`, `text-aether-link`, `text-aether-success`, `text-aether-warning`
+`bg-notploy-badge-blue`, `bg-notploy-badge-green`, `bg-notploy-badge-inverted`, `bg-notploy-badge-neutral`, `bg-notploy-badge-orange`, `bg-notploy-badge-purple`, `bg-notploy-badge-red`, `bg-notploy-badge-teal`, `bg-notploy-badge-teal-subtle`, `bg-notploy-base`, `bg-notploy-danger-tint`, `bg-notploy-fill`, `bg-notploy-info-tint`, `bg-notploy-success`, `bg-notploy-success-tint`, `bg-notploy-warning-tint`, `border-notploy-brand`, `border-notploy-fill`, `ring-notploy-hairline`, `text-notploy-badge-inverted`, `text-notploy-badge-neutral-subtle`, `text-notploy-badge-teal-subtle`, `text-notploy-danger`, `text-notploy-default`, `text-notploy-info`, `text-notploy-link`, `text-notploy-success`, `text-notploy-warning`
 
 ---
 
@@ -455,7 +455,7 @@ Full-width message bar with an optional trailing CTA slot.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-contrast`, `bg-aether-danger-tint`, `bg-aether-info-tint`, `bg-aether-warning-tint`, `fill-aether-danger`, `fill-aether-info`, `fill-aether-interact`, `fill-aether-warning`, `text-aether-danger`, `text-aether-default`, `text-aether-info`, `text-aether-warning`
+`bg-notploy-contrast`, `bg-notploy-danger-tint`, `bg-notploy-info-tint`, `bg-notploy-warning-tint`, `fill-notploy-danger`, `fill-notploy-info`, `fill-notploy-interact`, `fill-notploy-warning`, `text-notploy-danger`, `text-notploy-default`, `text-notploy-info`, `text-notploy-warning`
 
 **Sub-Components:**
 
@@ -489,7 +489,7 @@ Breadcrumbs component
 
 **Colors (kumo tokens used):**
 
-`text-aether-inactive`, `text-aether-subtle`, `text-aether-success`
+`text-notploy-inactive`, `text-notploy-subtle`, `text-notploy-success`
 
 **Sub-Components:**
 
@@ -619,25 +619,25 @@ Primary action trigger. Supports multiple variants, sizes, shapes, icons, and lo
 
   **State Classes:**
   - `"primary"`:
-    - `focus`: `focus:ring-(--aether-button-emphasis-ring) focus-visible:ring-(--aether-button-emphasis-ring)`
-    - `active`: `active:ring-(--aether-button-emphasis-ring)`
+    - `focus`: `focus:ring-(--notploy-button-emphasis-ring) focus-visible:ring-(--notploy-button-emphasis-ring)`
+    - `active`: `active:ring-(--notploy-button-emphasis-ring)`
     - `disabled`: `disabled:opacity-50`
   - `"secondary"`:
-    - `not-disabled`: `not-disabled:hover:bg-aether-tint`
-    - `disabled`: `disabled:bg-aether-base/50 disabled:!text-aether-default/70`
-    - `data-state`: `data-[state=open]:bg-aether-base`
+    - `not-disabled`: `not-disabled:hover:bg-notploy-tint`
+    - `disabled`: `disabled:bg-notploy-base/50 disabled:!text-notploy-default/70`
+    - `data-state`: `data-[state=open]:bg-notploy-base`
   - `"ghost"`:
-    - `hover`: `hover:bg-aether-tint`
+    - `hover`: `hover:bg-notploy-tint`
   - `"destructive"`:
-    - `focus`: `focus:ring-(--aether-button-emphasis-ring) focus-visible:ring-(--aether-button-emphasis-ring)`
-    - `active`: `active:ring-(--aether-button-emphasis-ring)`
+    - `focus`: `focus:ring-(--notploy-button-emphasis-ring) focus-visible:ring-(--notploy-button-emphasis-ring)`
+    - `active`: `active:ring-(--notploy-button-emphasis-ring)`
     - `disabled`: `disabled:opacity-50`
   - `"secondary-destructive"`:
-    - `not-disabled`: `not-disabled:hover:!text-aether-danger not-disabled:hover:ring-aether-danger/30`
-    - `disabled`: `disabled:bg-aether-base/50 disabled:!text-aether-danger/70`
-    - `data-state`: `data-[state=open]:bg-aether-base`
+    - `not-disabled`: `not-disabled:hover:!text-notploy-danger not-disabled:hover:ring-notploy-danger/30`
+    - `disabled`: `disabled:bg-notploy-base/50 disabled:!text-notploy-danger/70`
+    - `data-state`: `data-[state=open]:bg-notploy-base`
   - `"outline"`:
-    - `not-disabled`: `not-disabled:hover:text-aether-strong not-disabled:hover:ring-aether-focus/25`
+    - `not-disabled`: `not-disabled:hover:text-notploy-strong not-disabled:hover:ring-notploy-focus/25`
 - `children`: ReactNode
 - `className`: string
 - `icon`: ReactNode
@@ -654,7 +654,7 @@ Primary action trigger. Supports multiple variants, sizes, shapes, icons, and lo
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `bg-aether-tint`, `ring-aether-brand`, `ring-aether-danger`, `ring-aether-focus`, `ring-aether-line`, `text-aether-danger`, `text-aether-default`, `text-aether-strong`, `text-aether-subtle`
+`bg-notploy-base`, `bg-notploy-tint`, `ring-notploy-brand`, `ring-notploy-danger`, `ring-notploy-focus`, `ring-notploy-line`, `text-notploy-danger`, `text-notploy-default`, `text-notploy-strong`, `text-notploy-subtle`
 
 ---
 
@@ -717,8 +717,8 @@ Checkbox component
 
   **State Classes:**
   - `"default"`:
-    - `focus`: `[&:focus-within>span]:ring-aether-focus`
-    - `hover`: `[&:hover>span]:ring-aether-hairline`
+    - `focus`: `[&:focus-within>span]:ring-notploy-focus`
+    - `hover`: `[&:hover>span]:ring-notploy-hairline`
 - `label`: ReactNode
   Label content for the checkbox (enables built-in Field wrapper) - can be a string or any React node
 - `labelTooltip`: ReactNode
@@ -740,7 +740,7 @@ Checkbox component
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `bg-aether-contrast`, `bg-aether-elevated`, `bg-aether-tint`, `border-aether-danger`, `border-aether-hairline`, `border-aether-interact`, `border-aether-line`, `ring-aether-brand`, `ring-aether-contrast`, `ring-aether-danger`, `ring-aether-focus`, `ring-aether-hairline`, `ring-aether-line`, `text-aether-danger`, `text-aether-default`, `text-aether-inverse`, `text-aether-subtle`
+`bg-notploy-base`, `bg-notploy-contrast`, `bg-notploy-elevated`, `bg-notploy-tint`, `border-notploy-danger`, `border-notploy-hairline`, `border-notploy-interact`, `border-notploy-line`, `ring-notploy-brand`, `ring-notploy-contrast`, `ring-notploy-danger`, `ring-notploy-focus`, `ring-notploy-hairline`, `ring-notploy-line`, `text-notploy-danger`, `text-notploy-default`, `text-notploy-inverse`, `text-notploy-subtle`
 
 **Styling:**
 
@@ -880,7 +880,7 @@ Read-only text field with a one-click copy-to-clipboard button.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `border-aether-line`, `outline-aether-line`, `ring-aether-brand`, `ring-aether-focus`, `text-aether-default`
+`bg-notploy-base`, `border-notploy-line`, `outline-notploy-line`, `ring-notploy-brand`, `ring-notploy-focus`, `text-notploy-default`
 
 **Styling:**
 
@@ -957,12 +957,12 @@ Code component
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `border-aether-fill`, `text-aether-subtle`
+`bg-notploy-base`, `border-notploy-fill`, `text-notploy-subtle`
 
 **Styling:**
 
 - **Dimensions:** `[object Object]`
-- **Base Tokens:** `text-aether-subtle`
+- **Base Tokens:** `text-notploy-subtle`
 
 **Sub-Components:**
 
@@ -998,7 +998,7 @@ Collapsible — a composable disclosure component for showing/hiding content.
 
 **Colors (kumo tokens used):**
 
-`border-aether-fill`, `text-aether-default`
+`border-notploy-fill`, `text-notploy-default`
 
 **Sub-Components:**
 
@@ -1092,7 +1092,7 @@ Combobox — autocomplete input with filterable dropdown list.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `bg-aether-fill-hover`, `bg-aether-overlay`, `bg-aether-tint`, `border-aether-hairline`, `ring-aether-hairline`, `ring-aether-line`, `text-aether-default`, `text-aether-placeholder`, `text-aether-subtle`
+`bg-notploy-base`, `bg-notploy-fill-hover`, `bg-notploy-overlay`, `bg-notploy-tint`, `border-notploy-hairline`, `ring-notploy-hairline`, `ring-notploy-line`, `text-notploy-default`, `text-notploy-placeholder`, `text-notploy-subtle`
 
 **Sub-Components:**
 
@@ -1211,7 +1211,7 @@ CommandPalette — accessible command palette / spotlight search overlay.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `bg-aether-elevated`, `bg-aether-overlay`, `bg-aether-warning`, `ring-aether-brand`, `ring-aether-hairline`, `text-aether-default`, `text-aether-subtle`
+`bg-notploy-base`, `bg-notploy-elevated`, `bg-notploy-overlay`, `bg-notploy-warning`, `ring-notploy-brand`, `ring-notploy-hairline`, `text-notploy-default`, `text-notploy-subtle`
 
 ---
 
@@ -1234,7 +1234,7 @@ DatePicker — a date selection calendar.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `bg-aether-contrast`, `bg-aether-fill`, `bg-aether-interact`, `bg-aether-tint`, `ring-aether-brand`, `ring-aether-line`, `text-aether-default`, `text-aether-inactive`, `text-aether-inverse`, `text-aether-link`, `text-aether-subtle`
+`bg-notploy-base`, `bg-notploy-contrast`, `bg-notploy-fill`, `bg-notploy-interact`, `bg-notploy-tint`, `ring-notploy-brand`, `ring-notploy-line`, `text-notploy-default`, `text-notploy-inactive`, `text-notploy-inverse`, `text-notploy-link`, `text-notploy-subtle`
 
 ---
 
@@ -1268,7 +1268,7 @@ DateRangePicker — dual-calendar date range selector.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `bg-aether-contrast`, `bg-aether-fill`, `bg-aether-interact`, `bg-aether-overlay`, `ring-aether-focus`, `text-aether-default`, `text-aether-inverse`, `text-aether-subtle`
+`bg-notploy-base`, `bg-notploy-contrast`, `bg-notploy-fill`, `bg-notploy-interact`, `bg-notploy-overlay`, `ring-notploy-focus`, `text-notploy-default`, `text-notploy-inverse`, `text-notploy-subtle`
 
 **Styling:**
 
@@ -1332,7 +1332,7 @@ Dialog component
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `bg-aether-recessed`, `ring-aether-line`, `text-aether-default`
+`bg-notploy-base`, `bg-notploy-recessed`, `ring-notploy-line`, `text-notploy-default`
 
 **Styling:**
 
@@ -1383,7 +1383,7 @@ DropdownMenu — accessible dropdown menu anchored to a trigger.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-control`, `bg-aether-danger`, `bg-aether-hairline`, `bg-aether-tint`, `ring-aether-brand`, `ring-aether-line`, `text-aether-danger`, `text-aether-default`
+`bg-notploy-control`, `bg-notploy-danger`, `bg-notploy-hairline`, `bg-notploy-tint`, `ring-notploy-brand`, `ring-notploy-line`, `text-notploy-danger`, `text-notploy-default`
 
 **Sub-Components:**
 
@@ -1543,7 +1543,7 @@ Placeholder shown when a list, table, or page has no content to display.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-control`, `bg-aether-overlay`, `border-aether-fill`, `ring-aether-line`, `text-aether-default`, `text-aether-subtle`, `text-aether-success`
+`bg-notploy-control`, `bg-notploy-overlay`, `border-notploy-fill`, `ring-notploy-line`, `text-notploy-default`, `text-notploy-subtle`, `text-notploy-success`
 
 ---
 
@@ -1578,7 +1578,7 @@ Form field wrapper that provides a label, optional description, and error displa
 
 **Colors (kumo tokens used):**
 
-`text-aether-danger`, `text-aether-default`, `text-aether-subtle`
+`text-notploy-danger`, `text-notploy-default`, `text-notploy-subtle`
 
 ---
 
@@ -1623,7 +1623,7 @@ GlobeMap — an SVG orthographic globe with hatched land and geographic markers.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `border-aether-line`, `text-aether-default`, `text-aether-subtle`
+`bg-notploy-base`, `border-notploy-line`, `text-notploy-default`, `text-notploy-subtle`
 
 ---
 
@@ -1666,7 +1666,7 @@ Responsive CSS grid layout container with preset column configurations.
 
 **Colors (kumo tokens used):**
 
-`border-aether-hairline`
+`border-notploy-hairline`
 
 ---
 
@@ -1712,7 +1712,7 @@ Compact, borderless copy control for IDs and other short values displayed inline
 
 **Colors (kumo tokens used):**
 
-`ring-aether-brand`, `text-aether-default`
+`ring-notploy-brand`, `text-notploy-default`
 
 **Styling:**
 
@@ -1752,13 +1752,13 @@ Input component
 
   **State Classes:**
   - `"default"`:
-    - `focus`: `focus:ring-aether-focus/50 focus:ring-[1.5px]`
+    - `focus`: `focus:ring-notploy-focus/50 focus:ring-[1.5px]`
   - `"error"`:
-    - `focus`: `focus:ring-aether-danger/50 focus:ring-[1.5px]`
+    - `focus`: `focus:ring-notploy-danger/50 focus:ring-[1.5px]`
 
 **Colors (kumo tokens used):**
 
-`bg-aether-control`, `ring-aether-danger`, `ring-aether-focus`, `ring-aether-line`, `text-aether-default`, `text-aether-inactive`
+`bg-notploy-control`, `ring-notploy-danger`, `ring-notploy-focus`, `ring-notploy-line`, `text-notploy-default`, `text-notploy-inactive`
 
 **Styling:**
 
@@ -1802,7 +1802,7 @@ InputGroup component
 
 **Colors (kumo tokens used):**
 
-`border-aether-focus`, `border-aether-line`, `ring-aether-danger`, `ring-aether-focus`, `ring-aether-line`
+`border-notploy-focus`, `border-notploy-line`, `ring-notploy-danger`, `ring-notploy-focus`, `ring-notploy-line`
 
 **Sub-Components:**
 
@@ -1879,7 +1879,7 @@ Label component for form fields.
 
 **Colors (kumo tokens used):**
 
-`text-aether-default`, `text-aether-subtle`
+`text-notploy-default`, `text-notploy-subtle`
 
 ---
 
@@ -1907,7 +1907,7 @@ Accepts a `ReactElement` or a function that returns the element to render.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `bg-aether-elevated`, `ring-aether-fill`, `ring-aether-hairline`, `ring-aether-line`, `text-aether-subtle`
+`bg-notploy-base`, `bg-notploy-elevated`, `ring-notploy-fill`, `ring-notploy-hairline`, `ring-notploy-line`, `text-notploy-subtle`
 
 **Styling:**
 
@@ -1944,7 +1944,7 @@ LayerDialog component
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `bg-aether-contrast`, `bg-aether-elevated`, `bg-aether-fill`, `bg-aether-hairline`, `bg-aether-recessed`, `border-aether-hairline`
+`bg-notploy-base`, `bg-notploy-contrast`, `bg-notploy-elevated`, `bg-notploy-fill`, `bg-notploy-hairline`, `bg-notploy-recessed`, `border-notploy-hairline`
 
 **Sub-Components:**
 
@@ -2050,7 +2050,7 @@ Accepts a `ReactElement` or a function that returns the element to render.
 
 **Colors (kumo tokens used):**
 
-`text-aether-link`
+`text-notploy-link`
 
 **Sub-Components:**
 
@@ -2107,7 +2107,7 @@ MenuBar — horizontal icon-button toolbar with keyboard arrow-key navigation.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `bg-aether-recessed`, `border-aether-recessed`, `ring-aether-brand`, `ring-aether-focus`, `ring-aether-line`
+`bg-notploy-base`, `bg-notploy-recessed`, `border-notploy-recessed`, `ring-notploy-brand`, `ring-notploy-focus`, `ring-notploy-line`
 
 **Styling:**
 
@@ -2145,7 +2145,7 @@ Progress bar showing a measured value within a known range (e.g. quota usage).
 
 **Colors (kumo tokens used):**
 
-`bg-aether-fill`, `text-aether-default`, `text-aether-subtle`
+`bg-notploy-fill`, `text-notploy-default`, `text-notploy-subtle`
 
 ---
 
@@ -2188,7 +2188,7 @@ For visible text like "Showing X of Y", use render props on sub-components:
 
 **Colors (kumo tokens used):**
 
-`border-aether-hairline`, `ring-aether-hairline`, `text-aether-subtle`
+`border-notploy-hairline`, `ring-notploy-hairline`, `text-notploy-subtle`
 
 **Styling:**
 
@@ -2258,7 +2258,7 @@ Popover component for displaying accessible popup content anchored to a trigger.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `fill-aether-arrow-edge`, `fill-aether-arrow-stroke`, `fill-aether-base`, `outline-aether-line`, `text-aether-default`, `text-aether-subtle`
+`bg-notploy-base`, `fill-notploy-arrow-edge`, `fill-notploy-arrow-stroke`, `fill-notploy-base`, `outline-notploy-line`, `text-notploy-default`, `text-notploy-subtle`
 
 **Sub-Components:**
 
@@ -2359,7 +2359,7 @@ Radio — radio button group for single-select choices.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `bg-aether-contrast`, `bg-aether-control`, `bg-aether-elevated`, `bg-aether-tint`, `border-aether-danger`, `border-aether-hairline`, `border-aether-interact`, `border-aether-line`, `outline-aether-brand`, `ring-aether-brand`, `ring-aether-danger`, `ring-aether-focus`, `ring-aether-hairline`, `ring-aether-line`, `text-aether-danger`, `text-aether-default`, `text-aether-inverse`, `text-aether-subtle`
+`bg-notploy-base`, `bg-notploy-contrast`, `bg-notploy-control`, `bg-notploy-elevated`, `bg-notploy-tint`, `border-notploy-danger`, `border-notploy-hairline`, `border-notploy-interact`, `border-notploy-line`, `outline-notploy-brand`, `ring-notploy-brand`, `ring-notploy-danger`, `ring-notploy-focus`, `ring-notploy-hairline`, `ring-notploy-line`, `text-notploy-danger`, `text-notploy-default`, `text-notploy-inverse`, `text-notploy-subtle`
 
 **Sub-Components:**
 
@@ -2527,7 +2527,7 @@ The function takes a `data` object parameter with the following properties:
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `bg-aether-control`, `bg-aether-hairline`, `bg-aether-tint`, `border-aether-line`, `ring-aether-brand`, `ring-aether-danger`, `ring-aether-focus`, `ring-aether-line`, `text-aether-danger`, `text-aether-default`, `text-aether-placeholder`, `text-aether-subtle`
+`bg-notploy-base`, `bg-notploy-control`, `bg-notploy-hairline`, `bg-notploy-tint`, `border-notploy-line`, `ring-notploy-brand`, `ring-notploy-danger`, `ring-notploy-focus`, `ring-notploy-line`, `text-notploy-danger`, `text-notploy-default`, `text-notploy-placeholder`, `text-notploy-subtle`
 
 **Styling:**
 
@@ -2606,7 +2606,7 @@ Password/secret input that masks its value by default and reveals on click. Incl
 
 **Colors (kumo tokens used):**
 
-`bg-aether-brand`, `bg-aether-control`, `outline-aether-focus`, `ring-aether-brand`, `ring-aether-focus`, `text-aether-default`, `text-aether-subtle`
+`bg-notploy-brand`, `bg-notploy-control`, `outline-notploy-focus`, `ring-notploy-brand`, `ring-notploy-focus`, `text-notploy-default`, `text-notploy-subtle`
 
 ---
 
@@ -2660,7 +2660,7 @@ Sidebar — responsive navigation panel with expand/collapse support.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-brand`, `bg-aether-hairline`, `bg-aether-line`, `bg-aether-recessed`, `border-aether-line`, `ring-aether-brand`, `text-aether-default`, `text-aether-strong`, `text-aether-subtle`
+`bg-notploy-brand`, `bg-notploy-hairline`, `bg-notploy-line`, `bg-notploy-recessed`, `border-notploy-line`, `ring-notploy-brand`, `text-notploy-default`, `text-notploy-strong`, `text-notploy-subtle`
 
 **Styling:**
 
@@ -2929,7 +2929,7 @@ Slider component
 
 **Colors (kumo tokens used):**
 
-`bg-aether-contrast`, `bg-aether-fill`, `bg-aether-overlay`, `bg-aether-recessed`, `ring-aether-focus`, `ring-aether-line`, `text-aether-default`, `text-aether-inverse`, `text-aether-subtle`
+`bg-notploy-contrast`, `bg-notploy-fill`, `bg-notploy-overlay`, `bg-notploy-recessed`, `ring-notploy-focus`, `ring-notploy-line`, `text-notploy-default`, `text-notploy-inverse`, `text-notploy-subtle`
 
 ---
 
@@ -3000,7 +3000,7 @@ Switch component
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `ring-aether-brand`, `ring-aether-focus`, `ring-aether-hairline`, `text-aether-danger`, `text-aether-default`, `text-aether-subtle`
+`bg-notploy-base`, `ring-notploy-brand`, `ring-notploy-focus`, `ring-notploy-hairline`, `text-notploy-danger`, `text-notploy-default`, `text-notploy-subtle`
 
 **Sub-Components:**
 
@@ -3062,7 +3062,7 @@ Table — semantic HTML table with styled rows, cells, and selection support.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `bg-aether-elevated`, `bg-aether-hairline`, `bg-aether-tint`, `border-aether-fill`, `ring-aether-brand`, `text-aether-default`, `text-aether-strong`
+`bg-notploy-base`, `bg-notploy-elevated`, `bg-notploy-hairline`, `bg-notploy-tint`, `border-notploy-fill`, `ring-notploy-brand`, `text-notploy-default`, `text-notploy-strong`
 
 **Sub-Components:**
 
@@ -3127,7 +3127,7 @@ TableOfContents — presentational compound component for section navigation.
 
 **Colors (kumo tokens used):**
 
-`border-aether-brand`, `border-aether-hairline`, `border-aether-line`, `text-aether-default`, `text-aether-subtle`
+`border-notploy-brand`, `border-notploy-hairline`, `border-notploy-line`, `text-notploy-default`, `text-notploy-subtle`
 
 **Sub-Components:**
 
@@ -3202,7 +3202,7 @@ Tab navigation component with segmented or underline style. Built on Base UI Tab
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `bg-aether-brand`, `bg-aether-recessed`, `bg-aether-tint`, `border-aether-hairline`, `ring-aether-brand`, `ring-aether-focus`, `ring-aether-hairline`, `ring-aether-line`, `text-aether-default`, `text-aether-subtle`
+`bg-notploy-base`, `bg-notploy-brand`, `bg-notploy-recessed`, `bg-notploy-tint`, `border-notploy-hairline`, `ring-notploy-brand`, `ring-notploy-focus`, `ring-notploy-hairline`, `ring-notploy-line`, `text-notploy-default`, `text-notploy-subtle`
 
 **Styling:**
 
@@ -3256,7 +3256,7 @@ TagInput component
 
 **Colors (kumo tokens used):**
 
-`bg-aether-overlay`, `ring-aether-hairline`, `text-aether-default`
+`bg-notploy-overlay`, `ring-notploy-hairline`, `text-notploy-default`
 
 **Styling:**
 
@@ -3306,7 +3306,7 @@ Text component
 
 **Colors (kumo tokens used):**
 
-`text-aether-danger`, `text-aether-default`, `text-aether-link`, `text-aether-subtle`
+`text-notploy-danger`, `text-notploy-default`, `text-notploy-link`, `text-notploy-subtle`
 
 **Styling:**
 
@@ -3385,7 +3385,7 @@ TimeseriesChart — a time-series line or bar chart.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `outline-aether-line`
+`bg-notploy-base`, `outline-notploy-line`
 
 ---
 
@@ -3416,7 +3416,7 @@ Toasty — toast notification provider and viewport.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `bg-aether-control`, `bg-aether-danger-tint`, `bg-aether-info-tint`, `bg-aether-success-tint`, `bg-aether-warning-tint`, `border-aether-fill`, `ring-aether-danger`, `ring-aether-hairline`, `ring-aether-info`, `ring-aether-line`, `ring-aether-success`, `ring-aether-warning`, `text-aether-danger`, `text-aether-default`, `text-aether-info`, `text-aether-subtle`, `text-aether-success`, `text-aether-warning`
+`bg-notploy-base`, `bg-notploy-control`, `bg-notploy-danger-tint`, `bg-notploy-info-tint`, `bg-notploy-success-tint`, `bg-notploy-warning-tint`, `border-notploy-fill`, `ring-notploy-danger`, `ring-notploy-hairline`, `ring-notploy-info`, `ring-notploy-line`, `ring-notploy-success`, `ring-notploy-warning`, `text-notploy-danger`, `text-notploy-default`, `text-notploy-info`, `text-notploy-subtle`, `text-notploy-success`, `text-notploy-warning`
 
 **Styling:**
 
@@ -3459,7 +3459,7 @@ Accepts a `ReactElement` or a function that returns the element to render.
 
 **Colors (kumo tokens used):**
 
-`bg-aether-control`, `border-aether-line`, `ring-aether-line`
+`bg-notploy-control`, `border-notploy-line`, `ring-notploy-line`
 
 **Sub-Components:**
 
@@ -3510,7 +3510,7 @@ Accessible popup that shows additional information on hover/focus. Wrap your app
 
 **Colors (kumo tokens used):**
 
-`bg-aether-base`, `fill-aether-arrow-edge`, `fill-aether-arrow-stroke`, `fill-aether-base`, `outline-aether-line`, `text-aether-default`
+`bg-notploy-base`, `fill-notploy-arrow-edge`, `fill-notploy-arrow-stroke`, `fill-notploy-base`, `outline-notploy-line`, `text-notploy-default`
 
 **Sub-Components:**
 
@@ -3582,7 +3582,7 @@ Multi-line textarea input with Input variants and InputArea-specific dimensions
 ## Quick Reference
 
 **Components by Category:**
-- **Other:** notployLogo, Autocomplete, DatePicker, Label, Link, SensitiveInput, Sidebar, Table, TableOfContents, TagInput, Toolbar, DeleteResource
+- **Other:** NotployLogo, Autocomplete, DatePicker, Label, Link, SensitiveInput, Sidebar, Table, TableOfContents, TagInput, Toolbar, DeleteResource
 - **Display:** Badge, Breadcrumbs, Code, Collapsible, Empty, LayerCard, Meter, Text
 - **Feedback:** Banner, Loader, Toasty
 - **Data Visualization:** BubbleMap, Chart, ChoroplethMap, GlobeMap, SankeyChart, TimeseriesChart

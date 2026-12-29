@@ -1,6 +1,6 @@
 # @notploy/kumo — AI Usage Guide
 
-> notploy's React component library built on [Base UI](https://base-ui.com) + Tailwind CSS v4.
+> Notploy's React component library built on [Base UI](https://base-ui.com) + Tailwind CSS v4.
 
 ## Quick Start
 

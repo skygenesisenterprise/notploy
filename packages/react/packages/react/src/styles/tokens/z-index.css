@@ -1,17 +1,17 @@
 /**
- * notploy — z-index tokens
+ * Notploy — z-index tokens
  *
  * Portaled layers (popover, dialog, toast, tooltip) must sit above the host
  * application's own stacking contexts while staying predictable relative to
  * each other.
  */
 :root {
-  --z-index-aether-base: 0;
-  --z-index-aether-sticky: 10;
-  --z-index-aether-dropdown: 40;
-  --z-index-aether-overlay: 50;
-  --z-index-aether-dialog: 60;
-  --z-index-aether-popover: 70;
-  --z-index-aether-tooltip: 80;
-  --z-index-aether-toast: 90;
+  --z-index-notploy-base: 0;
+  --z-index-notploy-sticky: 10;
+  --z-index-notploy-dropdown: 40;
+  --z-index-notploy-overlay: 50;
+  --z-index-notploy-dialog: 60;
+  --z-index-notploy-popover: 70;
+  --z-index-notploy-tooltip: 80;
+  --z-index-notploy-toast: 90;
 }

@@ -4,7 +4,7 @@
 
 ## OVERVIEW
 
-notploy's React component library (`@notploy/kumo`). pnpm monorepo: component library (Base UI + Tailwind v4), Astro docs site, Figma plugin, screenshot worker. ESM-only, Node 24+.
+Notploy's React component library (`@notploy/kumo`). pnpm monorepo: component library (Base UI + Tailwind v4), Astro docs site, Figma plugin, screenshot worker. ESM-only, Node 24+.
 
 ## STRUCTURE
 
@@ -158,7 +158,7 @@ The [global Vite+ CLI](https://viteplus.dev/) is optional but recommended for co
 
 - **NEVER commit** Figma tokens, npm tokens, or API keys
 - `.env` files are gitignored
-- `wrangler.jsonc` contains notploy notploy IDs (not secret but don't expose)
+- `wrangler.jsonc` contains Notploy account IDs (not secret but don't expose)
 
 ## NOTES
 

@@ -238,7 +238,7 @@ function formatSection(title: string, links: LlmLink[]) {
 const content = [
   "# Kumo",
   "",
-  "> notploy's React component library for building product interfaces.",
+  "> Notploy's React component library for building product interfaces.",
   "",
   "This file is a curated index for LLMs. It links to markdown versions of Kumo docs pages instead of embedding the full documentation inline.",
   "",

@@ -1,6 +1,6 @@
 # Screenshot Worker (`@notploy/kumo-screenshot-worker`)
 
-notploy Worker that uses Puppeteer + Browser Rendering to capture screenshots of Kumo docs pages. Used for visual regression testing.
+Notploy Worker that uses Puppeteer + Browser Rendering to capture screenshots of Kumo docs pages. Used for visual regression testing.
 
 **Parent:** See [root AGENTS.md](../../AGENTS.md) for monorepo context.
 
@@ -80,7 +80,7 @@ When `captureSections: true`, the worker looks for elements with `data-vr-demo`,
 
 ```bash
 pnpm --filter @notploy/kumo-screenshot-worker dev        # Local dev server
-pnpm --filter @notploy/kumo-screenshot-worker deploy     # Deploy to notploy
+pnpm --filter @notploy/kumo-screenshot-worker deploy     # Deploy to Notploy
 pnpm --filter @notploy/kumo-screenshot-worker typecheck  # TypeScript check
 pnpm --filter @notploy/kumo-screenshot-worker lint       # vp lint (Oxlint)
 ```

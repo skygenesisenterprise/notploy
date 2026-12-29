@@ -131,12 +131,12 @@ export const designTips = [
     examples: [
       {
         variant: "good",
-        exampleCode: `<Text as="h3" variant="heading">notploy settings</Text>
+        exampleCode: `<Text as="h3" variant="heading">Account settings</Text>
 <Text as="strong" bold>required</Text>`,
         jsx: (
           <div className="grid gap-1">
             <Text as="h3" variant="heading">
-              notploy settings
+              Account settings
             </Text>
             <Text>
               This action is{" "}
@@ -150,12 +150,12 @@ export const designTips = [
       },
       {
         variant: "bad",
-        exampleCode: `<Text as="h3" DANGEROUS_className="font-bold">notploy settings</Text>
+        exampleCode: `<Text as="h3" DANGEROUS_className="font-bold">Account settings</Text>
 <Text as="strong" DANGEROUS_className="font-bold">required</Text>`,
         jsx: (
           <div className="grid gap-1">
             <Text as="h3" DANGEROUS_className="text-lg font-bold">
-              notploy settings
+              Account settings
             </Text>
             <Text>
               This action is{" "}
@@ -227,7 +227,7 @@ export const designTips = [
     id: "text-spacing",
     title: "Optically align spacing around text",
     description:
-      "Spacing around text should take into notploy its line height. Typically this means vertical spacing should be slightly smaller than horizontal.",
+      "Spacing around text should take into account its line height. Typically this means vertical spacing should be slightly smaller than horizontal.",
     examples: [
       {
         variant: "good",

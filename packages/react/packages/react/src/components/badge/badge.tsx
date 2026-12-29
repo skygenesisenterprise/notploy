@@ -13,75 +13,75 @@ export const KUMO_BADGE_VARIANTS = {
   variant: {
     /** Semantic token badges */
     primary: {
-      classes: "bg-aether-badge-inverted text-aether-badge-inverted",
+      classes: "bg-notploy-badge-inverted text-notploy-badge-inverted",
       description: "Primary badge",
     },
     secondary: {
-      classes: "bg-aether-fill text-aether-badge-neutral-subtle",
+      classes: "bg-notploy-fill text-notploy-badge-neutral-subtle",
       description: "Secondary badge",
     },
     error: {
-      classes: "bg-aether-danger-tint text-aether-danger",
+      classes: "bg-notploy-danger-tint text-notploy-danger",
       description: "Error badge",
     },
     warning: {
-      classes: "bg-aether-warning-tint text-aether-warning",
+      classes: "bg-notploy-warning-tint text-notploy-warning",
       description: "Warning badge",
     },
     success: {
-      classes: "bg-aether-success-tint text-aether-success",
+      classes: "bg-notploy-success-tint text-notploy-success",
       description: "Success badge",
     },
     destructive: {
-      classes: "bg-aether-badge-red text-white",
+      classes: "bg-notploy-badge-red text-white",
       description: "Deprecated. Use red instead.",
     },
     info: {
-      classes: "bg-aether-info-tint text-aether-info",
+      classes: "bg-notploy-info-tint text-notploy-info",
       description: "Info badge",
     },
     beta: {
       classes:
-        "border border-dashed border-aether-brand bg-transparent text-aether-link",
+        "border border-dashed border-notploy-brand bg-transparent text-notploy-link",
       description: "Indicates beta or experimental features",
     },
     outline: {
-      classes: "border border-aether-fill bg-aether-base text-aether-default",
+      classes: "border border-notploy-fill bg-notploy-base text-notploy-default",
       description: "Bordered badge with base background",
     },
 
     /** Other color token variants */
 
     red: {
-      classes: "bg-aether-badge-red text-white",
+      classes: "bg-notploy-badge-red text-white",
       description: "Red badge",
     },
     green: {
-      classes: "bg-aether-badge-green text-white",
+      classes: "bg-notploy-badge-green text-white",
       description: "Green badge",
     },
     neutral: {
-      classes: "bg-aether-badge-neutral text-white",
+      classes: "bg-notploy-badge-neutral text-white",
       description: "Neutral badge",
     },
     orange: {
-      classes: "bg-aether-badge-orange text-black",
+      classes: "bg-notploy-badge-orange text-black",
       description: "Orange badge",
     },
     purple: {
-      classes: "bg-aether-badge-purple text-white",
+      classes: "bg-notploy-badge-purple text-white",
       description: "Purple badge",
     },
     teal: {
-      classes: "bg-aether-badge-teal text-white",
+      classes: "bg-notploy-badge-teal text-white",
       description: "Teal badge",
     },
     "teal-subtle": {
-      classes: "bg-aether-badge-teal-subtle text-aether-badge-teal-subtle",
+      classes: "bg-notploy-badge-teal-subtle text-notploy-badge-teal-subtle",
       description: "Subtle teal badge",
     },
     blue: {
-      classes: "bg-aether-badge-blue text-white",
+      classes: "bg-notploy-badge-blue text-white",
       description: "Blue badge",
     },
   },
@@ -92,7 +92,7 @@ export const KUMO_BADGE_VARIANTS = {
     },
     dot: {
       classes:
-        "gap-1.5 bg-transparent text-aether-default ring ring-aether-hairline",
+        "gap-1.5 bg-transparent text-notploy-default ring ring-notploy-hairline",
       description: "Outlined badge with a colored circle dot indicating status",
     },
   },
@@ -103,19 +103,19 @@ export const KUMO_BADGE_VARIANTS = {
         "No dot indicator (used when appearance is not dot, or variant has no dot color)",
     },
     success: {
-      classes: "bg-aether-success",
+      classes: "bg-notploy-success",
       description: "Green dot for success status",
     },
     warning: {
-      classes: "bg-aether-badge-orange",
+      classes: "bg-notploy-badge-orange",
       description: "Orange dot for warning status",
     },
     error: {
-      classes: "bg-aether-badge-red",
+      classes: "bg-notploy-badge-red",
       description: "Red dot for error status",
     },
     neutral: {
-      classes: "bg-aether-badge-neutral",
+      classes: "bg-notploy-badge-neutral",
       description: "Neutral dot for informational status",
     },
   },
@@ -278,7 +278,7 @@ export function Badge({
       : "";
   return (
     <span
-      data-aether-component="Badge"
+      data-notploy-component="Badge"
       className={cn(
         badgeVariants({ variant, appearance }),
         icon && "pl-1.5",

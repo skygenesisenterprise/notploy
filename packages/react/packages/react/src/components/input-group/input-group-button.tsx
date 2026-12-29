@@ -160,19 +160,19 @@ export const Button = forwardRef<
           // Container-zone buttons: use a subtle ring as focus indicator
           // The base Button also retains a forced-colors outline.
           !isIndividual &&
-            "focus-visible:ring-[1.5px] focus-visible:ring-aether-focus/50",
+            "focus-visible:ring-[1.5px] focus-visible:ring-notploy-focus/50",
           // Individual mode: each button owns its own border and focus indicator
           isIndividual && [
             // Own border replaces the container's shared ring; force full height
-            "relative h-full! rounded-none border border-aether-line ring-0 focus-visible:ring-0",
+            "relative h-full! rounded-none border border-notploy-line ring-0 focus-visible:ring-0",
             "first:rounded-l-[inherit] last:rounded-r-[inherit]",
             // Negative margin (not border-l-0) so the border is still paintable on focus
             "not-first:-ml-px",
             "hover:z-1",
             // z-2 lifts above hovered siblings so focus border isn't clipped
             "focus:z-2",
-            "focus-visible:border-aether-focus/50",
-            "disabled:bg-aether-overlay disabled:text-aether-inactive!",
+            "focus-visible:border-notploy-focus/50",
+            "disabled:bg-notploy-overlay disabled:text-notploy-inactive!",
           ],
           className,
         )}

@@ -1,15 +1,15 @@
 /**
- * notploy — date picker styles
+ * Notploy — date picker styles
  *
  * Month-change animations for react-day-picker. Colors, layout and states
  * remain Tailwind utilities in `date-picker.tsx`.
  */
 .rdp-root {
-  --rdp-animation_duration: var(--motion-aether-duration-overlay);
-  --rdp-animation_timing: var(--motion-aether-ease-out);
+  --rdp-animation_duration: var(--motion-notploy-duration-overlay);
+  --rdp-animation_timing: var(--motion-notploy-ease-out);
 }
 
-@keyframes aether-rdp-slide-in-left {
+@keyframes notploy-rdp-slide-in-left {
   from {
     transform: translateX(-100%);
   }
@@ -18,7 +18,7 @@
   }
 }
 
-@keyframes aether-rdp-slide-in-right {
+@keyframes notploy-rdp-slide-in-right {
   from {
     transform: translateX(100%);
   }
@@ -27,7 +27,7 @@
   }
 }
 
-@keyframes aether-rdp-slide-out-left {
+@keyframes notploy-rdp-slide-out-left {
   from {
     transform: translateX(0);
   }
@@ -36,7 +36,7 @@
   }
 }
 
-@keyframes aether-rdp-slide-out-right {
+@keyframes notploy-rdp-slide-out-right {
   from {
     transform: translateX(0);
   }
@@ -45,7 +45,7 @@
   }
 }
 
-@keyframes aether-rdp-fade-in {
+@keyframes notploy-rdp-fade-in {
   from {
     opacity: 0;
   }
@@ -54,7 +54,7 @@
   }
 }
 
-@keyframes aether-rdp-fade-out {
+@keyframes notploy-rdp-fade-out {
   from {
     opacity: 1;
   }
@@ -64,54 +64,54 @@
 }
 
 .rdp-weeks_before_enter {
-  animation: aether-rdp-slide-in-left var(--rdp-animation_duration)
+  animation: notploy-rdp-slide-in-left var(--rdp-animation_duration)
     var(--rdp-animation_timing) forwards;
 }
 
 .rdp-weeks_before_exit {
-  animation: aether-rdp-slide-out-left var(--rdp-animation_duration)
+  animation: notploy-rdp-slide-out-left var(--rdp-animation_duration)
     var(--rdp-animation_timing) forwards;
 }
 
 .rdp-weeks_after_enter {
-  animation: aether-rdp-slide-in-right var(--rdp-animation_duration)
+  animation: notploy-rdp-slide-in-right var(--rdp-animation_duration)
     var(--rdp-animation_timing) forwards;
 }
 
 .rdp-weeks_after_exit {
-  animation: aether-rdp-slide-out-right var(--rdp-animation_duration)
+  animation: notploy-rdp-slide-out-right var(--rdp-animation_duration)
     var(--rdp-animation_timing) forwards;
 }
 
 .rdp-root[dir="rtl"] .rdp-weeks_after_enter {
-  animation: aether-rdp-slide-in-left var(--rdp-animation_duration)
+  animation: notploy-rdp-slide-in-left var(--rdp-animation_duration)
     var(--rdp-animation_timing) forwards;
 }
 
 .rdp-root[dir="rtl"] .rdp-weeks_before_exit {
-  animation: aether-rdp-slide-out-right var(--rdp-animation_duration)
+  animation: notploy-rdp-slide-out-right var(--rdp-animation_duration)
     var(--rdp-animation_timing) forwards;
 }
 
 .rdp-root[dir="rtl"] .rdp-weeks_before_enter {
-  animation: aether-rdp-slide-in-right var(--rdp-animation_duration)
+  animation: notploy-rdp-slide-in-right var(--rdp-animation_duration)
     var(--rdp-animation_timing) forwards;
 }
 
 .rdp-root[dir="rtl"] .rdp-weeks_after_exit {
-  animation: aether-rdp-slide-out-left var(--rdp-animation_duration)
+  animation: notploy-rdp-slide-out-left var(--rdp-animation_duration)
     var(--rdp-animation_timing) forwards;
 }
 
 .rdp-caption_after_enter,
 .rdp-caption_before_enter {
-  animation: aether-rdp-fade-in var(--rdp-animation_duration)
+  animation: notploy-rdp-fade-in var(--rdp-animation_duration)
     var(--rdp-animation_timing) forwards;
 }
 
 .rdp-caption_after_exit,
 .rdp-caption_before_exit {
-  animation: aether-rdp-fade-out var(--rdp-animation_duration)
+  animation: notploy-rdp-fade-out var(--rdp-animation_duration)
     var(--rdp-animation_timing) forwards;
 }
 

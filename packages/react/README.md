@@ -1,21 +1,21 @@
-# notploy React
+# Notploy React
 
 [![npm](https://img.shields.io/npm/v/@notploy/kumo.svg)](https://www.npmjs.com/package/@notploy/kumo)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://typescriptlang.org)
 
-> notploy's accessible component library for building modern web applications.
+> Notploy's accessible component library for building modern web applications.
 
 **React** provides accessible, design-system-compliant UI components built on [Documentation](https://docs.notploy.com/). It handles keyboard navigation, focus management and ARIA attributes so you can build accessible applications without thinking through every detail.
 
-**Perfect for:** product teams building notploy surfaces, developers who want accessible React primitives with semantic theming, and anyone who needs a component library that works with an AI agent through a CLI.
+**Perfect for:** product teams building Notploy surfaces, developers who want accessible React primitives with semantic theming, and anyone who needs a component library that works with an AI agent through a CLI.
 
 <img width="2560" height="1456" alt="Kumo component showcase" src="https://github.com/user-attachments/assets/032f5a0e-b686-4440-b1ca-6182379479aa" />
 
 ## Contents
 
-- [notploy React](#notploy-react)
+- [Notploy React](#notploy-react)
   - [Contents](#contents)
   - [Why Kumo matters](#why-kumo-matters)
   - [What you can do](#what-you-can-do)
@@ -182,7 +182,7 @@ The registry lives at `packages/react/ai/component-registry.json` and is the sou
 - Live docs: [docs.notploy.com](https://docs.notploy.com)
 - Agent guide: [AGENTS.md](./AGENTS.md)
 - Base UI: [docs.notploy.com](https://docs.notploy.com/)
-- notploy repository: [github.com/skygenesisenterprise/notploy](https://github.com/skygenesisenterprise/notploy)
+- Notploy repository: [github.com/skygenesisenterprise/notploy](https://github.com/skygenesisenterprise/notploy)
 
 ## Contributing
 

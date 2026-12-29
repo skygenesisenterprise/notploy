@@ -350,7 +350,7 @@ export function LayerDialogAlertDemo() {
             <Text variant="secondary">
               This deletes the Worker, deployments, and configuration. If this
               Worker consumes Queues, those connections are removed first.
-              Queues, D1 databases, and messages stay in your notploy.
+              Queues, D1 databases, and messages stay in your account.
             </Text>
             <Input
               label={

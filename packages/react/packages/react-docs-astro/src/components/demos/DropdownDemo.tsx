@@ -94,7 +94,7 @@ export function DropdownNestedDemo() {
 
   return (
     <DropdownMenu>
-      <DropdownMenu.Trigger render={<Button icon={UserIcon}>notploy</Button>} />
+      <DropdownMenu.Trigger render={<Button icon={UserIcon}>Account</Button>} />
       <DropdownMenu.Content>
         <DropdownMenu.Item icon={UserIcon}>Profile</DropdownMenu.Item>
         <DropdownMenu.Item icon={CreditCardIcon}>Billing</DropdownMenu.Item>

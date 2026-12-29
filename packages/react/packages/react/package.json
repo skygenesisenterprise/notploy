@@ -2,7 +2,7 @@
   "name": "@notploy/react",
   "version": "1.0.0",
   "private": false,
-  "description": "React - notploy's component library for building modern web applications",
+  "description": "React - Notploy's component library for building modern web applications",
   "keywords": [
     "notploy",
     "components",
@@ -14,10 +14,10 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/skygenesisenterprise/notploy",
-    "directory": "packages/node"
+    "directory": "packages/react"
   },
   "bin": {
-    "react": "./bin/kumo.js"
+    "react": "./bin/react.js"
   },
   "files": [
     "dist",
@@ -92,6 +92,10 @@
     "./components/clipboard-text": {
       "types": "./dist/components/clipboard-text.d.ts",
       "import": "./dist/components/clipboard-text.js"
+    },
+    "./components/notploy-logo": {
+      "types": "./dist/components/notploy-logo.d.ts",
+      "import": "./dist/components/notploy-logo.js"
     },
     "./components/code": {
       "types": "./dist/components/code.d.ts",
@@ -180,10 +184,6 @@
     "./components/meter": {
       "types": "./dist/components/meter.d.ts",
       "import": "./dist/components/meter.js"
-    },
-    "./components/notploy-logo": {
-      "types": "./dist/components/notploy-logo.d.ts",
-      "import": "./dist/components/notploy-logo.js"
     },
     "./components/pagination": {
       "types": "./dist/components/pagination.d.ts",
@@ -520,7 +520,7 @@
     "ts-json-schema-generator": "2.4.0",
     "tsx": "catalog:",
     "typescript": "catalog:",
-    "vite": "npm:@voidzero-dev/vite-plus-core@0.3.1",
+    "vite": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:",
     "vitest-browser-react": "^2.0.5",

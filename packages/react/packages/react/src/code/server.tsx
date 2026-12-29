@@ -244,14 +244,14 @@ export interface CodeBlockProps {
  */
 export function CodeBlock({ html, className }: CodeBlockProps): ReactNode {
   const containerClass = className
-    ? `group relative w-full min-w-0 rounded-md border border-aether-fill bg-aether-base ${className}`
-    : "group relative w-full min-w-0 rounded-md border border-aether-fill bg-aether-base";
+    ? `group relative w-full min-w-0 rounded-md border border-notploy-fill bg-notploy-base ${className}`
+    : "group relative w-full min-w-0 rounded-md border border-notploy-fill bg-notploy-base";
 
   return (
     <div className={containerClass}>
       <div className="overflow-x-auto">
         <div
-          className="aether-shiki [&>pre]:p-4 [&>pre]:font-mono [&>pre]:text-sm [&>pre]:leading-relaxed"
+          className="notploy-shiki [&>pre]:p-4 [&>pre]:font-mono [&>pre]:text-sm [&>pre]:leading-relaxed"
           dangerouslySetInnerHTML={{ __html: html }}
         />
       </div>

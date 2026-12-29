@@ -47,7 +47,7 @@ const componentItems: NavItem[] = [
   { label: "Button Group", href: "/components/button-group" },
   { label: "Checkbox", href: "/components/checkbox" },
   { label: "Clipboard Text", href: "/components/clipboard-text" },
-  { label: "notploy Logo", href: "/components/notploy-logo" },
+  { label: "Notploy Logo", href: "/components/notploy-logo" },
   { label: "CodeHighlighted", href: "/components/code-highlighted" },
   { label: "Collapsible", href: "/components/collapsible" },
   { label: "Combobox", href: "/components/combobox" },

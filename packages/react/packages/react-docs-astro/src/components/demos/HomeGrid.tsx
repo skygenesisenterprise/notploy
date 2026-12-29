@@ -7,7 +7,7 @@ import {
   ButtonGroup,
   Checkbox,
   ClipboardText,
-  notployLogo,
+  NotployLogo,
   Collapsible,
   Combobox,
   DatePicker,
@@ -376,7 +376,7 @@ export function HomeGrid() {
         >
           <Collapsible.DefaultTrigger>What is Kumo?</Collapsible.DefaultTrigger>
           <Collapsible.DefaultPanel>
-            <Text>Kumo is notploy's component library.</Text>
+            <Text>Kumo is Notploy's component library.</Text>
           </Collapsible.DefaultPanel>
         </Collapsible.Root>
       ),
@@ -515,9 +515,9 @@ export function HomeGrid() {
       ),
     },
     {
-      name: "notployLogo",
+      name: "NotployLogo",
       id: "notploy-logo",
-      Component: <notployLogo className="w-48 max-w-full" />,
+      Component: <NotployLogo className="w-48 max-w-full" />,
     },
     {
       name: "Toast",

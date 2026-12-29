@@ -1,59 +1,59 @@
 /**
- * notploy — legacy compatibility layer
+ * Notploy — legacy compatibility layer
  *
  * This file intentionally keeps the historical `kumo-*` names so that
  * applications upgrading from `@notploy/kumo` keep working:
  *
  * - `--color-kumo-*` / `--text-color-kumo-*` variables alias the new
- *   `--color-aether-*` / `--text-color-aether-*` tokens.
+ *   `--color-notploy-*` / `--text-color-notploy-*` tokens.
  * - `[data-kumo-component]` / `[data-kumo-part]` attributes keep receiving
  *   the base pointer and focus affordances.
  *
- * New code must use the `aether-*` names. This layer is temporary and will be
+ * New code must use the `notploy-*` names. This layer is temporary and will be
  * removed in a future major release.
  */
 @theme {
-  --color-kumo-canvas: var(--color-aether-canvas);
-  --color-kumo-elevated: var(--color-aether-elevated);
-  --color-kumo-recessed: var(--color-aether-recessed);
-  --color-kumo-base: var(--color-aether-base);
-  --color-kumo-tint: var(--color-aether-tint);
-  --color-kumo-contrast: var(--color-aether-contrast);
-  --color-kumo-overlay: var(--color-aether-overlay);
-  --color-kumo-control: var(--color-aether-control);
-  --color-kumo-interact: var(--color-aether-interact);
-  --color-kumo-fill: var(--color-aether-fill);
-  --color-kumo-fill-hover: var(--color-aether-fill-hover);
-  --color-kumo-brand: var(--color-aether-brand);
-  --color-kumo-brand-hover: var(--color-aether-brand-hover);
-  --color-kumo-line: var(--color-aether-line);
-  --color-kumo-hairline: var(--color-aether-hairline);
-  --color-kumo-focus: var(--color-aether-focus);
-  --color-kumo-shadow-edge: var(--color-aether-shadow-edge);
-  --color-kumo-shadow-drop: var(--color-aether-shadow-drop);
-  --color-kumo-arrow-edge: var(--color-aether-arrow-edge);
-  --color-kumo-arrow-stroke: var(--color-aether-arrow-stroke);
-  --color-kumo-info: var(--color-aether-info);
-  --color-kumo-info-tint: var(--color-aether-info-tint);
-  --color-kumo-warning: var(--color-aether-warning);
-  --color-kumo-warning-tint: var(--color-aether-warning-tint);
-  --color-kumo-danger: var(--color-aether-danger);
-  --color-kumo-danger-tint: var(--color-aether-danger-tint);
-  --color-kumo-success: var(--color-aether-success);
-  --color-kumo-success-tint: var(--color-aether-success-tint);
+  --color-kumo-canvas: var(--color-notploy-canvas);
+  --color-kumo-elevated: var(--color-notploy-elevated);
+  --color-kumo-recessed: var(--color-notploy-recessed);
+  --color-kumo-base: var(--color-notploy-base);
+  --color-kumo-tint: var(--color-notploy-tint);
+  --color-kumo-contrast: var(--color-notploy-contrast);
+  --color-kumo-overlay: var(--color-notploy-overlay);
+  --color-kumo-control: var(--color-notploy-control);
+  --color-kumo-interact: var(--color-notploy-interact);
+  --color-kumo-fill: var(--color-notploy-fill);
+  --color-kumo-fill-hover: var(--color-notploy-fill-hover);
+  --color-kumo-brand: var(--color-notploy-brand);
+  --color-kumo-brand-hover: var(--color-notploy-brand-hover);
+  --color-kumo-line: var(--color-notploy-line);
+  --color-kumo-hairline: var(--color-notploy-hairline);
+  --color-kumo-focus: var(--color-notploy-focus);
+  --color-kumo-shadow-edge: var(--color-notploy-shadow-edge);
+  --color-kumo-shadow-drop: var(--color-notploy-shadow-drop);
+  --color-kumo-arrow-edge: var(--color-notploy-arrow-edge);
+  --color-kumo-arrow-stroke: var(--color-notploy-arrow-stroke);
+  --color-kumo-info: var(--color-notploy-info);
+  --color-kumo-info-tint: var(--color-notploy-info-tint);
+  --color-kumo-warning: var(--color-notploy-warning);
+  --color-kumo-warning-tint: var(--color-notploy-warning-tint);
+  --color-kumo-danger: var(--color-notploy-danger);
+  --color-kumo-danger-tint: var(--color-notploy-danger-tint);
+  --color-kumo-success: var(--color-notploy-success);
+  --color-kumo-success-tint: var(--color-notploy-success-tint);
 
-  --text-color-kumo-default: var(--text-color-aether-default);
-  --text-color-kumo-inverse: var(--text-color-aether-inverse);
-  --text-color-kumo-strong: var(--text-color-aether-strong);
-  --text-color-kumo-subtle: var(--text-color-aether-subtle);
-  --text-color-kumo-inactive: var(--text-color-aether-inactive);
-  --text-color-kumo-placeholder: var(--text-color-aether-placeholder);
-  --text-color-kumo-brand: var(--text-color-aether-brand);
-  --text-color-kumo-link: var(--text-color-aether-link);
-  --text-color-kumo-info: var(--text-color-aether-info);
-  --text-color-kumo-success: var(--text-color-aether-success);
-  --text-color-kumo-danger: var(--text-color-aether-danger);
-  --text-color-kumo-warning: var(--text-color-aether-warning);
+  --text-color-kumo-default: var(--text-color-notploy-default);
+  --text-color-kumo-inverse: var(--text-color-notploy-inverse);
+  --text-color-kumo-strong: var(--text-color-notploy-strong);
+  --text-color-kumo-subtle: var(--text-color-notploy-subtle);
+  --text-color-kumo-inactive: var(--text-color-notploy-inactive);
+  --text-color-kumo-placeholder: var(--text-color-notploy-placeholder);
+  --text-color-kumo-brand: var(--text-color-notploy-brand);
+  --text-color-kumo-link: var(--text-color-notploy-link);
+  --text-color-kumo-info: var(--text-color-notploy-info);
+  --text-color-kumo-success: var(--text-color-notploy-success);
+  --text-color-kumo-danger: var(--text-color-notploy-danger);
+  --text-color-kumo-warning: var(--text-color-notploy-warning);
 }
 
 @layer base {
@@ -86,12 +86,12 @@
   }
 
   :where([data-kumo-component], [data-kumo-part]):focus-visible {
-    outline: 2px solid var(--color-aether-focus);
+    outline: 2px solid var(--color-notploy-focus);
     outline-offset: 2px;
   }
 }
 
-/* Legacy class aliases. Kept identical to their aether-* counterparts. */
+/* Legacy class aliases. Kept identical to their notploy-* counterparts. */
 @layer components {
   .kumo-shiki pre {
     background-color: transparent !important;
@@ -107,7 +107,7 @@
   .kumo-shiki {
     --kumo-code-highlight-bg: color-mix(
       in oklch,
-      var(--text-color-aether-default) 5%,
+      var(--text-color-notploy-default) 5%,
       transparent
     );
   }
@@ -115,7 +115,7 @@
   [data-mode="dark"] .kumo-shiki {
     --kumo-code-highlight-bg: color-mix(
       in oklch,
-      var(--text-color-aether-default) 8%,
+      var(--text-color-notploy-default) 8%,
       transparent
     );
   }
@@ -134,7 +134,7 @@
   }
 
   .kumo-input-placeholder::placeholder {
-    color: var(--text-color-aether-placeholder);
+    color: var(--text-color-notploy-placeholder);
   }
 
   .kumo-tabs-list {
@@ -147,7 +147,7 @@
   }
 
   .kumo-chart-shimmer {
-    animation: aether-shimmer 1.8s ease-in-out infinite;
+    animation: notploy-shimmer 1.8s ease-in-out infinite;
     transform-box: fill-box;
   }
 }
@@ -157,20 +157,20 @@
     background: linear-gradient(
       90deg,
       transparent 0%,
-      color-mix(in oklch, var(--text-color-aether-default) 6%, transparent) 50%,
+      color-mix(in oklch, var(--text-color-notploy-default) 6%, transparent) 50%,
       transparent 100%
     );
     background-size: 200% 100%;
-    animation: aether-skeleton 1.5s ease-in-out infinite;
+    animation: notploy-skeleton 1.5s ease-in-out infinite;
   }
 
   .skeleton-line {
     position: relative;
     overflow: hidden;
-    border-radius: var(--radius-aether-xs);
-    height: var(--spacing-aether-sm);
+    border-radius: var(--radius-notploy-xs);
+    height: var(--spacing-notploy-sm);
     width: var(--skeleton-width);
-    background-color: var(--color-aether-fill);
+    background-color: var(--color-notploy-fill);
   }
 
   .skeleton-line::after {
@@ -180,34 +180,34 @@
     background: linear-gradient(
       90deg,
       transparent 0%,
-      color-mix(in oklch, var(--text-color-aether-default) 8%, transparent) 50%,
+      color-mix(in oklch, var(--text-color-notploy-default) 8%, transparent) 50%,
       transparent 100%
     );
-    animation: aether-shimmer var(--shimmer-duration, 1.5s)
+    animation: notploy-shimmer var(--shimmer-duration, 1.5s)
       var(--shimmer-delay, 0s) infinite ease-in-out;
   }
 
   .animate-refresh {
-    animation: aether-refresh 1s linear infinite;
+    animation: notploy-refresh 1s linear infinite;
   }
 
   .animate-toast-bump {
-    animation: aether-toast-bump 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    animation: notploy-toast-bump 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
     transform-origin: center;
   }
 
   .animate-toast-bump-alternate {
-    animation: aether-toast-bump-alternate 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    animation: notploy-toast-bump-alternate 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
     transform-origin: center;
   }
 
   .animate-clipboard-toast-bump {
-    animation: aether-clipboard-toast-bump 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    animation: notploy-clipboard-toast-bump 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
     transform-origin: center;
   }
 
   .animate-bounce-in {
-    animation: aether-bounce-in 0.4s ease-out;
+    animation: notploy-bounce-in 0.4s ease-out;
   }
 
   .no-scrollbar::-webkit-scrollbar {
@@ -249,6 +249,6 @@
   }
 
   .float {
-    animation: aether-float 5s linear infinite alternate;
+    animation: notploy-float 5s linear infinite alternate;
   }
 }

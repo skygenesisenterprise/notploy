@@ -143,7 +143,7 @@ export function ButtonLinkAsButtonDemo() {
         icon={ArrowSquareOutIcon}
         external
       >
-        notploy Docs
+        Notploy Docs
       </LinkButton>
     </div>
   );

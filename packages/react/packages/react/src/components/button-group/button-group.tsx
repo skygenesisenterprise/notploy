@@ -89,7 +89,7 @@ export const ButtonGroup = forwardRef<HTMLDivElement, ButtonGroupProps>(
         {...props}
         ref={ref}
         role="group"
-        data-aether-component="ButtonGroup"
+        data-notploy-component="ButtonGroup"
         className={cn(KUMO_BUTTON_GROUP_STYLING.baseClasses, className)}
       >
         {children}

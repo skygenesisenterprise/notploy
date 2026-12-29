@@ -1,17 +1,32 @@
-// Static export target for GitHub Pages. The Docker image keeps the default
+// Static export target for GitHub Pages. The Docker image builds the standalone
 // server output, so API routes (contact, OG image) stay available there while
 // the Pages build is plain HTML.
+const path = require("node:path");
+
 const isStaticExport = process.env.NEXT_OUTPUT === "export";
 const basePath = process.env.NEXT_BASE_PATH ?? "";
 
+// The monorepo has a single pnpm workspace at the repository root, so the
+// standalone trace root is the repo root (not web/apps/website).
+const tracingRoot = path.join(__dirname, "../../..");
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-	output: isStaticExport ? "export" : undefined,
+	output: isStaticExport ? "export" : "standalone",
 	basePath,
 	trailingSlash: isStaticExport,
 	...(isStaticExport
 		? {}
 		: {
+				outputFileTracingRoot: tracingRoot,
+				outputFileTracingIncludes: {
+					"/**": [
+						path.join(
+							tracingRoot,
+							"node_modules/.pnpm/@swc+helpers@*/node_modules/@swc/helpers/**",
+						),
+					],
+				},
 				async redirects() {
 					/**
 					 * Retired routes from the previous (PaaS) information architecture.

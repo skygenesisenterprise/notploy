@@ -1,10 +1,10 @@
 {
   "version": "1.0.0",
   "components": {
-    "notployLogo": {
-      "name": "notployLogo",
+    "NotployLogo": {
+      "name": "NotployLogo",
       "type": "component",
-      "description": "notploy logo component.",
+      "description": "Notploy logo component.",
       "importPath": "@notploy/kumo",
       "category": "Other",
       "props": {
@@ -1079,7 +1079,7 @@
         "variant": {
           "type": "enum",
           "optional": true,
-          "description": "Logo variant\n- `glyph`: Cloud icon only\n- `full`: Cloud icon with \"notploy\" wordmark below",
+          "description": "Logo variant\n- `glyph`: Cloud icon only\n- `full`: Cloud icon with \"NOTPLOY\" wordmark below",
           "values": [
             "glyph",
             "full"
@@ -1093,9 +1093,9 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "ring-aether-hairline",
-        "text-aether-default"
+        "bg-notploy-base",
+        "ring-notploy-hairline",
+        "text-notploy-default"
       ]
     },
     "Autocomplete": {
@@ -1158,13 +1158,13 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-control",
-        "bg-aether-line",
-        "bg-aether-tint",
-        "border-aether-line",
-        "ring-aether-line",
-        "text-aether-default",
-        "text-aether-strong"
+        "bg-notploy-control",
+        "bg-notploy-line",
+        "bg-notploy-tint",
+        "border-notploy-line",
+        "ring-notploy-line",
+        "text-notploy-default",
+        "text-notploy-strong"
       ],
       "subComponents": {
         "InputGroup": {
@@ -1306,23 +1306,23 @@
             "blue": "Blue badge"
           },
           "classes": {
-            "primary": "bg-aether-badge-inverted text-aether-badge-inverted",
-            "secondary": "bg-aether-fill text-aether-badge-neutral-subtle",
-            "error": "bg-aether-danger-tint text-aether-danger",
-            "warning": "bg-aether-warning-tint text-aether-warning",
-            "success": "bg-aether-success-tint text-aether-success",
-            "destructive": "bg-aether-badge-red text-white",
-            "info": "bg-aether-info-tint text-aether-info",
-            "beta": "border border-dashed border-aether-brand bg-transparent text-aether-link",
-            "outline": "border border-aether-fill bg-aether-base text-aether-default",
-            "red": "bg-aether-badge-red text-white",
-            "green": "bg-aether-badge-green text-white",
-            "neutral": "bg-aether-badge-neutral text-white",
-            "orange": "bg-aether-badge-orange text-black",
-            "purple": "bg-aether-badge-purple text-white",
-            "teal": "bg-aether-badge-teal text-white",
-            "teal-subtle": "bg-aether-badge-teal-subtle text-aether-badge-teal-subtle",
-            "blue": "bg-aether-badge-blue text-white"
+            "primary": "bg-notploy-badge-inverted text-notploy-badge-inverted",
+            "secondary": "bg-notploy-fill text-notploy-badge-neutral-subtle",
+            "error": "bg-notploy-danger-tint text-notploy-danger",
+            "warning": "bg-notploy-warning-tint text-notploy-warning",
+            "success": "bg-notploy-success-tint text-notploy-success",
+            "destructive": "bg-notploy-badge-red text-white",
+            "info": "bg-notploy-info-tint text-notploy-info",
+            "beta": "border border-dashed border-notploy-brand bg-transparent text-notploy-link",
+            "outline": "border border-notploy-fill bg-notploy-base text-notploy-default",
+            "red": "bg-notploy-badge-red text-white",
+            "green": "bg-notploy-badge-green text-white",
+            "neutral": "bg-notploy-badge-neutral text-white",
+            "orange": "bg-notploy-badge-orange text-black",
+            "purple": "bg-notploy-badge-purple text-white",
+            "teal": "bg-notploy-badge-teal text-white",
+            "teal-subtle": "bg-notploy-badge-teal-subtle text-notploy-badge-teal-subtle",
+            "blue": "bg-notploy-badge-blue text-white"
           },
           "default": "primary"
         },
@@ -1349,7 +1349,7 @@
             "dot": "Outlined badge with a colored circle dot indicating status"
           },
           "classes": {
-            "dot": "gap-1.5 bg-transparent text-aether-default ring ring-aether-hairline"
+            "dot": "gap-1.5 bg-transparent text-notploy-default ring ring-notploy-hairline"
           },
           "default": "filled"
         },
@@ -1361,34 +1361,34 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-badge-blue",
-        "bg-aether-badge-green",
-        "bg-aether-badge-inverted",
-        "bg-aether-badge-neutral",
-        "bg-aether-badge-orange",
-        "bg-aether-badge-purple",
-        "bg-aether-badge-red",
-        "bg-aether-badge-teal",
-        "bg-aether-badge-teal-subtle",
-        "bg-aether-base",
-        "bg-aether-danger-tint",
-        "bg-aether-fill",
-        "bg-aether-info-tint",
-        "bg-aether-success",
-        "bg-aether-success-tint",
-        "bg-aether-warning-tint",
-        "border-aether-brand",
-        "border-aether-fill",
-        "ring-aether-hairline",
-        "text-aether-badge-inverted",
-        "text-aether-badge-neutral-subtle",
-        "text-aether-badge-teal-subtle",
-        "text-aether-danger",
-        "text-aether-default",
-        "text-aether-info",
-        "text-aether-link",
-        "text-aether-success",
-        "text-aether-warning"
+        "bg-notploy-badge-blue",
+        "bg-notploy-badge-green",
+        "bg-notploy-badge-inverted",
+        "bg-notploy-badge-neutral",
+        "bg-notploy-badge-orange",
+        "bg-notploy-badge-purple",
+        "bg-notploy-badge-red",
+        "bg-notploy-badge-teal",
+        "bg-notploy-badge-teal-subtle",
+        "bg-notploy-base",
+        "bg-notploy-danger-tint",
+        "bg-notploy-fill",
+        "bg-notploy-info-tint",
+        "bg-notploy-success",
+        "bg-notploy-success-tint",
+        "bg-notploy-warning-tint",
+        "border-notploy-brand",
+        "border-notploy-fill",
+        "ring-notploy-hairline",
+        "text-notploy-badge-inverted",
+        "text-notploy-badge-neutral-subtle",
+        "text-notploy-badge-teal-subtle",
+        "text-notploy-danger",
+        "text-notploy-default",
+        "text-notploy-info",
+        "text-notploy-link",
+        "text-notploy-success",
+        "text-notploy-warning"
       ],
       "baseStyles": "inline-flex w-fit flex-none shrink-0 items-center justify-self-start gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap [a:hover_&]:ring [a:hover_&]:ring-current"
     },
@@ -1457,10 +1457,10 @@
             "secondary": "Neutral banner for secondary messages"
           },
           "classes": {
-            "default": "bg-aether-info-tint text-aether-info",
-            "alert": "bg-aether-warning-tint text-aether-warning",
-            "error": "bg-aether-danger-tint text-aether-danger",
-            "secondary": "bg-aether-contrast/5 text-aether-default/70"
+            "default": "bg-notploy-info-tint text-notploy-info",
+            "alert": "bg-notploy-warning-tint text-notploy-warning",
+            "error": "bg-notploy-danger-tint text-notploy-danger",
+            "secondary": "bg-notploy-contrast/5 text-notploy-default/70"
           },
           "default": "default"
         },
@@ -1485,18 +1485,18 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-contrast",
-        "bg-aether-danger-tint",
-        "bg-aether-info-tint",
-        "bg-aether-warning-tint",
-        "fill-aether-danger",
-        "fill-aether-info",
-        "fill-aether-interact",
-        "fill-aether-warning",
-        "text-aether-danger",
-        "text-aether-default",
-        "text-aether-info",
-        "text-aether-warning"
+        "bg-notploy-contrast",
+        "bg-notploy-danger-tint",
+        "bg-notploy-info-tint",
+        "bg-notploy-warning-tint",
+        "fill-notploy-danger",
+        "fill-notploy-info",
+        "fill-notploy-interact",
+        "fill-notploy-warning",
+        "text-notploy-danger",
+        "text-notploy-default",
+        "text-notploy-info",
+        "text-notploy-warning"
       ],
       "baseStyles": "flex w-full",
       "subComponents": {
@@ -1544,9 +1544,9 @@
       },
       "examples": [],
       "colors": [
-        "text-aether-inactive",
-        "text-aether-subtle",
-        "text-aether-success"
+        "text-notploy-inactive",
+        "text-notploy-subtle",
+        "text-notploy-success"
       ],
       "subComponents": {
         "Link": {
@@ -1797,39 +1797,39 @@
             "outline": "Bordered button with transparent background"
           },
           "classes": {
-            "primary": "relative overflow-hidden bg-(--aether-button-emphasis-bg) !text-white ring ring-(--aether-button-emphasis-ring) focus:ring-(--aether-button-emphasis-ring) focus-visible:ring-(--aether-button-emphasis-ring) active:ring-(--aether-button-emphasis-ring) disabled:opacity-50",
-            "secondary": "bg-aether-base !text-aether-default ring not-disabled:hover:bg-aether-tint disabled:bg-aether-base/50 disabled:!text-aether-default/70 ring-aether-line data-[state=open]:bg-aether-base",
-            "ghost": "text-aether-default hover:bg-aether-tint shadow-none bg-inherit",
-            "destructive": "relative overflow-hidden bg-(--aether-button-emphasis-bg) !text-white ring ring-(--aether-button-emphasis-ring) focus:ring-(--aether-button-emphasis-ring) focus-visible:ring-(--aether-button-emphasis-ring) active:ring-(--aether-button-emphasis-ring) disabled:opacity-50",
-            "secondary-destructive": "bg-aether-base !text-aether-danger ring not-disabled:hover:!text-aether-danger not-disabled:hover:ring-aether-danger/30 disabled:bg-aether-base/50 disabled:!text-aether-danger/70 ring-aether-line data-[state=open]:bg-aether-base",
-            "outline": "bg-transparent text-aether-default ring ring-aether-line transition-colors not-disabled:hover:text-aether-strong not-disabled:hover:ring-aether-focus/25"
+            "primary": "relative overflow-hidden bg-(--notploy-button-emphasis-bg) !text-white ring ring-(--notploy-button-emphasis-ring) focus:ring-(--notploy-button-emphasis-ring) focus-visible:ring-(--notploy-button-emphasis-ring) active:ring-(--notploy-button-emphasis-ring) disabled:opacity-50",
+            "secondary": "bg-notploy-base !text-notploy-default ring not-disabled:hover:bg-notploy-tint disabled:bg-notploy-base/50 disabled:!text-notploy-default/70 ring-notploy-line data-[state=open]:bg-notploy-base",
+            "ghost": "text-notploy-default hover:bg-notploy-tint shadow-none bg-inherit",
+            "destructive": "relative overflow-hidden bg-(--notploy-button-emphasis-bg) !text-white ring ring-(--notploy-button-emphasis-ring) focus:ring-(--notploy-button-emphasis-ring) focus-visible:ring-(--notploy-button-emphasis-ring) active:ring-(--notploy-button-emphasis-ring) disabled:opacity-50",
+            "secondary-destructive": "bg-notploy-base !text-notploy-danger ring not-disabled:hover:!text-notploy-danger not-disabled:hover:ring-notploy-danger/30 disabled:bg-notploy-base/50 disabled:!text-notploy-danger/70 ring-notploy-line data-[state=open]:bg-notploy-base",
+            "outline": "bg-transparent text-notploy-default ring ring-notploy-line transition-colors not-disabled:hover:text-notploy-strong not-disabled:hover:ring-notploy-focus/25"
           },
           "stateClasses": {
             "primary": {
-              "focus": "focus:ring-(--aether-button-emphasis-ring) focus-visible:ring-(--aether-button-emphasis-ring)",
-              "active": "active:ring-(--aether-button-emphasis-ring)",
+              "focus": "focus:ring-(--notploy-button-emphasis-ring) focus-visible:ring-(--notploy-button-emphasis-ring)",
+              "active": "active:ring-(--notploy-button-emphasis-ring)",
               "disabled": "disabled:opacity-50"
             },
             "secondary": {
-              "not-disabled": "not-disabled:hover:bg-aether-tint",
-              "disabled": "disabled:bg-aether-base/50 disabled:!text-aether-default/70",
-              "data-state": "data-[state=open]:bg-aether-base"
+              "not-disabled": "not-disabled:hover:bg-notploy-tint",
+              "disabled": "disabled:bg-notploy-base/50 disabled:!text-notploy-default/70",
+              "data-state": "data-[state=open]:bg-notploy-base"
             },
             "ghost": {
-              "hover": "hover:bg-aether-tint"
+              "hover": "hover:bg-notploy-tint"
             },
             "destructive": {
-              "focus": "focus:ring-(--aether-button-emphasis-ring) focus-visible:ring-(--aether-button-emphasis-ring)",
-              "active": "active:ring-(--aether-button-emphasis-ring)",
+              "focus": "focus:ring-(--notploy-button-emphasis-ring) focus-visible:ring-(--notploy-button-emphasis-ring)",
+              "active": "active:ring-(--notploy-button-emphasis-ring)",
               "disabled": "disabled:opacity-50"
             },
             "secondary-destructive": {
-              "not-disabled": "not-disabled:hover:!text-aether-danger not-disabled:hover:ring-aether-danger/30",
-              "disabled": "disabled:bg-aether-base/50 disabled:!text-aether-danger/70",
-              "data-state": "data-[state=open]:bg-aether-base"
+              "not-disabled": "not-disabled:hover:!text-notploy-danger not-disabled:hover:ring-notploy-danger/30",
+              "disabled": "disabled:bg-notploy-base/50 disabled:!text-notploy-danger/70",
+              "data-state": "data-[state=open]:bg-notploy-base"
             },
             "outline": {
-              "not-disabled": "not-disabled:hover:text-aether-strong not-disabled:hover:ring-aether-focus/25"
+              "not-disabled": "not-disabled:hover:text-notploy-strong not-disabled:hover:ring-notploy-focus/25"
             }
           },
           "default": "secondary"
@@ -1888,16 +1888,16 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "bg-aether-tint",
-        "ring-aether-brand",
-        "ring-aether-danger",
-        "ring-aether-focus",
-        "ring-aether-line",
-        "text-aether-danger",
-        "text-aether-default",
-        "text-aether-strong",
-        "text-aether-subtle"
+        "bg-notploy-base",
+        "bg-notploy-tint",
+        "ring-notploy-brand",
+        "ring-notploy-danger",
+        "ring-notploy-focus",
+        "ring-notploy-line",
+        "text-notploy-danger",
+        "text-notploy-default",
+        "text-notploy-strong",
+        "text-notploy-subtle"
       ]
     },
     "ButtonGroup": {
@@ -1972,13 +1972,13 @@
             "error": "Error state for validation failures"
           },
           "classes": {
-            "default": "[&:focus-within>span]:ring-aether-focus [&:hover>span]:ring-aether-hairline",
-            "error": "[&>span]:ring-aether-danger"
+            "default": "[&:focus-within>span]:ring-notploy-focus [&:hover>span]:ring-notploy-hairline",
+            "error": "[&>span]:ring-notploy-danger"
           },
           "stateClasses": {
             "default": {
-              "focus": "[&:focus-within>span]:ring-aether-focus",
-              "hover": "[&:hover>span]:ring-aether-hairline"
+              "focus": "[&:focus-within>span]:ring-notploy-focus",
+              "hover": "[&:hover>span]:ring-notploy-hairline"
             }
           },
           "default": "default"
@@ -2031,24 +2031,24 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "bg-aether-contrast",
-        "bg-aether-elevated",
-        "bg-aether-tint",
-        "border-aether-danger",
-        "border-aether-hairline",
-        "border-aether-interact",
-        "border-aether-line",
-        "ring-aether-brand",
-        "ring-aether-contrast",
-        "ring-aether-danger",
-        "ring-aether-focus",
-        "ring-aether-hairline",
-        "ring-aether-line",
-        "text-aether-danger",
-        "text-aether-default",
-        "text-aether-inverse",
-        "text-aether-subtle"
+        "bg-notploy-base",
+        "bg-notploy-contrast",
+        "bg-notploy-elevated",
+        "bg-notploy-tint",
+        "border-notploy-danger",
+        "border-notploy-hairline",
+        "border-notploy-interact",
+        "border-notploy-line",
+        "ring-notploy-brand",
+        "ring-notploy-contrast",
+        "ring-notploy-danger",
+        "ring-notploy-focus",
+        "ring-notploy-hairline",
+        "ring-notploy-line",
+        "text-notploy-danger",
+        "text-notploy-default",
+        "text-notploy-inverse",
+        "text-notploy-subtle"
       ],
       "subComponents": {
         "Item": {
@@ -2353,12 +2353,12 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "border-aether-line",
-        "outline-aether-line",
-        "ring-aether-brand",
-        "ring-aether-focus",
-        "text-aether-default"
+        "bg-notploy-base",
+        "border-notploy-line",
+        "outline-notploy-line",
+        "ring-notploy-brand",
+        "ring-notploy-focus",
+        "text-notploy-default"
       ],
       "styling": {
         "baseTokens": [
@@ -2484,9 +2484,9 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "border-aether-fill",
-        "text-aether-subtle"
+        "bg-notploy-base",
+        "border-notploy-fill",
+        "text-notploy-subtle"
       ],
       "subComponents": {
         "Block": {
@@ -2508,7 +2508,7 @@
       },
       "styling": {
         "baseTokens": [
-          "text-aether-subtle"
+          "text-notploy-subtle"
         ],
         "typography": {
           "fontFamily": "font-mono",
@@ -2546,8 +2546,8 @@
       },
       "examples": [],
       "colors": [
-        "border-aether-fill",
-        "text-aether-default"
+        "border-notploy-fill",
+        "text-notploy-default"
       ],
       "subComponents": {
         "Root": {
@@ -2710,16 +2710,16 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "bg-aether-fill-hover",
-        "bg-aether-overlay",
-        "bg-aether-tint",
-        "border-aether-hairline",
-        "ring-aether-hairline",
-        "ring-aether-line",
-        "text-aether-default",
-        "text-aether-placeholder",
-        "text-aether-subtle"
+        "bg-notploy-base",
+        "bg-notploy-fill-hover",
+        "bg-notploy-overlay",
+        "bg-notploy-tint",
+        "border-notploy-hairline",
+        "ring-notploy-hairline",
+        "ring-notploy-line",
+        "text-notploy-default",
+        "text-notploy-placeholder",
+        "text-notploy-subtle"
       ],
       "subComponents": {
         "Content": {
@@ -2894,14 +2894,14 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "bg-aether-elevated",
-        "bg-aether-overlay",
-        "bg-aether-warning",
-        "ring-aether-brand",
-        "ring-aether-hairline",
-        "text-aether-default",
-        "text-aether-subtle"
+        "bg-notploy-base",
+        "bg-notploy-elevated",
+        "bg-notploy-overlay",
+        "bg-notploy-warning",
+        "ring-notploy-brand",
+        "ring-notploy-hairline",
+        "text-notploy-default",
+        "text-notploy-subtle"
       ]
     },
     "DatePicker": {
@@ -2922,18 +2922,18 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "bg-aether-contrast",
-        "bg-aether-fill",
-        "bg-aether-interact",
-        "bg-aether-tint",
-        "ring-aether-brand",
-        "ring-aether-line",
-        "text-aether-default",
-        "text-aether-inactive",
-        "text-aether-inverse",
-        "text-aether-link",
-        "text-aether-subtle"
+        "bg-notploy-base",
+        "bg-notploy-contrast",
+        "bg-notploy-fill",
+        "bg-notploy-interact",
+        "bg-notploy-tint",
+        "ring-notploy-brand",
+        "ring-notploy-line",
+        "text-notploy-default",
+        "text-notploy-inactive",
+        "text-notploy-inverse",
+        "text-notploy-link",
+        "text-notploy-subtle"
       ]
     },
     "DateRangePicker": {
@@ -2977,8 +2977,8 @@
             "subtle": "Subtle calendar with minimal background"
           },
           "classes": {
-            "default": "bg-aether-overlay",
-            "subtle": "bg-aether-base"
+            "default": "bg-notploy-overlay",
+            "subtle": "bg-notploy-base"
           },
           "default": "default"
         },
@@ -3003,15 +3003,15 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "bg-aether-contrast",
-        "bg-aether-fill",
-        "bg-aether-interact",
-        "bg-aether-overlay",
-        "ring-aether-focus",
-        "text-aether-default",
-        "text-aether-inverse",
-        "text-aether-subtle"
+        "bg-notploy-base",
+        "bg-notploy-contrast",
+        "bg-notploy-fill",
+        "bg-notploy-interact",
+        "bg-notploy-overlay",
+        "ring-notploy-focus",
+        "text-notploy-default",
+        "text-notploy-inverse",
+        "text-notploy-subtle"
       ],
       "styling": {
         "sizeVariants": {
@@ -3106,10 +3106,10 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "bg-aether-recessed",
-        "ring-aether-line",
-        "text-aether-default"
+        "bg-notploy-base",
+        "bg-notploy-recessed",
+        "ring-notploy-line",
+        "text-notploy-default"
       ],
       "subComponents": {
         "Root": {
@@ -3230,21 +3230,21 @@
             "danger": "Destructive action item"
           },
           "classes": {
-            "danger": "text-aether-danger data-highlighted:bg-aether-danger/5 data-highlighted:text-aether-danger"
+            "danger": "text-notploy-danger data-highlighted:bg-notploy-danger/5 data-highlighted:text-notploy-danger"
           },
           "default": "default"
         }
       },
       "examples": [],
       "colors": [
-        "bg-aether-control",
-        "bg-aether-danger",
-        "bg-aether-hairline",
-        "bg-aether-tint",
-        "ring-aether-brand",
-        "ring-aether-line",
-        "text-aether-danger",
-        "text-aether-default"
+        "bg-notploy-control",
+        "bg-notploy-danger",
+        "bg-notploy-hairline",
+        "bg-notploy-tint",
+        "ring-notploy-brand",
+        "ring-notploy-line",
+        "text-notploy-danger",
+        "text-notploy-default"
       ],
       "subComponents": {
         "Trigger": {
@@ -3550,13 +3550,13 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-control",
-        "bg-aether-overlay",
-        "border-aether-fill",
-        "ring-aether-line",
-        "text-aether-default",
-        "text-aether-subtle",
-        "text-aether-success"
+        "bg-notploy-control",
+        "bg-notploy-overlay",
+        "border-notploy-fill",
+        "ring-notploy-line",
+        "text-notploy-default",
+        "text-notploy-subtle",
+        "text-notploy-success"
       ]
     },
     "Field": {
@@ -3609,9 +3609,9 @@
       },
       "examples": [],
       "colors": [
-        "text-aether-danger",
-        "text-aether-default",
-        "text-aether-subtle"
+        "text-notploy-danger",
+        "text-notploy-default",
+        "text-notploy-subtle"
       ]
     },
     "GlobeMap": {
@@ -3692,10 +3692,10 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "border-aether-line",
-        "text-aether-default",
-        "text-aether-subtle"
+        "bg-notploy-base",
+        "border-notploy-line",
+        "text-notploy-default",
+        "text-notploy-subtle"
       ]
     },
     "Grid": {
@@ -3797,7 +3797,7 @@
       },
       "examples": [],
       "colors": [
-        "border-aether-hairline"
+        "border-notploy-hairline"
       ]
     },
     "InlineCopyText": {
@@ -3915,11 +3915,11 @@
       },
       "examples": [],
       "colors": [
-        "ring-aether-brand",
-        "text-aether-default"
+        "ring-notploy-brand",
+        "text-notploy-default"
       ],
       "styling": {
-        "baseClasses": "group/inline-copy flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-xs border-0 bg-transparent p-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-aether-brand"
+        "baseClasses": "group/inline-copy flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-xs border-0 bg-transparent p-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-notploy-brand"
       }
     },
     "Input": {
@@ -3991,15 +3991,15 @@
             "error": "Error state for validation failures"
           },
           "classes": {
-            "default": "focus:ring-aether-focus/50 focus:ring-[1.5px]",
-            "error": "!ring-aether-danger focus:ring-aether-danger/50 focus:ring-[1.5px]"
+            "default": "focus:ring-notploy-focus/50 focus:ring-[1.5px]",
+            "error": "!ring-notploy-danger focus:ring-notploy-danger/50 focus:ring-[1.5px]"
           },
           "stateClasses": {
             "default": {
-              "focus": "focus:ring-aether-focus/50 focus:ring-[1.5px]"
+              "focus": "focus:ring-notploy-focus/50 focus:ring-[1.5px]"
             },
             "error": {
-              "focus": "focus:ring-aether-danger/50 focus:ring-[1.5px]"
+              "focus": "focus:ring-notploy-danger/50 focus:ring-[1.5px]"
             }
           },
           "default": "default"
@@ -4007,12 +4007,12 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-control",
-        "ring-aether-danger",
-        "ring-aether-focus",
-        "ring-aether-line",
-        "text-aether-default",
-        "text-aether-inactive"
+        "bg-notploy-control",
+        "ring-notploy-danger",
+        "ring-notploy-focus",
+        "ring-notploy-line",
+        "text-notploy-default",
+        "text-notploy-inactive"
       ],
       "styling": {
         "dimensions": {
@@ -4147,11 +4147,11 @@
       },
       "examples": [],
       "colors": [
-        "border-aether-focus",
-        "border-aether-line",
-        "ring-aether-danger",
-        "ring-aether-focus",
-        "ring-aether-line"
+        "border-notploy-focus",
+        "border-notploy-line",
+        "ring-notploy-danger",
+        "ring-notploy-focus",
+        "ring-notploy-line"
       ],
       "subComponents": {
         "Input": {
@@ -4271,8 +4271,8 @@
       },
       "examples": [],
       "colors": [
-        "text-aether-default",
-        "text-aether-subtle"
+        "text-notploy-default",
+        "text-notploy-subtle"
       ]
     },
     "LayerCard": {
@@ -4310,12 +4310,12 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "bg-aether-elevated",
-        "ring-aether-fill",
-        "ring-aether-hairline",
-        "ring-aether-line",
-        "text-aether-subtle"
+        "bg-notploy-base",
+        "bg-notploy-elevated",
+        "ring-notploy-fill",
+        "ring-notploy-hairline",
+        "ring-notploy-line",
+        "text-notploy-subtle"
       ],
       "subComponents": {
         "Primary": {
@@ -4367,13 +4367,13 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "bg-aether-contrast",
-        "bg-aether-elevated",
-        "bg-aether-fill",
-        "bg-aether-hairline",
-        "bg-aether-recessed",
-        "border-aether-hairline"
+        "bg-notploy-base",
+        "bg-notploy-contrast",
+        "bg-notploy-elevated",
+        "bg-notploy-fill",
+        "bg-notploy-hairline",
+        "bg-notploy-recessed",
+        "border-notploy-hairline"
       ],
       "subComponents": {
         "Root": {
@@ -4501,7 +4501,7 @@
             "plain": "Link without underline decoration"
           },
           "classes": {
-            "current": "text-current underline underline-offset-[0.15em] decoration-[0.0625em] aether-link-current transition-colors"
+            "current": "text-current underline underline-offset-[0.15em] decoration-[0.0625em] notploy-link-current transition-colors"
           },
           "default": "inline"
         },
@@ -4580,7 +4580,7 @@
       },
       "examples": [],
       "colors": [
-        "text-aether-link"
+        "text-notploy-link"
       ],
       "subComponents": {
         "ExternalIcon": {
@@ -4652,12 +4652,12 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "bg-aether-recessed",
-        "border-aether-recessed",
-        "ring-aether-brand",
-        "ring-aether-focus",
-        "ring-aether-line"
+        "bg-notploy-base",
+        "bg-notploy-recessed",
+        "border-notploy-recessed",
+        "ring-notploy-brand",
+        "ring-notploy-focus",
+        "ring-notploy-line"
       ],
       "styling": {
         "container": {
@@ -4720,9 +4720,9 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-fill",
-        "text-aether-default",
-        "text-aether-subtle"
+        "bg-notploy-fill",
+        "text-notploy-default",
+        "text-notploy-subtle"
       ]
     },
     "Pagination": {
@@ -4792,9 +4792,9 @@
       },
       "examples": [],
       "colors": [
-        "border-aether-hairline",
-        "ring-aether-hairline",
-        "text-aether-subtle"
+        "border-notploy-hairline",
+        "ring-notploy-hairline",
+        "text-notploy-subtle"
       ],
       "subComponents": {
         "Info": {
@@ -4906,13 +4906,13 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "fill-aether-arrow-edge",
-        "fill-aether-arrow-stroke",
-        "fill-aether-base",
-        "outline-aether-line",
-        "text-aether-default",
-        "text-aether-subtle"
+        "bg-notploy-base",
+        "fill-notploy-arrow-edge",
+        "fill-notploy-arrow-stroke",
+        "fill-notploy-base",
+        "outline-notploy-line",
+        "text-notploy-default",
+        "text-notploy-subtle"
       ],
       "subComponents": {
         "Root": {
@@ -4996,8 +4996,8 @@
             "error": "Error state for validation failures"
           },
           "classes": {
-            "default": "ring-aether-hairline",
-            "error": "ring-aether-danger"
+            "default": "ring-notploy-hairline",
+            "error": "ring-notploy-danger"
           }
         },
         "appearance": {
@@ -5066,25 +5066,25 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "bg-aether-contrast",
-        "bg-aether-control",
-        "bg-aether-elevated",
-        "bg-aether-tint",
-        "border-aether-danger",
-        "border-aether-hairline",
-        "border-aether-interact",
-        "border-aether-line",
-        "outline-aether-brand",
-        "ring-aether-brand",
-        "ring-aether-danger",
-        "ring-aether-focus",
-        "ring-aether-hairline",
-        "ring-aether-line",
-        "text-aether-danger",
-        "text-aether-default",
-        "text-aether-inverse",
-        "text-aether-subtle"
+        "bg-notploy-base",
+        "bg-notploy-contrast",
+        "bg-notploy-control",
+        "bg-notploy-elevated",
+        "bg-notploy-tint",
+        "border-notploy-danger",
+        "border-notploy-hairline",
+        "border-notploy-interact",
+        "border-notploy-line",
+        "outline-notploy-brand",
+        "ring-notploy-brand",
+        "ring-notploy-danger",
+        "ring-notploy-focus",
+        "ring-notploy-hairline",
+        "ring-notploy-line",
+        "text-notploy-danger",
+        "text-notploy-default",
+        "text-notploy-inverse",
+        "text-notploy-subtle"
       ],
       "subComponents": {
         "Item": {
@@ -5386,19 +5386,19 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "bg-aether-control",
-        "bg-aether-hairline",
-        "bg-aether-tint",
-        "border-aether-line",
-        "ring-aether-brand",
-        "ring-aether-danger",
-        "ring-aether-focus",
-        "ring-aether-line",
-        "text-aether-danger",
-        "text-aether-default",
-        "text-aether-placeholder",
-        "text-aether-subtle"
+        "bg-notploy-base",
+        "bg-notploy-control",
+        "bg-notploy-hairline",
+        "bg-notploy-tint",
+        "border-notploy-line",
+        "ring-notploy-brand",
+        "ring-notploy-danger",
+        "ring-notploy-focus",
+        "ring-notploy-line",
+        "text-notploy-danger",
+        "text-notploy-default",
+        "text-notploy-placeholder",
+        "text-notploy-subtle"
       ],
       "subComponents": {
         "Option": {
@@ -5427,7 +5427,7 @@
           "height": 36,
           "paddingX": 12,
           "borderRadius": 8,
-          "background": "bg-aether-control",
+          "background": "bg-notploy-control",
           "text": "text-color-surface",
           "ring": "color-border",
           "fontSize": 16,
@@ -5452,8 +5452,8 @@
           }
         },
         "popup": {
-          "background": "bg-aether-base",
-          "ring": "border-aether-line",
+          "background": "bg-notploy-base",
+          "ring": "border-notploy-line",
           "borderRadius": 8,
           "padding": 6
         },
@@ -5587,13 +5587,13 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-brand",
-        "bg-aether-control",
-        "outline-aether-focus",
-        "ring-aether-brand",
-        "ring-aether-focus",
-        "text-aether-default",
-        "text-aether-subtle"
+        "bg-notploy-brand",
+        "bg-notploy-control",
+        "outline-notploy-focus",
+        "ring-notploy-brand",
+        "ring-notploy-focus",
+        "text-notploy-default",
+        "text-notploy-subtle"
       ]
     },
     "Sidebar": {
@@ -5711,15 +5711,15 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-brand",
-        "bg-aether-hairline",
-        "bg-aether-line",
-        "bg-aether-recessed",
-        "border-aether-line",
-        "ring-aether-brand",
-        "text-aether-default",
-        "text-aether-strong",
-        "text-aether-subtle"
+        "bg-notploy-brand",
+        "bg-notploy-hairline",
+        "bg-notploy-line",
+        "bg-notploy-recessed",
+        "border-notploy-line",
+        "ring-notploy-brand",
+        "text-notploy-default",
+        "text-notploy-strong",
+        "text-notploy-subtle"
       ],
       "subComponents": {
         "Provider": {
@@ -6288,15 +6288,15 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-contrast",
-        "bg-aether-fill",
-        "bg-aether-overlay",
-        "bg-aether-recessed",
-        "ring-aether-focus",
-        "ring-aether-line",
-        "text-aether-default",
-        "text-aether-inverse",
-        "text-aether-subtle"
+        "bg-notploy-contrast",
+        "bg-notploy-fill",
+        "bg-notploy-overlay",
+        "bg-notploy-recessed",
+        "ring-notploy-focus",
+        "ring-notploy-line",
+        "text-notploy-default",
+        "text-notploy-inverse",
+        "text-notploy-subtle"
       ]
     },
     "Surface": {
@@ -6453,13 +6453,13 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "ring-aether-brand",
-        "ring-aether-focus",
-        "ring-aether-hairline",
-        "text-aether-danger",
-        "text-aether-default",
-        "text-aether-subtle"
+        "bg-notploy-base",
+        "ring-notploy-brand",
+        "ring-notploy-focus",
+        "ring-notploy-hairline",
+        "text-notploy-danger",
+        "text-notploy-default",
+        "text-notploy-subtle"
       ],
       "subComponents": {
         "Item": {
@@ -6560,8 +6560,8 @@
             "selected": "Selected row variant"
           },
           "classes": {
-            "default": "even:bg-aether-elevated [--aether-table-row-bg:var(--color-aether-base)] even:[--aether-table-row-bg:var(--color-aether-elevated)]",
-            "selected": "bg-aether-tint [--aether-table-row-bg:var(--color-aether-tint)]"
+            "default": "even:bg-notploy-elevated [--notploy-table-row-bg:var(--color-notploy-base)] even:[--notploy-table-row-bg:var(--color-notploy-elevated)]",
+            "selected": "bg-notploy-tint [--notploy-table-row-bg:var(--color-notploy-tint)]"
           }
         },
         "sticky": {
@@ -6590,14 +6590,14 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "bg-aether-elevated",
-        "bg-aether-hairline",
-        "bg-aether-tint",
-        "border-aether-fill",
-        "ring-aether-brand",
-        "text-aether-default",
-        "text-aether-strong"
+        "bg-notploy-base",
+        "bg-notploy-elevated",
+        "bg-notploy-hairline",
+        "bg-notploy-tint",
+        "border-notploy-fill",
+        "ring-notploy-brand",
+        "text-notploy-default",
+        "text-notploy-strong"
       ],
       "subComponents": {
         "Header": {
@@ -6677,11 +6677,11 @@
       },
       "examples": [],
       "colors": [
-        "border-aether-brand",
-        "border-aether-hairline",
-        "border-aether-line",
-        "text-aether-default",
-        "text-aether-subtle"
+        "border-notploy-brand",
+        "border-notploy-hairline",
+        "border-notploy-line",
+        "text-notploy-default",
+        "text-notploy-subtle"
       ],
       "subComponents": {
         "Title": {
@@ -6807,17 +6807,17 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "bg-aether-brand",
-        "bg-aether-recessed",
-        "bg-aether-tint",
-        "border-aether-hairline",
-        "ring-aether-brand",
-        "ring-aether-focus",
-        "ring-aether-hairline",
-        "ring-aether-line",
-        "text-aether-default",
-        "text-aether-subtle"
+        "bg-notploy-base",
+        "bg-notploy-brand",
+        "bg-notploy-recessed",
+        "bg-notploy-tint",
+        "border-notploy-hairline",
+        "ring-notploy-brand",
+        "ring-notploy-focus",
+        "ring-notploy-hairline",
+        "ring-notploy-line",
+        "text-notploy-default",
+        "text-notploy-subtle"
       ],
       "styling": {
         "container": {
@@ -6970,9 +6970,9 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-overlay",
-        "ring-aether-hairline",
-        "text-aether-default"
+        "bg-notploy-overlay",
+        "ring-notploy-hairline",
+        "text-notploy-default"
       ],
       "styling": {
         "baseClasses": "flex flex-wrap items-center"
@@ -7018,12 +7018,12 @@
             "heading1": "text-3xl font-semibold",
             "heading2": "text-2xl font-semibold",
             "heading3": "text-lg font-semibold",
-            "body": "text-aether-default",
-            "secondary": "text-aether-subtle",
-            "success": "text-aether-link",
-            "error": "text-aether-danger",
+            "body": "text-notploy-default",
+            "secondary": "text-notploy-subtle",
+            "success": "text-notploy-link",
+            "error": "text-notploy-danger",
             "mono": "font-mono",
-            "mono-secondary": "font-mono text-aether-subtle"
+            "mono-secondary": "font-mono text-notploy-subtle"
           },
           "default": "body"
         },
@@ -7097,10 +7097,10 @@
       },
       "examples": [],
       "colors": [
-        "text-aether-danger",
-        "text-aether-default",
-        "text-aether-link",
-        "text-aether-subtle"
+        "text-notploy-danger",
+        "text-notploy-default",
+        "text-notploy-link",
+        "text-notploy-subtle"
       ],
       "styling": {
         "fontSizes": {
@@ -7117,14 +7117,14 @@
           "medium": 500,
           "semibold": 600
         },
-        "baseColor": "text-aether-default",
+        "baseColor": "text-notploy-default",
         "variantColors": {
-          "body": "text-aether-default",
-          "secondary": "text-aether-subtle",
-          "success": "text-aether-link",
-          "error": "text-aether-danger",
-          "mono": "text-aether-default",
-          "mono-secondary": "text-aether-subtle"
+          "body": "text-notploy-default",
+          "secondary": "text-notploy-subtle",
+          "success": "text-notploy-link",
+          "error": "text-notploy-danger",
+          "mono": "text-notploy-default",
+          "mono-secondary": "text-notploy-subtle"
         },
         "fontFamilies": {
           "default": "sans-serif",
@@ -7286,8 +7286,8 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "outline-aether-line"
+        "bg-notploy-base",
+        "outline-notploy-line"
       ]
     },
     "Toasty": {
@@ -7315,11 +7315,11 @@
             "info": "Info toast for neutral informational messages"
           },
           "classes": {
-            "default": "border-aether-fill bg-aether-base",
-            "success": "ring-[0.3px] ring-aether-success bg-aether-base [&_[data-toast-icon]]:text-aether-success [&_[data-toast-title]]:text-aether-success",
-            "error": "ring-[0.3px] ring-aether-danger bg-aether-base [&_[data-toast-icon]]:text-aether-danger [&_[data-toast-title]]:text-aether-danger",
-            "warning": "ring-[0.3px] ring-aether-warning bg-aether-base [&_[data-toast-icon]]:text-aether-warning [&_[data-toast-title]]:text-aether-warning",
-            "info": "ring-[0.3px] ring-aether-info bg-aether-control [&_[data-toast-icon]]:text-aether-info [&_[data-toast-title]]:text-aether-info"
+            "default": "border-notploy-fill bg-notploy-base",
+            "success": "ring-[0.3px] ring-notploy-success bg-notploy-base [&_[data-toast-icon]]:text-notploy-success [&_[data-toast-title]]:text-notploy-success",
+            "error": "ring-[0.3px] ring-notploy-danger bg-notploy-base [&_[data-toast-icon]]:text-notploy-danger [&_[data-toast-title]]:text-notploy-danger",
+            "warning": "ring-[0.3px] ring-notploy-warning bg-notploy-base [&_[data-toast-icon]]:text-notploy-warning [&_[data-toast-title]]:text-notploy-warning",
+            "info": "ring-[0.3px] ring-notploy-info bg-notploy-control [&_[data-toast-icon]]:text-notploy-info [&_[data-toast-title]]:text-notploy-info"
           }
         },
         "children": {
@@ -7340,33 +7340,33 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "bg-aether-control",
-        "bg-aether-danger-tint",
-        "bg-aether-info-tint",
-        "bg-aether-success-tint",
-        "bg-aether-warning-tint",
-        "border-aether-fill",
-        "ring-aether-danger",
-        "ring-aether-hairline",
-        "ring-aether-info",
-        "ring-aether-line",
-        "ring-aether-success",
-        "ring-aether-warning",
-        "text-aether-danger",
-        "text-aether-default",
-        "text-aether-info",
-        "text-aether-subtle",
-        "text-aether-success",
-        "text-aether-warning"
+        "bg-notploy-base",
+        "bg-notploy-control",
+        "bg-notploy-danger-tint",
+        "bg-notploy-info-tint",
+        "bg-notploy-success-tint",
+        "bg-notploy-warning-tint",
+        "border-notploy-fill",
+        "ring-notploy-danger",
+        "ring-notploy-hairline",
+        "ring-notploy-info",
+        "ring-notploy-line",
+        "ring-notploy-success",
+        "ring-notploy-warning",
+        "text-notploy-danger",
+        "text-notploy-default",
+        "text-notploy-info",
+        "text-notploy-subtle",
+        "text-notploy-success",
+        "text-notploy-warning"
       ],
       "styling": {
         "container": {
           "width": 300,
           "padding": 16,
           "borderRadius": 8,
-          "background": "bg-aether-base",
-          "border": "ring-[0.3px] ring-aether-hairline",
+          "background": "bg-notploy-base",
+          "border": "ring-[0.3px] ring-notploy-hairline",
           "shadow": "shadow-lg",
           "gap": 4
         },
@@ -7466,9 +7466,9 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-control",
-        "border-aether-line",
-        "ring-aether-line"
+        "bg-notploy-control",
+        "border-notploy-line",
+        "ring-notploy-line"
       ],
       "subComponents": {
         "Button": {
@@ -7532,12 +7532,12 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-base",
-        "fill-aether-arrow-edge",
-        "fill-aether-arrow-stroke",
-        "fill-aether-base",
-        "outline-aether-line",
-        "text-aether-default"
+        "bg-notploy-base",
+        "fill-notploy-arrow-edge",
+        "fill-notploy-arrow-stroke",
+        "fill-notploy-base",
+        "outline-notploy-line",
+        "text-notploy-default"
       ],
       "subComponents": {
         "Provider": {
@@ -7734,11 +7734,11 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-fill",
-        "bg-aether-tint",
-        "border-aether-line",
-        "text-aether-default",
-        "text-aether-subtle"
+        "bg-notploy-fill",
+        "bg-notploy-tint",
+        "border-notploy-line",
+        "text-notploy-default",
+        "text-notploy-subtle"
       ],
       "files": [
         "delete-resource/delete-resource.tsx",
@@ -7812,9 +7812,9 @@
       },
       "examples": [],
       "colors": [
-        "border-aether-line",
-        "text-aether-default",
-        "text-aether-subtle"
+        "border-notploy-line",
+        "text-notploy-default",
+        "text-notploy-subtle"
       ],
       "files": [
         "page-header/page-header.tsx"
@@ -7861,8 +7861,8 @@
       },
       "examples": [],
       "colors": [
-        "bg-aether-overlay",
-        "text-aether-subtle"
+        "bg-notploy-overlay",
+        "text-notploy-subtle"
       ],
       "files": [
         "resource-list/resource-list.tsx",
@@ -7874,7 +7874,7 @@
   "search": {
     "byCategory": {
       "Other": [
-        "notployLogo",
+        "NotployLogo",
         "Autocomplete",
         "DatePicker",
         "Label",
@@ -7949,7 +7949,7 @@
       ]
     },
     "byName": [
-      "notployLogo",
+      "NotployLogo",
       "Autocomplete",
       "Badge",
       "Banner",
@@ -8008,7 +8008,7 @@
     ],
     "byType": {
       "component": [
-        "notployLogo",
+        "NotployLogo",
         "Autocomplete",
         "Badge",
         "Banner",

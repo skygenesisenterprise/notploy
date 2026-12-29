@@ -161,7 +161,7 @@ function Dialog({
     <DialogBase.Root open={open} onOpenChange={onOpenChange} modal>
       <DialogBase.Portal container={container}>
         <DialogBase.Backdrop
-          className="fixed inset-0 bg-aether-overlay opacity-80 transition-all duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
+          className="fixed inset-0 bg-notploy-overlay opacity-80 transition-all duration-150 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
           onClick={handleBackdropClick}
         />
         <LayerCard
@@ -252,10 +252,10 @@ function InputHeader({
   trailing?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-3 bg-aether-base px-4 py-3 focus-within:ring-2 focus-within:ring-aether-brand">
+    <div className="flex items-center gap-3 bg-notploy-base px-4 py-3 focus-within:ring-2 focus-within:ring-notploy-brand">
       {leading ?? (
         <MagnifyingGlassIcon
-          className="h-4 w-4 text-aether-subtle"
+          className="h-4 w-4 text-notploy-subtle"
           weight="bold"
         />
       )}
@@ -279,7 +279,7 @@ const List = forwardRef<
     <div
       ref={ref}
       className={cn(
-        "relative min-h-0 flex-1 scroll-py-2 overflow-y-auto rounded-b-lg bg-aether-base px-2 py-2 ring-1 ring-aether-hairline",
+        "relative min-h-0 flex-1 scroll-py-2 overflow-y-auto rounded-b-lg bg-notploy-base px-2 py-2 ring-1 ring-notploy-hairline",
         className,
       )}
     >
@@ -322,7 +322,7 @@ function GroupLabel({
   return (
     <Autocomplete.GroupLabel
       className={cn(
-        "mb-2 px-2 pt-1 text-xs font-semibold text-aether-subtle",
+        "mb-2 px-2 pt-1 text-xs font-semibold text-notploy-subtle",
         className,
       )}
     >
@@ -353,7 +353,7 @@ function Item<T>({
       onClick={onClick}
       className={cn(
         "group flex w-full items-center gap-3 px-2 py-1.5 text-left text-base transition-colors",
-        "cursor-pointer data-[highlighted]:bg-aether-overlay",
+        "cursor-pointer data-[highlighted]:bg-notploy-overlay",
         "rounded-lg",
         disabled && "cursor-default opacity-50",
         className,
@@ -373,7 +373,7 @@ function Empty({ children }: CommandPaletteEmptyProps) {
   return (
     <Autocomplete.Empty>
       <div className="p-8 text-center">
-        <p className="text-aether-subtle">{children ?? "No results found"}</p>
+        <p className="text-notploy-subtle">{children ?? "No results found"}</p>
       </div>
     </Autocomplete.Empty>
   );
@@ -400,7 +400,7 @@ function Loading({ children }: CommandPaletteLoadingProps) {
  */
 function Footer({ children }: CommandPaletteFooterProps) {
   return (
-    <div className="flex items-center justify-between rounded-b-lg bg-aether-elevated px-4 py-3 text-xs text-aether-subtle">
+    <div className="flex items-center justify-between rounded-b-lg bg-notploy-elevated px-4 py-3 text-xs text-notploy-subtle">
       {children}
     </div>
   );
@@ -452,7 +452,7 @@ function HighlightedText({
     parts.push(
       <mark
         key={`highlight-${i}`}
-        className="rounded-sm bg-aether-warning/50 text-aether-default"
+        className="rounded-sm bg-notploy-warning/50 text-notploy-default"
       >
         {text.slice(start, end + 1)}
       </mark>,
@@ -496,11 +496,11 @@ function ResultItem<T>({
         "group flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors",
         nonInteractive
           ? "cursor-default"
-          : "cursor-pointer data-[highlighted]:bg-aether-overlay",
+          : "cursor-pointer data-[highlighted]:bg-notploy-overlay",
       )}
     >
       {icon && (
-        <div className="flex flex-shrink-0 items-center text-aether-subtle">
+        <div className="flex flex-shrink-0 items-center text-notploy-subtle">
           {icon}
         </div>
       )}
@@ -511,10 +511,10 @@ function ResultItem<T>({
               <HighlightedText
                 text={crumb}
                 highlights={breadcrumbHighlights?.[index]}
-                className="text-base text-aether-default"
+                className="text-base text-notploy-default"
               />
               <CaretRightIcon
-                className="h-3 w-3 flex-shrink-0 text-aether-subtle"
+                className="h-3 w-3 flex-shrink-0 text-notploy-subtle"
                 weight="bold"
               />
             </span>
@@ -522,15 +522,15 @@ function ResultItem<T>({
           <HighlightedText
             text={title}
             highlights={titleHighlights}
-            className="text-base text-aether-default"
+            className="text-base text-notploy-default"
           />
           {external && (
-            <ArrowSquareOutIcon className="h-3.5 w-3.5 flex-shrink-0 text-aether-subtle" />
+            <ArrowSquareOutIcon className="h-3.5 w-3.5 flex-shrink-0 text-notploy-subtle" />
           )}
           {description && (
             <>
-              <span className="text-aether-subtle">—</span>
-              <span className="truncate text-sm text-aether-subtle">
+              <span className="text-notploy-subtle">—</span>
+              <span className="truncate text-sm text-notploy-subtle">
                 {description}
               </span>
             </>
@@ -538,7 +538,7 @@ function ResultItem<T>({
         </div>
       </div>
       {showArrow && !external && !nonInteractive && (
-        <ArrowRightIcon className="h-4 w-4 flex-shrink-0 text-aether-subtle opacity-0 transition-opacity group-data-[highlighted]:opacity-100" />
+        <ArrowRightIcon className="h-4 w-4 flex-shrink-0 text-notploy-subtle opacity-0 transition-opacity group-data-[highlighted]:opacity-100" />
       )}
     </Autocomplete.Item>
   );
@@ -557,7 +557,7 @@ function Container({
   return (
     <div
       className={cn(
-        "flex max-h-[60vh] flex-col overflow-hidden rounded-lg bg-aether-elevated",
+        "flex max-h-[60vh] flex-col overflow-hidden rounded-lg bg-notploy-elevated",
         className,
       )}
     >
@@ -758,7 +758,7 @@ function PanelInput({
       <Autocomplete.Input
         placeholder={placeholder}
         className={cn(
-          "aether-input-placeholder flex-1 border-none bg-transparent text-base",
+          "notploy-input-placeholder flex-1 border-none bg-transparent text-base",
           "outline-none",
           className,
         )}

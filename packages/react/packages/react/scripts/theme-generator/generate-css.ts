@@ -1,8 +1,8 @@
 /**
- * CSS Generator for notploy themes
+ * CSS Generator for Notploy themes
  *
  * Generates theme CSS files from the centralized token config:
- * - theme-aether.css   Base theme (@theme tokens + runtime light/dark vars)
+ * - theme-notploy.css   Base theme (@theme tokens + runtime light/dark vars)
  * - theme-fedramp.css Override layer for the fedramp theme
  * - themes/light.css  Explicit light-mode token values
  * - themes/dark.css   Explicit dark-mode token values
@@ -23,16 +23,16 @@ const GENERATED_FILE_HEADER = `/**
 `;
 
 const LIGHT_SELECTOR =
-  ':root, [data-aether-theme="aether"], [data-theme="aether"], [data-theme="kumo"]';
+  ':root, [data-notploy-theme="notploy"], [data-theme="notploy"], [data-theme="kumo"]';
 
 const DARK_SELECTOR =
-  '[data-aether-mode="dark"], [data-mode="dark"], [data-aether-theme="aether"][data-aether-mode="dark"], [data-theme="aether"][data-mode="dark"], [data-theme="kumo"][data-mode="dark"]';
+  '[data-notploy-mode="dark"], [data-mode="dark"], [data-notploy-theme="notploy"][data-notploy-mode="dark"], [data-theme="notploy"][data-mode="dark"], [data-theme="kumo"][data-mode="dark"]';
 
 const FEDRAMP_LIGHT_SELECTOR =
-  '[data-aether-theme="fedramp"], [data-theme="fedramp"]';
+  '[data-notploy-theme="fedramp"], [data-theme="fedramp"]';
 
 const FEDRAMP_DARK_SELECTOR =
-  '[data-aether-mode="dark"] [data-aether-theme="fedramp"], [data-aether-theme="fedramp"][data-aether-mode="dark"], [data-mode="dark"] [data-theme="fedramp"], [data-theme="fedramp"][data-mode="dark"]';
+  '[data-notploy-mode="dark"] [data-notploy-theme="fedramp"], [data-notploy-theme="fedramp"][data-notploy-mode="dark"], [data-mode="dark"] [data-theme="fedramp"], [data-theme="fedramp"][data-mode="dark"]';
 
 /** Generate a light-dark() CSS function call. */
 function lightDark(light: string, dark: string): string {
@@ -88,7 +88,7 @@ function renderThemeSelectors(themeName: string): {
   light: string;
   dark: string;
 } {
-  if (themeName === "aether") {
+  if (themeName === "notploy") {
     return { light: LIGHT_SELECTOR, dark: DARK_SELECTOR };
   }
 
@@ -99,14 +99,14 @@ function renderThemeSelectors(themeName: string): {
 }
 
 /**
- * Generate the base notploy theme CSS.
+ * Generate the base Notploy theme CSS.
  * This contains @theme tokens (for Tailwind utility generation) plus
  * explicit mode-scoped variables (avoids transient unresolved light-dark()
  * values during class/DOM mutations).
  */
-export function generateAetherThemeCSS(config: ThemeConfig): string {
+export function generateNotployThemeCSS(config: ThemeConfig): string {
   const lines: string[] = [GENERATED_FILE_HEADER];
-  const entries = collectEntries(config, "aether");
+  const entries = collectEntries(config, "notploy");
 
   lines.push("@theme {");
   for (const entry of entries.text) {
@@ -132,7 +132,7 @@ export function generateAetherThemeCSS(config: ThemeConfig): string {
     lines.push("@theme {");
     lines.push("  /* Typography - text sizes and line heights */");
     for (const [tokenName, def] of Object.entries(config.typography)) {
-      const value = def.theme.aether;
+      const value = def.theme.notploy;
       if (value === undefined) continue;
       lines.push(`  --text-${tokenName}: ${value};`);
     }
@@ -156,7 +156,7 @@ export function generateAetherThemeCSS(config: ThemeConfig): string {
 export function generateModeThemeCSS(
   config: ThemeConfig,
   mode: "light" | "dark",
-  themeName = "aether",
+  themeName = "notploy",
 ): string {
   const entries = collectEntries(config, themeName);
   const selector = renderThemeSelectors(themeName)[mode];
@@ -173,14 +173,14 @@ export function generateModeThemeCSS(
 
 /**
  * Generate a theme override CSS file.
- * Only includes tokens that differ from the base aether theme.
+ * Only includes tokens that differ from the base notploy theme.
  */
 export function generateThemeOverrideCSS(
   config: ThemeConfig,
   themeName: string,
 ): string {
-  if (themeName === "aether") {
-    throw new Error("Use generateAetherThemeCSS for the base aether theme");
+  if (themeName === "notploy") {
+    throw new Error("Use generateNotployThemeCSS for the base notploy theme");
   }
 
   const overrides: string[] = [];
@@ -236,27 +236,27 @@ export function generateThemeOverrideCSS(
 
 /**
  * Generate the legacy `kumo-*` alias layer. Every alias resolves to the new
- * `aether-*` token, so applications migrating from `@notploy/kumo` keep
+ * `notploy-*` token, so applications migrating from `@notploy/kumo` keep
  * their variables working. Deprecated: remove in the next major release.
  */
 export function generateKumoCompatCSS(config: ThemeConfig): string {
-  const entries = collectEntries(config, "aether");
+  const entries = collectEntries(config, "notploy");
   const lines: string[] = [
     GENERATED_FILE_HEADER,
-    "/* @deprecated Legacy kumo-* aliases. Use the aether-* tokens instead. */",
+    "/* @deprecated Legacy kumo-* aliases. Use the notploy-* tokens instead. */",
     "@layer base {",
     `  ${LIGHT_SELECTOR} {`,
   ];
 
   for (const entry of entries.text) {
     lines.push(
-      `    --text-color-kumo-${entry.name.replace(/^aether-/, "")}: var(--text-color-${entry.name});`,
+      `    --text-color-kumo-${entry.name.replace(/^notploy-/, "")}: var(--text-color-${entry.name});`,
     );
   }
 
   for (const entry of entries.color) {
     lines.push(
-      `    --color-kumo-${entry.name.replace(/^aether-/, "")}: var(--color-${entry.name});`,
+      `    --color-kumo-${entry.name.replace(/^notploy-/, "")}: var(--color-${entry.name});`,
     );
   }
 
@@ -295,8 +295,8 @@ export function generateAllThemes(
   const { themes = [...AVAILABLE_THEMES] } = options;
   const files = new Map<string, string>();
 
-  if (themes.includes("aether")) {
-    files.set("theme-aether.css", generateAetherThemeCSS(THEME_CONFIG));
+  if (themes.includes("notploy")) {
+    files.set("theme-notploy.css", generateNotployThemeCSS(THEME_CONFIG));
     files.set(
       "themes/light.css",
       generateModeThemeCSS(THEME_CONFIG, "light"),
@@ -306,7 +306,7 @@ export function generateAllThemes(
   }
 
   for (const themeName of themes) {
-    if (themeName !== "aether") {
+    if (themeName !== "notploy") {
       files.set(
         `theme-${themeName}.css`,
         generateThemeOverrideCSS(THEME_CONFIG, themeName),

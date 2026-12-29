@@ -72,14 +72,14 @@ function BrandLogo() {
   );
 }
 
-const notploys = [
+const accounts = [
   { id: "1", name: "Company", icon: CubeIcon },
   { id: "2", name: "Personal", icon: StackIcon },
   { id: "3", name: "Staging", icon: StackSimpleIcon },
 ];
 
-function notploySwitcher() {
-  const [active, setActive] = useState(notploys[0]);
+function AccountSwitcher() {
+  const [active, setActive] = useState(accounts[0]);
 
   return (
     <DropdownMenu>
@@ -103,15 +103,15 @@ function notploySwitcher() {
         }
       />
       <DropdownMenu.Content className="w-(--anchor-width)">
-        {notploys.map((notploy) => (
+        {accounts.map((account) => (
           <DropdownMenu.Item
-            key={notploy.id}
+            key={account.id}
             className="cursor-pointer gap-2"
-            onClick={() => setActive(notploy)}
+            onClick={() => setActive(account)}
           >
-            <notploy.icon className="size-4 text-kumo-brand" weight="duotone" />
-            {notploy.name}
-            {notploy.id === active.id && (
+            <account.icon className="size-4 text-kumo-brand" weight="duotone" />
+            {account.name}
+            {account.id === active.id && (
               <CheckIcon className="ml-auto size-4" />
             )}
           </DropdownMenu.Item>
@@ -121,7 +121,7 @@ function notploySwitcher() {
   );
 }
 
-/** Initials from an notploy name: "Workers Prod" → "WP", "Company" → "CO". */
+/** Initials from an account name: "Workers Prod" → "WP", "Company" → "CO". */
 function initialsFor(name: string) {
   const words = name.trim().split(/\s+/);
   return (
@@ -136,7 +136,7 @@ function initialsFor(name: string) {
  * iOS touch-target minimums — the whole row is generous, and an oversized mark
  * competes with the breadcrumb trail that should carry the emphasis.
  */
-function notployAvatar({ name, size = 28 }: { name: string; size?: number }) {
+function AccountAvatar({ name, size = 28 }: { name: string; size?: number }) {
   return (
     <span
       aria-hidden
@@ -154,11 +154,11 @@ function notployAvatar({ name, size = 28 }: { name: string; size?: number }) {
 }
 
 /**
- * Avatar notploy switcher. The notploy name lives one tap away in the dropdown,
+ * Avatar account switcher. The account name lives one tap away in the dropdown,
  * freeing the header row for the breadcrumb trail.
  */
-function CompactnotploySwitcher() {
-  const [active, setActive] = useState(notploys[0]);
+function CompactAccountSwitcher() {
+  const [active, setActive] = useState(accounts[0]);
 
   return (
     <DropdownMenu>
@@ -166,23 +166,23 @@ function CompactnotploySwitcher() {
         render={
           <button
             type="button"
-            aria-label={`notploy: ${active.name}`}
+            aria-label={`Account: ${active.name}`}
             className="shrink-0 cursor-pointer rounded-full transition-opacity outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-kumo-line"
           >
-            <notployAvatar name={active.name} />
+            <AccountAvatar name={active.name} />
           </button>
         }
       />
       <DropdownMenu.Content align="start">
-        {notploys.map((notploy) => (
+        {accounts.map((account) => (
           <DropdownMenu.Item
-            key={notploy.id}
+            key={account.id}
             className="cursor-pointer gap-2"
-            onClick={() => setActive(notploy)}
+            onClick={() => setActive(account)}
           >
-            <notployAvatar name={notploy.name} size={20} />
-            {notploy.name}
-            {notploy.id === active.id && (
+            <AccountAvatar name={account.name} size={20} />
+            {account.name}
+            {account.id === active.id && (
               <CheckIcon className="ml-auto size-4" />
             )}
           </DropdownMenu.Item>
@@ -707,9 +707,9 @@ export function SidebarTransitionCompleteDemo() {
 // 8. Sliding Views — animated horizontal transitions between surfaces
 // ---------------------------------------------------------------------------
 
-/** Sidebar with animated sliding views between notploy and Zone navigation. */
+/** Sidebar with animated sliding views between Account and Zone navigation. */
 export function SidebarSlidingViewsDemo() {
-  const [surface, setSurface] = useState<"notploy" | "zone">("notploy");
+  const [surface, setSurface] = useState<"account" | "zone">("account");
 
   return (
     <DemoContainer>
@@ -719,13 +719,13 @@ export function SidebarSlidingViewsDemo() {
             <button
               type="button"
               onClick={() =>
-                setSurface((s) => (s === "notploy" ? "zone" : "notploy"))
+                setSurface((s) => (s === "account" ? "zone" : "account"))
               }
               className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-kumo-default transition-colors hover:bg-kumo-tint"
             >
               <ArrowsLeftRightIcon className="size-4 shrink-0 text-kumo-brand" />
               <span className="flex-1 text-left font-semibold text-kumo-strong">
-                {surface === "notploy" ? "notploy Nav" : "Zone Nav"}
+                {surface === "account" ? "Account Nav" : "Zone Nav"}
               </span>
             </button>
           </Sidebar.Header>
@@ -734,10 +734,10 @@ export function SidebarSlidingViewsDemo() {
             activeKey={surface}
             direction={surface === "zone" ? "left" : "right"}
           >
-            <Sidebar.SlidingView value="notploy">
+            <Sidebar.SlidingView value="account">
               <Sidebar.Content>
                 <Sidebar.Group>
-                  <Sidebar.GroupLabel>notploy</Sidebar.GroupLabel>
+                  <Sidebar.GroupLabel>Account</Sidebar.GroupLabel>
                   <Sidebar.Menu>
                     <Sidebar.MenuButton icon={HouseIcon} active>
                       Home
@@ -782,7 +782,7 @@ export function SidebarSlidingViewsDemo() {
         <DemoMain>
           <div className="flex flex-col items-center gap-2">
             <p className="font-medium text-kumo-default">
-              Active: {surface === "notploy" ? "notploy" : "Zone"} surface
+              Active: {surface === "account" ? "Account" : "Zone"} surface
             </p>
             <p>Click the header button to slide between views</p>
           </div>
@@ -796,9 +796,9 @@ export function SidebarSlidingViewsDemo() {
 // 9. Full — kitchen sink showcasing every subcomponent
 // ---------------------------------------------------------------------------
 
-/** Kitchen sink sidebar showcasing every subcomponent: header with notploy switcher, groups with labels, collapsible sections with nested expandable, badges, sliding views via Domains, and a footer trigger. */
+/** Kitchen sink sidebar showcasing every subcomponent: header with account switcher, groups with labels, collapsible sections with nested expandable, badges, sliding views via Domains, and a footer trigger. */
 export function SidebarFullDemo() {
-  const [surface, setSurface] = useState<"notploy" | "domain">("notploy");
+  const [surface, setSurface] = useState<"account" | "domain">("account");
 
   return (
     <DemoContainer>
@@ -810,13 +810,13 @@ export function SidebarFullDemo() {
       >
         <Sidebar>
           <Sidebar.Header>
-            <notploySwitcher />
+            <AccountSwitcher />
           </Sidebar.Header>
           <Sidebar.SlidingViews
             activeKey={surface}
             direction={surface === "domain" ? "left" : "right"}
           >
-            <Sidebar.SlidingView value="notploy">
+            <Sidebar.SlidingView value="account">
               <Sidebar.Content>
                 <Sidebar.Group>
                   <Sidebar.Menu>
@@ -924,7 +924,7 @@ export function SidebarFullDemo() {
                   <Sidebar.Menu>
                     <Sidebar.MenuButton
                       icon={ArrowLeftIcon}
-                      onClick={() => setSurface("notploy")}
+                      onClick={() => setSurface("account")}
                     >
                       Back
                     </Sidebar.MenuButton>
@@ -1175,7 +1175,7 @@ const NAV_TREE: { group: string | null; items: NavNode[] }[] = [
   {
     group: null,
     items: [
-      { label: "notploy home", icon: HouseIcon },
+      { label: "Account home", icon: HouseIcon },
       { label: "Recents", icon: ClockCounterClockwiseIcon },
       { label: "Domains", icon: GlobeIcon },
     ],
@@ -1197,7 +1197,7 @@ const NAV_TREE: { group: string | null; items: NavNode[] }[] = [
         icon: ChartPieIcon,
         children: [
           { label: "Dashboards", badge: "New" },
-          { label: "notploy analytics" },
+          { label: "Account analytics" },
           { label: "Web analytics" },
         ],
       },
@@ -1382,7 +1382,7 @@ function NavTree({
  */
 export function SidebarFullScreenMobileDemo() {
   // Deep default selection, so the trail starts in a realistic overflow state.
-  const [selected, setSelected] = useState(["Analytics", "notploy analytics"]);
+  const [selected, setSelected] = useState(["Analytics", "Account analytics"]);
   // Narrower than the demo box, so overflow collapsing is visible without
   // needing to resize the browser.
   const [width, setWidth] = useState(390);
@@ -1393,7 +1393,7 @@ export function SidebarFullScreenMobileDemo() {
   // No overflow machinery: render the trail plainly and let the leaf truncate
   // when it runs out of room. Simpler, and the route stays readable because it
   // is the only thing allowed to shrink.
-  // No notploy crumb — the avatar to the left already carries it, and at phone
+  // No account crumb — the avatar to the left already carries it, and at phone
   // widths every crumb spent on context is width taken from the actual route.
   const trail = ancestors;
 
@@ -1420,9 +1420,9 @@ export function SidebarFullScreenMobileDemo() {
         <Sidebar.Provider contained mobileBreakpoint={9999} className="h-full">
           <Sidebar fullScreenOnMobile>
             {/* Single row: avatar, then the trail takes the rest of the width.
-                Mirrors the product header — notploy mark, then breadcrumbs. */}
+                Mirrors the product header — account mark, then breadcrumbs. */}
             <Sidebar.Header className="gap-2 px-3.5">
-              <CompactnotploySwitcher />
+              <CompactAccountSwitcher />
               <div className="min-w-0 flex-1">
                 <Breadcrumbs size="sm">
                   {trail.map((label) => (

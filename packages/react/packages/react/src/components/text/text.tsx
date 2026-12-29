@@ -35,19 +35,19 @@ export const KUMO_TEXT_VARIANTS = {
         "Deprecated small heading for subsections; use heading instead",
     },
     body: {
-      classes: "text-aether-default",
+      classes: "text-notploy-default",
       description: "Default body text",
     },
     secondary: {
-      classes: "text-aether-subtle",
+      classes: "text-notploy-subtle",
       description: "Muted text for secondary information",
     },
     success: {
-      classes: "text-aether-link",
+      classes: "text-notploy-link",
       description: "Success state text",
     },
     error: {
-      classes: "text-aether-danger",
+      classes: "text-notploy-danger",
       description: "Error state text",
     },
     mono: {
@@ -55,7 +55,7 @@ export const KUMO_TEXT_VARIANTS = {
       description: "Monospace text for code",
     },
     "mono-secondary": {
-      classes: "font-mono text-aether-subtle",
+      classes: "font-mono text-notploy-subtle",
       description: "Muted monospace text",
     },
   },
@@ -109,14 +109,14 @@ export const KUMO_TEXT_STYLING = {
     medium: 500,
     semibold: 600,
   },
-  baseColor: "text-aether-default",
+  baseColor: "text-notploy-default",
   variantColors: {
-    body: "text-aether-default",
-    secondary: "text-aether-subtle",
-    success: "text-aether-link",
-    error: "text-aether-danger",
-    mono: "text-aether-default",
-    "mono-secondary": "text-aether-subtle",
+    body: "text-notploy-default",
+    secondary: "text-notploy-subtle",
+    success: "text-notploy-link",
+    error: "text-notploy-danger",
+    mono: "text-notploy-default",
+    "mono-secondary": "text-notploy-subtle",
   },
   fontFamilies: {
     default: "sans-serif",
@@ -376,7 +376,7 @@ function _Text<Variant extends TextVariant = "body">(
       // (HTMLElement) which is safe — all text elements extend HTMLElement.
       ref={ref as React.RefCallback<HTMLElement>}
       className={cn(
-        "text-aether-default",
+        "text-notploy-default",
         resolveVariant(
           KUMO_TEXT_VARIANTS.variant,
           variant,

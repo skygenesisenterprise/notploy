@@ -133,8 +133,8 @@ const VARIANT_CONFIG: Record<
     description: "Choose your country of residence",
   },
   withError: {
-    label: "notploy Type",
-    errorMessage: "Please select an notploy type to continue",
+    label: "Account Type",
+    errorMessage: "Please select an account type to continue",
     useErrorRing: true,
   },
 };

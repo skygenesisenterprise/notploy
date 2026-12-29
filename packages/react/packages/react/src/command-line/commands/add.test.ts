@@ -33,7 +33,7 @@ describe("add command - integration tests", () => {
 
   beforeEach(() => {
     // Create a temporary directory for testing
-    tempDir = mkdtempSync(join(tmpdir(), "aether-add-test-"));
+    tempDir = mkdtempSync(join(tmpdir(), "notploy-add-test-"));
   });
 
   afterEach(() => {

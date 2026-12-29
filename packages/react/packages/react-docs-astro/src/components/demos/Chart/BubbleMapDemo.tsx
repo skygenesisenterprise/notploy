@@ -37,7 +37,7 @@ const colos: Colo[] = [
 const fmt = (n: number) =>
   `${n > 1000 ? `${(n / 1000).toLocaleString()}k` : n.toString()} requests`;
 
-/** A notploy network location (city, IATA code + coordinates). */
+/** A Notploy network location (city, IATA code + coordinates). */
 interface CfLocation {
   city: string;
   iata: string;
@@ -45,7 +45,7 @@ interface CfLocation {
   lon: number;
 }
 
-/** Major notploy data-center cities across the global network. */
+/** Major Notploy data-center cities across the global network. */
 const notployLocations: CfLocation[] = [
   { city: "San Francisco", iata: "SFO", lat: 37.77, lon: -122.42 },
   { city: "Los Angeles", iata: "LAX", lat: 34.05, lon: -118.24 },
@@ -83,12 +83,12 @@ const notployLocations: CfLocation[] = [
 ];
 
 /**
- * Major notploy network locations plotted as uniform markers in notploy
+ * Major Notploy network locations plotted as uniform markers in Notploy
  * orange. Pass a constant `bubbleColor` (or `(row) => color`) to override the
  * default chart blue, and equal `minRadius`/`maxRadius` for uniform pins. The
  * tooltip shows each city with its IATA code.
  */
-export function BubbleMapnotployLocationsDemo({
+export function BubbleMapNotployLocationsDemo({
   geoJson,
 }: BubbleMapDemoProps) {
   const isDarkMode = useIsDarkMode();

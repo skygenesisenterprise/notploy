@@ -145,7 +145,7 @@ const REQUIRED_DIST_FILES = [
   "styles.css",
   "tokens.css",
   "tailwind.css",
-  "theme-aether.css",
+  "theme-notploy.css",
   "theme-fedramp.css",
   "theme-kumo.css",
   "themes/light.css",
@@ -165,11 +165,11 @@ for (const file of REQUIRED_DIST_FILES) {
 assertContains(
   join(distDir, "styles.css"),
   [
-    "--color-aether-base",
-    "--text-color-aether-default",
-    ".bg-aether-base",
-    ".text-aether-default",
-    ".ring-aether-line",
+    "--color-notploy-base",
+    "--text-color-notploy-default",
+    ".bg-notploy-base",
+    ".text-notploy-default",
+    ".ring-notploy-line",
     "@layer theme, base, components, utilities;",
   ],
   "compiled styles.css",
@@ -187,23 +187,23 @@ for (const forbidden of ['@import "tailwindcss"', "@import 'tailwindcss'", "@sou
 
 assertContains(
   join(distDir, "tokens.css"),
-  ["--color-aether-base", "--text-color-aether-default"],
+  ["--color-notploy-base", "--text-color-notploy-default"],
   "compiled tokens.css",
 );
 
 assertContains(
   join(distDir, "themes/light.css"),
-  ["--color-aether-base"],
+  ["--color-notploy-base"],
   "themes/light.css",
 );
 assertContains(
   join(distDir, "themes/dark.css"),
-  ["--color-aether-base"],
+  ["--color-notploy-base"],
   "themes/dark.css",
 );
 assertContains(
   join(distDir, "theme-kumo.css"),
-  ["--color-kumo-base: var(--color-aether-base)"],
+  ["--color-kumo-base: var(--color-notploy-base)"],
   "legacy theme-kumo.css",
 );
 

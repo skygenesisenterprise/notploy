@@ -1,21 +1,21 @@
 /**
- * notploy — internal utilities
+ * Notploy — internal utilities
  *
- * Class names are `aether-` prefixed so they cannot collide with host
+ * Class names are `notploy-` prefixed so they cannot collide with host
  * application utilities.
  */
 @layer utilities {
-  .aether-no-scrollbar::-webkit-scrollbar {
+  .notploy-no-scrollbar::-webkit-scrollbar {
     display: none;
   }
 
-  .aether-no-scrollbar {
+  .notploy-no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
 
   /* "spinner" = up/down arrows on number inputs */
-  .aether-no-input-spinner {
+  .notploy-no-input-spinner {
     appearance: textfield;
 
     &::-webkit-outer-spin-button,
@@ -25,25 +25,25 @@
     }
   }
 
-  .aether-link-current {
+  .notploy-link-current {
     text-decoration-color: color-mix(in oklch, currentColor 35%, transparent);
   }
 
-  [data-aether-mode="dark"] .aether-link-current,
-  [data-mode="dark"] .aether-link-current {
+  [data-notploy-mode="dark"] .notploy-link-current,
+  [data-mode="dark"] .notploy-link-current {
     text-decoration-color: color-mix(in oklch, currentColor 65%, transparent);
   }
 
-  .aether-link-current:hover {
+  .notploy-link-current:hover {
     text-decoration-color: currentColor;
   }
 
-  .aether-link-external-icon {
+  .notploy-link-external-icon {
     stroke-width: 1.75;
   }
 
-  [data-aether-mode="dark"] .aether-link-external-icon,
-  [data-mode="dark"] .aether-link-external-icon {
+  [data-notploy-mode="dark"] .notploy-link-external-icon,
+  [data-mode="dark"] .notploy-link-external-icon {
     stroke-width: 2;
   }
 }

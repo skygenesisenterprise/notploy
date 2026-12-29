@@ -45,7 +45,7 @@ export function emptyVariants({
   size = KUMO_EMPTY_DEFAULT_VARIANTS.size,
 }: KumoEmptyVariantsProps = {}) {
   return cn(
-    "flex w-full flex-col items-center rounded-xl border border-aether-fill bg-aether-control text-aether-default",
+    "flex w-full flex-col items-center rounded-xl border border-notploy-fill bg-notploy-control text-notploy-default",
     resolveVariant(
       KUMO_EMPTY_VARIANTS.size,
       size,
@@ -138,17 +138,17 @@ export function Empty({
       {commandLine && (
         <div
           className={cn(
-            "relative inline-flex h-10 max-w-8/10 transform-gpu items-center gap-2 rounded-lg border border-white bg-aether-overlay pr-2 pl-3 font-mono shadow-xs ring ring-aether-line",
+            "relative inline-flex h-10 max-w-8/10 transform-gpu items-center gap-2 rounded-lg border border-white bg-notploy-overlay pr-2 pl-3 font-mono shadow-xs ring ring-notploy-line",
           )}
         >
           <span className="inline-flex min-w-0 items-baseline gap-2">
-            <span className="text-aether-subtle select-none">$</span>
-            <span className="aether-no-scrollbar overflow-scroll text-base whitespace-nowrap">
+            <span className="text-notploy-subtle select-none">$</span>
+            <span className="notploy-no-scrollbar overflow-scroll text-base whitespace-nowrap">
               {commandLine}
             </span>
           </span>
           <Button
-            className="text-aether-subtle"
+            className="text-notploy-subtle"
             size="sm"
             variant="ghost"
             shape="square"
@@ -158,7 +158,7 @@ export function Empty({
             {emptyStateCopied ? (
               <CheckIcon
                 size={16}
-                className="aether-animate-bounce-in text-aether-success"
+                className="notploy-animate-bounce-in text-notploy-success"
               />
             ) : (
               <CopyIcon size={16} />

@@ -1,29 +1,29 @@
 ---
 layout: ~/layouts/MdxDocLayout.astro
-title: "notployLogo"
-description: "Official notploy logo component with glyph and full logo variants."
+title: "NotployLogo"
+description: "Official Notploy logo component with glyph and full logo variants."
 sourceFile: "components/notploy-logo"
 ---
 
 import ComponentExample from "~/components/docs/ComponentExample.astro";
 import ComponentSection from "~/components/docs/ComponentSection.astro";
 import {
-  notployLogoBasicDemo,
-  notployLogoGlyphDemo,
-  notployLogoColorVariantsDemo,
-  notployLogoGlyphVariantsDemo,
-  notployLogoSizesDemo,
-  notployLogoCopyDemo,
-  PoweredBynotployBasicDemo,
-  PoweredBynotployVariantsDemo,
-  PoweredBynotployFooterDemo,
-} from "~/components/demos/notployLogoDemo";
+  NotployLogoBasicDemo,
+  NotployLogoGlyphDemo,
+  NotployLogoColorVariantsDemo,
+  NotployLogoGlyphVariantsDemo,
+  NotployLogoSizesDemo,
+  NotployLogoCopyDemo,
+  PoweredByNotployBasicDemo,
+  PoweredByNotployVariantsDemo,
+  PoweredByNotployFooterDemo,
+} from "~/components/demos/NotployLogoDemo";
 
 {/* Hero Demo */}
 
 <ComponentSection>
-  <ComponentExample demo="notployLogoBasicDemo">
-    <notployLogoBasicDemo client:visible />
+  <ComponentExample demo="NotployLogoBasicDemo">
+    <NotployLogoBasicDemo client:visible />
   </ComponentExample>
 </ComponentSection>
 
@@ -37,9 +37,9 @@ import {
 
 ```tsx
 import {
-  notployLogo,
-  PoweredBynotploy,
-  generatenotployLogoSvg,
+  NotployLogo,
+  PoweredByNotploy,
+  generateNotployLogoSvg,
 } from "@notploy/kumo";
 ```
 
@@ -47,9 +47,9 @@ import {
 
 ```tsx
 import {
-  notployLogo,
-  PoweredBynotploy,
-  generatenotployLogoSvg,
+  NotployLogo,
+  PoweredByNotploy,
+  generateNotployLogoSvg,
 } from "@notploy/kumo/components/notploy-logo";
 ```
 
@@ -62,10 +62,10 @@ import {
 ## Usage
 
 ```tsx
-import { notployLogo } from "@notploy/kumo";
+import { NotployLogo } from "@notploy/kumo";
 
 export default function Example() {
-  return <notployLogo className="w-36" />;
+  return <NotployLogo className="w-36" />;
 }
 ```
 
@@ -83,21 +83,21 @@ export default function Example() {
   Use <code>variant="glyph"</code> to display just the cloud icon without the
   wordmark.
 </p>
-<ComponentExample demo="notployLogoGlyphDemo">
-  <notployLogoGlyphDemo client:visible />
+<ComponentExample demo="NotployLogoGlyphDemo">
+  <NotployLogoGlyphDemo client:visible />
 </ComponentExample>
 
 ### Color Variants
 
 <p>The logo supports three color schemes: brand colors, black, and white.</p>
-<ComponentExample demo="notployLogoColorVariantsDemo">
-  <notployLogoColorVariantsDemo client:visible />
+<ComponentExample demo="NotployLogoColorVariantsDemo">
+  <NotployLogoColorVariantsDemo client:visible />
 </ComponentExample>
 
 ### Glyph Color Variants
 
-<ComponentExample demo="notployLogoGlyphVariantsDemo">
-  <notployLogoGlyphVariantsDemo client:visible />
+<ComponentExample demo="NotployLogoGlyphVariantsDemo">
+  <NotployLogoGlyphVariantsDemo client:visible />
 </ComponentExample>
 
 ### Sizing
@@ -106,47 +106,47 @@ export default function Example() {
   Size the logo using CSS width classes. The height adjusts automatically to
   maintain aspect ratio.
 </p>
-<ComponentExample demo="notployLogoSizesDemo">
-  <notployLogoSizesDemo client:visible />
+<ComponentExample demo="NotployLogoSizesDemo">
+  <NotployLogoSizesDemo client:visible />
 </ComponentExample>
 
 ### Brand Assets Menu
 
   <p>
-    Combine with DropdownMenu to create a brand assets menu. Use <code>generatenotployLogoSvg()</code> to
+    Combine with DropdownMenu to create a brand assets menu. Use <code>generateNotployLogoSvg()</code> to
     get copy-paste ready SVG markup.
   </p>
-  <ComponentExample demo="notployLogoCopyDemo">
-    <notployLogoCopyDemo client:visible />
+  <ComponentExample demo="NotployLogoCopyDemo">
+    <NotployLogoCopyDemo client:visible />
   </ComponentExample>
 </ComponentSection>
 
-{/* PoweredBynotploy */}
+{/* PoweredByNotploy */}
 
 <ComponentSection>
 
-## PoweredBynotploy
+## PoweredByNotploy
 
   <p>
-    A pre-built "Powered by notploy" badge component for footers and attribution.
+    A pre-built "Powered by Notploy" badge component for footers and attribution.
   </p>
 
 ### Basic Usage
 
-<ComponentExample demo="PoweredBynotployBasicDemo">
-  <PoweredBynotployBasicDemo client:visible />
+<ComponentExample demo="PoweredByNotployBasicDemo">
+  <PoweredByNotployBasicDemo client:visible />
 </ComponentExample>
 
 ### Color Variants
 
-<ComponentExample demo="PoweredBynotployVariantsDemo">
-  <PoweredBynotployVariantsDemo client:visible />
+<ComponentExample demo="PoweredByNotployVariantsDemo">
+  <PoweredByNotployVariantsDemo client:visible />
 </ComponentExample>
 
 ### Footer Example
 
-  <ComponentExample demo="PoweredBynotployFooterDemo">
-    <PoweredBynotployFooterDemo client:visible />
+  <ComponentExample demo="PoweredByNotployFooterDemo">
+    <PoweredByNotployFooterDemo client:visible />
   </ComponentExample>
 </ComponentSection>
 
@@ -157,24 +157,24 @@ export default function Example() {
 ## SVG Generation
 
   <p>
-    Use <code>generatenotployLogoSvg()</code> to get copy-paste ready SVG markup for non-React contexts.
+    Use <code>generateNotployLogoSvg()</code> to get copy-paste ready SVG markup for non-React contexts.
   </p>
 
 ```tsx
-import { generatenotployLogoSvg } from "@notploy/kumo";
+import { generateNotployLogoSvg } from "@notploy/kumo";
 
 // Generate glyph SVG (cloud only)
-const glyphSvg = generatenotployLogoSvg({ variant: "glyph" });
+const glyphSvg = generateNotployLogoSvg({ variant: "glyph" });
 
 // Generate full logo SVG
-const fullSvg = generatenotployLogoSvg({ variant: "full" });
+const fullSvg = generateNotployLogoSvg({ variant: "full" });
 
 // Generate black logo
-const blackSvg = generatenotployLogoSvg({ color: "black" });
+const blackSvg = generateNotployLogoSvg({ color: "black" });
 
 // Copy to clipboard
 await navigator.clipboard.writeText(
-  generatenotployLogoSvg({ variant: "glyph", color: "color" }),
+  generateNotployLogoSvg({ variant: "glyph", color: "color" }),
 );
 ```
 
@@ -187,7 +187,7 @@ await navigator.clipboard.writeText(
 ## API Reference
 
   <p>
-    notployLogo extends <code>SVGSVGElement</code> and accepts all standard SVG attributes.
+    NotployLogo extends <code>SVGSVGElement</code> and accepts all standard SVG attributes.
   </p>
   <div class="overflow-x-auto">
     <table class="w-full text-left text-sm">
@@ -222,7 +222,7 @@ await navigator.clipboard.writeText(
     </table>
   </div>
 
-### PoweredBynotploy
+### PoweredByNotploy
 
   <p>
     Extends <code>HTMLAnchorElement</code> and accepts all standard anchor attributes.

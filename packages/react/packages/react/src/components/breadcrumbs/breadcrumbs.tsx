@@ -71,13 +71,13 @@ const Link = ({
 
   return (
     <LinkComponent
-      data-aether-component="Breadcrumbs"
-      data-aether-part="link"
+      data-notploy-component="Breadcrumbs"
+      data-notploy-part="link"
       to={href}
       // Ancestors do not shrink. Letting every crumb truncate proportionally
       // turns the whole trail into unreadable stubs ("Com… › Anal… › Acco…");
       // the current page is the only crumb allowed to give up width.
-      className="flex shrink-0 items-center gap-1 whitespace-nowrap text-aether-subtle no-underline"
+      className="flex shrink-0 items-center gap-1 whitespace-nowrap text-notploy-subtle no-underline"
     >
       {!!icon && <span className="flex shrink-0 items-center">{icon}</span>}
       <span>{children}</span>
@@ -118,7 +118,7 @@ function Current({
 function Separator() {
   return (
     <span
-      className="flex shrink-0 items-center text-aether-inactive"
+      className="flex shrink-0 items-center text-notploy-inactive"
       aria-hidden="true"
     >
       <svg width="24" height="24" fill="none" viewBox="0 0 24 24">
@@ -136,7 +136,7 @@ function Separator() {
 
 function MobileEllipsis() {
   return (
-    <span className="flex shrink-0 items-center text-aether-subtle" aria-hidden>
+    <span className="flex shrink-0 items-center text-notploy-subtle" aria-hidden>
       ...
     </span>
   );
@@ -165,7 +165,7 @@ function Clipboard({ text }: { text: string }) {
       aria-label="Copy"
     >
       {isCopied ? (
-        <CheckIcon weight="bold" className="text-aether-success" />
+        <CheckIcon weight="bold" className="text-notploy-success" />
       ) : (
         <CopyIcon weight="regular" />
       )}
@@ -244,11 +244,11 @@ function getMobileBreadcrumbChildren(children: ReactNode[]): ReactNode[] {
 
   const [parentItem, currentItem] = breadcrumbItems.slice(-2);
   const trailingItems: ReactNode[] = [
-    <MobileEllipsis key="aether-breadcrumb-mobile-ellipsis" />,
-    <Separator key="aether-breadcrumb-mobile-separator-leading" />,
-    cloneElement(parentItem, { key: "aether-breadcrumb-mobile-parent" }),
-    <Separator key="aether-breadcrumb-mobile-separator-trailing" />,
-    cloneElement(currentItem, { key: "aether-breadcrumb-mobile-current" }),
+    <MobileEllipsis key="notploy-breadcrumb-mobile-ellipsis" />,
+    <Separator key="notploy-breadcrumb-mobile-separator-leading" />,
+    cloneElement(parentItem, { key: "notploy-breadcrumb-mobile-parent" }),
+    <Separator key="notploy-breadcrumb-mobile-separator-trailing" />,
+    cloneElement(currentItem, { key: "notploy-breadcrumb-mobile-current" }),
   ];
 
   const extras = children.filter(

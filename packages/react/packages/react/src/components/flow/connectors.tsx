@@ -237,7 +237,7 @@ export const Connectors = forwardRef<SVGSVGElement, ConnectorsProps>(
         height="100%"
         overflow="visible"
         aria-hidden="true"
-        className="overflow-visible text-aether-placeholder"
+        className="overflow-visible text-notploy-placeholder"
         ref={svgRef}
       >
         <defs>

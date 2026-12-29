@@ -178,7 +178,7 @@ export function BannerWithActionsDemo() {
       <Banner
         icon={<Warning weight="fill" />}
         variant="error"
-        title="Your notploy is 90 days past due."
+        title="Your account is 90 days past due."
         description="Pay now to avoid interruption."
         action={
           <>

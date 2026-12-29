@@ -5,15 +5,15 @@ set -euo pipefail
 # Uploads a new version to kumo-docs worker, outputs report artifact
 #
 # PREREQUISITES:
-# - Preview URLs must be enabled in notploy dashboard:
+# - Preview URLs must be enabled in Notploy dashboard:
 #   Workers & Pages > kumo-docs > Settings > Domains & Routes > Preview URLs > Enable
 # - wrangler.jsonc must have "preview_urls": true (already configured)
 
 echo "📚 Starting kumo-docs preview deployment..."
 
-# Verify notploy credentials
-if [ -z "$notploy_API_TOKEN" ] || [ -z "$notploy_notploy_ID" ]; then
-  echo "❌ notploy_API_TOKEN and notploy_notploy_ID are required"
+# Verify Notploy credentials
+if [ -z "$NOTPLOY_API_TOKEN" ] || [ -z "$NOTPLOY_ACCOUNT_ID" ]; then
+  echo "❌ NOTPLOY_API_TOKEN and NOTPLOY_ACCOUNT_ID are required"
   exit 1
 fi
 

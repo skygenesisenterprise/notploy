@@ -64,37 +64,37 @@ const BANNER_ACTION_ACCENTS: Record<
   { accent: string; secondary: string; ghost: string }
 > = {
   default: {
-    accent: "var(--color-aether-info)",
+    accent: "var(--color-notploy-info)",
     secondary:
-      "text-inherit ring-aether-info/50 fill-aether-info hover:!text-inherit hover:!ring-aether-info/50 hover:bg-aether-info/10",
-    ghost: "text-inherit fill-aether-info hover:bg-aether-info/10",
+      "text-inherit ring-notploy-info/50 fill-notploy-info hover:!text-inherit hover:!ring-notploy-info/50 hover:bg-notploy-info/10",
+    ghost: "text-inherit fill-notploy-info hover:bg-notploy-info/10",
   },
   alert: {
-    accent: "var(--color-aether-warning)",
+    accent: "var(--color-notploy-warning)",
     secondary:
-      "text-inherit ring-aether-warning/50 fill-aether-warning hover:!text-inherit hover:!ring-aether-warning/50 hover:bg-aether-warning/10",
-    ghost: "text-inherit fill-aether-warning hover:bg-aether-warning/10",
+      "text-inherit ring-notploy-warning/50 fill-notploy-warning hover:!text-inherit hover:!ring-notploy-warning/50 hover:bg-notploy-warning/10",
+    ghost: "text-inherit fill-notploy-warning hover:bg-notploy-warning/10",
   },
   error: {
-    accent: "var(--color-aether-danger)",
+    accent: "var(--color-notploy-danger)",
     secondary:
-      "text-inherit ring-aether-danger/50 fill-aether-danger hover:!text-inherit hover:!ring-aether-danger/50 hover:bg-aether-danger/10",
-    ghost: "text-inherit fill-aether-danger hover:bg-aether-danger/10",
+      "text-inherit ring-notploy-danger/50 fill-notploy-danger hover:!text-inherit hover:!ring-notploy-danger/50 hover:bg-notploy-danger/10",
+    ghost: "text-inherit fill-notploy-danger hover:bg-notploy-danger/10",
   },
   secondary: {
-    accent: "var(--color-aether-grey-26, #424242)",
+    accent: "var(--color-notploy-grey-26, #424242)",
     secondary:
-      "text-inherit ring-aether-focus/20 fill-aether-subtle hover:!text-inherit hover:!ring-aether-focus/20 hover:bg-aether-contrast/10",
-    ghost: "text-inherit fill-aether-subtle hover:bg-aether-contrast/10",
+      "text-inherit ring-notploy-focus/20 fill-notploy-subtle hover:!text-inherit hover:!ring-notploy-focus/20 hover:bg-notploy-contrast/10",
+    ghost: "text-inherit fill-notploy-subtle hover:bg-notploy-contrast/10",
   },
 };
 
 function bannerActionAccentVars(accent: string) {
   return {
-    "--aether-button-emphasis-ring": `color-mix(in oklch, ${accent}, black 10%)`,
-    "--aether-button-emphasis-bg": `color-mix(in oklch, ${accent}, white 30%)`,
-    "--aether-button-emphasis-gradient-start": `color-mix(in oklch, ${accent}, white 15%)`,
-    "--aether-button-emphasis-gradient-end": accent,
+    "--notploy-button-emphasis-ring": `color-mix(in oklch, ${accent}, black 10%)`,
+    "--notploy-button-emphasis-bg": `color-mix(in oklch, ${accent}, white 30%)`,
+    "--notploy-button-emphasis-gradient-start": `color-mix(in oklch, ${accent}, white 15%)`,
+    "--notploy-button-emphasis-gradient-end": accent,
   } satisfies CSSProperties & Record<`--${string}`, string>;
 }
 

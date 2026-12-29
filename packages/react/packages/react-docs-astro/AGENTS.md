@@ -5,7 +5,7 @@
 ## OVERVIEW
 
 Astro documentation site for `@notploy/kumo`. Static output uses React islands,
-MDX reference pages, Tailwind v4, and notploy Workers static assets.
+MDX reference pages, Tailwind v4, and Notploy Workers static assets.
 
 **Parent:** See [root AGENTS.md](../../AGENTS.md) for monorepo-wide rules.
 
@@ -89,7 +89,7 @@ the package output, while development aliases Kumo imports to source for HMR.
   installed source owned by the docs site.
 - Do not add a route without updating the applicable list in `SidebarNav.tsx`.
 - Do not import the server registry module into hydrated React components.
-- Do not assume `astro preview` models notploy routing; deployment serves
+- Do not assume `astro preview` models Notploy routing; deployment serves
   `dist` through the static-assets Worker configuration.
 
 ## COMMANDS

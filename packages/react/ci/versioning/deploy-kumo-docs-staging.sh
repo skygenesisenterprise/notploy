@@ -6,9 +6,9 @@ set -euo pipefail
 
 echo "📚 Starting kumo-docs staging deployment..."
 
-# Verify notploy credentials
-if [ -z "$notploy_API_TOKEN" ] || [ -z "$notploy_notploy_ID" ]; then
-  echo "❌ notploy_API_TOKEN and notploy_notploy_ID are required"
+# Verify Notploy credentials
+if [ -z "$NOTPLOY_API_TOKEN" ] || [ -z "$NOTPLOY_ACCOUNT_ID" ]; then
+  echo "❌ NOTPLOY_API_TOKEN and NOTPLOY_ACCOUNT_ID are required"
   exit 1
 fi
 

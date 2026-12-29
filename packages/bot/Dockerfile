@@ -26,7 +26,7 @@ COPY packages/bot/ ./
 
 RUN rm -rf /app/bot/data \
     && mkdir -p /app/data /app/packages \
-    && ln -sfn /app/bot/node_modules /app/packages/node_modules \
+    && ln -sfn /app/bot/node_modules /app/packages/react_modules \
     && chown -R node:node /app/data /app/bot
 
 COPY packages/bot/entrypoint.sh /usr/local/bin/entrypoint.sh

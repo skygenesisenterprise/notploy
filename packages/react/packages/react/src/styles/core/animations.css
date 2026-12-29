@@ -1,19 +1,19 @@
 /**
- * notploy — animation layer
+ * Notploy — animation layer
  *
  * Keyframes and small animation utilities. All motion is functional and
  * respects `prefers-reduced-motion` (handled both here and in
  * `core/accessibility.css`).
  */
 @theme {
-  --animate-aether-refresh: aether-refresh 0.5s ease-in-out infinite;
-  --animate-aether-skeleton: aether-shimmer 1.5s ease-in-out infinite;
-  --animate-aether-toast-bump: aether-toast-bump 0.4s
+  --animate-notploy-refresh: notploy-refresh 0.5s ease-in-out infinite;
+  --animate-notploy-skeleton: notploy-shimmer 1.5s ease-in-out infinite;
+  --animate-notploy-toast-bump: notploy-toast-bump 0.4s
     cubic-bezier(0.34, 1.56, 0.64, 1);
-  --animate-aether-bounce-in: aether-bounce-in 0.4s ease-out;
+  --animate-notploy-bounce-in: notploy-bounce-in 0.4s ease-out;
 }
 
-@keyframes aether-skeleton {
+@keyframes notploy-skeleton {
   0% {
     background-position: 200% 0;
   }
@@ -22,25 +22,25 @@
   }
 }
 
-@keyframes aether-refresh {
+@keyframes notploy-refresh {
   to {
     transform: rotate(360deg) scale(0.9);
   }
 }
 
-@keyframes aether-right {
+@keyframes notploy-right {
   to {
     transform: translateX(100%);
   }
 }
 
-@keyframes aether-float {
+@keyframes notploy-float {
   to {
     transform: translate(5px, 15px);
   }
 }
 
-@keyframes aether-bounce-in {
+@keyframes notploy-bounce-in {
   0% {
     transform: scale(0.6);
     opacity: 0;
@@ -54,7 +54,7 @@
   }
 }
 
-@keyframes aether-shimmer {
+@keyframes notploy-shimmer {
   0% {
     transform: translateX(-100%);
   }
@@ -63,7 +63,7 @@
   }
 }
 
-@keyframes aether-toast-bump {
+@keyframes notploy-toast-bump {
   0% {
     transform: scale(1);
   }
@@ -76,7 +76,7 @@
 }
 
 /* Identical to toast-bump: switching names lets repeated bumps replay. */
-@keyframes aether-toast-bump-alternate {
+@keyframes notploy-toast-bump-alternate {
   0% {
     transform: scale(1);
   }
@@ -88,7 +88,7 @@
   }
 }
 
-@keyframes aether-clipboard-toast-bump {
+@keyframes notploy-clipboard-toast-bump {
   0% {
     transform: scale(1);
   }
@@ -101,48 +101,48 @@
 }
 
 @layer utilities {
-  .aether-animate-refresh {
-    animation: aether-refresh 1s linear infinite;
+  .notploy-animate-refresh {
+    animation: notploy-refresh 1s linear infinite;
   }
 
-  .aether-animate-bounce-in {
-    animation: aether-bounce-in 0.4s ease-out;
+  .notploy-animate-bounce-in {
+    animation: notploy-bounce-in 0.4s ease-out;
   }
 
-  .aether-animate-toast-bump {
-    animation: aether-toast-bump 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  .notploy-animate-toast-bump {
+    animation: notploy-toast-bump 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
     transform-origin: center;
   }
 
-  .aether-animate-toast-bump-alternate {
-    animation: aether-toast-bump-alternate 0.4s
+  .notploy-animate-toast-bump-alternate {
+    animation: notploy-toast-bump-alternate 0.4s
       cubic-bezier(0.34, 1.56, 0.64, 1);
     transform-origin: center;
   }
 
-  .aether-animate-clipboard-toast-bump {
-    animation: aether-clipboard-toast-bump 0.35s
+  .notploy-animate-clipboard-toast-bump {
+    animation: notploy-clipboard-toast-bump 0.35s
       cubic-bezier(0.34, 1.56, 0.64, 1);
     transform-origin: center;
   }
 
-  .aether-float {
-    animation: aether-float 5s linear infinite alternate;
+  .notploy-float {
+    animation: notploy-float 5s linear infinite alternate;
   }
 
-  .aether-chart-shimmer {
-    animation: aether-shimmer 1.8s ease-in-out infinite;
+  .notploy-chart-shimmer {
+    animation: notploy-shimmer 1.8s ease-in-out infinite;
     transform-box: fill-box;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .aether-animate-refresh,
-    .aether-animate-bounce-in,
-    .aether-animate-toast-bump,
-    .aether-animate-toast-bump-alternate,
-    .aether-animate-clipboard-toast-bump,
-    .aether-float,
-    .aether-chart-shimmer {
+    .notploy-animate-refresh,
+    .notploy-animate-bounce-in,
+    .notploy-animate-toast-bump,
+    .notploy-animate-toast-bump-alternate,
+    .notploy-animate-clipboard-toast-bump,
+    .notploy-float,
+    .notploy-chart-shimmer {
       animation: none;
     }
   }

@@ -118,7 +118,7 @@ export const FlowNode = forwardRef<HTMLElement, FlowNodeProps>(
           if (!nodeRef.current) return;
           const anchorRect = el.getBoundingClientRect();
           const nodeRect = nodeRef.current.getBoundingClientRect();
-          // notploy for the node's margin when measuring its anchor.
+          // Account for the node's margin when measuring its anchor.
           const marginTop =
             parseFloat(getComputedStyle(nodeRef.current).marginTop) || 0;
           writeOffsets(
@@ -176,7 +176,7 @@ export const FlowNode = forwardRef<HTMLElement, FlowNodeProps>(
       element = (
         <li
           ref={mergedRef}
-          className="absolute cursor-default rounded-md bg-aether-base px-3 py-2 shadow ring ring-aether-line"
+          className="absolute cursor-default rounded-md bg-notploy-base px-3 py-2 shadow ring ring-notploy-line"
           style={positionStyle}
           data-node-index={index}
           data-node-id={id}

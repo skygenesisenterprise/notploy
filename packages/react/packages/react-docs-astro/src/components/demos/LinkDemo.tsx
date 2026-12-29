@@ -32,7 +32,7 @@ export function LinkExternalDemo() {
       rel="noopener noreferrer"
       className="text-base"
     >
-      Visit notploy <Link.ExternalIcon />
+      Visit Notploy <Link.ExternalIcon />
     </Link>
   );
 }
@@ -75,7 +75,7 @@ export function LinkRenderDemo() {
         }
         variant="inline"
       >
-        notploy Docs <Link.ExternalIcon />
+        Notploy Docs <Link.ExternalIcon />
       </Link>
     </div>
   );

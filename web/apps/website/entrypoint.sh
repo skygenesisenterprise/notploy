@@ -1,28 +1,48 @@
 #!/usr/bin/env sh
 set -eu
 
-# Entrypoint for the Notploy marketing website (Next.js).
-# Listens on HOST:PORT (defaults: 0.0.0.0:3000).
+PORT="${PORT:-80}"
+NGINX_CONF="${NGINX_CONF:-/etc/nginx/conf.d/default.conf}"
 
-HOST="${HOST:-0.0.0.0}"
-PORT="${PORT:-3000}"
-APP_DIR="${APP_DIR:-/app/web/apps/website}"
-
-export HOST PORT HOSTNAME="$HOST"
-export NODE_ENV="${NODE_ENV:-production}"
-export NEXT_TELEMETRY_DISABLED="${NEXT_TELEMETRY_DISABLED:-1}"
-
-echo "[website] starting on ${HOST}:${PORT} (dir: ${APP_DIR})"
-cd "$APP_DIR"
-
-# Standalone output (if the image was built with NEXT_OUTPUT=standalone).
-if [ -f "./server.js" ]; then
-  exec node server.js
+if [ "$PORT" != "80" ]; then
+  sed -i "s/listen 80;/listen ${PORT};/g" "$NGINX_CONF"
 fi
 
-# Default Next.js server output.
-if [ -x "./node_modules/.bin/next" ]; then
-  exec ./node_modules/.bin/next start -p "$PORT" -H "$HOST"
-fi
+echo "[website] starting nginx on :${PORT}"
 
-exec npx next start -p "$PORT" -H "$HOST"
+SUPERVISOR_CONF="${SUPERVISOR_CONF:-/tmp/website-supervisord.conf}"
+cat > "$SUPERVISOR_CONF" <<'EOF'
+[supervisord]
+nodaemon=true
+user=root
+logfile=/dev/null
+logfile_maxbytes=0
+pidfile=/tmp/supervisord.pid
+
+[program:website-app]
+directory=/app/web/apps/website
+command=node server.js
+user=nextjs
+environment=NODE_ENV="production",NEXT_TELEMETRY_DISABLED="1",HOSTNAME="0.0.0.0",PORT="3000"
+autorestart=true
+startsecs=5
+startretries=3
+stopasgroup=true
+killasgroup=true
+stdout_logfile=/dev/fd/1
+stdout_logfile_maxbytes=0
+stderr_logfile=/dev/fd/2
+stderr_logfile_maxbytes=0
+
+[program:nginx]
+command=/usr/sbin/nginx -g "daemon off;"
+autorestart=true
+stopasgroup=true
+killasgroup=true
+stdout_logfile=/dev/fd/1
+stdout_logfile_maxbytes=0
+stderr_logfile=/dev/fd/2
+stderr_logfile_maxbytes=0
+EOF
+
+exec /usr/bin/supervisord -n -c "$SUPERVISOR_CONF"

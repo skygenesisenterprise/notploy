@@ -25,13 +25,13 @@ const emailData = [
   {
     id: "2",
     subject: "New Job Offer",
-    from: "notploy",
+    from: "Notploy",
     date: "10 minutes ago",
   },
   {
     id: "3",
     subject: "Daily Email Digest",
-    from: "notploy",
+    from: "Notploy",
     date: "1 hour ago",
     tags: ["promotion"],
   },

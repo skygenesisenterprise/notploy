@@ -181,7 +181,7 @@ export function DialogAlertDemo() {
       <Dialog.Trigger
         render={(p) => (
           <Button {...p} variant="destructive">
-            Delete notploy
+            Delete Account
           </Button>
         )}
       />
@@ -191,7 +191,7 @@ export function DialogAlertDemo() {
             <Warning size={20} className="text-kumo-danger" weight="fill" />
           </div>
           <Dialog.Title className="text-xl font-semibold">
-            Delete notploy?
+            Delete Account?
           </Dialog.Title>
         </div>
         <Dialog.Description className="text-kumo-subtle">
@@ -209,7 +209,7 @@ export function DialogAlertDemo() {
           <Dialog.Close
             render={(props) => (
               <Button variant="destructive" {...props}>
-                Delete notploy
+                Delete Account
               </Button>
             )}
           />

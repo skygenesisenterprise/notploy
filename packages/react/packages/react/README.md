@@ -1,6 +1,6 @@
 # @notploy/react
 
-notploy's React component library and design system for building modern web applications.
+Notploy's React component library and design system for building modern web applications.
 
 ## Installation
 
@@ -10,7 +10,7 @@ pnpm add @notploy/react
 
 ### Peer Dependencies
 
-notploy React requires the following peer dependencies:
+Notploy React requires the following peer dependencies:
 
 ```bash
 pnpm add react react-dom @phosphor-icons/react
@@ -18,7 +18,7 @@ pnpm add react react-dom @phosphor-icons/react
 
 ## Component Documentation
 
-notploy React includes a built-in CLI for quick component reference:
+Notploy React includes a built-in CLI for quick component reference:
 
 ```bash
 npx @notploy/react ls         # List all components
@@ -50,17 +50,17 @@ import "@notploy/react/styles.css";
 
 That is all that is required. **Tailwind is not required in the consuming application**: no Tailwind install, config file, `@source` directive, or rebuild of the library styles.
 
-The stylesheet includes the notploy design tokens, light/dark themes, accessibility rules, animations, and every utility class used by the compiled components.
+The stylesheet includes the Notploy design tokens, light/dark themes, accessibility rules, animations, and every utility class used by the compiled components.
 
 See **[docs/css.md](./docs/css.md)** for the full design system documentation: tokens, theming, customization, Next.js/Vite setup, exports and migration.
 
 #### Applying the theme surface
 
-The library never resets `html` or `body`. Set the color mode on the document and opt into the notploy surface when you want its canvas, foreground color and typography:
+The library never resets `html` or `body`. Set the color mode on the document and opt into the Notploy surface when you want its canvas, foreground color and typography:
 
 ```html
-<html data-aether-mode="dark">
-  <body class="aether-root">
+<html data-notploy-mode="dark">
+  <body class="notploy-root">
     <!-- application -->
   </body>
 </html>
@@ -78,7 +78,7 @@ import "@notploy/react/themes/dark.css";
 
 #### For Tailwind CSS Users (optional)
 
-If your application already runs Tailwind CSS v4 and wants the `@theme` tokens to use `bg-aether-*` utilities in its own code, import the raw entry before `tailwindcss`:
+If your application already runs Tailwind CSS v4 and wants the `@theme` tokens to use `bg-notploy-*` utilities in its own code, import the raw entry before `tailwindcss`:
 
 ```css
 @source "../node_modules/@notploy/react/dist/**/*.{js,jsx,ts,tsx}";
@@ -86,7 +86,7 @@ If your application already runs Tailwind CSS v4 and wants the `@theme` tokens t
 @import "tailwindcss";
 ```
 
-> **Import order matters** — import the notploy entry **before** `@import "tailwindcss"` so its `@theme` tokens are registered first.
+> **Import order matters** — import the Notploy entry **before** `@import "tailwindcss"` so its `@theme` tokens are registered first.
 
 > **Note:** The `@source` path is relative to your CSS file. Adjust it to your project layout — e.g. from `src/styles/` use `../../node_modules/@notploy/react/dist/**/*.{js,jsx,ts,tsx}`.
 
@@ -98,7 +98,7 @@ This pipeline is optional. `styles.css` already covers every component.
 
 ### Base UI Primitives
 
-notploy React bundles [Base UI](https://base-ui.com) and re-exports all primitives for advanced use cases:
+Notploy React bundles [Base UI](https://base-ui.com) and re-exports all primitives for advanced use cases:
 
 ```tsx
 // Barrel import - imports all primitives (convenient but larger bundle)
@@ -110,7 +110,7 @@ import { Slider } from "@notploy/react/primitives/slider";
 import { Accordion } from "@notploy/react/primitives/accordion";
 ```
 
-> **Note:** Prefer styled notploy React components when available. Primitives are for custom components not yet in notploy React or cases requiring fine-grained control.
+> **Note:** Prefer styled Notploy React components when available. Primitives are for custom components not yet in Notploy React or cases requiring fine-grained control.
 >
 > **Performance tip:** Use granular imports (`@notploy/react/primitives/{name}`) for better tree-shaking and smaller bundle sizes.
 
@@ -257,7 +257,7 @@ pnpm dev
 
 When you edit a component:
 
-1. notploy React rebuilds automatically (~400ms)
+1. Notploy React rebuilds automatically (~400ms)
 2. Refresh browser to see changes in docs site
 3. Changes are validated against the actual build output
 

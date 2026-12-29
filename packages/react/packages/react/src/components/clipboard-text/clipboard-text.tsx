@@ -71,7 +71,7 @@ export function clipboardTextVariants({
 }: KumoClipboardTextVariantsProps = {}) {
   return cn(
     // Base styles
-    "flex items-center gap-0 overflow-hidden bg-aether-base px-0 font-mono",
+    "flex items-center gap-0 overflow-hidden bg-notploy-base px-0 font-mono",
     // Apply size styles from KUMO_CLIPBOARD_TEXT_VARIANTS
     resolveVariant(
       KUMO_CLIPBOARD_TEXT_VARIANTS.size,
@@ -149,9 +149,9 @@ function AnchoredToasts() {
               key={updateKey}
               toast={toast}
               className={cn(
-                "flex origin-[var(--transform-origin)] flex-col rounded-md bg-aether-base px-3 py-1.5 font-sans text-xs text-aether-default",
-                "shadow-lg outline outline-aether-line",
-                updateKey > 0 && "aether-animate-clipboard-toast-bump",
+                "flex origin-[var(--transform-origin)] flex-col rounded-md bg-notploy-base px-3 py-1.5 font-sans text-xs text-notploy-default",
+                "shadow-lg outline outline-notploy-line",
+                updateKey > 0 && "notploy-animate-clipboard-toast-bump",
               )}
             >
               <Toast.Description />
@@ -314,9 +314,9 @@ export const ClipboardText = forwardRef<HTMLDivElement, ClipboardTextProps>(
         size={sizeConfig.buttonSize}
         variant="ghost"
         className={cn(
-          "relative isolate overflow-hidden rounded-l-none rounded-r-[inherit] border-l! border-aether-line! px-3 transition-all duration-200",
-          "focus:ring-aether-focus/50 focus:ring-inset",
-          "focus-visible:ring-2 focus-visible:ring-aether-brand focus-visible:ring-inset",
+          "relative isolate overflow-hidden rounded-l-none rounded-r-[inherit] border-l! border-notploy-line! px-3 transition-all duration-200",
+          "focus:ring-notploy-focus/50 focus:ring-inset",
+          "focus-visible:ring-2 focus-visible:ring-notploy-brand focus-visible:ring-inset",
         )}
         onClick={copyToClipboard}
         aria-label={copyAction}
@@ -349,9 +349,9 @@ export const ClipboardText = forwardRef<HTMLDivElement, ClipboardTextProps>(
         size={sizeConfig.buttonSize}
         variant="ghost"
         className={cn(
-          "rounded-none border-l! border-aether-line! px-3",
-          "focus:ring-aether-focus/50 focus:ring-inset",
-          "focus-visible:ring-2 focus-visible:ring-aether-brand focus-visible:ring-inset",
+          "rounded-none border-l! border-notploy-line! px-3",
+          "focus:ring-notploy-focus/50 focus:ring-inset",
+          "focus-visible:ring-2 focus-visible:ring-notploy-brand focus-visible:ring-inset",
         )}
         onClick={() => setRevealed((value) => !value)}
         aria-label={revealed ? hideAction : revealAction}
@@ -390,8 +390,8 @@ export const ClipboardText = forwardRef<HTMLDivElement, ClipboardTextProps>(
                 <Tooltip.Positioner side={tooltipSide} sideOffset={8}>
                   <Tooltip.Popup
                     className={cn(
-                      "flex origin-[var(--transform-origin)] flex-col rounded-md bg-aether-base px-3 py-1.5 text-xs text-aether-default",
-                      "shadow-md outline outline-aether-line",
+                      "flex origin-[var(--transform-origin)] flex-col rounded-md bg-notploy-base px-3 py-1.5 text-xs text-notploy-default",
+                      "shadow-md outline outline-notploy-line",
                     )}
                   >
                     {tooltipText}

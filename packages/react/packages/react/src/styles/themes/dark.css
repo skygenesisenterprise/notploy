@@ -7,74 +7,74 @@
  */
 
 @layer base {
-  [data-aether-mode="dark"],
+  [data-notploy-mode="dark"],
   [data-mode="dark"],
-  [data-aether-theme="aether"][data-aether-mode="dark"],
-  [data-theme="aether"][data-mode="dark"],
+  [data-notploy-theme="notploy"][data-notploy-mode="dark"],
+  [data-theme="notploy"][data-mode="dark"],
   [data-theme="kumo"][data-mode="dark"] {
-    --text-color-aether-default: var(--color-aether-white, #ffffff);
-    --text-color-aether-inverse: var(--color-aether-grey-14, #242424);
-    --text-color-aether-strong: var(--color-aether-white, #ffffff);
-    --text-color-aether-subtle: var(--color-aether-grey-68, #adadad);
-    --text-color-aether-inactive: var(--color-aether-grey-36, #5c5c5c);
-    --text-color-aether-placeholder: var(--color-aether-grey-60, #999999);
-    --text-color-aether-brand: var(--color-aether-brand-100, #7f85f5);
-    --text-color-aether-link: var(--color-aether-brand-100, #7f85f5);
-    --text-color-aether-info: #479ef5;
-    --text-color-aether-success: var(--color-aether-emerald-400, #54b054);
-    --text-color-aether-danger: var(--color-aether-red-400, #e37d80);
-    --text-color-aether-warning: var(--color-aether-orange-300, #faa06b);
-    --text-color-aether-badge-orange-subtle: var(
-      --color-aether-orange-200,
+    --text-color-notploy-default: var(--color-notploy-white, #ffffff);
+    --text-color-notploy-inverse: var(--color-notploy-grey-14, #242424);
+    --text-color-notploy-strong: var(--color-notploy-white, #ffffff);
+    --text-color-notploy-subtle: var(--color-notploy-grey-68, #adadad);
+    --text-color-notploy-inactive: var(--color-notploy-grey-36, #5c5c5c);
+    --text-color-notploy-placeholder: var(--color-notploy-grey-60, #999999);
+    --text-color-notploy-brand: var(--color-notploy-brand-100, #7f85f5);
+    --text-color-notploy-link: var(--color-notploy-brand-100, #7f85f5);
+    --text-color-notploy-info: #479ef5;
+    --text-color-notploy-success: var(--color-notploy-emerald-400, #54b054);
+    --text-color-notploy-danger: var(--color-notploy-red-400, #e37d80);
+    --text-color-notploy-warning: var(--color-notploy-orange-300, #faa06b);
+    --text-color-notploy-badge-orange-subtle: var(
+      --color-notploy-orange-200,
       #fdcfb4
     );
-    --text-color-aether-badge-teal-subtle: var(
-      --color-aether-teal-200,
+    --text-color-notploy-badge-teal-subtle: var(
+      --color-notploy-teal-200,
       #9bd9db
     );
-    --text-color-aether-badge-neutral-subtle: var(
-      --color-aether-grey-84,
+    --text-color-notploy-badge-neutral-subtle: var(
+      --color-notploy-grey-84,
       #d6d6d6
     );
-    --text-color-aether-badge-inverted: var(--color-aether-black, #000000);
-    --color-aether-canvas: var(--color-aether-grey-14, #242424);
-    --color-aether-elevated: var(--color-aether-grey-20, #333333);
-    --color-aether-recessed: var(--color-aether-grey-12, #1f1f1f);
-    --color-aether-base: var(--color-aether-grey-16, #292929);
-    --color-aether-tint: var(--color-aether-grey-22, #383838);
-    --color-aether-contrast: var(--color-aether-white, #ffffff);
-    --color-aether-overlay: var(--color-aether-grey-16, #292929);
-    --color-aether-control: var(--color-aether-grey-16, #292929);
-    --color-aether-interact: var(--color-aether-grey-24, #3d3d3d);
-    --color-aether-fill: var(--color-aether-grey-20, #333333);
-    --color-aether-fill-hover: var(--color-aether-grey-22, #383838);
-    --color-aether-brand: var(--color-aether-brand-70, #4f52b2);
-    --color-aether-brand-hover: var(--color-aether-brand-80, #5b5fc7);
-    --color-aether-brand-subtle: var(--color-aether-brand-20, #2f2f4a);
-    --color-aether-line: var(--color-aether-grey-32, #525252);
-    --color-aether-hairline: var(--color-aether-grey-24, #3d3d3d);
-    --color-aether-focus: var(--color-aether-white, #ffffff);
-    --color-aether-shadow-edge: rgba(0, 0, 0, 0.28);
-    --color-aether-shadow-drop: rgba(0, 0, 0, 0.24);
-    --color-aether-arrow-edge: transparent;
-    --color-aether-arrow-stroke: var(--color-aether-grey-32, #525252);
-    --color-aether-info-tint: #479ef526;
-    --color-aether-info: #479ef5;
-    --color-aether-warning-tint: #433519;
-    --color-aether-warning: var(--color-aether-orange-300, #faa06b);
-    --color-aether-danger-tint: #e37d801f;
-    --color-aether-danger: var(--color-aether-red-500, #d13438);
-    --color-aether-success-tint: #54b0541f;
-    --color-aether-success: var(--color-aether-emerald-600, #107c10);
-    --color-aether-banner-info: #082338;
-    --color-aether-banner-warning: #433519;
-    --color-aether-badge-red: var(--color-aether-red-500, #d13438);
-    --color-aether-badge-green: var(--color-aether-emerald-600, #107c10);
-    --color-aether-badge-orange: var(--color-aether-orange-650, #ca5010);
-    --color-aether-badge-purple: var(--color-aether-purple-600, #5c2e91);
-    --color-aether-badge-teal: var(--color-aether-teal-650, #038387);
-    --color-aether-badge-blue: #0078d4;
-    --color-aether-badge-neutral: var(--color-aether-grey-40, #666666);
-    --color-aether-badge-inverted: var(--color-aether-white, #ffffff);
+    --text-color-notploy-badge-inverted: var(--color-notploy-black, #000000);
+    --color-notploy-canvas: var(--color-notploy-grey-14, #242424);
+    --color-notploy-elevated: var(--color-notploy-grey-20, #333333);
+    --color-notploy-recessed: var(--color-notploy-grey-12, #1f1f1f);
+    --color-notploy-base: var(--color-notploy-grey-16, #292929);
+    --color-notploy-tint: var(--color-notploy-grey-22, #383838);
+    --color-notploy-contrast: var(--color-notploy-white, #ffffff);
+    --color-notploy-overlay: var(--color-notploy-grey-16, #292929);
+    --color-notploy-control: var(--color-notploy-grey-16, #292929);
+    --color-notploy-interact: var(--color-notploy-grey-24, #3d3d3d);
+    --color-notploy-fill: var(--color-notploy-grey-20, #333333);
+    --color-notploy-fill-hover: var(--color-notploy-grey-22, #383838);
+    --color-notploy-brand: var(--color-notploy-brand-70, #4f52b2);
+    --color-notploy-brand-hover: var(--color-notploy-brand-80, #5b5fc7);
+    --color-notploy-brand-subtle: var(--color-notploy-brand-20, #2f2f4a);
+    --color-notploy-line: var(--color-notploy-grey-32, #525252);
+    --color-notploy-hairline: var(--color-notploy-grey-24, #3d3d3d);
+    --color-notploy-focus: var(--color-notploy-white, #ffffff);
+    --color-notploy-shadow-edge: rgba(0, 0, 0, 0.28);
+    --color-notploy-shadow-drop: rgba(0, 0, 0, 0.24);
+    --color-notploy-arrow-edge: transparent;
+    --color-notploy-arrow-stroke: var(--color-notploy-grey-32, #525252);
+    --color-notploy-info-tint: #479ef526;
+    --color-notploy-info: #479ef5;
+    --color-notploy-warning-tint: #433519;
+    --color-notploy-warning: var(--color-notploy-orange-300, #faa06b);
+    --color-notploy-danger-tint: #e37d801f;
+    --color-notploy-danger: var(--color-notploy-red-500, #d13438);
+    --color-notploy-success-tint: #54b0541f;
+    --color-notploy-success: var(--color-notploy-emerald-600, #107c10);
+    --color-notploy-banner-info: #082338;
+    --color-notploy-banner-warning: #433519;
+    --color-notploy-badge-red: var(--color-notploy-red-500, #d13438);
+    --color-notploy-badge-green: var(--color-notploy-emerald-600, #107c10);
+    --color-notploy-badge-orange: var(--color-notploy-orange-650, #ca5010);
+    --color-notploy-badge-purple: var(--color-notploy-purple-600, #5c2e91);
+    --color-notploy-badge-teal: var(--color-notploy-teal-650, #038387);
+    --color-notploy-badge-blue: #0078d4;
+    --color-notploy-badge-neutral: var(--color-notploy-grey-40, #666666);
+    --color-notploy-badge-inverted: var(--color-notploy-white, #ffffff);
   }
 }

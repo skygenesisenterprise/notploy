@@ -71,30 +71,30 @@ export function Meter({
       className={cn("flex w-full flex-col gap-2", className)}
     >
       <div className="flex items-center justify-between gap-4">
-        <BaseMeter.Label className="text-xs text-aether-subtle">
+        <BaseMeter.Label className="text-xs text-notploy-subtle">
           {label}
         </BaseMeter.Label>
         {customValue ? (
-          <span className="text-sm font-medium text-aether-default tabular-nums">
+          <span className="text-sm font-medium text-notploy-default tabular-nums">
             {customValue}
           </span>
         ) : (
           <>
             {showValue && (
-              <BaseMeter.Value className="text-sm font-medium text-aether-default tabular-nums" />
+              <BaseMeter.Value className="text-sm font-medium text-notploy-default tabular-nums" />
             )}
           </>
         )}
       </div>
       <BaseMeter.Track
         className={cn(
-          "relative h-2 w-full overflow-hidden rounded-full bg-aether-fill",
+          "relative h-2 w-full overflow-hidden rounded-full bg-notploy-fill",
           trackClassName,
         )}
       >
         <BaseMeter.Indicator
           className={cn(
-            "absolute inset-y-0 left-0 rounded-full bg-linear-to-r from-aether-brand via-aether-brand to-aether-brand transition-[width] duration-300 ease-out",
+            "absolute inset-y-0 left-0 rounded-full bg-linear-to-r from-notploy-brand via-notploy-brand to-notploy-brand transition-[width] duration-300 ease-out",
             indicatorClassName,
           )}
         />

@@ -20,10 +20,10 @@ describe("Link", () => {
 
   it("should apply inline variant classes", () => {
     expect(KUMO_LINK_VARIANTS.variant.inline.classes).toContain(
-      "text-aether-link",
+      "text-notploy-link",
     );
     expect(KUMO_LINK_VARIANTS.variant.inline.classes).toContain("underline");
-    expect(KUMO_LINK_VARIANTS.variant.inline.classes).toContain("aether-link-current");
+    expect(KUMO_LINK_VARIANTS.variant.inline.classes).toContain("notploy-link-current");
   });
 
   it("should apply current variant classes", () => {
@@ -32,13 +32,13 @@ describe("Link", () => {
     );
     expect(KUMO_LINK_VARIANTS.variant.current.classes).toContain("underline");
     expect(KUMO_LINK_VARIANTS.variant.current.classes).toContain(
-      "aether-link-current",
+      "notploy-link-current",
     );
   });
 
   it("should apply plain variant classes", () => {
     expect(KUMO_LINK_VARIANTS.variant.plain.classes).toContain(
-      "text-aether-link",
+      "text-notploy-link",
     );
     expect(KUMO_LINK_VARIANTS.variant.plain.classes).not.toContain("underline");
   });
@@ -87,18 +87,18 @@ describe("Link", () => {
     );
 
     expect(screen.getByRole("link").classList).toContain(
-      "has-[>[data-aether-component=Badge]]:rounded-full",
+      "has-[>[data-notploy-component=Badge]]:rounded-full",
     );
   });
 
   it("should generate variant classes via linkVariants helper", () => {
-    expect(linkVariants({ variant: "inline" })).toContain("text-aether-link");
+    expect(linkVariants({ variant: "inline" })).toContain("text-notploy-link");
     expect(linkVariants({ variant: "current" })).toContain("text-current");
-    expect(linkVariants({ variant: "plain" })).toContain("text-aether-link");
+    expect(linkVariants({ variant: "plain" })).toContain("text-notploy-link");
   });
 
   it("should default to inline variant", () => {
-    expect(linkVariants()).toContain("text-aether-link");
+    expect(linkVariants()).toContain("text-notploy-link");
     expect(linkVariants()).toContain("underline");
   });
 
@@ -112,7 +112,7 @@ describe("Link", () => {
       target: "_blank",
       rel: "noopener noreferrer",
       children: [
-        "Visit notploy ",
+        "Visit Notploy ",
         createElement(Link.ExternalIcon, { key: "icon" }),
       ],
     };

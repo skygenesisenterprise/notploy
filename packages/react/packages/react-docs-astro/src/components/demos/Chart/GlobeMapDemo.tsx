@@ -52,7 +52,7 @@ const notployAvailabilityLocations: GlobeMapMarker[] = [
   { name: "SYD", description: "Sydney", latitude: -33.87, longitude: 151.21 },
 ];
 
-/** Illustrative notploy network locations on a draggable SVG globe. */
+/** Illustrative Notploy network locations on a draggable SVG globe. */
 export function GlobeMapAvailabilityZonesDemo() {
   const isDarkMode = useIsDarkMode();
 
@@ -67,7 +67,7 @@ export function GlobeMapAvailabilityZonesDemo() {
         markerColor="var(--color-kumo-brand)"
         markerRadius={8}
         autoRotate
-        aria-label="notploy availability locations"
+        aria-label="Notploy availability locations"
         isDarkMode={isDarkMode}
       />
     </div>

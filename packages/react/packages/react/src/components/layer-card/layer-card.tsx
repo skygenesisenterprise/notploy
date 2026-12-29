@@ -12,13 +12,13 @@ import { useRender } from "@base-ui/react/use-render";
 import { cn } from "../../utils/cn";
 
 const LAYER_CARD_SURFACE_CLASSES =
-  "overflow-hidden rounded-lg bg-aether-base shadow-xs ring ring-aether-line";
+  "overflow-hidden rounded-lg bg-notploy-base shadow-xs ring ring-notploy-line";
 const LAYER_CARD_LAYERED_ROOT_CLASSES =
-  "flex w-full flex-col overflow-hidden rounded-lg bg-aether-elevated text-base ring ring-aether-hairline";
+  "flex w-full flex-col overflow-hidden rounded-lg bg-notploy-elevated text-base ring ring-notploy-hairline";
 const LAYER_CARD_SECONDARY_CLASSES =
-  "-my-2 flex items-center gap-2 bg-aether-elevated p-4 text-base font-medium text-aether-subtle";
+  "-my-2 flex items-center gap-2 bg-notploy-elevated p-4 text-base font-medium text-notploy-subtle";
 const LAYER_CARD_PRIMARY_CLASSES =
-  "relative flex flex-col gap-2 overflow-hidden rounded-lg bg-aether-base p-4 pr-3 text-inherit no-underline ring ring-aether-fill";
+  "relative flex flex-col gap-2 overflow-hidden rounded-lg bg-notploy-base p-4 pr-3 text-inherit no-underline ring ring-notploy-fill";
 
 /** LayerCard variant definitions (currently empty, reserved for future additions). */
 export const KUMO_LAYER_CARD_VARIANTS = {

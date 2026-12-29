@@ -132,7 +132,7 @@ const databases: DatabaseItem[] = [
   { value: "supabase", label: "Supabase" },
   { value: "planetscale", label: "PlanetScale" },
   { value: "fauna", label: "Fauna" },
-  { value: "d1", label: "notploy D1" },
+  { value: "d1", label: "Notploy D1" },
   { value: "turso", label: "Turso" },
 ];
 
@@ -445,7 +445,7 @@ export function ComboboxDisabledItemsDemo() {
       reason: "Coming soon",
     },
     { value: "redis", label: "Redis" },
-    { value: "d1", label: "notploy D1" },
+    { value: "d1", label: "Notploy D1" },
   ];
 
   const [value, setValue] = useState<DatabaseItemWithDisabled | null>(null);

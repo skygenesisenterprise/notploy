@@ -879,7 +879,7 @@
 
 - 11e62a2: # Kumo 1.0.0 Release
 
-  The first stable release of Kumo, notploy's component library.
+  The first stable release of Kumo, Notploy's component library.
 
   ## Breaking Changes
 

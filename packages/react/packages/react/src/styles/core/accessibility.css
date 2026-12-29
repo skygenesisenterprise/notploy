@@ -1,5 +1,5 @@
 /**
- * notploy — accessibility guarantees
+ * Notploy — accessibility guarantees
  *
  * These rules stay effective even when the host application ships its own
  * styles, because they are scoped to library-owned data attributes.
@@ -27,7 +27,7 @@
       [role="checkbox"],
       [role="radio"],
       [role="switch"]
-    ):where([data-aether-component], [data-aether-part]):where(
+    ):where([data-notploy-component], [data-notploy-part]):where(
       :not(:disabled)
     ):where(:not([disabled])):where(:not([aria-disabled="true"])):where(
       :not([data-disabled])
@@ -35,21 +35,21 @@
     cursor: pointer;
   }
 
-  /* Keyboard focus is always visible and uses the notploy focus token. */
-  :where([data-aether-component], [data-aether-part]):focus-visible,
-  :where(.aether-root, [data-aether-root]) :focus-visible {
-    outline: 2px solid var(--color-aether-focus);
+  /* Keyboard focus is always visible and uses the Notploy focus token. */
+  :where([data-notploy-component], [data-notploy-part]):focus-visible,
+  :where(.notploy-root, [data-notploy-root]) :focus-visible {
+    outline: 2px solid var(--color-notploy-focus);
     outline-offset: 2px;
   }
 
   /* Components that draw their own ring can opt out of the base outline. */
-  :where([data-aether-component], [data-aether-part])[data-aether-focus-ring="none"]:focus-visible {
+  :where([data-notploy-component], [data-notploy-part])[data-notploy-focus-ring="none"]:focus-visible {
     outline: none;
   }
 }
 
 @layer utilities {
-  .aether-sr-only {
+  .notploy-sr-only {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -61,7 +61,7 @@
     border-width: 0;
   }
 
-  .aether-not-sr-only {
+  .notploy-not-sr-only {
     position: static;
     width: auto;
     height: auto;
@@ -74,8 +74,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :where(.aether-root, [data-aether-root]) *,
-  :where([data-aether-component], [data-aether-part]) * {
+  :where(.notploy-root, [data-notploy-root]) *,
+  :where([data-notploy-component], [data-notploy-part]) * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
@@ -84,7 +84,7 @@
 }
 
 @media (forced-colors: active) {
-  :where([data-aether-component], [data-aether-part]):focus-visible {
+  :where([data-notploy-component], [data-notploy-part]):focus-visible {
     outline: 2px solid canvasText;
   }
 }

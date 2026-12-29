@@ -1,10 +1,10 @@
 /**
  * @module @notploy/react
  *
- * notploy's React component library built on Base UI and Tailwind CSS v4.
+ * Notploy's React component library built on Base UI and Tailwind CSS v4.
  *
  * **Key rules:**
- * - Use **semantic tokens only** (`bg-aether-base`, `text-aether-default`, etc.) — never raw Tailwind colors.
+ * - Use **semantic tokens only** (`bg-notploy-base`, `text-notploy-default`, etc.) — never raw Tailwind colors.
  * - **No `dark:` variant** — light/dark mode is handled automatically via CSS `light-dark()`.
  * - Merge custom classes with the `cn()` utility exported from this package.
  * - Import the precompiled stylesheet once: `import "@notploy/react/styles.css"`.
@@ -232,21 +232,21 @@ export {
   type KumoGridGap,
 } from "./components/grid";
 export {
-  notployLogo,
-  KUMO_notploy_LOGO_VARIANTS,
-  KUMO_notploy_LOGO_DEFAULT_VARIANTS,
-  type notployLogoProps,
-  type notployLogoVariant,
-  type notployLogoColor,
-  // PoweredBynotploy component
-  PoweredBynotploy,
-  type PoweredBynotployProps,
+  NotployLogo,
+  KUMO_NOTPLOY_LOGO_VARIANTS,
+  KUMO_NOTPLOY_LOGO_DEFAULT_VARIANTS,
+  type NotployLogoProps,
+  type NotployLogoVariant,
+  type NotployLogoColor,
+  // PoweredByNotploy component
+  PoweredByNotploy,
+  type PoweredByNotployProps,
   // SVG generation helper
-  generatenotployLogoSvg,
-  type GeneratenotployLogoSvgOptions,
-  type notployLogoSvgVariant,
-  type notployLogoSvgColor,
-} from "./components/aether-identity-logo";
+  generateNotployLogoSvg,
+  type GenerateNotployLogoSvgOptions,
+  type NotployLogoSvgVariant,
+  type NotployLogoSvgColor,
+} from "./components/notploy-logo";
 // DatePicker
 export {
   DatePicker,

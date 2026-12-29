@@ -184,7 +184,7 @@ async function createTabButton(
   button.primaryAxisSizingMode = "AUTO"; // Hug width
   button.counterAxisSizingMode = "FIXED"; // Fixed height
 
-  // Height notploys for vertical margin (34px container - 2px margin = 32px)
+  // Height accounts for vertical margin (34px container - 2px margin = 32px)
   const buttonHeight =
     TABS_CONFIG.containerHeight - TABS_CONFIG.tabVerticalMargin * 2;
   button.resize(100, buttonHeight); // Width will auto-resize
@@ -257,7 +257,7 @@ function createTabIndicator(
     indicatorX = indicatorX + tabWidths[i];
   }
 
-  // Y position notploys for vertical margin
+  // Y position accounts for vertical margin
   const indicatorY = TABS_CONFIG.tabVerticalMargin;
 
   indicator.resize(indicatorWidth, indicatorHeight);

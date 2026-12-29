@@ -1,8 +1,8 @@
 /**
- * notploy — design tokens
+ * Notploy — design tokens
  *
  * Token-only entry point. Import this when the host application wants the
- * notploy variables without any component or utility CSS:
+ * Notploy variables without any component or utility CSS:
  *
  *   import "@notploy/react/tokens.css";
  *
@@ -18,5 +18,5 @@
 @import "./tokens/shadows.css";
 @import "./tokens/motion.css";
 @import "./tokens/z-index.css";
-@import "./theme-aether.css";
+@import "./theme-notploy.css";
 @import "./tokens/aliases.css";

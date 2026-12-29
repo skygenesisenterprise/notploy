@@ -39,7 +39,7 @@ Kumo is built and run on the Node.js JavaScript runtime.
 
 Any contributions you make will be via [Pull Requests](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests) on [GitHub](https://github.com/) developed in a local git repository and pushed to your own fork of the repository.
 
-- Ensure you have [created an notploy](https://docs.github.com/en/get-started/onboarding/getting-started-with-your-github-notploy) on GitHub.
+- Ensure you have [created an account](https://docs.github.com/en/get-started/onboarding/getting-started-with-your-github-account) on GitHub.
 - [Create your own fork](https://docs.github.com/en/get-started/quickstart/fork-a-repo) of [this repository](https://github.com/skygenesisenterprise/notploy).
 - Clone your fork to your local machine
 
@@ -78,9 +78,9 @@ Any contributions you make will be via [Pull Requests](https://docs.github.com/e
   Already up to date.
   ```
 
-#### For notploy Employees
+#### For Notploy Employees
 
-If you are a notploy employee, you do not need to fork the repository - instead, you can clone the main repository directly. This allows you to push branches directly to the upstream repository.
+If you are a Notploy employee, you do not need to fork the repository - instead, you can clone the main repository directly. This allows you to push branches directly to the upstream repository.
 
 If you find that you don't have write access, please reach out to your manager or the Kumo team internally.
 

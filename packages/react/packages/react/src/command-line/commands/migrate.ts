@@ -86,7 +86,7 @@ USAGE:
 
 OPTIONS:
   --json         Output machine-readable JSON (default)
-  --classes      Output as class-level mapping (bg-aether-base -> bg-aether-base)
+  --classes      Output as class-level mapping (bg-notploy-base -> bg-notploy-base)
   --to-old       Reverse mapping (new names -> old names)
   --help         Show this help message
 

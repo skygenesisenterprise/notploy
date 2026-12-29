@@ -473,7 +473,7 @@ async function createDropdownPanel(variant: string): Promise<FrameNode> {
     panel.appendChild(sep1);
     panel.appendChild(deleteItem);
   } else if (variant === "withGroups") {
-    const notployLabel = await createGroupLabel("notploy");
+    const accountLabel = await createGroupLabel("Account");
     const profileItem = await createMenuItem("Profile", { icon: "ph-user" });
     const settingsItem = await createMenuItem("Settings", { icon: "ph-gear" });
     const sep2 = createSeparator();
@@ -481,7 +481,7 @@ async function createDropdownPanel(variant: string): Promise<FrameNode> {
       icon: "ph-sign-out",
       variant: "danger",
     });
-    panel.appendChild(notployLabel);
+    panel.appendChild(accountLabel);
     panel.appendChild(profileItem);
     panel.appendChild(settingsItem);
     panel.appendChild(sep2);

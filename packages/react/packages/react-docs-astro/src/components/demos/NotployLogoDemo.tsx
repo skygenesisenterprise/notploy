@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  notployLogo,
-  PoweredBynotploy,
+  NotployLogo,
+  PoweredByNotploy,
   DropdownMenu,
-  generatenotployLogoSvg,
+  generateNotployLogoSvg,
 } from "@notploy/kumo";
 import {
   CloudIcon,
@@ -14,53 +14,53 @@ import {
 
 const COPIED_FEEDBACK_MS = 2000;
 
-export function notployLogoBasicDemo() {
-  return <notployLogo className="w-72" />;
+export function NotployLogoBasicDemo() {
+  return <NotployLogo className="w-72" />;
 }
 
-export function notployLogoGlyphDemo() {
-  return <notployLogo variant="glyph" className="w-24" />;
+export function NotployLogoGlyphDemo() {
+  return <NotployLogo variant="glyph" className="w-24" />;
 }
 
-export function notployLogoColorVariantsDemo() {
+export function NotployLogoColorVariantsDemo() {
   return (
     <div className="flex flex-wrap items-center gap-8">
-      <notployLogo className="w-28" color="color" />
+      <NotployLogo className="w-28" color="color" />
       <div className="rounded-lg bg-white p-4">
-        <notployLogo className="w-28" color="black" />
+        <NotployLogo className="w-28" color="black" />
       </div>
       <div className="rounded-lg bg-black p-4">
-        <notployLogo className="w-28" color="white" />
+        <NotployLogo className="w-28" color="white" />
       </div>
     </div>
   );
 }
 
-export function notployLogoGlyphVariantsDemo() {
+export function NotployLogoGlyphVariantsDemo() {
   return (
     <div className="flex flex-wrap items-center gap-8">
-      <notployLogo variant="glyph" className="w-12" color="color" />
+      <NotployLogo variant="glyph" className="w-12" color="color" />
       <div className="rounded-lg bg-white p-4">
-        <notployLogo variant="glyph" className="w-12" color="black" />
+        <NotployLogo variant="glyph" className="w-12" color="black" />
       </div>
       <div className="rounded-lg bg-black p-4">
-        <notployLogo variant="glyph" className="w-12" color="white" />
+        <NotployLogo variant="glyph" className="w-12" color="white" />
       </div>
     </div>
   );
 }
 
-export function notployLogoSizesDemo() {
+export function NotployLogoSizesDemo() {
   return (
     <div className="flex flex-wrap items-end gap-6">
-      <notployLogo className="w-20" />
-      <notployLogo className="w-28" />
-      <notployLogo className="w-44" />
+      <NotployLogo className="w-20" />
+      <NotployLogo className="w-28" />
+      <NotployLogo className="w-44" />
     </div>
   );
 }
 
-export function notployLogoCopyDemo() {
+export function NotployLogoCopyDemo() {
   const [copied, setCopied] = useState<string | null>(null);
   const resetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyAttemptRef = useRef(0);
@@ -108,7 +108,7 @@ export function notployLogoCopyDemo() {
             type="button"
             className="flex items-center gap-2 rounded-lg bg-black px-4 py-3 text-white transition-opacity hover:opacity-80"
           >
-            <notployLogo variant="glyph" color="white" className="w-8" />
+            <NotployLogo variant="glyph" color="white" className="w-8" />
             <span className="font-medium">Logo</span>
           </button>
         </DropdownMenu.Trigger>
@@ -117,7 +117,7 @@ export function notployLogoCopyDemo() {
             icon={CloudIcon}
             onClick={() =>
               copyToClipboard(
-                generatenotployLogoSvg({ variant: "glyph" }),
+                generateNotployLogoSvg({ variant: "glyph" }),
                 "glyph",
               )
             }
@@ -128,7 +128,7 @@ export function notployLogoCopyDemo() {
             icon={CodeIcon}
             onClick={() =>
               copyToClipboard(
-                generatenotployLogoSvg({ variant: "full" }),
+                generateNotployLogoSvg({ variant: "full" }),
                 "full",
               )
             }
@@ -171,32 +171,32 @@ export function notployLogoCopyDemo() {
 }
 
 // =============================================================================
-// PoweredBynotploy Demos
+// PoweredByNotploy Demos
 // =============================================================================
 
-export function PoweredBynotployBasicDemo() {
-  return <PoweredBynotploy />;
+export function PoweredByNotployBasicDemo() {
+  return <PoweredByNotploy />;
 }
 
-export function PoweredBynotployVariantsDemo() {
+export function PoweredByNotployVariantsDemo() {
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <PoweredBynotploy />
-      <PoweredBynotploy color="black" />
+      <PoweredByNotploy />
+      <PoweredByNotploy color="black" />
       <div className="rounded-lg bg-black p-3">
-        <PoweredBynotploy color="white" />
+        <PoweredByNotploy color="white" />
       </div>
     </div>
   );
 }
 
-export function PoweredBynotployFooterDemo() {
+export function PoweredByNotployFooterDemo() {
   return (
     <footer className="flex w-full items-center justify-between rounded-lg border border-kumo-hairline bg-kumo-elevated px-6 py-4">
       <span className="text-sm text-kumo-subtle">
         &copy; 2026 Your Company. All rights reserved.
       </span>
-      <PoweredBynotploy />
+      <PoweredByNotploy />
     </footer>
   );
 }

@@ -20,23 +20,23 @@ export const KUMO_BANNER_BASE_STYLES = "flex w-full";
 export const KUMO_BANNER_VARIANTS = {
   variant: {
     default: {
-      classes: "bg-aether-info-tint text-aether-info",
-      iconClasses: "fill-aether-info",
+      classes: "bg-notploy-info-tint text-notploy-info",
+      iconClasses: "fill-notploy-info",
       description: "Informational banner for general messages",
     },
     alert: {
-      classes: "bg-aether-warning-tint text-aether-warning",
-      iconClasses: "fill-aether-warning",
+      classes: "bg-notploy-warning-tint text-notploy-warning",
+      iconClasses: "fill-notploy-warning",
       description: "Warning banner for cautionary messages",
     },
     error: {
-      classes: "bg-aether-danger-tint text-aether-danger",
-      iconClasses: "fill-aether-danger",
+      classes: "bg-notploy-danger-tint text-notploy-danger",
+      iconClasses: "fill-notploy-danger",
       description: "Error banner for critical issues",
     },
     secondary: {
-      classes: "bg-aether-contrast/5 text-aether-default/70",
-      iconClasses: "fill-aether-interact",
+      classes: "bg-notploy-contrast/5 text-notploy-default/70",
+      iconClasses: "fill-notploy-interact",
       description: "Neutral banner for secondary messages",
     },
   },
@@ -277,7 +277,7 @@ const BannerRoot = forwardRef<HTMLDivElement, BannerProps>(function BannerRoot(
                   <span className="leading-snug font-medium">
                     {title}
                     {!description && hasInlineLinkAction && (
-                      <span className="ml-1.5 [&_[data-aether-component=Link]]:inline">
+                      <span className="ml-1.5 [&_[data-notploy-component=Link]]:inline">
                         {action}
                       </span>
                     )}
@@ -287,7 +287,7 @@ const BannerRoot = forwardRef<HTMLDivElement, BannerProps>(function BannerRoot(
                   <span className={cn(sizeParts.description, "leading-snug")}>
                     {description}
                     {hasInlineLinkAction && (
-                      <span className="ml-1.5 [&_[data-aether-component=Link]]:inline">
+                      <span className="ml-1.5 [&_[data-notploy-component=Link]]:inline">
                         {action}
                       </span>
                     )}

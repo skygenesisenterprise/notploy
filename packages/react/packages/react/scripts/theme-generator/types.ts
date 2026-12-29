@@ -10,9 +10,9 @@ export type ColorMode = {
   dark: string;
 };
 
-/** Theme-specific color overrides (aether is required, others are optional) */
+/** Theme-specific color overrides (notploy is required, others are optional) */
 export type ThemeColors = {
-  aether: ColorMode;
+  notploy: ColorMode;
   /** @deprecated Legacy theme key kept for migration tooling. */
   kumo?: ColorMode;
   fedramp?: ColorMode;
@@ -45,9 +45,9 @@ export type ColorTokens = {
   [tokenName: string]: TokenDefinition;
 };
 
-/** Theme-specific typography values (aether is required, others are optional) */
+/** Theme-specific typography values (notploy is required, others are optional) */
 export type ThemeTypography = {
-  aether: string;
+  notploy: string;
   /** @deprecated Legacy theme key kept for migration tooling. */
   kumo?: string;
   fedramp?: string;

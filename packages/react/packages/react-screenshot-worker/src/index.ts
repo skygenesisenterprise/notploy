@@ -22,7 +22,7 @@ const STABLE_SCREENSHOT_CSS = `
   }
 `;
 
-// Allowed origins for CORS. Restricted to known notploy hosts — the worker
+// Allowed origins for CORS. Restricted to known Notploy hosts — the worker
 // is internal tooling and should never be called from arbitrary origins.
 const ALLOWED_ORIGINS = [
   "https://kumo-ui.com",

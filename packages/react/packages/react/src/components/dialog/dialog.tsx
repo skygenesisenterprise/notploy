@@ -144,7 +144,7 @@ export function dialogVariants({
   return cn(
     // Bound the panel to the dynamic viewport and scroll tall content.
     // LayerCard sections must retain their height instead of shrinking and clipping.
-    "shadow-m ring ring-aether-line fixed top-8 left-1/2 sm:top-16 w-full max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-4rem)] sm:max-h-[calc(100dvh-6rem)] -translate-x-1/2 overflow-x-hidden overflow-y-auto overscroll-contain *:shrink-0 rounded-xl bg-aether-base text-aether-default duration-150 data-ending-style:scale-90 data-ending-style:opacity-0 data-starting-style:scale-90 data-starting-style:opacity-0",
+    "shadow-m ring ring-notploy-line fixed top-8 left-1/2 sm:top-16 w-full max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-4rem)] sm:max-h-[calc(100dvh-6rem)] -translate-x-1/2 overflow-x-hidden overflow-y-auto overscroll-contain *:shrink-0 rounded-xl bg-notploy-base text-notploy-default duration-150 data-ending-style:scale-90 data-ending-style:opacity-0 data-starting-style:scale-90 data-starting-style:opacity-0",
     // Apply size from KUMO_DIALOG_VARIANTS
     resolveVariant(
       KUMO_DIALOG_VARIANTS.size,
@@ -233,7 +233,7 @@ function DialogContent({
 
   return (
     <BasePortal container={container}>
-      <BaseBackdrop className="fixed inset-0 bg-aether-recessed opacity-80 transition-all duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+      <BaseBackdrop className="fixed inset-0 bg-notploy-recessed opacity-80 transition-all duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
       <LayerCard
         render={<BasePopup />}
         className={cn(dialogVariants({ size }), className)}
@@ -242,7 +242,7 @@ function DialogContent({
             transitionProperty: "scale, opacity",
             transitionTimingFunction:
               "var(--default-transition-timing-function)",
-            "--tw-shadow": "var(--shadow-aether-overlay)",
+            "--tw-shadow": "var(--shadow-notploy-overlay)",
             ...style,
           } as CSSProperties
         }
@@ -330,8 +330,8 @@ function DialogTrigger({ children, ...props }: DialogTriggerProps) {
   if (role === "alertdialog") {
     return (
       <AlertDialogBase.Trigger
-        data-aether-component="Dialog"
-        data-aether-part="trigger"
+        data-notploy-component="Dialog"
+        data-notploy-part="trigger"
         {...(props as BaseAlertDialogTriggerProps)}
       >
         {children}
@@ -341,8 +341,8 @@ function DialogTrigger({ children, ...props }: DialogTriggerProps) {
 
   return (
     <DialogBase.Trigger
-      data-aether-component="Dialog"
-      data-aether-part="trigger"
+      data-notploy-component="Dialog"
+      data-notploy-part="trigger"
       {...props}
     >
       {children}
@@ -403,7 +403,7 @@ function DialogClose({ children, ...props }: DialogCloseProps) {
   const BaseClose =
     role === "alertdialog" ? AlertDialogBase.Close : DialogBase.Close;
   return (
-    <BaseClose data-aether-component="Dialog" data-aether-part="close" {...props}>
+    <BaseClose data-notploy-component="Dialog" data-notploy-part="close" {...props}>
       {children}
     </BaseClose>
   );

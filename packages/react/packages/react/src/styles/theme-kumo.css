@@ -6,72 +6,72 @@
  * Then run: pnpm codegen:themes
  */
 
-/* @deprecated Legacy kumo-* aliases. Use the aether-* tokens instead. */
+/* @deprecated Legacy kumo-* aliases. Use the notploy-* tokens instead. */
 @layer base {
   :root,
-  [data-aether-theme="aether"],
-  [data-theme="aether"],
+  [data-notploy-theme="notploy"],
+  [data-theme="notploy"],
   [data-theme="kumo"] {
-    --text-color-kumo-default: var(--text-color-aether-default);
-    --text-color-kumo-inverse: var(--text-color-aether-inverse);
-    --text-color-kumo-strong: var(--text-color-aether-strong);
-    --text-color-kumo-subtle: var(--text-color-aether-subtle);
-    --text-color-kumo-inactive: var(--text-color-aether-inactive);
-    --text-color-kumo-placeholder: var(--text-color-aether-placeholder);
-    --text-color-kumo-brand: var(--text-color-aether-brand);
-    --text-color-kumo-link: var(--text-color-aether-link);
-    --text-color-kumo-info: var(--text-color-aether-info);
-    --text-color-kumo-success: var(--text-color-aether-success);
-    --text-color-kumo-danger: var(--text-color-aether-danger);
-    --text-color-kumo-warning: var(--text-color-aether-warning);
+    --text-color-kumo-default: var(--text-color-notploy-default);
+    --text-color-kumo-inverse: var(--text-color-notploy-inverse);
+    --text-color-kumo-strong: var(--text-color-notploy-strong);
+    --text-color-kumo-subtle: var(--text-color-notploy-subtle);
+    --text-color-kumo-inactive: var(--text-color-notploy-inactive);
+    --text-color-kumo-placeholder: var(--text-color-notploy-placeholder);
+    --text-color-kumo-brand: var(--text-color-notploy-brand);
+    --text-color-kumo-link: var(--text-color-notploy-link);
+    --text-color-kumo-info: var(--text-color-notploy-info);
+    --text-color-kumo-success: var(--text-color-notploy-success);
+    --text-color-kumo-danger: var(--text-color-notploy-danger);
+    --text-color-kumo-warning: var(--text-color-notploy-warning);
     --text-color-kumo-badge-orange-subtle: var(
-      --text-color-aether-badge-orange-subtle
+      --text-color-notploy-badge-orange-subtle
     );
     --text-color-kumo-badge-teal-subtle: var(
-      --text-color-aether-badge-teal-subtle
+      --text-color-notploy-badge-teal-subtle
     );
     --text-color-kumo-badge-neutral-subtle: var(
-      --text-color-aether-badge-neutral-subtle
+      --text-color-notploy-badge-neutral-subtle
     );
-    --text-color-kumo-badge-inverted: var(--text-color-aether-badge-inverted);
-    --color-kumo-canvas: var(--color-aether-canvas);
-    --color-kumo-elevated: var(--color-aether-elevated);
-    --color-kumo-recessed: var(--color-aether-recessed);
-    --color-kumo-base: var(--color-aether-base);
-    --color-kumo-tint: var(--color-aether-tint);
-    --color-kumo-contrast: var(--color-aether-contrast);
-    --color-kumo-overlay: var(--color-aether-overlay);
-    --color-kumo-control: var(--color-aether-control);
-    --color-kumo-interact: var(--color-aether-interact);
-    --color-kumo-fill: var(--color-aether-fill);
-    --color-kumo-fill-hover: var(--color-aether-fill-hover);
-    --color-kumo-brand: var(--color-aether-brand);
-    --color-kumo-brand-hover: var(--color-aether-brand-hover);
-    --color-kumo-brand-subtle: var(--color-aether-brand-subtle);
-    --color-kumo-line: var(--color-aether-line);
-    --color-kumo-hairline: var(--color-aether-hairline);
-    --color-kumo-focus: var(--color-aether-focus);
-    --color-kumo-shadow-edge: var(--color-aether-shadow-edge);
-    --color-kumo-shadow-drop: var(--color-aether-shadow-drop);
-    --color-kumo-arrow-edge: var(--color-aether-arrow-edge);
-    --color-kumo-arrow-stroke: var(--color-aether-arrow-stroke);
-    --color-kumo-info-tint: var(--color-aether-info-tint);
-    --color-kumo-info: var(--color-aether-info);
-    --color-kumo-warning-tint: var(--color-aether-warning-tint);
-    --color-kumo-warning: var(--color-aether-warning);
-    --color-kumo-danger-tint: var(--color-aether-danger-tint);
-    --color-kumo-danger: var(--color-aether-danger);
-    --color-kumo-success-tint: var(--color-aether-success-tint);
-    --color-kumo-success: var(--color-aether-success);
-    --color-kumo-banner-info: var(--color-aether-banner-info);
-    --color-kumo-banner-warning: var(--color-aether-banner-warning);
-    --color-kumo-badge-red: var(--color-aether-badge-red);
-    --color-kumo-badge-green: var(--color-aether-badge-green);
-    --color-kumo-badge-orange: var(--color-aether-badge-orange);
-    --color-kumo-badge-purple: var(--color-aether-badge-purple);
-    --color-kumo-badge-teal: var(--color-aether-badge-teal);
-    --color-kumo-badge-blue: var(--color-aether-badge-blue);
-    --color-kumo-badge-neutral: var(--color-aether-badge-neutral);
-    --color-kumo-badge-inverted: var(--color-aether-badge-inverted);
+    --text-color-kumo-badge-inverted: var(--text-color-notploy-badge-inverted);
+    --color-kumo-canvas: var(--color-notploy-canvas);
+    --color-kumo-elevated: var(--color-notploy-elevated);
+    --color-kumo-recessed: var(--color-notploy-recessed);
+    --color-kumo-base: var(--color-notploy-base);
+    --color-kumo-tint: var(--color-notploy-tint);
+    --color-kumo-contrast: var(--color-notploy-contrast);
+    --color-kumo-overlay: var(--color-notploy-overlay);
+    --color-kumo-control: var(--color-notploy-control);
+    --color-kumo-interact: var(--color-notploy-interact);
+    --color-kumo-fill: var(--color-notploy-fill);
+    --color-kumo-fill-hover: var(--color-notploy-fill-hover);
+    --color-kumo-brand: var(--color-notploy-brand);
+    --color-kumo-brand-hover: var(--color-notploy-brand-hover);
+    --color-kumo-brand-subtle: var(--color-notploy-brand-subtle);
+    --color-kumo-line: var(--color-notploy-line);
+    --color-kumo-hairline: var(--color-notploy-hairline);
+    --color-kumo-focus: var(--color-notploy-focus);
+    --color-kumo-shadow-edge: var(--color-notploy-shadow-edge);
+    --color-kumo-shadow-drop: var(--color-notploy-shadow-drop);
+    --color-kumo-arrow-edge: var(--color-notploy-arrow-edge);
+    --color-kumo-arrow-stroke: var(--color-notploy-arrow-stroke);
+    --color-kumo-info-tint: var(--color-notploy-info-tint);
+    --color-kumo-info: var(--color-notploy-info);
+    --color-kumo-warning-tint: var(--color-notploy-warning-tint);
+    --color-kumo-warning: var(--color-notploy-warning);
+    --color-kumo-danger-tint: var(--color-notploy-danger-tint);
+    --color-kumo-danger: var(--color-notploy-danger);
+    --color-kumo-success-tint: var(--color-notploy-success-tint);
+    --color-kumo-success: var(--color-notploy-success);
+    --color-kumo-banner-info: var(--color-notploy-banner-info);
+    --color-kumo-banner-warning: var(--color-notploy-banner-warning);
+    --color-kumo-badge-red: var(--color-notploy-badge-red);
+    --color-kumo-badge-green: var(--color-notploy-badge-green);
+    --color-kumo-badge-orange: var(--color-notploy-badge-orange);
+    --color-kumo-badge-purple: var(--color-notploy-badge-purple);
+    --color-kumo-badge-teal: var(--color-notploy-badge-teal);
+    --color-kumo-badge-blue: var(--color-notploy-badge-blue);
+    --color-kumo-badge-neutral: var(--color-notploy-badge-neutral);
+    --color-kumo-badge-inverted: var(--color-notploy-badge-inverted);
   }
 }
