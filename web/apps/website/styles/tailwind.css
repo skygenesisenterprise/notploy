@@ -657,3 +657,18 @@
 		opacity: 1;
 	}
 }
+
+/* Interactive demo motion: restrained flow indicator on active connections. */
+.demo-flow {
+	animation: demo-flow 1.4s linear infinite;
+}
+@keyframes demo-flow {
+	to {
+		stroke-dashoffset: -20;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.demo-flow {
+		animation: none !important;
+	}
+}

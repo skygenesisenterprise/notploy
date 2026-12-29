@@ -24,7 +24,7 @@ const ITEMS: OpenSourceItem[] = [
 			title: "Install · production-01",
 			badge: "Your server",
 			lines: [
-				{ mark: "$", text: "curl -sSL https://notploy.com/install.sh | sh" },
+				{ mark: "$", text: "Installing Notploy on production-01" },
 				{ mark: "·", text: "Installing Docker" },
 				{ mark: "·", text: "Starting Traefik and PostgreSQL" },
 				{ mark: "·", text: "Starting Notploy" },

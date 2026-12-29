@@ -44,8 +44,9 @@ export function GithubStars({ className }: { className?: string }) {
 			target="_blank"
 			rel="noopener noreferrer"
 			aria-label={count ? `GitHub Stars: ${count}` : "GitHub Stars"}
+			title="View Notploy on GitHub"
 			className={clsx(
-				"inline-flex h-8 items-center gap-2 rounded-md border border-border px-2.5 text-[13px] text-muted-foreground no-underline transition-colors hover:border-input hover:bg-accent hover:text-foreground",
+				"inline-flex h-8 items-center gap-2 rounded-md border border-border px-2.5 text-[13px] text-muted-foreground no-underline! transition-colors hover:border-input hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
 				className,
 			)}
 		>

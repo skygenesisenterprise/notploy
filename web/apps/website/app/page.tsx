@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import { HeroSection } from "@/components/site/home/HeroSection";
+import { DemoSection } from "@/components/site/home/DemoSection";
 import { TechnologySection } from "@/components/site/home/TechnologySection";
 import { DeploymentSection } from "@/components/site/home/DeploymentSection";
+import { ComposeSection } from "@/components/site/home/ComposeSection";
 import { InfrastructureSection } from "@/components/site/home/InfrastructureSection";
+import { NetworkingSection } from "@/components/site/home/NetworkingSection";
 import { DatabaseSection } from "@/components/site/home/DatabaseSection";
 import { DeveloperToolsSection } from "@/components/site/home/DeveloperToolsSection";
 import { TemplatesSection } from "@/components/site/home/TemplatesSection";
 import { OpenSourceSection } from "@/components/site/home/OpenSourceSection";
 import { ObservabilitySection } from "@/components/site/home/ObservabilitySection";
 import { PlatformOverview } from "@/components/site/home/PlatformOverview";
-import { DashboardShowcase } from "@/components/site/home/DashboardShowcase";
 import { StatsSection } from "@/components/site/home/StatsSection";
 import { DeploymentOptionsSection } from "@/components/site/home/DeploymentOptionsSection";
 import { FaqSection } from "@/components/site/home/FaqSection";
@@ -79,15 +81,17 @@ export default function HomePage() {
 				<main>
 					<HeroSection />
 					<TechnologySection />
+					<DemoSection />
+					<PlatformOverview />
 					<DeploymentSection />
-					<InfrastructureSection />
+					<ComposeSection />
 					<DatabaseSection />
+					<InfrastructureSection />
+					<NetworkingSection />
+					<ObservabilitySection />
 					<DeveloperToolsSection />
 					<TemplatesSection />
 					<OpenSourceSection />
-					<ObservabilitySection />
-					<PlatformOverview />
-					<DashboardShowcase />
 					<StatsSection />
 					<DeploymentOptionsSection />
 					<FaqSection />

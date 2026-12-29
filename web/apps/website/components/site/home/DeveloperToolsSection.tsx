@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import type { CSSProperties } from "react";
 import { developerToolsSection } from "@/lib/content/home";
+import { CopyButton } from "./CopyButton";
 import { Eyebrow, LandingSection, SectionBg } from "./landing/primitives";
 import { useCycle } from "./landing/use-cycle";
 
@@ -139,15 +140,18 @@ export function DeveloperToolsSection() {
 
 					<div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
 						<div className="flex items-center justify-between gap-3 border-b border-border px-[18px] py-3 font-mono text-xs">
-							<span className="text-foreground">{tab.file}</span>
-							<a
-								href={tab.docs.href}
-								target="_blank"
-								rel="noreferrer"
-								className="truncate text-muted-foreground transition-colors hover:text-foreground"
-							>
-								{tab.docs.label} ↗
-							</a>
+							<span className="truncate text-foreground">{tab.file}</span>
+							<div className="flex items-center gap-2">
+								<a
+									href={tab.docs.href}
+									target="_blank"
+									rel="noreferrer"
+									className="truncate text-muted-foreground transition-colors hover:text-foreground"
+								>
+									{tab.docs.label} ↗
+								</a>
+								<CopyButton text={tab.example} label={`Copy ${tab.label} example`} compact />
+							</div>
 						</div>
 						<pre
 							key={tab.id}

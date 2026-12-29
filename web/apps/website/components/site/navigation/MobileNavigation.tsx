@@ -131,10 +131,10 @@ export function MobileNavigation() {
 			</DialogPrimitive.Trigger>
 
 			<DialogPrimitive.Portal>
-				<DialogPrimitive.Overlay className="fixed inset-x-0 bottom-0 top-14 z-[60] bg-black/45 lg:hidden" />
+				<DialogPrimitive.Overlay className="fixed inset-x-0 bottom-0 top-16 z-[60] bg-black/45 lg:hidden" />
 				<DialogPrimitive.Content
 					aria-describedby={undefined}
-					className="fixed inset-x-0 bottom-0 top-14 z-[61] flex flex-col border-t border-border bg-background p-0 text-foreground focus:outline-none lg:hidden"
+					className="fixed inset-x-0 bottom-0 top-16 z-[61] flex flex-col border-t border-border bg-background p-0 text-foreground focus:outline-none lg:hidden"
 				>
 					<DialogPrimitive.Title className="sr-only">
 						Site navigation

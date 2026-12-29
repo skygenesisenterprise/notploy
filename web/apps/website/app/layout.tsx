@@ -31,7 +31,11 @@ export const metadata: Metadata = {
 		"Deploy and manage Docker applications, databases and services on your own infrastructure with Notploy, an open-source application deployment platform.",
 	applicationName: "Notploy",
 	icons: {
-		icon: "/icon.svg",
+		icon: [
+			{ url: "/favicon.ico", sizes: "any", type: "image/x-icon" },
+			{ url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+			{ url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+		],
 		apple: "/apple-touch-icon.png",
 	},
 	openGraph: {

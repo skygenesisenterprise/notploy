@@ -3,10 +3,8 @@
 import { Link, LinkButton } from "@notploy/react";
 import { ChevronRight } from "lucide-react";
 import { headerActions } from "@/lib/content/navigation";
-import { searchIndex } from "@/lib/content/search-index";
 import { links } from "@/lib/content/site";
 import { GithubStars } from "../GithubStars";
-import { SiteSearch } from "../SiteSearch";
 import { MobileNavigation } from "./MobileNavigation";
 
 export function NavigationActions() {
@@ -30,7 +28,7 @@ export function NavigationActions() {
 					</svg>
 				</Link>
 
-				<GithubStars className="mr-1 max-xl:hidden" />
+				<GithubStars />
 
 				<span
 					aria-hidden="true"
@@ -76,7 +74,6 @@ export function NavigationActions() {
 			</div>
 
 			<div className="flex items-center gap-1 lg:hidden">
-				<SiteSearch entries={searchIndex} variant="icon" />
 				<MobileNavigation />
 			</div>
 		</div>

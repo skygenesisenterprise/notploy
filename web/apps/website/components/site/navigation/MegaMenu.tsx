@@ -75,9 +75,9 @@ export function MegaMenu({
 			data-menu-id={menu.id}
 			onPointerEnter={onPointerEnter}
 			onPointerLeave={onPointerLeave}
-			className="nav-mega-panel fixed left-1/2 top-[calc(3.5rem+0.4rem)] z-40 w-[min(1344px,calc(100vw-2rem))] -translate-x-1/2 rounded-xl border border-border bg-popover text-popover-foreground shadow-[0_24px_70px_-20px_rgba(0,0,0,0.85)]"
+			className="nav-mega-panel fixed left-1/2 top-[calc(4rem+0.4rem)] z-40 w-[min(1344px,calc(100vw-2rem))] -translate-x-1/2 rounded-xl border border-border bg-popover text-popover-foreground shadow-[0_24px_70px_-20px_rgba(0,0,0,0.85)]"
 		>
-			<div className="max-h-[calc(100svh-4.5rem)] overflow-y-auto overscroll-contain p-4">
+			<div className="max-h-[calc(100svh-5rem)] overflow-y-auto overscroll-contain p-4">
 				<div key={menu.id} className="nav-mega-content">
 					<div
 						className={cn(

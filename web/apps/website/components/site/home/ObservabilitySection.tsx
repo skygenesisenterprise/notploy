@@ -1,215 +1,81 @@
 "use client";
 
 import clsx from "clsx";
-import type { CSSProperties } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { getMonitoringDataset } from "@/lib/demos/metrics";
+import { createInitialLogs } from "@/lib/demos/logs";
+import { getServicesForEnvironment } from "@/lib/demos/services";
+import type { DemoService } from "@/lib/demos/types";
 import { observabilitySection } from "@/lib/content/home";
+import { DemoBadge, DemoMetric } from "@/components/site/demos/primitives/DemoPrimitives";
+import { DemoChart } from "@/components/site/demos/primitives/DemoChart";
 import { LandingHeading, LandingSection, SectionBg } from "./landing/primitives";
 
-const POINTS = 60;
-const MEM_LIMIT = 1024;
+const INCIDENTS: Record<string, { warning: string; detail: string; resolution: string }> = {
+	"aether-web": {
+		warning: "Slow responses on /api/documents",
+		detail: "Response time reached 820ms for two minutes.",
+		resolution: "Application recovered. Response time is back under 150ms.",
+	},
+	"aether-api": {
+		warning: "CPU above 80% for 5 minutes",
+		detail: "Request volume increased while image processing ran.",
+		resolution: "Application recovered. CPU is stable below 45%.",
+	},
+	"aether-postgres": {
+		warning: "Long-running query detected",
+		detail: "A reporting query held a connection for 412ms.",
+		resolution: "Database recovered. Connection pool is healthy.",
+	},
+};
 
-function mulberry32(seed: number) {
-	let a = seed;
-	return () => {
-		a |= 0;
-		a = (a + 0x6d2b79f5) | 0;
-		let t = Math.imul(a ^ (a >>> 15), 1 | a);
-		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-	};
-}
-
-type Metrics = { cpu: number[]; mem: number[]; burst: number };
-
-function step(metrics: Metrics, rnd: () => number): Metrics {
-	const lastCpu = metrics.cpu[metrics.cpu.length - 1];
-	const lastMem = metrics.mem[metrics.mem.length - 1];
-	let burst = metrics.burst * 0.72;
-	if (rnd() < 0.045) burst += 30 + rnd() * 30;
-	const base = 18 + (lastCpu - 18) * 0.35;
-	const cpu = Math.max(3, Math.min(96, base + (rnd() - 0.5) * 7 + burst * 0.6));
-	const mem =
-		lastMem > 470 && rnd() < 0.35
-			? 372 + rnd() * 18
-			: Math.min(MEM_LIMIT * 0.9, lastMem + 0.6 + rnd() * 3.2 + burst * 0.04);
-	return {
-		cpu: [...metrics.cpu.slice(1), cpu],
-		mem: [...metrics.mem.slice(1), mem],
-		burst,
-	};
-}
-
-function seedMetrics(): Metrics {
-	const rnd = mulberry32(7);
-	let metrics: Metrics = {
-		cpu: Array(POINTS).fill(18),
-		mem: Array(POINTS).fill(392),
-		burst: 0,
-	};
-	for (let index = 0; index < POINTS; index++) metrics = step(metrics, rnd);
-	return metrics;
-}
-
-function smoothPath(points: [number, number][]) {
-	let d = `M${points[0][0]} ${points[0][1].toFixed(1)}`;
-	for (let index = 0; index < points.length - 1; index++) {
-		const p0 = points[index - 1] ?? points[index];
-		const p1 = points[index];
-		const p2 = points[index + 1];
-		const p3 = points[index + 2] ?? p2;
-		const c1x = p1[0] + (p2[0] - p0[0]) / 6;
-		const c1y = p1[1] + (p2[1] - p0[1]) / 6;
-		const c2x = p2[0] - (p3[0] - p1[0]) / 6;
-		const c2y = p2[1] - (p3[1] - p1[1]) / 6;
-		d += ` C${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
-	}
-	return d;
-}
-
-const W = 300;
-const H = 110;
-
-function MetricChart({
-	label,
+function TrackedServiceButton({
 	service,
-	color,
-	values,
-	max,
-	ticks,
-	tickLabel,
-	value,
-	sub,
-	gid,
+	selected,
+	onSelect,
+	recovered,
 }: {
-	label: string;
-	service: string;
-	color: string;
-	values: number[];
-	max: number;
-	ticks: number[];
-	tickLabel: (value: number) => string;
-	value: string;
-	sub: string;
-	gid: string;
+	service: DemoService;
+	selected: boolean;
+	onSelect: () => void;
+	recovered: boolean;
 }) {
-	const y = (v: number) => H - (v / max) * H;
-	const points = values.map((v, index) => [(index / (values.length - 1)) * W, y(v)] as [number, number]);
-	const d = smoothPath(points);
-	const last = points[points.length - 1];
 	return (
-		<div className="lp-lift flex flex-col rounded-xl border border-border bg-card p-6">
-			<div className="flex items-start justify-between gap-3">
-				<div>
-					<div className="flex items-center gap-2 text-[13px] text-muted-foreground">
-						{label}
-						<span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground/80">
-							<span className="lp-pulse size-1.5 rounded-full" style={{ background: color }} />
-							Live
-						</span>
-					</div>
-					<div className="mt-1 font-mono text-[11px] text-muted-foreground/80">{service}</div>
-				</div>
-				<div className="text-right">
-					<div className="text-lg font-semibold leading-none tabular-nums text-foreground">
-						{value}
-					</div>
-					<div className="mt-1.5 font-mono text-[11px] text-muted-foreground/80">{sub}</div>
-				</div>
-			</div>
-			<div className="relative mt-5 pr-9">
-				<svg
-					viewBox={`0 0 ${W} ${H}`}
-					role="img"
-					aria-label={`${label} of the ${service} container, illustrative`}
-					className="h-[120px] w-full overflow-visible"
-					preserveAspectRatio="none"
-				>
-					<defs>
-						<linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-							<stop offset="0" stopColor={color} stopOpacity=".28" />
-							<stop offset="1" stopColor={color} stopOpacity="0" />
-						</linearGradient>
-					</defs>
-					{ticks.map((tick) => (
-						<line
-							key={tick}
-							x1="0"
-							x2={W}
-							y1={y(tick)}
-							y2={y(tick)}
-							stroke="var(--border)"
-							strokeDasharray="2 4"
-							vectorEffect="non-scaling-stroke"
-						/>
-					))}
-					<path d={`${d} L${W} ${H} L0 ${H} Z`} fill={`url(#${gid})`} />
-					<path
-						d={d}
-						fill="none"
-						stroke={color}
-						strokeWidth="1.5"
-						strokeLinejoin="round"
-						vectorEffect="non-scaling-stroke"
-					/>
-				</svg>
-				<span
-					className="pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full transition-[top] duration-700"
-					style={{
-						left: `calc((100% - 2.25rem) * ${last[0] / W})`,
-						top: `${(last[1] / H) * 120}px`,
-						background: color,
-						boxShadow: `0 0 0 4px color-mix(in srgb, ${color} 25%, transparent)`,
-					}}
-				/>
-				{ticks.map((tick) => (
-					<span
-						key={tick}
-						className="absolute right-0 -translate-y-1/2 font-mono text-[10px] text-muted-foreground/70"
-						style={{ top: `${(y(tick) / H) * 120}px` }}
-					>
-						{tickLabel(tick)}
-					</span>
-				))}
-			</div>
-			<div className="mt-2 flex justify-between pr-9 font-mono text-[10px] text-muted-foreground/70">
-				<span>60s</span>
-				<span>30s</span>
-				<span>now</span>
-			</div>
-		</div>
+		<button
+			type="button"
+			aria-pressed={selected}
+			onClick={onSelect}
+			className={clsx(
+				"flex min-w-0 flex-col gap-0.5 rounded-md border px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+				selected
+					? "border-pink-400/70 bg-pink-500/10"
+					: "border-border bg-card hover:border-foreground/25",
+			)}
+		>
+			<span className="truncate text-xs font-medium text-foreground">{service.name}</span>
+			<span className="truncate font-mono text-[10px] text-muted-foreground">
+				{service.technology} · {recovered ? "recovered" : "warning"}
+			</span>
+		</button>
 	);
 }
 
-const EVENT_COLORS = ["#00c950", "#00c950", "#00c950", "#fb923c"];
-
 export function ObservabilitySection() {
 	const accent = "#f472b6";
-	const [metrics, setMetrics] = useState(seedMetrics);
-	const [eventIndex, setEventIndex] = useState(0);
+	const services = getServicesForEnvironment("production").filter((service) =>
+		Boolean(INCIDENTS[service.name]),
+	);
+	const [selectedId, setSelectedId] = useState(services[0]?.id ?? "aether-web");
+	const [recovered, setRecovered] = useState(false);
+	const selected = services.find((service) => service.id === selectedId) ?? services[0];
+	const incident = INCIDENTS[selected?.name ?? "aether-web"];
+	const dataset = getMonitoringDataset("production", "1h");
+	const cpu = dataset.points.map((point) => point.cpu);
+	const memory = dataset.points.map((point) => point.memory);
+	const latest = dataset.points[dataset.points.length - 1];
+	const logs = createInitialLogs(selected?.id ?? "aether-web").slice(2, 8);
 
-	useEffect(() => {
-		const tick = setInterval(() => setMetrics((m) => step(m, Math.random)), 1000);
-		const alert = setInterval(() => setEventIndex((i) => i + 1), 4000);
-		return () => {
-			clearInterval(tick);
-			clearInterval(alert);
-		};
-	}, []);
-
-	const cpuNow = metrics.cpu[metrics.cpu.length - 1];
-	const cpuAvg = metrics.cpu.reduce((a, b) => a + b, 0) / metrics.cpu.length;
-	const memNow = metrics.mem[metrics.mem.length - 1];
-
-	const whenLabels = ["now", "2m", "9m"];
-	const events = [0, 1, 2].map((offset) => {
-		const event =
-			observabilitySection.events[
-				(eventIndex + observabilitySection.events.length * 10 - offset) %
-					observabilitySection.events.length
-			];
-		return { event, when: whenLabels[offset], offset };
-	});
+	if (!selected || !incident) return null;
 
 	return (
 		<LandingSection
@@ -217,90 +83,162 @@ export function ObservabilitySection() {
 			ariaLabelledBy="observability-title"
 			bg={<SectionBg pattern="diag" accent={accent} reverse />}
 		>
-			<div style={{ "--a": accent } as CSSProperties}>
-				<LandingHeading
-					center
-					label="Monitor and observe"
-					accent={accent}
-					title="See what every container is doing."
-					description={observabilitySection.description}
-				/>
-				<div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-					<MetricChart
-						label="CPU"
-						service="aether-web"
-						color="#f472b6"
-						gid="lp-cpu"
-						values={metrics.cpu}
-						max={100}
-						ticks={[25, 50, 75]}
-						tickLabel={(value) => `${value}%`}
-						value={`${cpuNow.toFixed(1)}%`}
-						sub={`avg ${cpuAvg.toFixed(1)}% · production-01`}
-					/>
-					<MetricChart
-						label="Memory"
-						service="aether-web"
-						color="#a78bfa"
-						gid="lp-mem"
-						values={metrics.mem}
-						max={768}
-						ticks={[256, 512]}
-						tickLabel={(value) => `${value}M`}
-						value={`${Math.round(memNow)} MB`}
-						sub={`of 1 GB · ${Math.round((memNow / MEM_LIMIT) * 100)}%`}
-					/>
-					<div className="lp-lift flex flex-col gap-2.5 rounded-xl border border-border bg-card p-6 md:col-span-2 lg:col-span-1">
-						<div className="flex justify-between text-[13px] text-muted-foreground">
-							<span>Events</span>
-							<span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground/80">
-								Email · Chat · Webhooks
-							</span>
-						</div>
-						{events.map(({ event, when, offset }) => (
-							<div
-								key={`${eventIndex}-${offset}`}
-								className={clsx(
-									"flex items-center gap-2.5 bg-muted px-3 py-2.5 text-[13px]",
-									offset === 0 && "lp-logl shadow-[inset_2px_0_0_var(--foreground)]",
-								)}
-							>
-								<span
-									className="size-2 flex-none rounded-full"
-									style={{ background: EVENT_COLORS[offset] }}
-								/>
-								<span className="min-w-0 flex-1 truncate text-foreground">
-									{event.text}
-								</span>
-								<span className="font-mono text-[11px] text-muted-foreground/80">
-									{when}
+			<LandingHeading
+				center
+				label="Monitor and observe"
+				accent={accent}
+				title={<span id="observability-title">Troubleshoot a service with context.</span>}
+				description={observabilitySection.description}
+			/>
+
+			<div className="mx-auto mt-12 grid max-w-5xl gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+				<div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:p-5">
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
+							Service health
+						</span>
+						<span className="font-mono text-[10px] text-muted-foreground">
+							Illustrative workflow · production
+						</span>
+					</div>
+					<div role="group" aria-label="Select a service to investigate" className="grid gap-1.5 sm:grid-cols-3">
+						{services.map((service) => (
+							<TrackedServiceButton
+								key={service.id}
+								service={service}
+								selected={service.id === selected.id}
+								recovered={recovered}
+								onSelect={() => {
+									setSelectedId(service.id);
+									setRecovered(false);
+								}}
+							/>
+						))}
+					</div>
+
+					<div
+						role="status"
+						className={clsx(
+							"flex flex-wrap items-start justify-between gap-3 rounded-lg border p-3",
+							recovered
+								? "border-emerald-500/30 bg-emerald-500/5"
+								: "border-amber-500/30 bg-amber-500/5",
+						)}
+					>
+						<div className="min-w-0">
+							<div className="flex flex-wrap items-center gap-2">
+								<DemoBadge tone={recovered ? "success" : "warning"} dot>
+									{recovered ? "Recovered" : "Warning"}
+								</DemoBadge>
+								<span className="text-xs font-medium text-foreground">
+									{selected.name} · {recovered ? "service healthy" : incident.warning}
 								</span>
 							</div>
-						))}
-						<p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-							{observabilitySection.note}
-						</p>
+							<p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+								{recovered ? incident.resolution : incident.detail}
+							</p>
+						</div>
+						<button
+							type="button"
+							onClick={() => setRecovered((value) => !value)}
+							className="h-8 flex-none rounded-md border border-border px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+						>
+							{recovered ? "Replay warning" : "Verify recovery"}
+						</button>
+					</div>
+
+					<div className="grid gap-3 sm:grid-cols-2">
+						<div className="rounded-lg border border-border bg-background/60 p-3">
+							<DemoChart
+								label={`${selected.name} CPU`}
+								values={cpu}
+								color={recovered ? "#34d399" : "#f472b6"}
+								summary={`CPU over the last hour. Latest ${latest.cpu.toFixed(1)} percent, peak ${Math.max(...cpu).toFixed(1)} percent.`}
+							/>
+						</div>
+						<div className="flex flex-col justify-center gap-3 rounded-lg border border-border bg-background/60 p-4">
+							<DemoMetric
+								label="CPU"
+								value={`${latest.cpu.toFixed(1)}%`}
+								percent={recovered ? Math.min(36, latest.cpu) : latest.cpu}
+								color={recovered ? "#34d399" : "#f472b6"}
+							/>
+							<DemoMetric
+								label="Memory"
+								value={`${Math.round(selected.memory)} MB`}
+								percent={Math.min(100, (selected.memory / 1024) * 100)}
+								color="#a78bfa"
+							/>
+							<DemoMetric
+								label="Memory trend"
+								value={`${latest.memory.toFixed(1)}%`}
+								percent={latest.memory}
+								color="#60a5fa"
+							/>
+						</div>
 					</div>
 				</div>
-				<p className="mt-5 text-center text-xs text-muted-foreground">
-					<a
-						href={observabilitySection.docs.href}
-						target="_blank"
-						rel="noreferrer"
-						className="underline underline-offset-4 transition-colors hover:text-foreground"
-					>
-						Monitoring documentation
-					</a>
-					{" · "}
-					<a
-						href={observabilitySection.logsDocs.href}
-						target="_blank"
-						rel="noreferrer"
-						className="underline underline-offset-4 transition-colors hover:text-foreground"
-					>
-						Logs and metrics
-					</a>
-				</p>
+
+				<div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:p-5">
+					<div className="flex items-center justify-between gap-2">
+						<span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
+							Relevant logs
+						</span>
+						<DemoBadge tone={recovered ? "success" : "warning"} dot>
+							{selected.name}
+						</DemoBadge>
+					</div>
+					<div className="flex-1 overflow-auto rounded-lg border border-border bg-background p-3 font-mono text-[11px] leading-[1.8]">
+						{logs.map((entry) => (
+							<div key={entry.id} className="flex gap-2">
+								<span className="flex-none text-muted-foreground/60">{entry.timestamp}</span>
+								<span
+									className={clsx(
+										"flex-none",
+										entry.level === "WARN"
+											? "text-amber-300"
+											: entry.level === "ERROR"
+												? "text-red-300"
+												: entry.level === "DEBUG"
+													? "text-muted-foreground"
+													: "text-sky-300",
+									)}
+								>
+									[{entry.level}]
+								</span>
+								<span className="min-w-0 text-foreground">{entry.message}</span>
+							</div>
+						))}
+						{recovered ? (
+							<div className="mt-1 flex gap-2 text-emerald-300">
+								<span className="flex-none">✓</span>
+								<span>Health check passed · service recovered</span>
+							</div>
+						) : null}
+					</div>
+					<p className="text-[11px] leading-relaxed text-muted-foreground">
+						Select a service, review the warning and its logs, then verify recovery.{" "}
+						{observabilitySection.note}
+					</p>
+					<p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+						<a
+							href={observabilitySection.docs.href}
+							target="_blank"
+							rel="noreferrer"
+							className="transition-colors hover:text-foreground"
+						>
+							Monitoring documentation
+						</a>
+						<a
+							href={observabilitySection.logsDocs.href}
+							target="_blank"
+							rel="noreferrer"
+							className="transition-colors hover:text-foreground"
+						>
+							Logs and metrics
+						</a>
+					</p>
+				</div>
 			</div>
 		</LandingSection>
 	);

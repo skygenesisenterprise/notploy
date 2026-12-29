@@ -24,7 +24,6 @@ const SCENES = templatesSection.categories
 	}));
 
 const SCENE_MS = 7500;
-const TOTAL_BLUEPRINTS = 782;
 
 function useElapsed(resetKey: number, paused: boolean) {
 	const [ms, setMs] = useState(0);
@@ -60,9 +59,7 @@ export function TemplatesSection() {
 					accent={accent}
 					title={
 						<>
-							782 open source apps.
-							<br />
-							One click away.
+							{templatesSection.title}
 						</>
 					}
 					description={templatesSection.description}
@@ -100,7 +97,7 @@ export function TemplatesSection() {
 							{!shown ? (
 								<span className="lp-blink inline-block h-[13px] w-[6px] bg-muted-foreground" />
 							) : null}
-							<span className="ml-auto text-muted-foreground/60">{TOTAL_BLUEPRINTS}</span>
+							<span className="ml-auto text-muted-foreground/60">{templatesSection.templates.length} examples</span>
 						</div>
 					</div>
 					<div
@@ -161,8 +158,11 @@ export function TemplatesSection() {
 										<div className="truncate text-[13px] font-medium text-foreground">
 											{template.name}
 										</div>
-										<div className="truncate font-mono text-[11px] text-muted-foreground">
-											{template.category.toLowerCase()}
+										<div className="truncate text-[10px] text-muted-foreground">
+											{template.description}
+										</div>
+										<div className="truncate font-mono text-[10px] text-muted-foreground">
+											{template.category.toLowerCase()} · Docker Compose
 										</div>
 									</div>
 									{isFirst ? (

@@ -117,7 +117,7 @@ export function LandingSection({
 			aria-label={ariaLabel}
 			aria-labelledby={ariaLabelledBy}
 			className={clsx(
-				"relative overflow-hidden border-t border-border py-24 sm:py-32",
+				"relative scroll-mt-20 overflow-hidden border-t border-border py-24 sm:py-32",
 				className,
 			)}
 		>

@@ -33,78 +33,25 @@ export const installSection = {
 } as const;
 
 /* -------------------------------------------------------------------------- */
-/* Dashboard preview                                                          */
-/* -------------------------------------------------------------------------- */
-
-export const dashboardPreview = {
-	eyebrow: "Product preview",
-	title: "One control plane for applications and servers.",
-	note: "Illustrative preview of the Notploy dashboard. Values are fictional.",
-	tabs: [
-		{
-			id: "projects",
-			label: "Projects",
-			image: "/images/notploy-projects-dashboard.png",
-			alt: "Notploy dashboard showing a project and its services",
-			width: 1024,
-			height: 496,
-		},
-		{
-			id: "deployments",
-			label: "Deployments",
-			image: "/images/notploy-build-logs.png",
-			alt: "Notploy deployment view showing build and deployment logs",
-			width: 1024,
-			height: 496,
-		},
-		{
-			id: "servers",
-			label: "Servers",
-			image: "/images/notploy-remote-servers.png",
-			alt: "Notploy servers view showing local and remote servers",
-			width: 1024,
-			height: 496,
-		},
-		{
-			id: "monitoring",
-			label: "Monitoring",
-			image: "/images/notploy-monitoring-dashboard.png",
-			alt: "Notploy monitoring view showing CPU, memory and network usage",
-			width: 1024,
-			height: 496,
-		},
-		{
-			id: "logs",
-			label: "Logs",
-			image: "/images/notploy-build-logs.png",
-			alt: "Notploy log view showing container output",
-			width: 1024,
-			height: 496,
-		},
-	],
-} as const;
-
-/* -------------------------------------------------------------------------- */
 /* Technology ecosystem                                                       */
 /* -------------------------------------------------------------------------- */
 
 export const technologySection = {
-	title: "Works with the tools you already use.",
-	description:
-		"Deploy from your Git provider, build with Docker, and connect to the databases and registries your team already runs.",
-	technologies: [
-		"Docker",
-		"Docker Compose",
-		"GitHub",
-		"GitLab",
-		"Bitbucket",
-		"Gitea",
-		"Traefik",
-		"PostgreSQL",
-		"MySQL",
-		"MariaDB",
-		"MongoDB",
-		"Redis",
+	label: "Technologies used by Notploy",
+	logos: [
+		{ name: "Docker", src: "/logos/docker.svg" },
+		{ name: "Docker Compose", src: "/logos/docker.svg" },
+		{ name: "GitHub", src: "/logos/github.svg" },
+		{ name: "GitLab", src: "/logos/gitlab.svg" },
+		{ name: "Gitea", src: "/logos/gitea.svg" },
+		{ name: "Bitbucket", src: "/logos/bitbucket.svg" },
+		{ name: "Traefik", src: "/logos/traefikproxy.svg" },
+		{ name: "PostgreSQL", src: "/logos/postgresql.svg" },
+		{ name: "MySQL", src: "/logos/mysql.svg" },
+		{ name: "MariaDB", src: "/logos/mariadb.svg" },
+		{ name: "MongoDB", src: "/logos/mongodb.svg" },
+		{ name: "Redis", src: "/logos/redis.svg" },
+		{ name: "RabbitMQ", src: "/logos/rabbitmq.svg" },
 	],
 } as const;
 
@@ -562,6 +509,14 @@ export const templatesSection = {
 /* Deployment options                                                         */
 /* -------------------------------------------------------------------------- */
 
+export const finalCta = {
+	eyebrow: "Start here",
+	title: "Ready to deploy?",
+	description: "Start managing your applications and infrastructure with Notploy.",
+	primary: { href: "/#install", label: "Get started" },
+	secondary: { href: links.docs.home, label: "Read the documentation", external: true },
+} as const;
+
 export const deploymentOptionsSection = {
 	eyebrow: "Deployment options",
 	title: "Choose how you run Notploy.",
@@ -712,39 +667,6 @@ export const homeFeatures: { category: HomeFeatureCategory; title: string; descr
 ];
 
 /* -------------------------------------------------------------------------- */
-/* Dashboard screenshot tour (Dokploy secondary-features pattern)             */
-/* -------------------------------------------------------------------------- */
-
-export const dashboardShowcase = {
-	eyebrow: "Dashboard",
-	title: "Comprehensive control of your applications.",
-	description:
-		"Manage projects, deployments, servers, logs and backups from one dashboard, without jumping between tools.",
-	items: [
-		{
-			title: "Applications & Databases",
-			description: "Centralise control of applications, databases and services across your projects.",
-			image: "/images/notploy-projects-dashboard.png",
-		},
-		{
-			title: "Environments",
-			description: "Separate production and staging configuration for each project.",
-			image: "/images/notploy-environments.png",
-		},
-		{
-			title: "Multi-server",
-			description: "Manage local and remote servers and choose where each application runs.",
-			image: "/images/notploy-remote-servers.png",
-		},
-		{
-			title: "Monitoring",
-			description: "Follow CPU, memory, disk and network usage for each server.",
-			image: "/images/notploy-monitoring-dashboard.png",
-		},
-	],
-} as const;
-
-/* -------------------------------------------------------------------------- */
 /* Verified facts (Dokploy stats pattern)                                     */
 /* -------------------------------------------------------------------------- */
 
@@ -846,10 +768,3 @@ export const homeFaqs: FaqEntry[] = [
 /* Final call to action                                                       */
 /* -------------------------------------------------------------------------- */
 
-export const finalCta = {
-	eyebrow: "Start here",
-	title: "Ready to deploy?",
-	description: "Start managing your applications and infrastructure with Notploy.",
-	primary: { href: "/#install", label: "Get started" },
-	secondary: { href: links.docs.home, label: "Read the documentation", external: true },
-} as const;

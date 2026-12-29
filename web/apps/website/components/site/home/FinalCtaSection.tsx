@@ -2,7 +2,7 @@
 
 import { Link } from "@notploy/react";
 import { useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { finalCta, installSection } from "@/lib/content/home";
+import { finalCta } from "@/lib/content/home";
 
 const BOX_COLORS = [
 	"#8b93a7",
@@ -88,7 +88,8 @@ export function FinalCtaSection() {
 				<div className="mt-2 flex flex-col items-center gap-3 sm:flex-row">
 					<Link
 						href={finalCta.primary.href}
-						className="group inline-flex h-10 items-center gap-1.5 rounded-lg bg-foreground px-5 text-sm font-semibold text-background transition-colors hover:bg-foreground/85"
+						variant="plain"
+						className="group inline-flex h-11 items-center gap-1.5 rounded-lg bg-foreground px-5 text-sm font-semibold text-background no-underline transition-colors hover:bg-foreground/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 					>
 						{finalCta.primary.label}
 						<span
@@ -100,16 +101,14 @@ export function FinalCtaSection() {
 					</Link>
 					<Link
 						href={finalCta.secondary.href}
+						variant="plain"
 						target="_blank"
 						rel="noreferrer"
-						className="inline-flex h-10 items-center rounded-lg border border-border px-5 text-sm font-medium text-foreground transition-colors hover:border-foreground/25 hover:bg-muted"
+						className="inline-flex h-11 items-center rounded-lg border border-border px-5 text-sm font-medium text-foreground no-underline transition-colors hover:border-foreground/25 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 					>
 						{finalCta.secondary.label}
 					</Link>
 				</div>
-				<code className="mt-1 rounded-md border border-border bg-card px-3 py-1.5 font-mono text-xs text-muted-foreground">
-					{installSection.command}
-				</code>
 			</div>
 
 			<div

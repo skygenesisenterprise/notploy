@@ -131,7 +131,7 @@ describe("navigation configuration", () => {
 			"GitHub",
 			"Discord",
 			"Documentation",
-			"Contact",
+			"Contact sales",
 		]);
 	});
 
@@ -161,12 +161,13 @@ describe("navigation configuration", () => {
 	it("keeps the Dokploy-style right header actions", () => {
 		expect(headerActions.github.label).toBe("GitHub");
 		expect(headerActions.discord.label).toBe("Discord");
-		expect(headerActions.signIn.label).toBe("Sign In");
-		expect(headerActions.contactSales.label).toBe("Contact");
-		expect(headerActions.signUp.label).toBe("Sign Up");
+		expect(headerActions.signIn.label).toBe("Sign in");
+		expect(headerActions.contactSales.label).toBe("Contact sales");
+		expect(headerActions.signUp.label).toBe("Get started");
 		expect(headerActions.signIn.href).toBe("https://app.notploy.com");
 		expect(headerActions.signUp.href).toBe("https://app.notploy.com");
 		expect(headerActions.contactSales.href).toBe("/contact-sales");
+		expect(headerActions.github.href).toBe("https://github.com/skygenesisenterprise/notploy");
 	});
 });
 

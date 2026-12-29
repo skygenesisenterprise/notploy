@@ -1,7 +1,7 @@
 "use client";
 
 import { Link } from "@notploy/react";
-import { CaretUpDown } from "@phosphor-icons/react";
+import { ChevronDown } from "lucide-react";
 import { usePathname } from "next/navigation";
 import * as React from "react";
 import { createPortal } from "react-dom";
@@ -157,7 +157,7 @@ export function DesktopNavigation() {
 									className={cn(
 										"inline-flex h-8 items-center rounded-md border border-transparent px-3 text-[15px] font-medium no-underline! transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
 										active
-											? "text-foreground"
+											? "border-border bg-muted/50 text-foreground"
 											: "text-foreground/80 hover:bg-muted/50 hover:text-foreground",
 									)}
 								>
@@ -205,10 +205,10 @@ export function DesktopNavigation() {
 								)}
 							>
 								{entry.label}
-								<CaretUpDown
+								<ChevronDown
 									aria-hidden="true"
 									className={cn(
-										"size-3 text-foreground/60 transition-transform duration-150",
+										"size-3.5 text-foreground/50 transition-transform duration-200",
 										open && "rotate-180 text-foreground",
 									)}
 								/>

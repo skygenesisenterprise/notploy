@@ -118,6 +118,8 @@ function DeployCard() {
 	);
 }
 
+const PIPELINE_STAGES = ["Source", "Build", "Image", "Deploy", "Health check", "Running"];
+
 export function DeploymentSection() {
 	const accent = "#60a5fa";
 	return (
@@ -131,9 +133,9 @@ export function DeploymentSection() {
 					accent={accent}
 					title={
 						<>
-							Push code.
+							From Git to
 							<br />
-							Get a running app.
+							production.
 						</>
 					}
 					description={deploymentWorkflow.description}
@@ -162,7 +164,22 @@ export function DeploymentSection() {
 					}
 				/>
 			}
-			visual={<DeployCard />}
+			visual={
+				<div className="flex min-w-0 flex-col gap-3">
+					<ol aria-label="Deployment pipeline stages" className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+						{PIPELINE_STAGES.map((stage, index) => (
+							<li
+								key={stage}
+								className="flex items-center gap-1.5 rounded-md border border-border bg-background/60 px-2 py-1.5 font-mono text-[10px] text-muted-foreground"
+							>
+								<span className="text-violet-300">{String(index + 1).padStart(2, "0")}</span>
+								{stage}
+							</li>
+						))}
+					</ol>
+					<DeployCard />
+				</div>
+			}
 		/>
 	);
 }

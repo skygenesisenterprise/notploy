@@ -285,7 +285,7 @@ const resourcesMenu: NavigationMenu = {
 				item("Help Center", "/resources/support", "Support routes and scope", "lifebuoy"),
 				item("System Status", "/resources/status", "Incidents and maintenance"),
 				item("Troubleshooting", "/resources/support", "Guides for common problems"),
-				item("Contact", "/company/contact", "Sales and general enquiries"),
+				item("Contact sales", "/contact-sales", "Sales and general enquiries"),
 				item("Report an Issue", links.issues, "Open a GitHub issue"),
 			],
 		},
@@ -313,16 +313,16 @@ export const mainNavigation: NavigationEntry[] = [
 export const headerActions = {
 	github: { href: links.github, label: "GitHub", external: true },
 	discord: { href: links.discord, label: "Discord", external: true },
-	signIn: { href: links.app, label: "Sign In", external: true },
-	contactSales: { href: "/contact-sales", label: "Contact", external: false },
-	signUp: { href: links.app, label: "Sign Up", external: true },
+	signIn: { href: links.app, label: "Sign in", external: true },
+	contactSales: { href: "/contact-sales", label: "Contact sales", external: false },
+	signUp: { href: links.app, label: "Get started", external: true },
 } as const;
 
 export const mobileUtilityActions: NavigationItem[] = [
 	item("GitHub", links.github, "Open-source repository"),
 	item("Discord", links.discord, "Community chat"),
 	item("Documentation", "/resources/documentation", "Guides and API reference"),
-	item("Contact", "/company/contact", "Sales and general enquiries"),
+	item("Contact sales", "/contact-sales", "Sales and general enquiries"),
 ];
 
 /** Every destination exposed by the navigation, for validation in tests. */
