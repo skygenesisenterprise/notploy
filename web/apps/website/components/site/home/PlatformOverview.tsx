@@ -1,5 +1,6 @@
 "use client";
 
+import { Link } from "@notploy/react";
 import clsx from "clsx";
 import { useState } from "react";
 import { homeFeatures, type HomeFeatureCategory } from "@/lib/content/home";
@@ -72,9 +73,11 @@ export function PlatformOverview() {
 
 			<div className="mt-12 grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
 				{visible.map((feature) => (
-					<div
+					<Link
 						key={feature.title}
-						className="lp-fu flex flex-col gap-2 bg-background p-6 transition-colors duration-200 hover:bg-card"
+						href={feature.href}
+						variant="plain"
+						className="lp-fu group flex flex-col gap-2 bg-background p-6 no-underline! transition-colors duration-200 hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
 					>
 						<div className="mb-1 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
 							<span
@@ -84,13 +87,17 @@ export function PlatformOverview() {
 							/>
 							{feature.category}
 						</div>
-						<h3 className="text-base font-semibold tracking-[-0.01em] text-foreground">
+						<h3 className="text-base font-semibold tracking-[-0.01em] text-foreground group-hover:text-primary">
 							{feature.title}
 						</h3>
 						<p className="text-sm leading-relaxed text-muted-foreground">
 							{feature.description}
 						</p>
-					</div>
+						<span className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors group-hover:text-primary">
+							Explore
+							<span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">→</span>
+						</span>
+					</Link>
 				))}
 				{Array.from({ length: fillers }, (_, index) => (
 					<div

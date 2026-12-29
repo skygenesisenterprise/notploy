@@ -62,9 +62,10 @@ export function FooterStatus({ className }: { className?: string } = {}) {
 			variant="plain"
 			target="_blank"
 			rel="noopener noreferrer"
-			title="Open the Notploy status page"
+			title={`Notploy status: ${meta.label}`}
+			aria-label={`Notploy status: ${meta.label}`}
 			className={clsx(
-				"inline-flex items-center gap-2 text-sm text-muted-foreground no-underline! transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+				"inline-flex size-4 shrink-0 items-center justify-center rounded-full text-muted-foreground no-underline! transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
 				className,
 			)}
 		>
@@ -72,7 +73,6 @@ export function FooterStatus({ className }: { className?: string } = {}) {
 				aria-hidden="true"
 				className={`size-2 shrink-0 rounded-full ${TONE_CLASS[meta.tone]}`}
 			/>
-			<span>{meta.label}</span>
 		</Link>
 	);
 }

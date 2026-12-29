@@ -21,10 +21,9 @@ const nextConfig = {
 				outputFileTracingRoot: tracingRoot,
 				outputFileTracingIncludes: {
 					"/**": [
-						path.join(
-							tracingRoot,
-							"node_modules/.pnpm/@swc+helpers@*/node_modules/@swc/helpers/**",
-						),
+						// Relative to `dir` (web/apps/website): Next resolves includes with
+						// path.join(dir, file), so absolute paths would be mangled.
+						"../../node_modules/.pnpm/@swc+helpers@*/node_modules/@swc/helpers/**",
 					],
 				},
 				async redirects() {
@@ -35,7 +34,6 @@ const nextConfig = {
 					 */
 					return [
 						{ source: "/self", destination: "/products", permanent: true },
-						{ source: "/cloud", destination: "/products/public-cloud", permanent: true },
 						{ source: "/products/security", destination: "/products/security-identity", permanent: true },
 						{ source: "/products/email-hosting", destination: "/products", permanent: true },
 						{ source: "/platform", destination: "/products", permanent: true },
@@ -59,8 +57,6 @@ const nextConfig = {
 						{ source: "/deploy-ai", destination: "/solutions/ai-research", permanent: true },
 						{ source: "/sandbox-software", destination: "/solutions/developers", permanent: true },
 						{ source: "/self-hosted-paas", destination: "/products", permanent: true },
-						{ source: "/templates", destination: "/resources/tutorials", permanent: true },
-						{ source: "/templates/:slug", destination: "/resources/tutorials", permanent: true },
 						{ source: "/lp/deployment-platform", destination: "/products", permanent: true },
 						{ source: "/dokploy-vs-:slug", destination: "/products", permanent: true },
 					];

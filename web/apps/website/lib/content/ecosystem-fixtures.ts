@@ -1,0 +1,116 @@
+import type {
+	OrganizationReference,
+	ShowcaseProject,
+} from "@/lib/types/ecosystem";
+
+/**
+ * Development-only fixtures used to preview the Powered by Notploy and
+ * Trusted by sections. They are never imported in production.
+ */
+export const showcaseFixtures: ShowcaseProject[] = [
+	{
+		id: "fixture-aether-office",
+		name: "Aether Office",
+		category: "Productivity",
+		description: "A collaborative workspace for modern teams, deployed with Docker Compose.",
+		technologies: ["Next.js", "PostgreSQL", "Docker"],
+		relationship: "internal",
+		openSource: false,
+		deploymentVerified: true,
+		approvedForPublication: true,
+		featured: true,
+	},
+	{
+		id: "fixture-aether-identity",
+		name: "Aether Identity",
+		category: "Identity",
+		description: "Authentication and single sign-on service for the Aether workspace suite.",
+		technologies: ["Node.js", "PostgreSQL", "Traefik"],
+		relationship: "internal",
+		openSource: false,
+		deploymentVerified: true,
+		approvedForPublication: true,
+		featured: true,
+	},
+	{
+		id: "fixture-guilderia",
+		name: "Guilderia",
+		category: "Community",
+		description: "An open-source community platform for guilds and collaborative projects.",
+		technologies: ["Docker", "Redis", "PostgreSQL"],
+		relationship: "open-source",
+		openSource: true,
+		deploymentVerified: true,
+		approvedForPublication: true,
+		featured: true,
+	},
+	{
+		id: "fixture-astron",
+		name: "Astron",
+		category: "Developer tools",
+		description: "A developer utility for inspecting container environments and deployments.",
+		technologies: ["Go", "Docker"],
+		relationship: "community",
+		openSource: true,
+		deploymentVerified: true,
+		approvedForPublication: true,
+		featured: true,
+	},
+];
+
+export const organizationFixtures: OrganizationReference[] = [
+	{
+		id: "fixture-northwind",
+		name: "Northwind Studio",
+		logo: "",
+		relationship: "customer",
+		usageVerified: true,
+		approvedForPublication: true,
+		featured: true,
+	},
+	{
+		id: "fixture-lumen",
+		name: "Lumen Labs",
+		logo: "",
+		relationship: "customer",
+		usageVerified: true,
+		approvedForPublication: true,
+		featured: true,
+	},
+	{
+		id: "fixture-kestrel",
+		name: "Kestrel Cloud",
+		logo: "",
+		relationship: "partner",
+		usageVerified: true,
+		approvedForPublication: true,
+		featured: true,
+	},
+	{
+		id: "fixture-orbital",
+		name: "Orbital Systems",
+		logo: "",
+		relationship: "customer",
+		usageVerified: true,
+		approvedForPublication: true,
+		featured: true,
+	},
+	{
+		id: "fixture-fjord",
+		name: "Fjord Digital",
+		logo: "",
+		relationship: "community",
+		usageVerified: true,
+		approvedForPublication: true,
+		featured: true,
+	},
+	{
+		id: "fixture-atelier",
+		name: "Atelier Nova",
+		logo: "",
+		relationship: "customer",
+		usageVerified: true,
+		approvedForPublication: true,
+		featured: true,
+	},
+];

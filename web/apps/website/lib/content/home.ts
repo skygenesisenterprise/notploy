@@ -8,6 +8,28 @@ export type HomePoint = { title: string; description: string };
 /* Hero and installation                                                      */
 /* -------------------------------------------------------------------------- */
 
+export const homeSectionOrder = [
+	"hero",
+	"works-with",
+	"demo",
+	"platform",
+	"deployment",
+	"compose",
+	"databases",
+	"infrastructure",
+	"powered-by",
+	"networking",
+	"observability",
+	"developers",
+	"templates",
+	"open-source",
+	"stats",
+	"trusted-by",
+	"deployment-options",
+	"faq",
+	"final-cta",
+] as const;
+
 export const homeHero = {
 	announcement: {
 		label: "Open source",
@@ -19,7 +41,7 @@ export const homeHero = {
 	highlight: "Control your infrastructure.",
 	description:
 		"Build, deploy and manage Docker applications, databases and services across your own servers or in the cloud. All from one open-source platform.",
-	primaryCta: { href: "/#install", label: "Get started" },
+	primaryCta: { href: "/get-started", label: "Get started" },
 	secondaryCta: { href: "/#platform", label: "Explore platform" },
 	docsCta: { href: links.docs.home, label: "Read the documentation", external: true },
 } as const;
@@ -513,7 +535,7 @@ export const finalCta = {
 	eyebrow: "Start here",
 	title: "Ready to deploy?",
 	description: "Start managing your applications and infrastructure with Notploy.",
-	primary: { href: "/#install", label: "Get started" },
+	primary: { href: "/get-started", label: "Get started" },
 	secondary: { href: links.docs.home, label: "Read the documentation", external: true },
 } as const;
 
@@ -583,86 +605,102 @@ export const openSourceSection = {
 
 export type HomeFeatureCategory = "Deploy" | "Scale" | "Operate" | "Secure";
 
-export const homeFeatures: { category: HomeFeatureCategory; title: string; description: string }[] = [
+export const homeFeatures: { category: HomeFeatureCategory; title: string; description: string; href: string }[] = [
 	{
 		category: "Deploy",
 		title: "Flexible Application Deployment",
 		description: "Deploy from Git with Dockerfile, Nixpacks, Railpack or Buildpacks, or start from a container image.",
+		href: "/products/applications",
 	},
 	{
 		category: "Deploy",
 		title: "Native Docker Compose Support",
 		description: "Deploy multi-service Compose projects and Swarm stacks as one unit from a file in your repository.",
+		href: "/products/docker-compose",
 	},
 	{
 		category: "Deploy",
 		title: "Git Push Deployments",
 		description: "Connect GitHub, GitLab, Bitbucket or Gitea and deploy a branch on push or trigger a release by tag.",
+		href: "/products/deployments",
 	},
 	{
 		category: "Deploy",
 		title: "Open Source Templates",
 		description: "Start from Docker Compose blueprints for tools like n8n, Immich, Grafana, Plausible and Vaultwarden.",
+		href: "/templates",
 	},
 	{
 		category: "Deploy",
 		title: "API, CLI and Webhooks",
 		description: "Trigger deployments and manage resources from the HTTP API, the CLI, webhooks or GitHub Actions.",
+		href: "/products/deployments",
 	},
 	{
 		category: "Deploy",
 		title: "Build Logs and History",
 		description: "Follow every build, inspect the deployment history and roll back to a previous release when needed.",
+		href: "/products/logs",
 	},
 	{
 		category: "Scale",
 		title: "Remote Servers over SSH",
 		description: "Add remote servers over SSH and deploy your applications to the server you choose.",
+		href: "/products/servers",
 	},
 	{
 		category: "Scale",
 		title: "Docker Swarm Clusters",
 		description: "Join additional servers to a Docker Swarm cluster to replicate services across nodes.",
+		href: "/products/docker-swarm",
 	},
 	{
 		category: "Scale",
 		title: "Per-Server Monitoring",
 		description: "Track CPU, memory, disk and network usage for each local or remote server.",
+		href: "/products/monitoring",
 	},
 	{
 		category: "Scale",
 		title: "Deployment Destinations",
 		description: "Choose the target server or cluster for each application and each deployment.",
+		href: "/products/servers",
 	},
 	{
 		category: "Operate",
 		title: "Databases with Backups",
 		description: "Run PostgreSQL, MySQL, MariaDB, MongoDB and Redis on your servers, with scheduled backups and restore.",
+		href: "/products/databases",
 	},
 	{
 		category: "Operate",
 		title: "Container and Deployment Logs",
 		description: "Read container output per service and follow build and deployment logs from one view.",
+		href: "/products/logs",
 	},
 	{
 		category: "Operate",
 		title: "Notifications",
 		description: "Receive alerts over email, chat or webhooks when a deployment or service changes.",
+		href: "/products/notifications",
 	},
 	{
 		category: "Secure",
 		title: "Domains and Automatic HTTPS",
 		description: "Attach custom domains to applications and Compose services with Let's Encrypt certificates or uploaded TLS.",
+		href: "/products/domains",
 	},
 	{
 		category: "Secure",
 		title: "Traefik and Private Networks",
 		description: "Route traffic with Traefik and keep services connected over private Docker networks.",
+		href: "/products/networks",
 	},
 	{
 		category: "Secure",
 		title: "Access Control and Audit Logs",
 		description: "Manage roles and permissions for team access and record changes in the organisation.",
+		href: "/products/access-control",
 	},
 ];
 

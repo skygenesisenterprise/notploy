@@ -1,175 +1,166 @@
-import { companyPages, resourcePages, solutions } from "./pages";
-import { links } from "./site";
+import { resolveDestinationById } from "@/lib/navigation/resolve";
+
+export type SearchGroup =
+	| "Products"
+	| "Solutions"
+	| "Developers"
+	| "Documentation"
+	| "Resources"
+	| "Open Source";
 
 export type SearchEntry = {
 	title: string;
 	href: string;
 	description: string;
-	group: "Platform" | "Solutions" | "Resources" | "Company" | "Documentation";
+	group: SearchGroup;
+	aliases?: string[];
+	external?: boolean;
 };
 
-/**
- * Search entries prioritise the Notploy application platform: onboarding,
- * deployment, Compose, databases, servers, networking and developer tools.
- * Catalogue products from the previous infrastructure site are not listed.
- */
-const platformEntries: SearchEntry[] = [
-	{
-		title: "Install Notploy",
-		href: "/#install",
-		description: "Install Notploy on a Linux server with one command",
-		group: "Platform",
-	},
-	{
-		title: "Platform overview",
-		href: "/#platform",
-		description: "Applications, containers, databases, infrastructure, networking and observability",
-		group: "Platform",
-	},
-	{
-		title: "Application deployment",
-		href: "/#deploy",
-		description: "Deploy applications from Git repositories and container images",
-		group: "Platform",
-	},
-	{
-		title: "Docker Compose",
-		href: "/#deploy",
-		description: "Deploy multi-service Docker Compose files and stacks",
-		group: "Platform",
-	},
-	{
-		title: "Databases",
-		href: "/#databases",
-		description: "PostgreSQL, MySQL, MariaDB, MongoDB and Redis with backups",
-		group: "Platform",
-	},
-	{
-		title: "Infrastructure management",
-		href: "/#infrastructure",
-		description: "Local servers, remote servers and Docker Swarm nodes",
-		group: "Platform",
-	},
-	{
-		title: "Networking and security",
-		href: "/products/network-edge",
-		description: "Domains, HTTPS, TLS certificates and Traefik routing",
-		group: "Platform",
-	},
-	{
-		title: "Observability",
-		href: "/#observability",
-		description: "Resource usage, container logs and deployment status",
-		group: "Platform",
-	},
-	{
-		title: "Developer tools",
-		href: "/#developers",
-		description: "CLI, API, GitHub Actions and webhooks",
-		group: "Platform",
-	},
-	{
-		title: "Templates",
-		href: "/#templates",
-		description: "Deploy open-source applications from one-click blueprints",
-		group: "Platform",
-	},
-	{
-		title: "Self-Hosted and Cloud",
-		href: "/#deployments",
-		description: "Choose how you run the Notploy control plane",
-		group: "Platform",
-	},
-	{
-		title: "Open source",
-		href: "/#open-source",
-		description: "Apache-2.0 source code and GitHub repository",
-		group: "Platform",
-	},
-	{
-		title: "Frequently asked questions",
-		href: "/#faq",
-		description: "Installation requirements, Docker Compose, databases and support",
-		group: "Platform",
-	},
+type EntrySpec = [id: string, group: SearchGroup, aliases?: string[]];
+
+function fromDestination([id, group, aliases]: EntrySpec): SearchEntry | null {
+	const resolved = resolveDestinationById(id);
+	if (!resolved) return null;
+	if (resolved.visibility?.search === false) return null;
+	return {
+		title: resolved.label,
+		href: resolved.href,
+		description: resolved.description ?? "",
+		group,
+		aliases: [id.replace(/-/g, " "), ...(aliases ?? [])],
+		external: resolved.external,
+	};
+}
+
+const SPECS: EntrySpec[] = [
+	// Products
+	["products-overview", "Products", ["catalogue", "features"]],
+	["applications", "Products", ["apps", "git", "docker image"]],
+	["docker-compose", "Products", ["compose", "stack", "docker"]],
+	["databases", "Products", ["postgres", "mysql", "mariadb", "mongodb", "redis"]],
+	["deployments", "Products", ["release", "rollback"]],
+	["environments", "Products", ["staging", "production"]],
+	["templates", "Products", ["blueprints", "one click"]],
+	["servers", "Products", ["remote server", "ssh", "host"]],
+	["docker-swarm", "Products", ["swarm", "cluster", "docker"]],
+	["containers", "Products", ["docker", "container"]],
+	["registries", "Products", ["registry", "docker hub", "ghcr", "container"]],
+	["storage-volumes", "Products", ["volumes", "storage", "persistent data"]],
+	["domains", "Products", ["dns", "custom domain"]],
+	["ssl-certificates", "Products", ["tls", "https", "certificate"]],
+	["reverse-proxy", "Products", ["traefik", "routing"]],
+	["networking", "Products", ["network", "private network"]],
+	["access-control", "Products", ["roles", "permissions", "users"]],
+	["secrets", "Products", ["environment", "credentials"]],
+	["monitoring", "Products", ["metrics", "cpu", "memory"]],
+	["logs", "Products", ["container logs", "deployment logs"]],
+	["backups", "Products", ["backup", "restore", "database backup"]],
+	["notifications", "Products", ["alerts", "email", "webhook"]],
+	["scheduled-tasks", "Products", ["schedules", "cron", "automation"]],
+	["deployment-history", "Products", ["history", "rollback"]],
+	["self-hosted", "Products", ["self hosted", "install", "on premise"]],
+	["cloud", "Products", ["notploy cloud", "hosted"]],
+	["getting-started", "Products", ["start", "onboarding", "install"]],
+	["pricing", "Products", ["plans", "editions"]],
+
+	// Solutions
+	["solutions-overview", "Solutions", ["use cases"]],
+	["application-hosting", "Solutions", ["hosting", "deploy"]],
+	["docker-management", "Solutions", ["docker", "compose"]],
+	["ci-cd", "Solutions", ["automation", "pipeline", "github actions"]],
+	["database-hosting", "Solutions", ["databases", "backup"]],
+	["internal-developer-platform", "Solutions", ["idp", "platform"]],
+	["multi-server", "Solutions", ["servers", "swarm", "cluster"]],
+	["solution-developers", "Solutions", ["developers"]],
+	["solution-startups", "Solutions", ["startups"]],
+	["solution-agencies", "Solutions", ["agencies"]],
+	["solution-enterprise", "Solutions", ["enterprise"]],
+	["solution-students", "Solutions", ["students"]],
+	["solution-hosting-providers", "Solutions", ["hosting providers"]],
+	["solution-open-source", "Solutions", ["open source"]],
+	["private-infrastructure", "Solutions", ["private", "servers"]],
+	["self-hosting", "Solutions", ["self hosted"]],
+	["deployment-options", "Solutions", ["editions", "self hosted", "cloud"]],
+
+	// Developers
+	["developer-hub", "Developers", ["developers"]],
+	["developer-api", "Developers", ["api", "rest"]],
+	["developer-cli", "Developers", ["cli", "terminal", "command line"]],
+	["developer-github-actions", "Developers", ["actions", "ci", "workflow"]],
+	["developer-github-app", "Developers", ["github"]],
+	["developer-vscode", "Developers", ["vs code", "editor", "extension"]],
+	["developer-webhooks", "Developers", ["webhook", "push"]],
+	["integration-git-providers", "Developers", ["github", "gitlab", "gitea", "bitbucket"]],
+	["integration-container-registries", "Developers", ["registry", "docker hub", "ghcr"]],
+	["integration-notification-providers", "Developers", ["notifications", "slack", "email"]],
+	["examples", "Developers", ["sample", "compose"]],
+	["contact-sales", "Developers", ["sales", "contact"]],
+
+	// Documentation
+	["docs-home", "Documentation", ["docs", "guides"]],
+	["docs-getting-started", "Documentation", ["start", "docs"]],
+	["docs-installation", "Documentation", ["docker", "install", "installation", "requirements"]],
+	["docs-configuration", "Documentation", ["config", "environments"]],
+	["docs-deployment-guides", "Documentation", ["deploy", "applications", "compose", "build"]],
+	["docs-troubleshooting", "Documentation", ["support", "errors", "fix"]],
+	["docs-upgrade-guides", "Documentation", ["update", "upgrade"]],
+	["backups", "Documentation", ["backup", "database backup", "restore"]],
+	["docker-compose", "Documentation", ["compose", "docker"]],
+	["containers", "Documentation", ["docker", "container"]],
+	["docker-swarm", "Documentation", ["swarm", "docker"]],
+
+	// Resources
+	["resources-overview", "Resources", ["resources"]],
+	["blog", "Resources", ["news", "articles"]],
+	["tutorials", "Resources", ["guides", "walkthroughs"]],
+	["changelog", "Resources", ["releases", "updates"]],
+	["support", "Resources", ["help", "support", "abuse"]],
+	["system-status", "Resources", ["status", "uptime", "incidents"]],
+	["about", "Resources", ["company", "notploy"]],
+	["sky-genesis", "Resources", ["company", "sky genesis"]],
+	["contact", "Resources", ["contact", "sales", "abuse"]],
+	["partners", "Resources", ["partners"]],
+	["legal", "Resources", ["terms", "privacy", "cookies", "acceptable use"]],
+
+	// Open Source
+	["github-repo", "Open Source", ["github", "source code", "repository"]],
+	["github-releases", "Open Source", ["releases", "versions"]],
+	["github-contributing", "Open Source", ["contributing", "governance"]],
+	["github-issues", "Open Source", ["issues", "bugs", "report"]],
+	["github-discussions", "Open Source", ["discussions", "community"]],
+	["github-security-advisories", "Open Source", ["security", "advisories"]],
+	["security", "Open Source", ["security policy", "vulnerability"]],
+	["community", "Open Source", ["discord", "chat"]],
+	["discord", "Open Source", ["community", "chat"]],
 ];
 
-const documentationEntries: SearchEntry[] = [
-	{
-		title: "Documentation",
-		href: "/resources/documentation",
-		description: "Guides and product documentation",
-		group: "Documentation",
-	},
-	{
-		title: "Installation guide",
-		href: "/#install",
-		description: "Requirements and installation steps",
-		group: "Documentation",
-	},
-	{
-		title: "Applications",
-		href: "/#deploy",
-		description: "Build methods, deployments and rollbacks",
-		group: "Documentation",
-	},
-	{
-		title: "Docker Compose",
-		href: "/#deploy",
-		description: "Compose files, domains and utilities",
-		group: "Documentation",
-	},
-	{
-		title: "Databases",
-		href: "/#databases",
-		description: "Database engines, backups and restore",
-		group: "Documentation",
-	},
-	{
-		title: "Remote servers",
-		href: "/#infrastructure",
-		description: "Connect servers over SSH",
-		group: "Documentation",
-	},
-	{
-		title: "API reference",
-		href: "/resources/api",
-		description: "HTTP API documentation",
-		group: "Documentation",
-	},
-	{
-		title: "CLI",
-		href: "/#developers",
-		description: "Command-line interface",
-		group: "Documentation",
-	},
+const DEFAULT_SPECS: EntrySpec[] = [
+	["pricing", "Products", ["plans", "editions"]],
+	["contact-sales", "Developers", ["sales", "contact"]],
 ];
 
-const solutionEntries: SearchEntry[] = solutions.map((solution) => ({
-	title: solution.title,
-	href: solution.path,
-	description: solution.description,
-	group: "Solutions",
-}));
+const seen = new Set<string>();
+const entries: SearchEntry[] = [];
 
-const resourceEntries: SearchEntry[] = resourcePages.map((page) => ({
-	title: page.title,
-	href: page.path,
-	description: page.description,
-	group: "Resources",
-}));
+for (const spec of [...SPECS, ...DEFAULT_SPECS]) {
+	const entry = fromDestination(spec);
+	if (!entry) continue;
+	const key = `${entry.group}:${entry.href}:${entry.title}`;
+	const hrefKey = `${entry.href}:${entry.title}`;
+	if (seen.has(key) || seen.has(hrefKey)) continue;
+	seen.add(key);
+	seen.add(hrefKey);
+	entries.push(entry);
+}
 
-const companyEntries: SearchEntry[] = companyPages.map((page) => ({
-	title: page.title,
-	href: page.path,
-	description: page.description,
-	group: "Company",
-}));
-
-export const searchIndex: SearchEntry[] = [
-	...platformEntries,
-	...documentationEntries,
-	...solutionEntries,
-	...resourceEntries,
-	...companyEntries,
+export const SEARCH_GROUPS: SearchGroup[] = [
+	"Products",
+	"Solutions",
+	"Developers",
+	"Documentation",
+	"Resources",
+	"Open Source",
 ];
+
+export const searchIndex: SearchEntry[] = entries;

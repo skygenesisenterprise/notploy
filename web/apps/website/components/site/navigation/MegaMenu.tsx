@@ -1,37 +1,13 @@
 "use client";
 
 import type * as React from "react";
-import { links } from "@/lib/content/site";
-import {
-	isExternalHref,
-	type NavigationMenu,
-} from "@/lib/content/navigation";
+import type { NavigationMenu } from "@/lib/content/navigation";
 import { cn } from "@/lib/utils";
 import { MegaMenuColumn } from "./MegaMenuColumn";
 import { MegaMenuFooter } from "./MegaMenuFooter";
 import { MegaMenuLink } from "./MegaMenuLink";
 
 export const MEGA_MENU_ID = "site-mega-menu";
-
-const SEE_ALL: Record<
-	string,
-	{ label: string; href: string; external?: boolean }
-> = {
-	products: { label: "View all features", href: "/#platform" },
-	solutions: { label: "See all solutions", href: "/solutions" },
-	developers: {
-		label: "See all developer resources",
-		href: "/resources/documentation",
-	},
-	resources: { label: "See all resources", href: "/resources" },
-};
-
-const SECONDARY_LINKS = [
-	{ label: "Documentation", href: "/resources/documentation" },
-	{ label: "Templates", href: "/#templates" },
-	{ label: "System Status", href: "/resources/status" },
-	{ label: "GitHub", href: links.github, external: true },
-];
 
 export function MegaMenu({
 	menu,
@@ -47,24 +23,6 @@ export function MegaMenu({
 	onPointerLeave: () => void;
 }) {
 	const columnCount = menu.columns.length + (menu.aside ? 1 : 0);
-
-	const primary = SEE_ALL[menu.id] ?? {
-		label: `See all ${menu.label.toLowerCase()}`,
-		href: "/",
-	};
-	const secondary = menu.footer
-		? [
-				...menu.footer.slice(0, 2).map((featured) => ({
-					label: featured.title,
-					href: featured.href,
-					external: featured.external ?? isExternalHref(featured.href),
-				})),
-				{
-					label: "Documentation",
-					href: "/resources/documentation",
-				},
-			]
-		: SECONDARY_LINKS;
 
 	return (
 		<div
@@ -108,8 +66,12 @@ export function MegaMenu({
 				</div>
 
 				<MegaMenuFooter
-					primary={primary}
-					links={secondary}
+					primary={menu.primary}
+					links={(menu.footer ?? []).map((featured) => ({
+						label: featured.title,
+						href: featured.href,
+						external: featured.external,
+					}))}
 					onNavigate={onNavigate}
 				/>
 			</div>
@@ -117,6 +79,5 @@ export function MegaMenu({
 	);
 }
 
-/** Keeps the type import used by consumers that build a menu directly. */
 export type { NavigationMenu };
 export { MegaMenuLink };

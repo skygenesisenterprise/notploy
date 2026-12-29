@@ -1,13 +1,5 @@
 import { links } from "./site";
-
-/**
- * Central navigation configuration for the Notploy website.
- *
- * Desktop mega menus and the mobile drawer render from the same data, so every
- * destination is defined once. Destinations follow the website route audit:
- * dedicated page, then official documentation, then homepage anchor, then an
- * existing official external resource.
- */
+import { destinationLink } from "@/lib/navigation/resolve";
 
 export type NavigationIcon =
 	| "book"
@@ -39,10 +31,16 @@ export interface NavigationColumn {
 export interface NavigationFeaturedItem {
 	title: string;
 	description: string;
-	actionLabel: string;
+	actionLabel?: string;
 	href: string;
 	external?: boolean;
 	status?: "available" | "planned";
+}
+
+export interface NavigationLinkItem {
+	label: string;
+	href: string;
+	external?: boolean;
 }
 
 export interface NavigationMenu {
@@ -50,10 +48,10 @@ export interface NavigationMenu {
 	id: string;
 	label: string;
 	columns: NavigationColumn[];
-	/** Optional highlighted column, used for the Solutions featured resources. */
 	aside?: NavigationColumn;
-	/** Optional bottom utility strip, used for the Products platform strip. */
+	primary: NavigationLinkItem;
 	footer?: NavigationFeaturedItem[];
+	routes: string[];
 }
 
 export interface NavigationLinkEntry {
@@ -66,21 +64,35 @@ export interface NavigationLinkEntry {
 export type NavigationEntry = NavigationMenu | NavigationLinkEntry;
 
 export function isExternalHref(href: string): boolean {
-	return href.startsWith("http://") || href.startsWith("https://");
+	return /^(https?:\/\/|mailto:)/.test(href);
 }
 
-function item(
-	label: string,
-	href: string,
-	description?: string,
-	icon?: NavigationIcon,
-): NavigationItem {
+function dest(id: string, icon?: NavigationIcon): NavigationItem {
+	const resolved = destinationLink(id);
 	return {
-		label,
-		href,
-		description,
-		external: isExternalHref(href),
+		label: resolved.label,
+		description: resolved.description,
+		href: resolved.href,
+		external: resolved.external,
 		...(icon ? { icon } : {}),
+	};
+}
+
+function column(heading: string, ids: [string, NavigationIcon?][]): NavigationColumn {
+	return {
+		heading,
+		items: ids.map(([id, icon]) => dest(id, icon)),
+	};
+}
+
+function footerItem(id: string): NavigationFeaturedItem {
+	const resolved = destinationLink(id);
+	return {
+		title: resolved.label,
+		description: resolved.description ?? "",
+		href: resolved.href,
+		external: resolved.external,
+		status: "available",
 	};
 }
 
@@ -88,168 +100,127 @@ const productsMenu: NavigationMenu = {
 	kind: "menu",
 	id: "products",
 	label: "Products",
+	routes: ["/products"],
 	columns: [
-		{
-			heading: "Application Platform",
-			items: [
-				item("Applications", "/#deploy", "Deploy from Git repositories or container images", "rocket"),
-				item("Docker Compose", "/#deploy", "Deploy multi-service Compose stacks", "cube"),
-				item("Databases", "/#databases", "Run databases next to your applications", "database"),
-				item("Deployments", "/#deploy", "Build, release and roll back safely"),
-				item("Environments", "/resources/documentation", "Separate configuration per environment"),
-				item("Templates", "/#templates", "One-click open-source blueprints"),
-			],
-		},
-		{
-			heading: "Infrastructure",
-			items: [
-				item("Servers", "/#infrastructure", "Local, remote and Swarm nodes", "server"),
-				item("Remote Servers", "/#infrastructure", "Manage servers over SSH"),
-				item("Docker Swarm", "/#infrastructure", "Join nodes and replicate services"),
-				item("Containers", "/#infrastructure", "Inspect containers and resources"),
-				item("Images", "/#infrastructure", "Pull from container registries"),
-				item("Volumes", "/#infrastructure", "Volumes and volume backups"),
-			],
-		},
-		{
-			heading: "Network & Security",
-			items: [
-				item("Domains", "/products/network-edge", "Connect custom domains", "globe"),
-				item("SSL Certificates", "/products/network-edge", "Automatic and uploaded TLS"),
-				item("Reverse Proxy", "/products/network-edge", "Traefik routing for services"),
-				item("Networks", "/products/network-edge", "Private networks between services"),
-				item("Access Control", "/products/security-identity", "Roles and permissions", "lock"),
-				item("Secrets", "/products/security-identity", "Provider-backed environment secrets"),
-			],
-		},
-		{
-			heading: "Operations",
-			items: [
-				item("Monitoring", "/#observability", "CPU, memory, disk and network usage"),
-				item("Logs", "/#observability", "Container and deployment logs"),
-				item("Notifications", "/#observability", "Email, chat and webhook alerts"),
-				item("Backups", "/#databases", "Schedule and restore backups"),
-				item("Deployment History", "/#deploy", "Inspect past deployments"),
-				item("Audit Logs", "/products/security-identity", "Record changes in the organisation"),
-			],
-		},
+		column("Application Platform", [
+			["applications", "rocket"],
+			["docker-compose", "cube"],
+			["databases", "database"],
+			["deployments"],
+			["environments"],
+			["templates"],
+		]),
+		column("Infrastructure", [
+			["servers", "server"],
+			["docker-swarm"],
+			["containers"],
+			["registries"],
+			["storage-volumes"],
+		]),
+		column("Networking & Security", [
+			["domains", "globe"],
+			["ssl-certificates"],
+			["reverse-proxy"],
+			["networking"],
+			["access-control", "lock"],
+			["secrets"],
+		]),
+		column("Operations", [
+			["monitoring"],
+			["logs"],
+			["backups"],
+			["notifications"],
+			["scheduled-tasks"],
+			["deployment-history"],
+		]),
 	],
-	footer: [
-		{
-			title: "Notploy Self-Hosted",
-			description: "Run Notploy on your own infrastructure.",
-			actionLabel: "Install Notploy",
-			href: "/#install",
-			status: "available",
-		},
-		{
-			title: "Notploy Cloud",
-			description: "Discover the hosted Notploy experience.",
-			actionLabel: "Explore Cloud",
-			href: "/#deployments",
-			status: "available",
-		},
-		{
-			title: "Platform Overview",
-			description: "Explore the complete Notploy platform.",
-			actionLabel: "View all features",
-			href: "/#platform",
-			status: "available",
-		},
-	],
+	primary: dest("products-overview"),
+	footer: [footerItem("self-hosted"), footerItem("cloud")],
 };
 
 const solutionsMenu: NavigationMenu = {
 	kind: "menu",
 	id: "solutions",
 	label: "Solutions",
+	routes: ["/solutions", "/self-hosted", "/cloud"],
 	columns: [
-		{
-			heading: "By Use Case",
-			items: [
-				item("Application Hosting", "/#deploy", "Ship web apps and APIs"),
-				item("Docker Management", "/#deploy", "Run Compose stacks and containers"),
-				item("CI/CD Automation", "/#developers", "Git pushes, webhooks and API"),
-				item("Database Deployment", "/#databases", "PostgreSQL, MySQL, MariaDB, MongoDB, Redis"),
-				item("Internal Developer Platform", "/#platform", "One control plane for your team"),
-				item("Infrastructure Management", "/#infrastructure", "Servers, storage and monitoring"),
-			],
-		},
-		{
-			heading: "By Organization",
-			items: [
-				item("Developers", "/solutions/developers", "Deploy without leaving Git", "code"),
-				item("Startups", "/solutions/startups", "Start small on one server"),
-				item("Agencies", "/#deployments", "Manage several clients and projects"),
-				item("DevOps Teams", "/#infrastructure", "Standardise deployments across servers", "users"),
-				item("Enterprises", "/solutions/enterprise", "Scoped infrastructure and support"),
-			],
-		},
-		{
-			heading: "Deployment Models",
-			items: [
-				item("Self-Hosted", "/#deployments", "Full control on your infrastructure"),
-				item("Notploy Cloud", "/#deployments", "Hosted control plane"),
-				item("Private Infrastructure", "/#infrastructure", "Run on servers you operate"),
-				item("Multi-server Deployments", "/#infrastructure", "Remote servers and Swarm nodes"),
-			],
-		},
+		column("By use case", [
+			["application-hosting"],
+			["docker-management"],
+			["ci-cd"],
+			["database-hosting"],
+			["internal-developer-platform"],
+			["multi-server"],
+		]),
+		column("By organisation", [
+			["solution-developers", "code"],
+			["solution-startups"],
+			["solution-agencies"],
+			["solution-enterprise"],
+			["solution-students"],
+			["solution-hosting-providers"],
+			["solution-open-source"],
+		]),
+		column("Deployment models", [
+			["self-hosted"],
+			["cloud"],
+			["private-infrastructure"],
+			["self-hosting"],
+		]),
 	],
-	aside: {
-		heading: "Featured Resources",
-		items: [
-			item("Get started with Notploy", "/#install", "Install Notploy on a Linux server", "rocket"),
-			item("Installation guide", "/resources/documentation", "Prepare a server and install", "book"),
-			item("Explore templates", "/#templates", "One-click open-source blueprints", "compass"),
-			item("Read documentation", "/resources/documentation", "Guides and API reference"),
-		],
-	},
+	aside: column("Featured resources", [
+		["getting-started", "rocket"],
+		["installation-guide", "book"],
+		["explore-templates", "compass"],
+		["deployment-options"],
+		["compare-editions"],
+	]),
+	primary: dest("solutions-overview"),
 };
 
 const developersMenu: NavigationMenu = {
 	kind: "menu",
 	id: "developers",
 	label: "Developers",
+	routes: ["/developers"],
 	columns: [
+		column("Documentation", [
+			["docs-getting-started", "book"],
+			["docs-installation"],
+			["docs-configuration"],
+			["docs-deployment-guides"],
+			["docs-troubleshooting", "lifebuoy"],
+			["docs-upgrade-guides"],
+		]),
+		column("Developer tools", [
+			["developer-api"],
+			["developer-cli", "terminal"],
+			["developer-github-actions"],
+			["developer-github-app"],
+			["developer-vscode"],
+			["developer-webhooks"],
+		]),
+		column("Integrations", [
+			["integration-git-providers"],
+			["integration-container-registries"],
+			["integration-notification-providers"],
+		]),
+		column("Open Source", [
+			["github-repo"],
+			["github-releases"],
+			["github-contributing"],
+			["github-issues"],
+			["github-discussions"],
+			["github-security-advisories"],
+		]),
+	],
+	primary: dest("developer-hub"),
+	footer: [
 		{
-			heading: "Documentation",
-			items: [
-				item("Getting Started", "/resources/documentation", "Start using Notploy", "book"),
-				item("Installation", "/#install", "Prepare a server and install"),
-				item("Configuration", "/#deployments", "Servers, remote nodes and clusters"),
-				item("Deployment Guides", "/#deploy", "Applications and build methods"),
-				item("Troubleshooting", "/resources/support", "Diagnose common issues", "lifebuoy"),
-			],
-		},
-		{
-			heading: "Developer Tools",
-			items: [
-				item("CLI", "/#developers", "Manage Notploy from the terminal", "terminal"),
-				item("API Reference", "/resources/api", "HTTP endpoints and schemas"),
-				item("GitHub Actions", "/#developers", "Automate builds and deployments"),
-				item("VS Code Extension", "/#developers", "Manage projects from the editor"),
-				item("Webhooks", "/#developers", "Trigger deployments on push"),
-			],
-		},
-		{
-			heading: "Integrations",
-			items: [
-				item("GitHub", "/#developers", "Connect GitHub repositories"),
-				item("GitLab", "/#developers", "Connect GitLab repositories"),
-				item("Gitea", "/#developers", "Connect Gitea repositories"),
-				item("Bitbucket", "/#developers", "Connect Bitbucket repositories"),
-				item("Container Registries", "/#developers", "Docker Hub, GHCR and more"),
-			],
-		},
-		{
-			heading: "Open Source",
-			items: [
-				item("GitHub Repository", links.github, "Source code and releases"),
-				item("Releases", links.releases, "Version history and assets"),
-				item("Changelog", links.releases, "Release notes on GitHub"),
-				item("Contributing", links.governance, "Project governance"),
-				item("Report an Issue", links.issues, "Bugs and feature requests"),
-			],
+			title: "Read documentation",
+			description: "Guides and API reference for Notploy.",
+			href: "/resources/documentation",
+			status: "available",
 		},
 	],
 };
@@ -258,48 +229,48 @@ const resourcesMenu: NavigationMenu = {
 	kind: "menu",
 	id: "resources",
 	label: "Resources",
-	columns: [
-		{
-			heading: "Learn",
-			items: [
-				item("Documentation", "/resources/documentation", "Guides and product manuals", "book"),
-				item("Blog", "/resources/blog", "Engineering and product notes"),
-				item("Tutorials", "/resources/tutorials", "Step-by-step walkthroughs"),
-				item("Templates", "/#templates", "One-click open-source blueprints"),
-				item("Changelog", links.releases, "Release notes on GitHub"),
-			],
-		},
-		{
-			heading: "Community",
-			items: [
-				item("Discord", links.discord, "Chat with other Notploy users"),
-				item("GitHub", links.github, "Repositories and discussions"),
-				item("Discussions", `${links.github}/discussions`, "Ask questions and share ideas"),
-				item("Contributing", links.governance, "How the project is governed"),
-				item("Releases", links.releases, "Version history and assets"),
-			],
-		},
-		{
-			heading: "Support",
-			items: [
-				item("Help Center", "/resources/support", "Support routes and scope", "lifebuoy"),
-				item("System Status", "/resources/status", "Incidents and maintenance"),
-				item("Troubleshooting", "/resources/support", "Guides for common problems"),
-				item("Contact sales", "/contact-sales", "Sales and general enquiries"),
-				item("Report an Issue", links.issues, "Open a GitHub issue"),
-			],
-		},
-		{
-			heading: "Company",
-			items: [
-				item("About Notploy", "/company/about", "What Notploy is and who builds it"),
-				item("Sky Genesis Enterprise", links.skyGenesis, "The organisation behind Notploy"),
-				item("Security", "/products/security-identity", "Security policy and reporting", "lock"),
-				item("Legal", "/legal/terms", "Terms and policies"),
-				item("Privacy", "/legal/privacy", "Data protection policies"),
-			],
-		},
+	routes: [
+		"/resources",
+		"/blog",
+		"/tutorials",
+		"/community",
+		"/support",
+		"/security",
+		"/brand",
 	],
+	columns: [
+		column("Learn", [
+			["blog", "book"],
+			["tutorials"],
+			["templates"],
+			["changelog"],
+			["examples"],
+		]),
+		column("Community", [
+			["community", "users"],
+			["github-repo"],
+			["discord"],
+			["github-discussions"],
+			["roadmap"],
+		]),
+		column("Support", [
+			["support", "lifebuoy"],
+			["system-status"],
+			["report-issue"],
+			["security", "lock"],
+			["report-vulnerability"],
+			["report-abuse"],
+		]),
+		column("Company", [
+			["about"],
+			["sky-genesis"],
+			["contact"],
+			["partners"],
+			["brand-assets"],
+			["legal"],
+		]),
+	],
+	primary: dest("resources-overview"),
 };
 
 export const mainNavigation: NavigationEntry[] = [
@@ -315,15 +286,42 @@ export const headerActions = {
 	discord: { href: links.discord, label: "Discord", external: true },
 	signIn: { href: links.app, label: "Sign in", external: true },
 	contactSales: { href: "/contact-sales", label: "Contact sales", external: false },
-	signUp: { href: links.app, label: "Get started", external: true },
+	signUp: { href: "/get-started", label: "Get started", external: false },
 } as const;
 
 export const mobileUtilityActions: NavigationItem[] = [
-	item("GitHub", links.github, "Open-source repository"),
-	item("Discord", links.discord, "Community chat"),
-	item("Documentation", "/resources/documentation", "Guides and API reference"),
-	item("Contact sales", "/contact-sales", "Sales and general enquiries"),
+	dest("github-repo"),
+	dest("discord"),
+	dest("docs-home"),
+	dest("contact"),
 ];
+
+/** Explicit metadata for routes that do not follow a menu prefix. */
+const ROUTE_SECTION: Record<string, string> = {
+	"/self-hosted": "solutions",
+	"/cloud": "solutions",
+	"/blog": "resources",
+	"/tutorials": "resources",
+	"/community": "resources",
+	"/support": "resources",
+	"/security": "resources",
+	"/brand": "resources",
+	"/get-started": "solutions",
+};
+
+export function getActiveMenuId(pathname: string): string | null {
+	const section = ROUTE_SECTION[pathname];
+	if (section) return section;
+	const menu = getMegaMenus().find((entry) =>
+		entry.routes.some((route) => pathname === route || pathname.startsWith(`${route}/`)),
+	);
+	return menu?.id ?? null;
+}
+
+export function isNavigationLinkActive(href: string, pathname: string): boolean {
+	if (isExternalHref(href) || href.includes("#")) return false;
+	return pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+}
 
 /** Every destination exposed by the navigation, for validation in tests. */
 export function collectNavigationLinks(): { label: string; href: string; external?: boolean }[] {
@@ -339,12 +337,9 @@ export function collectNavigationLinks(): { label: string; href: string; externa
 			continue;
 		}
 
-		for (const column of entry.columns) {
-			found.push(...column.items);
-		}
-		if (entry.aside) {
-			found.push(...entry.aside.items);
-		}
+		for (const col of entry.columns) found.push(...col.items);
+		if (entry.aside) found.push(...entry.aside.items);
+		found.push(entry.primary);
 		if (entry.footer) {
 			for (const featured of entry.footer) {
 				found.push({
@@ -361,7 +356,7 @@ export function collectNavigationLinks(): { label: string; href: string; externa
 		{ label: headerActions.discord.label, href: headerActions.discord.href, external: true },
 		{ label: headerActions.signIn.label, href: headerActions.signIn.href, external: true },
 		{ label: headerActions.contactSales.label, href: headerActions.contactSales.href },
-		{ label: headerActions.signUp.label, href: headerActions.signUp.href, external: true },
+		{ label: headerActions.signUp.label, href: headerActions.signUp.href },
 		...mobileUtilityActions,
 	);
 
@@ -376,7 +371,7 @@ export function getMegaMenus(): NavigationMenu[] {
 /** Destinations listed in a menu, including aside and footer links. */
 export function getMenuDestinations(menu: NavigationMenu): NavigationItem[] {
 	const items: NavigationItem[] = [];
-	for (const column of menu.columns) items.push(...column.items);
+	for (const col of menu.columns) items.push(...col.items);
 	if (menu.aside) items.push(...menu.aside.items);
 	if (menu.footer) {
 		for (const featured of menu.footer) {

@@ -2,6 +2,8 @@ import { CtaBand, LinkList, Section } from "@/components/site/Sections";
 import { PageHeader } from "@/components/site/PageHeader";
 import { Button } from "@/components/ui/button";
 import { resourceBySlug, resourcePages } from "@/lib/content/pages";
+import { CapabilityPage } from "@/components/site/CapabilityPage";
+import { destinationList, getDestinationByPath } from "@/lib/navigation/destinations";
 import { links } from "@/lib/content/site";
 import { pageMetadata } from "@/lib/domain/queries";
 import type { Metadata } from "next";
@@ -19,14 +21,31 @@ const EXTERNAL_ENTRY: Record<string, { href: string; label: string }> = {
 	status: { href: links.status, label: "Open status page" },
 };
 
+const destinationSlugs = destinationList
+	.filter(
+		(destination) =>
+			destination.canonicalPath?.startsWith("/resources/") &&
+			destination.canonicalPath.split("/").length === 3 &&
+			destination.status !== "unavailable",
+	)
+	.map((destination) => destination.canonicalPath!.split("/").pop()!);
+
 export function generateStaticParams() {
-	return resourcePages.map((page) => ({
-		slug: page.path.split("/").pop() ?? "",
-	}));
+	return [...new Set([...resourcePages.map((page) => page.path.split("/").pop() ?? ""), ...destinationSlugs])]
+		.filter(Boolean)
+		.map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
 	const { slug } = await params;
+	const destination = getDestinationByPath(`/resources/${slug}`);
+	if (destination) {
+		return pageMetadata({
+			title: destination.label,
+			description: destination.description ?? "",
+			path: destination.canonicalPath!,
+		});
+	}
 	const page = resourceBySlug.get(slug);
 	if (!page) return { title: "Page not found", robots: { index: false } };
 	return pageMetadata({
@@ -38,6 +57,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ResourceDetailPage({ params }: PageProps) {
 	const { slug } = await params;
+	const destination = getDestinationByPath(`/resources/${slug}`);
+	if (destination) {
+		return (
+			<CapabilityPage
+				destinationId={destination.id}
+				eyebrow="Resources"
+				parent={{ name: "Resources", path: "/resources" }}
+			/>
+		);
+	}
 	const page = resourceBySlug.get(slug);
 	if (!page) notFound();
 	const external = EXTERNAL_ENTRY[slug];

@@ -1,4 +1,6 @@
 import { ProductGrid } from "@/components/catalogue/CatalogueViews";
+import { CapabilityPage } from "@/components/site/CapabilityPage";
+import { destinationList, getDestinationByPath } from "@/lib/navigation/destinations";
 import { CtaBand, LinkList, Section } from "@/components/site/Sections";
 import { PageHeader } from "@/components/site/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -10,12 +12,31 @@ import { notFound } from "next/navigation";
 
 type PageProps = { params: Promise<{ slug: string }> };
 
+const destinationSlugs = destinationList
+	.filter(
+		(destination) =>
+			destination.canonicalPath?.startsWith("/solutions/") &&
+			destination.canonicalPath.split("/").length === 3 &&
+			destination.status !== "unavailable",
+	)
+	.map((destination) => destination.canonicalPath!.split("/").pop()!);
+
 export function generateStaticParams() {
-	return solutions.map((solution) => ({ slug: solution.slug }));
+	return [...new Set([...solutions.map((solution) => solution.slug), ...destinationSlugs])].map(
+		(slug) => ({ slug }),
+	);
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
 	const { slug } = await params;
+	const destination = getDestinationByPath(`/solutions/${slug}`);
+	if (destination) {
+		return pageMetadata({
+			title: destination.label,
+			description: destination.description ?? "",
+			path: destination.canonicalPath!,
+		});
+	}
 	const solution = solutionBySlug.get(slug);
 	if (!solution) return { title: "Solution not found", robots: { index: false } };
 	return pageMetadata({
@@ -27,6 +48,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function SolutionPage({ params }: PageProps) {
 	const { slug } = await params;
+	const destination = getDestinationByPath(`/solutions/${slug}`);
+	if (destination) {
+		return (
+			<CapabilityPage
+				destinationId={destination.id}
+				eyebrow="Solutions"
+				parent={{ name: "Solutions", path: "/solutions" }}
+			/>
+		);
+	}
 	const solution = solutionBySlug.get(slug);
 	if (!solution) notFound();
 

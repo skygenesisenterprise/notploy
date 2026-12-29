@@ -13,28 +13,9 @@ import {
 	formatFooterRelease,
 } from "./footer";
 import { resolveThemePreference } from "../theme";
+import { AVAILABLE_INTERNAL_PATHS } from "@/lib/navigation/resolve";
 
-const VALID_INTERNAL_PATHS = new Set([
-	"/",
-	"/pricing",
-	"/contact-sales",
-	"/company/about",
-	"/company/partners",
-	"/company/careers",
-	"/company/contact",
-	"/company/newsroom",
-	"/solutions/developers",
-	"/solutions/startups",
-	"/solutions/enterprise",
-	"/resources/blog",
-	"/resources/documentation",
-	"/resources/tutorials",
-	"/resources/support",
-	"/legal/terms",
-	"/legal/privacy",
-	"/legal/cookies",
-	"/legal/acceptable-use",
-]);
+const VALID_INTERNAL_PATHS = AVAILABLE_INTERNAL_PATHS;
 
 const VALID_ANCHORS = new Set([
 	"deploy",
@@ -192,7 +173,7 @@ describe("footer status and release fallbacks", () => {
 			label: "System Status",
 			tone: "neutral",
 		});
-		expect(footerStatus.pageUrl).toBe("https://status.notploy.com");
+		expect(footerStatus.pageUrl).toBe("https://status.skygenesisenterprise.com");
 	});
 
 	it("maps every public status to the correct tone", () => {

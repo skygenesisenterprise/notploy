@@ -1,4 +1,5 @@
 import { links } from "./site";
+import { destinationHref } from "@/lib/navigation/resolve";
 
 /**
  * Central, strongly typed footer configuration.
@@ -61,13 +62,17 @@ export const footerColumns: FooterColumn[] = [
 			{
 				title: "Platform",
 				links: [
-					{ label: "Applications", href: "/#deploy" },
-					{ label: "Docker Compose", href: "/#compose" },
-					{ label: "Databases", href: "/#databases" },
-					{ label: "Servers", href: "/#infrastructure" },
-					{ label: "Networking", href: "/#networking" },
-					{ label: "Monitoring", href: "/#observability" },
-					{ label: "Backups", href: links.docs.backups, external: true },
+					{ label: "Applications", href: destinationHref("applications") },
+					{ label: "Docker Compose", href: destinationHref("docker-compose") },
+					{ label: "Databases", href: destinationHref("databases") },
+					{ label: "Servers", href: destinationHref("servers") },
+					{ label: "Networking", href: destinationHref("networking") },
+					{ label: "Monitoring", href: destinationHref("monitoring") },
+					{
+						label: "Backups",
+						href: destinationHref("backups"),
+						external: true,
+					},
 					{ label: "Pricing", href: "/pricing" },
 				],
 			},
@@ -87,11 +92,11 @@ export const footerColumns: FooterColumn[] = [
 			{
 				title: "Solutions",
 				links: [
-					{ label: "Self-Hosted", href: "/#deployments" },
-					{ label: "Notploy Cloud", href: links.docs.cloud, external: true },
-					{ label: "For Developers", href: "/solutions/developers" },
-					{ label: "For Startups", href: "/solutions/startups" },
-					{ label: "For Enterprises", href: "/solutions/enterprise" },
+					{ label: "Self-Hosted", href: destinationHref("self-hosted") },
+					{ label: "Notploy Cloud", href: destinationHref("cloud") },
+					{ label: "For Developers", href: destinationHref("solution-developers") },
+					{ label: "For Startups", href: destinationHref("solution-startups") },
+					{ label: "For Enterprises", href: destinationHref("solution-enterprise") },
 					{
 						label: "Free Subdomains",
 						href: "/products/domains",
@@ -146,7 +151,7 @@ export const footerColumns: FooterColumn[] = [
 						external: true,
 					},
 					{ label: "VS Code extension", href: links.vscode, external: true },
-					{ label: "Integrations", href: "/#developers" },
+					{ label: "Integrations", href: destinationHref("integration-git-providers"), external: true },
 					{ label: "Webhooks", href: links.docs.autoDeploy, external: true },
 				],
 			},
@@ -206,8 +211,8 @@ export const footerLegal = {
 } as const;
 
 export const footerStatus = {
-	pageUrl: links.status,
-	endpoint: "https://status.notploy.com/api/v1/pages/notploy/status",
+	pageUrl: "https://status.skygenesisenterprise.com",
+	endpoint: "https://status.skygenesisenterprise.com/api/v1/pages/notploy/status",
 	fallbackLabel: "System Status",
 } as const;
 

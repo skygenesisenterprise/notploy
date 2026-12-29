@@ -1,7 +1,7 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
-import { MagnifyingGlass, X } from "@phosphor-icons/react";
+import { ArrowSquareOut, MagnifyingGlass, X } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -20,6 +20,7 @@ export function SiteSearch({
 	const iconOnly = variant === "icon";
 	const [open, setOpen] = React.useState(false);
 	const [query, setQuery] = React.useState("");
+	const [activeIndex, setActiveIndex] = React.useState(0);
 	const router = useRouter();
 
 	React.useEffect(() => {
@@ -27,23 +28,65 @@ export function SiteSearch({
 			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
 				event.preventDefault();
 				setOpen((value) => !value);
+				return;
 			}
+			if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+			const target = event.target as HTMLElement | null;
+			if (
+				target &&
+				(target.tagName === "INPUT" ||
+					target.tagName === "TEXTAREA" ||
+					target.tagName === "SELECT" ||
+					target.isContentEditable)
+			) {
+				return;
+			}
+			event.preventDefault();
+			setOpen(true);
 		}
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, []);
 
+	React.useEffect(() => {
+		if (!open) setQuery("");
+	}, [open]);
+
 	const results = React.useMemo(() => {
 		const term = query.trim().toLowerCase();
-		if (!term) return entries.slice(0, 8);
+		const matches = (entry: SearchEntry) => {
+			const haystack = [
+				entry.title,
+				entry.description,
+				entry.group,
+				...(entry.aliases ?? []),
+			]
+				.join(" ")
+				.toLowerCase();
+			return haystack.includes(term);
+		};
+		if (!term) {
+			return entries
+				.filter((entry) => entry.group === "Products" || entry.group === "Solutions")
+				.slice(0, 8);
+		}
+		const score = (entry: SearchEntry) => {
+			const title = entry.title.toLowerCase();
+			if (title === term) return 0;
+			if (title.startsWith(term)) return 1;
+			if (title.includes(term)) return 2;
+			if ((entry.aliases ?? []).some((alias) => alias.includes(term))) return 3;
+			return 4;
+		};
 		return entries
-			.filter((entry) =>
-				`${entry.title} ${entry.description} ${entry.group}`
-					.toLowerCase()
-					.includes(term),
-			)
-			.slice(0, 12);
+			.filter(matches)
+			.sort((a, b) => score(a) - score(b))
+			.slice(0, 14);
 	}, [entries, query]);
+
+	React.useEffect(() => {
+		setActiveIndex(0);
+	}, [query, open]);
 
 	const grouped = React.useMemo(() => {
 		const map = new Map<string, SearchEntry[]>();
@@ -54,6 +97,18 @@ export function SiteSearch({
 		}
 		return [...map.entries()];
 	}, [results]);
+
+	const openEntry = React.useCallback(
+		(entry: SearchEntry) => {
+			setOpen(false);
+			if (entry.external) {
+				window.open(entry.href, "_blank", "noopener,noreferrer");
+			} else {
+				router.push(entry.href);
+			}
+		},
+		[router],
+	);
 
 	return (
 		<Dialog.Root open={open} onOpenChange={setOpen}>
@@ -88,7 +143,7 @@ export function SiteSearch({
 				>
 					<Dialog.Title className="sr-only">Search Notploy</Dialog.Title>
 					<Dialog.Description id="site-search-description" className="sr-only">
-						Search the Notploy platform, documentation, solutions and resources.
+						Search Notploy products, solutions, developer tools, documentation and resources.
 					</Dialog.Description>
 					<div className="flex items-center gap-2 border-b border-border px-3">
 						<MagnifyingGlass
@@ -101,9 +156,23 @@ export function SiteSearch({
 							value={query}
 							onChange={(event) => setQuery(event.target.value)}
 							onKeyDown={(event) => {
-								if (event.key === "Enter" && results[0]) {
-									setOpen(false);
-									router.push(results[0].href);
+								if (event.key === "ArrowDown") {
+									event.preventDefault();
+									setActiveIndex((index) =>
+										results.length ? (index + 1) % results.length : 0,
+									);
+								}
+								if (event.key === "ArrowUp") {
+									event.preventDefault();
+									setActiveIndex((index) =>
+										results.length
+											? (index - 1 + results.length) % results.length
+											: 0,
+									);
+								}
+								if (event.key === "Enter" && results[activeIndex]) {
+									event.preventDefault();
+									openEntry(results[activeIndex]);
 								}
 							}}
 							placeholder="Search products, documentation, pages…"
@@ -123,39 +192,81 @@ export function SiteSearch({
 					<div className="max-h-[60vh] overflow-y-auto p-2">
 						{results.length === 0 ? (
 							<p className="px-3 py-8 text-center text-sm text-muted-foreground">
-								No page matches “{query}”. Try “deploy”, “databases” or
-								“pricing”.
+								No page matches “{query}”. Try “docker”, “backup” or “pricing”.
 							</p>
 						) : (
-							grouped.map(([group, items]) => (
-								<div key={group} className="mb-2">
-									<p className="px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-										{group}
-									</p>
-									<ul>
-										{items.map((item) => (
-											<li key={`${item.group}-${item.href}-${item.title}`}>
-												<Link
-													href={item.href}
-													onClick={() => setOpen(false)}
-													className="block rounded-md px-2 py-2 no-underline hover:bg-accent focus-visible:bg-accent"
-												>
-													<span className="block text-sm font-medium text-foreground">
-														{item.title}
-													</span>
-													<span className="block text-xs text-muted-foreground">
-														{item.description}
-													</span>
-												</Link>
-											</li>
-										))}
-									</ul>
-								</div>
-							))
+							<div role="listbox" aria-label="Search results">
+								{grouped.map(([group, items]) => (
+									<div key={group} className="mb-2">
+										<p className="px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+											{group}
+										</p>
+										<ul>
+											{items.map((item) => {
+												const index = results.indexOf(item);
+												const active = index === activeIndex;
+												return (
+													<li key={`${item.group}-${item.href}-${item.title}`}>
+														{!item.external ? (
+															<Link
+																href={item.href}
+																onClick={() => setOpen(false)}
+																onMouseEnter={() => setActiveIndex(index)}
+																aria-selected={active}
+																role="option"
+																className={cn(
+																	"flex items-start justify-between gap-3 rounded-md px-2 py-2 no-underline focus-visible:bg-accent",
+																	active ? "bg-accent" : "hover:bg-accent",
+																)}
+															>
+																<span className="min-w-0">
+																	<span className="block text-sm font-medium text-foreground">
+																		{item.title}
+																	</span>
+																	<span className="block text-xs text-muted-foreground">
+																		{item.description}
+																	</span>
+																</span>
+															</Link>
+														) : (
+															<a
+																href={item.href}
+																target={item.href.startsWith("mailto:") ? undefined : "_blank"}
+																rel={item.href.startsWith("mailto:") ? undefined : "noopener noreferrer"}
+																onClick={() => setOpen(false)}
+																onMouseEnter={() => setActiveIndex(index)}
+																aria-selected={active}
+																role="option"
+																className={cn(
+																	"flex items-start justify-between gap-3 rounded-md px-2 py-2 no-underline focus-visible:bg-accent",
+																	active ? "bg-accent" : "hover:bg-accent",
+																)}
+															>
+																<span className="min-w-0">
+																	<span className="block text-sm font-medium text-foreground">
+																		{item.title}
+																	</span>
+																	<span className="block text-xs text-muted-foreground">
+																		{item.description}
+																	</span>
+																</span>
+																<ArrowSquareOut
+																	aria-hidden="true"
+																	className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+																/>
+															</a>
+														)}
+													</li>
+												);
+											})}
+										</ul>
+									</div>
+								))}
+							</div>
 						)}
 					</div>
 					<div className="border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
-						Enter opens the first result · Esc closes
+						↑ ↓ to move · Enter opens the selected result · Esc closes
 					</div>
 				</Dialog.Content>
 			</Dialog.Portal>

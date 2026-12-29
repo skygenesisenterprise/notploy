@@ -9,6 +9,7 @@ import {
 	X,
 } from "@phosphor-icons/react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { usePathname } from "next/navigation";
 import * as React from "react";
 import {
 	headerActions,
@@ -98,9 +99,15 @@ function MobileMenuSections({
 }
 
 export function MobileNavigation() {
+	const pathname = usePathname();
 	const [open, setOpen] = React.useState(false);
 	const [expanded, setExpanded] = React.useState<string | null>(null);
 	const close = React.useCallback(() => setOpen(false), []);
+
+	React.useEffect(() => {
+		setOpen(false);
+		setExpanded(null);
+	}, [pathname]);
 
 	React.useEffect(() => {
 		if (!open) return;
@@ -247,13 +254,19 @@ export function MobileNavigation() {
 							>
 								{headerActions.signIn.label}
 							</LinkButton>
-														<LinkButton
+							<LinkButton
+								href={headerActions.contactSales.href}
+								variant="outline"
+								onClick={close}
+								className="h-10 w-full justify-center rounded-lg no-underline!"
+							>
+								{headerActions.contactSales.label}
+							</LinkButton>
+							<LinkButton
 								href={headerActions.signUp.href}
 								variant="primary"
-								target="_blank"
-								rel="noopener noreferrer"
 								onClick={close}
-								className="group h-10 w-full justify-center gap-1 rounded-lg no-underline!"
+								className="group col-span-2 h-10 w-full justify-center gap-1 rounded-lg no-underline!"
 							>
 								{headerActions.signUp.label}
 								<ArrowRight

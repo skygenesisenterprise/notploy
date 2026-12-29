@@ -25,12 +25,6 @@
   <a href="https://discord.gg/GUkDugVh34"><img alt="Discord" src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white"></a>
 </p>
 
-  <a href="https://notploy.com">
-    <img src=".github/sponsors/logo.png" alt="Notploy - Deploy and operate applications on infrastructure you control" width="100%"  />
-  </a>
-  </br>
-  </br>
-
 </div>
 
 ---

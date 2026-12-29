@@ -1,164 +1,137 @@
-import {
-	AvailabilityLegend,
-	ProductAvailabilityLegend,
-	ProductGrid,
-} from "@/components/catalogue/CatalogueViews";
-import { CtaBand, Section } from "@/components/site/Sections";
-import { PageHeader } from "@/components/site/PageHeader";
-import { Button } from "@/components/ui/button";
-import {
-	FAMILIES,
-	FAMILY_ORDER,
-	getAllProducts,
-	getProductsByFamily,
-	getProviders,
-	getRegions,
-	pageMetadata,
-} from "@/lib/domain/queries";
+import { Link } from "@notploy/react";
+import { ArrowRight, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SiteFrame } from "@/components/site/SiteFrame";
+import { ProductCatalogue, type CatalogueItem } from "@/components/site/products/ProductCatalogue";
+import { Eyebrow } from "@/components/site/home/landing/primitives";
+import {
+	categoryLabel,
+	productDefinitions,
+} from "@/lib/content/products";
+import { links } from "@/lib/content/site";
+import { pageMetadata } from "@/lib/domain/queries";
 
 export const metadata: Metadata = pageMetadata({
 	title: "Products",
 	description:
-		"notploy products in six families: Network & Edge, Compute & Infrastructure, Storage & Databases, Developer Platform, Security & Identity and Cloud Management.",
+		"Explore the Notploy product catalogue: application deployment, Docker Compose, databases, servers, networking, security and operations.",
 	path: "/products",
 });
 
-const ORDERABLE = new Set(["available", "limited", "private_preview"]);
-
 export default function ProductsPage() {
-	const products = getAllProducts();
-	const providers = getProviders();
-	const regions = getRegions();
-	const scoped = products.filter((product) => ORDERABLE.has(product.availability)).length;
+	const items: CatalogueItem[] = productDefinitions
+		.filter((product) => product.published)
+		.map((product) => ({
+			id: product.id,
+			name: product.name,
+			category: product.category,
+			categoryName: categoryLabel(product.category),
+			href: product.canonicalPath,
+			shortDescription: product.shortDescription,
+			icon: product.icon,
+			searchAliases: product.searchAliases,
+		}));
 
 	return (
-		<>
-			<PageHeader
-				eyebrow="Catalogue"
-				title="Six service families. One integrated cloud catalogue."
-				description="notploy products are organised by the job they do: connect and protect traffic, run workloads, keep data, build and deploy, secure access, and operate the estate. Every entry states its availability, and planned services are never presented as orderable."
-				breadcrumbs={[{ name: "Products", path: "/products" }]}
-				actions={
-					<>
-						<Button asChild>
-							<Link href="/contact-sales">Contact sales</Link>
-						</Button>
-						<Button variant="outline" asChild>
-							<Link href="/pricing">See pricing state</Link>
-						</Button>
-					</>
-				}
-				aside={
-					<div className="border border-border p-5">
-						<h2 className="text-sm font-semibold">Catalogue at a glance</h2>
-						<dl className="mt-3 space-y-2 text-sm">
-							<div className="flex justify-between gap-3">
-								<dt className="text-muted-foreground">Services listed</dt>
-								<dd className="font-medium">{products.length}</dd>
-							</div>
-							<div className="flex justify-between gap-3">
-								<dt className="text-muted-foreground">Families</dt>
-								<dd className="font-medium">{FAMILY_ORDER.length}</dd>
-							</div>
-							<div className="flex justify-between gap-3">
-								<dt className="text-muted-foreground">Orderable or scoped</dt>
-								<dd className="font-medium">{scoped}</dd>
-							</div>
-							<div className="flex justify-between gap-3">
-								<dt className="text-muted-foreground">Infrastructure sources</dt>
-								<dd className="font-medium">{providers.length}</dd>
-							</div>
-							<div className="flex justify-between gap-3">
-								<dt className="text-muted-foreground">Modelled regions</dt>
-								<dd className="font-medium">{regions.length}</dd>
-							</div>
-						</dl>
-						<p className="mt-3 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
-							Region entries are pending verification. No city or facility
-							address is claimed.
-						</p>
+		<div className="relative overflow-hidden bg-background text-foreground">
+			<div
+				aria-hidden="true"
+				className="pointer-events-none absolute inset-y-0 left-1/2 z-[3] hidden w-full max-w-[1536px] -translate-x-1/2 border-x border-dashed border-border/70 xl:block"
+			/>
+			<section className="relative overflow-hidden border-b border-border">
+				<div aria-hidden="true" className="lp-scan pointer-events-none absolute inset-x-0 top-0 h-[420px]" />
+				<SiteFrame className="relative flex flex-col items-center gap-5 py-12 text-center sm:py-16 lg:py-20">
+					<Eyebrow label="Notploy products" accent="#818cf8" />
+					<h1 className="lp-fu mx-auto max-w-4xl text-balance font-sans text-[40px] font-medium leading-[1.07] tracking-[-0.04em] text-foreground sm:text-[54px] lg:text-[62px]">
+						Everything you need to deploy
+						<br />
+						and manage applications.
+					</h1>
+					<p className="lp-fu mx-auto max-w-2xl text-balance text-base leading-relaxed text-muted-foreground sm:text-[18px]">
+						Explore the tools that bring application deployment, infrastructure
+						management, networking and observability together in one
+						open-source platform.
+					</p>
+					<div className="lp-fu mt-1 flex flex-col items-center gap-3 sm:flex-row">
+						<Link
+							href="/get-started"
+							variant="plain"
+							className="group inline-flex h-11 items-center gap-1.5 rounded-lg bg-foreground px-5 text-sm font-semibold text-background no-underline transition-colors hover:bg-foreground/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						>
+							Get started
+							<span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">→</span>
+						</Link>
+						<Link
+							href={links.docs.home}
+							variant="plain"
+							target="_blank"
+							rel="noopener noreferrer"
+							className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-border px-5 text-sm font-medium text-foreground no-underline transition-colors hover:border-foreground/25 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						>
+							Read documentation
+							<ExternalLink aria-hidden="true" className="size-3.5" />
+						</Link>
 					</div>
-				}
-			/>
+				</SiteFrame>
+			</section>
 
-			<Section
-				title="Product families"
-				description="Each family has a dedicated overview page with services, use cases and cross-links to the rest of the catalogue."
-			>
-				<ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-					{FAMILY_ORDER.map((family) => {
-						const meta = FAMILIES[family];
-						const familyProducts = getProductsByFamily(family);
-						const orderable = familyProducts.filter((product) =>
-							ORDERABLE.has(product.availability),
-						).length;
+			<ProductCatalogue items={items} />
 
-						return (
-							<li key={family}>
-								<Link
-									href={meta.route}
-									className="group flex h-full flex-col border border-border p-6 no-underline transition-colors hover:bg-muted/50"
-								>
-									<h2 className="font-display text-xl tracking-tight text-foreground group-hover:text-primary">
-										{meta.name}
-									</h2>
-									<p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">
-										{meta.valueProposition}
-									</p>
-									<p className="mt-5 border-t border-border pt-4 text-xs text-muted-foreground">
-										{familyProducts.length} services · {orderable} orderable
-										or scoped
-									</p>
-									<span className="mt-2 text-sm font-medium text-primary">
-										Explore family →
-									</span>
-								</Link>
-							</li>
-						);
-					})}
-				</ul>
-			</Section>
+			<section className="border-b border-border py-14 sm:py-16">
+				<div className="mx-auto w-full max-w-[1536px] px-5 sm:px-6 lg:px-8">
+					<div className="flex flex-col items-start justify-between gap-5 rounded-xl border border-border bg-card/30 p-6 sm:flex-row sm:items-center sm:p-8">
+						<div>
+							<p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+								Templates
+							</p>
+							<h2 className="mt-2 font-sans text-2xl font-medium tracking-[-0.03em] text-foreground">
+								Start from a ready-to-deploy application.
+							</h2>
+							<p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+								Browse Docker Compose blueprints for open-source applications
+								and deploy them on your own servers.
+							</p>
+						</div>
+						<Link
+							href="/templates"
+							variant="plain"
+							className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border px-4 text-sm font-medium text-foreground no-underline hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						>
+							Explore templates
+							<ArrowRight aria-hidden="true" className="size-3.5" />
+						</Link>
+					</div>
+				</div>
+			</section>
 
-			{FAMILY_ORDER.map((family) => {
-				const meta = FAMILIES[family];
-				return (
-					<Section
-						key={family}
-						title={meta.name}
-						description={meta.description}
-						actions={
-							<Button variant="outline" asChild>
-								<Link href={meta.route}>Family overview</Link>
-							</Button>
-						}
-					>
-						<ProductGrid products={getProductsByFamily(family)} />
-					</Section>
-				);
-			})}
-
-			<Section
-				title="How to read product availability"
-				description="Product availability says whether a service can be consumed. It is separate from the delivery model and from the commercial state of each region."
-			>
-				<ProductAvailabilityLegend />
-			</Section>
-
-			<Section
-				title="Regional commercial states"
-				description="Where a detail page exists, its availability table breaks the same product down by region and provider."
-			>
-				<AvailabilityLegend />
-			</Section>
-
-			<CtaBand
-				title="Need a scoped proposal?"
-				description="Tell us the services, expected capacity and target region. Enterprise, dedicated and partner-delivered capacity are quoted individually."
-				primary={{ href: "/contact-sales", label: "Contact sales" }}
-				secondary={{ href: "/infrastructure", label: "Review the infrastructure" }}
-			/>
-		</>
+			<section className="lp-cta relative overflow-hidden py-20 sm:py-24">
+				<SiteFrame className="relative z-[2] mx-auto flex max-w-3xl flex-col items-center gap-5 text-center">
+					<h2 className="text-balance font-sans text-3xl font-medium tracking-[-0.04em] text-foreground sm:text-5xl sm:leading-[1.04]">
+						One platform for your applications.
+					</h2>
+					<p className="max-w-xl text-balance text-base leading-relaxed text-muted-foreground">
+						Install the open-source platform or compare deployment options for
+						your team.
+					</p>
+					<div className="mt-1 flex flex-col items-center gap-3 sm:flex-row">
+						<Link
+							href="/get-started"
+							variant="plain"
+							className="group inline-flex h-11 items-center gap-1.5 rounded-lg bg-foreground px-5 text-sm font-semibold text-background no-underline transition-colors hover:bg-foreground/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						>
+							Get started
+							<span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">→</span>
+						</Link>
+						<Link
+							href="/pricing"
+							variant="plain"
+							className="inline-flex h-11 items-center rounded-lg border border-border px-5 text-sm font-medium text-foreground no-underline transition-colors hover:border-foreground/25 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						>
+							Compare deployment options
+						</Link>
+					</div>
+				</SiteFrame>
+			</section>
+		</div>
 	);
 }

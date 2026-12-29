@@ -5,6 +5,8 @@ import { TechnologySection } from "@/components/site/home/TechnologySection";
 import { DeploymentSection } from "@/components/site/home/DeploymentSection";
 import { ComposeSection } from "@/components/site/home/ComposeSection";
 import { InfrastructureSection } from "@/components/site/home/InfrastructureSection";
+import { PoweredBySection } from "@/components/site/home/PoweredBySection";
+import { TrustedBySection } from "@/components/site/home/TrustedBySection";
 import { NetworkingSection } from "@/components/site/home/NetworkingSection";
 import { DatabaseSection } from "@/components/site/home/DatabaseSection";
 import { DeveloperToolsSection } from "@/components/site/home/DeveloperToolsSection";
@@ -87,12 +89,14 @@ export default function HomePage() {
 					<ComposeSection />
 					<DatabaseSection />
 					<InfrastructureSection />
+					<PoweredBySection />
 					<NetworkingSection />
 					<ObservabilitySection />
 					<DeveloperToolsSection />
 					<TemplatesSection />
 					<OpenSourceSection />
 					<StatsSection />
+					<TrustedBySection />
 					<DeploymentOptionsSection />
 					<FaqSection />
 					<FinalCtaSection />

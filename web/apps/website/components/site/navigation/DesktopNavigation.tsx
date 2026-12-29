@@ -6,7 +6,9 @@ import { usePathname } from "next/navigation";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import {
+	getActiveMenuId,
 	isExternalHref,
+	isNavigationLinkActive,
 	mainNavigation,
 	type NavigationMenu,
 } from "@/lib/content/navigation";
@@ -137,15 +139,13 @@ export function DesktopNavigation() {
 		<nav
 			ref={containerRef}
 			aria-label="Main"
-			className="flex items-center"
+			className="hidden items-center lg:flex"
 			onPointerLeave={scheduleClose}
 		>
 			<ul className="flex items-center gap-1">
 				{mainNavigation.map((entry) => {
 					if (entry.kind === "link") {
-						const active =
-							entry.href.split("#")[0] === pathname ||
-							(entry.href !== "/" && pathname.startsWith(`${entry.href}/`));
+						const active = isNavigationLinkActive(entry.href, pathname);
 						return (
 							<li key={entry.label}>
 								<Link
@@ -168,6 +168,7 @@ export function DesktopNavigation() {
 					}
 
 					const open = openId === entry.id;
+					const active = getActiveMenuId(pathname) === entry.id;
 					const panelId = MEGA_MENU_ID;
 					return (
 						<li key={entry.id}>
@@ -179,6 +180,7 @@ export function DesktopNavigation() {
 								}}
 								aria-expanded={open}
 								aria-controls={panelId}
+								data-active={active || undefined}
 								onClick={() => {
 									clearTimers();
 									dispatch({ type: "toggle", id: entry.id });
@@ -201,7 +203,9 @@ export function DesktopNavigation() {
 									"group inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-[15px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
 									open
 										? "border-border bg-muted/60 text-foreground"
-										: "border-transparent text-foreground/80 hover:bg-muted/50 hover:text-foreground",
+										: active
+											? "border-border bg-muted/40 text-foreground"
+											: "border-transparent text-foreground/80 hover:bg-muted/50 hover:text-foreground",
 								)}
 							>
 								{entry.label}

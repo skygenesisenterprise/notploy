@@ -1,7 +1,6 @@
 import { Link } from "@notploy/react";
 import { footerLegal, footerLegalLinks } from "@/lib/content/footer";
 import { FooterPreferences } from "./FooterPreferences";
-import { FooterStatus } from "./FooterStatus";
 
 export function FooterLegal() {
 	const year = new Date().getFullYear();
@@ -12,7 +11,6 @@ export function FooterLegal() {
 				<p>
 					© {year} {footerLegal.copyrightHolder}. All rights reserved.
 				</p>
-				<FooterStatus className="text-xs" />
 			</div>
 
 			<ul className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground">

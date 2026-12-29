@@ -1,6 +1,6 @@
 import { CtaBand, Section } from "@/components/site/Sections";
 import { PageHeader } from "@/components/site/PageHeader";
-import { solutions } from "@/lib/content/pages";
+import { getMegaMenus } from "@/lib/content/navigation";
 import { pageMetadata } from "@/lib/domain/queries";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -8,62 +8,55 @@ import Link from "next/link";
 export const metadata: Metadata = pageMetadata({
 	title: "Solutions",
 	description:
-		"notploy for developers, startups, small businesses, enterprises, hosting providers and AI research teams.",
+		"Notploy solutions by use case, organisation and deployment model for application deployment and infrastructure management.",
 	path: "/solutions",
 });
 
 export default function SolutionsPage() {
+	const solutions = getMegaMenus().find((menu) => menu.id === "solutions");
+	if (!solutions) return null;
+
 	return (
 		<>
 			<PageHeader
 				eyebrow="Solutions"
-				title="Infrastructure viewed from the work it supports"
-				description="The same catalogue, arranged by what a team is trying to do. Each path names the products involved and the constraints that come with them."
+				title="How teams use Notploy."
+				description="Find the Notploy approach for your workload, your organisation and your deployment model."
 				breadcrumbs={[{ name: "Solutions", path: "/solutions" }]}
 			/>
 
-			<Section title="Choose a starting point">
-				<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-					{solutions.map((solution) => (
-						<Link
-							key={solution.slug}
-							href={solution.path}
-							className="flex h-full flex-col border border-border p-6 transition-colors hover:bg-muted/50"
-						>
-							<p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-								{solution.eyebrow}
-							</p>
-							<h2 className="mt-3 font-display text-xl tracking-tight">
-								{solution.title}
-							</h2>
-							<p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">
-								{solution.description}
-							</p>
-							<span className="mt-5 text-sm font-medium text-primary">
-								Explore this path →
-							</span>
-						</Link>
-					))}
-				</div>
-			</Section>
-
-			<Section
-				title="A note on audience pages"
-				description="These pages describe how the catalogue applies to a type of work. They do not claim customer outcomes, reference customers or certifications."
-			>
-				<p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
-					If you are evaluating notploy for a specific procurement process,
-					start with the product pages and the infrastructure section. Those
-					pages carry the availability, provider and pricing facts that an
-					audience page deliberately avoids repeating.
-				</p>
-			</Section>
+			{solutions.columns.map((column) => (
+				<Section key={column.heading} title={column.heading}>
+					<ul className="grid gap-px border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
+						{column.items.map((item) => (
+							<li key={`${column.heading}-${item.href}`} className="bg-background">
+								<Link
+									href={item.href}
+									target={item.external ? "_blank" : undefined}
+									rel={item.external ? "noopener noreferrer" : undefined}
+									className="group flex h-full flex-col p-5 no-underline transition-colors hover:bg-muted/40"
+								>
+									<h3 className="text-base font-semibold text-foreground group-hover:text-primary">
+										{item.label}
+										{item.external ? " ↗" : ""}
+									</h3>
+									{item.description ? (
+										<p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+											{item.description}
+										</p>
+									) : null}
+								</Link>
+							</li>
+						))}
+					</ul>
+				</Section>
+			))}
 
 			<CtaBand
-				title="Not sure which path fits?"
-				description="Describe the workload, expected capacity and region. Sales can map it to specific products and their current state."
-				primary={{ href: "/contact-sales", label: "Contact sales" }}
-				secondary={{ href: "/products", label: "Browse the catalogue" }}
+				title="Find the right fit"
+				description="Tell us about your workload and how you want to run Notploy."
+				primary={{ href: "/get-started", label: "Get started" }}
+				secondary={{ href: "/contact-sales", label: "Contact sales" }}
 			/>
 		</>
 	);

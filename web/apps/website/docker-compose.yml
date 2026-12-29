@@ -1,5 +1,6 @@
 # Notploy marketing website (web/apps/website).
 # Build context is the repository root (pnpm workspace).
+# Runtime: Next.js standalone server (web/apps/website/.next/standalone/server.js) behind nginx.
 #
 #   docker compose -f web/apps/website/docker-compose.yml up --build
 #   # then open http://localhost:3000

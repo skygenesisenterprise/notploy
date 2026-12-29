@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	collectNavigationLinks,
+	getActiveMenuId,
 	getMegaMenus,
 	getMenuDestinations,
 	headerActions,
@@ -8,22 +9,13 @@ import {
 	mainNavigation,
 	mobileUtilityActions,
 } from "./navigation";
+import { AVAILABLE_INTERNAL_PATHS } from "@/lib/navigation/resolve";
 import {
 	initialMegaMenuState,
 	megaMenuReducer,
 } from "../../components/site/navigation/menu-state";
 
-const VALID_INTERNAL_PATHS = [
-	"/",
-	"/pricing",
-	"/contact-sales",
-	"/solutions",
-	"/resources",
-	"/infrastructure",
-	"/company",
-	"/products",
-	"/legal",
-];
+const VALID_INTERNAL_PATHS = [...AVAILABLE_INTERNAL_PATHS, "/infrastructure", "/company", "/legal"];
 
 describe("navigation configuration", () => {
 	it("exposes the target top-level entries in order", () => {
@@ -62,12 +54,12 @@ describe("navigation configuration", () => {
 		const products = getMegaMenus().find((menu) => menu.id === "products");
 		const solutions = getMegaMenus().find((menu) => menu.id === "solutions");
 		expect(products?.footer?.map((item) => item.title)).toEqual([
-			"Notploy Self-Hosted",
+			"Self-Hosted",
 			"Notploy Cloud",
-			"Platform Overview",
 		]);
-		expect(solutions?.aside?.heading).toBe("Featured Resources");
-		expect(solutions?.aside?.items.length).toBe(4);
+		expect(products?.primary.label).toBe("Explore all products");
+		expect(solutions?.aside?.heading).toBe("Featured resources");
+		expect(solutions?.aside?.items.length).toBe(5);
 	});
 
 	it("uses valid, non-placeholder destinations everywhere", () => {
@@ -81,28 +73,21 @@ describe("navigation configuration", () => {
 			expect(entry.href).not.toContain("TODO");
 			const external = entry.external ?? isExternalHref(entry.href);
 			if (external) {
-				expect(entry.href).toMatch(/^https:\/\//);
+				expect(entry.href).toMatch(/^(https:\/\/|mailto:)/);
 			} else {
 				expect(entry.href.startsWith("/") || entry.href.startsWith("#")).toBe(true);
 			}
 		}
-		const anchors = all
-			.filter((entry) => entry.href.includes("#"))
-			.map((entry) => entry.href.split("#")[1]);
-		for (const anchor of anchors) {
-			expect([
-				"deploy",
-				"databases",
-				"infrastructure",
-				"developers",
-				"templates",
-				"platform",
-				"deployments",
-				"observability",
-				"install",
-				"faq",
-				"open-source",
-			]).toContain(anchor);
+		for (const menu of getMegaMenus()) {
+			for (const destination of [
+				...menu.columns.flatMap((column) => column.items),
+				...(menu.aside?.items ?? []),
+				...(menu.footer ?? []).map((item) => ({ label: item.title, href: item.href, external: item.external })),
+				menu.primary,
+			]) {
+				expect(isExternalHref(destination.href)).toBe(false);
+				expect(AVAILABLE_INTERNAL_PATHS.has(destination.href.split("#")[0])).toBe(true);
+			}
 		}
 	});
 
@@ -128,34 +113,32 @@ describe("navigation configuration", () => {
 			}
 		}
 		expect(mobileUtilityActions.map((item) => item.label)).toEqual([
-			"GitHub",
+			"GitHub repository",
 			"Discord",
 			"Documentation",
-			"Contact sales",
+			"Contact",
 		]);
 	});
 
 
-	it("keeps documentation destinations inside the website", () => {
-		const all = collectNavigationLinks();
-		for (const entry of all) {
-			expect(entry.href).not.toContain("docs.notploy.com");
-		}
-		const allowedExternalHosts = [
-			"github.com",
-			"discord.gg",
-			"skygenesisenterprise.com",
-			"app.notploy.com",
-		];
-		for (const entry of all) {
+	it("keeps every mega menu destination on an internal page", () => {
+		const allowedExternalHosts = ["github.com", "discord.gg", "app.notploy.com"];
+		for (const entry of collectNavigationLinks()) {
 			if (isExternalHref(entry.href)) {
-				const url = new URL(entry.href);
-				expect(allowedExternalHosts).toContain(url.hostname);
+				expect(allowedExternalHosts).toContain(new URL(entry.href).hostname);
 			} else if (entry.href.startsWith("/")) {
 				const path = entry.href.split("#")[0];
-				expect(path === "" || VALID_INTERNAL_PATHS.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))).toBe(true);
+				expect(path === "" || VALID_INTERNAL_PATHS.includes(path)).toBe(true);
 			}
 		}
+	});
+
+	it("maps route prefixes and explicit metadata to active menus", () => {
+		expect(getActiveMenuId("/products/applications")).toBe("products");
+		expect(getActiveMenuId("/solutions/enterprise")).toBe("solutions");
+		expect(getActiveMenuId("/self-hosted")).toBe("solutions");
+		expect(getActiveMenuId("/developers/cli")).toBe("developers");
+		expect(getActiveMenuId("/resources/blog")).toBe("resources");
 	});
 
 	it("keeps the Dokploy-style right header actions", () => {
@@ -165,7 +148,7 @@ describe("navigation configuration", () => {
 		expect(headerActions.contactSales.label).toBe("Contact sales");
 		expect(headerActions.signUp.label).toBe("Get started");
 		expect(headerActions.signIn.href).toBe("https://app.notploy.com");
-		expect(headerActions.signUp.href).toBe("https://app.notploy.com");
+		expect(headerActions.signUp.href).toBe("/get-started");
 		expect(headerActions.contactSales.href).toBe("/contact-sales");
 		expect(headerActions.github.href).toBe("https://github.com/skygenesisenterprise/notploy");
 	});

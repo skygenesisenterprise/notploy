@@ -39,6 +39,7 @@ apps/notploy/electron/out
 web/apps/docs/out
 web/apps/website/.next
 web/apps/website/out
+web/apps/website/.static-export-disabled
 
 # Version control and CI
 .git
