@@ -1,0 +1,74 @@
+---
+title: Creating a client
+description: Configure the singleton client or create one client per Notploy instance.
+---
+
+`@notploy/sdk` exports two client patterns: a process-wide singleton named `client`, and a factory named `createClient()`.
+
+## The singleton client
+
+Most scripts use the singleton. Set its configuration before the first request:
+
+```ts
+import { client } from "@notploy/sdk";
+
+client.setConfig({
+  baseUrl: "https://notploy.example.com/api",
+  headers: { "x-api-key": process.env.NOTPLOY_API_KEY ?? "" },
+});
+```
+
+All generated operations use the singleton when no `client` option is passed.
+
+## One client per instance
+
+Use `createClient()` when a process talks to more than one Notploy instance. Each client keeps its own base URL, headers and options. Pass it to an operation with the `client` option:
+
+```ts
+import { createClient, projectAll } from "@notploy/sdk";
+
+const production = createClient({
+  baseUrl: "https://notploy.example.com/api",
+  headers: { "x-api-key": process.env.PROD_API_KEY ?? "" },
+});
+
+const staging = createClient({
+  baseUrl: "https://staging.notploy.example.com/api",
+  headers: { "x-api-key": process.env.STAGING_API_KEY ?? "" },
+});
+
+const [prodProjects, stagingProjects] = await Promise.all([
+  projectAll({ client: production }),
+  projectAll({ client: staging }),
+]);
+```
+
+`createConfig()` creates a configuration object, and `mergeHeaders()` combines header sources. Both are exported for advanced setups.
+
+## Client options
+
+The client accepts the standard `fetch` request options plus the SDK options below.
+
+| Option | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `baseUrl` | `string` | `https://your-notploy-instance.com/api` | Base URL for every request. Set it to your instance URL plus `/api`. |
+| `headers` | `HeadersInit` | none | Request headers, including `x-api-key`. |
+| `fetch` | `typeof fetch` | `globalThis.fetch` | Custom fetch implementation. |
+| `responseStyle` | `"fields" \| "data"` | `"fields"` | Return `{ data, error, request, response }` or only the data. |
+| `throwOnError` | `boolean` | `false` | Reject the promise instead of returning an error object. |
+| `parseAs` | `"auto" \| "json" \| "text" \| "blob" \| "arrayBuffer" \| "formData" \| "stream"` | `"auto"` | Response parser. |
+| `auth` | function | none | Resolve authentication dynamically per request. |
+
+## Per-request options
+
+Each operation accepts the same options, plus `body`, `query` and `path`, and an explicit `client`:
+
+```ts
+const { data, error } = await projectOne({
+  client: production,
+  query: { projectId: "project_example123" },
+  timeout: 10000,
+});
+```
+
+See [Making requests](/docs/sdk/requests) for the request shape.

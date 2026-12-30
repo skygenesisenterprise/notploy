@@ -5,8 +5,6 @@ description: Create custom roles with granular permissions for your organization
 
 Custom Roles let Enterprise users go beyond the default **Owner**, **Admin**, and **Member** roles by creating tailored roles with fine-grained permissions. Assign exactly the access each team member needs — no more, no less.
 
-<ImageZoom src="/assets/images/ui/create-custom-role.webp" alt="Create Custom Role modal with permission presets and granular toggles" width={1600} height={775} className="rounded-lg"/>
-
 ## Overview
 
 In the free version, Notploy provides three built-in roles: **Owner**, **Admin**, and **Member**. Members have a limited, fixed set of permissions. With Enterprise, you can create **custom roles** that combine any of the available permissions below, then assign those roles to users in your organization.
@@ -334,7 +332,9 @@ Members of a restricted role:
 
 ## Using a Role on API Keys
 
-Owners and admins can give an API key exactly the permissions of a custom role: in **Add API key**, choose **Use a role** under **Permissions** and pick the **Role**. Edits and renames of the role apply to the key right away, and a role used by an API key can't be deleted until those keys are deleted. See [API Key Permissions](/docs/api#api-key-permissions).
+API keys act with the organization role of their owner (see `packages/server/src/lib/auth.ts`). To give an API key the permissions of a custom role, assign that custom role to a dedicated member account and create the key from that account. The key inherits the member's current role; changes to the role apply to the key's next request. API keys never receive instance administrator privileges.
+
+See [API keys and permissions](/docs/api/permissions).
 
 You can also pick a custom role directly in the **Invite member** dialog.
 

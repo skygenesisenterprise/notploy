@@ -1,0 +1,36 @@
+---
+title: TypeScript SDK
+description: Call the Notploy API from TypeScript or JavaScript with the official, fully typed SDK.
+---
+
+`@notploy/sdk` is the official TypeScript SDK for the Notploy API. The package is generated from the OpenAPI specification, so each documented endpoint has a typed function with typed inputs and responses.
+
+The SDK is a thin client over the HTTP API. It does not wrap the dashboard, the CLI or the platform internals. Anything the API does not expose is not available through the SDK.
+
+## What the SDK covers
+
+- Every operation in the maintained Notploy OpenAPI specification (603 exported operation functions at the time of writing).
+- The low-level client runtime: `client`, `createClient`, `createConfig` and `mergeHeaders`.
+- Request, response and error types generated from the specification.
+
+## Requirements
+
+- Node.js 20.19 or newer for server-side use, or a runtime with the standard `fetch` API.
+- A running Notploy instance.
+- An API key with the permissions you need. See [Authentication](/docs/sdk/authentication).
+
+## Choose your next step
+
+| Goal | Page |
+| --- | --- |
+| Install the package | [Installation](/docs/sdk/installation) |
+| Make a first request | [Quickstart](/docs/sdk/quickstart) |
+| Configure the client | [Creating a client](/docs/sdk/client) |
+| Handle failures | [Error handling](/docs/sdk/errors) |
+| Find an operation | [Resources](/docs/sdk/resources) |
+
+## Related documentation
+
+- [API](/docs/api): the HTTP contract, authentication and permissions.
+- [CLI](/docs/cli): the same API from the terminal.
+- [Core](/docs/core): platform concepts and operations.

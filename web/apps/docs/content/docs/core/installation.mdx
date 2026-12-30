@@ -34,18 +34,7 @@ Remote servers added from the dashboard use a different setup script that suppor
 
 ### Providers
 
-There are multiple VPS providers to choose from:
-
-- [Hostinger](https://www.hostinger.com/vps-hosting?ref=notploy) Get 20% Discount using this referral link: [Referral Link](https://www.hostinger.com/vps-hosting?REFERRALCODE=1SIUMAURICI97)
-- [AmericanCloud](https://app.americancloud.com/register?ref=notploy) Receive 20$ credits for free: [Referral Link](https://app.americancloud.com/register?ref=notploy)
-- [Teramont](https://teramont.net/notploy) Get 15% discount for free: [Referral Link](https://teramont.net/?partner_coupon=NOTPLOY&aff_link=https%3A%2F%2Fbilling.teramont.net%2Faff.php%3Faff%3D53%26url%3Dhttps%3A%2F%2Fteramont.net%2Fnotploy-hosting)
-- [Hetzner](https://www.hetzner.com/cloud/) Get 20€ credits for free with this referral link: [Referral Link](https://hetzner.cloud/?ref=vou4fhxJ1W2D)
-- [DigitalOcean](https://www.digitalocean.com/pricing/droplets#basic-droplets) Get 200$ credits for free with this referral link: [Referral Link](https://m.do.co/c/7613f9ec4e85)
-- [Vultr](https://www.vultr.com/pricing/#cloud-compute) Referral Link: [Referral Link](https://www.vultr.com/?ref=9679828)
-- [Linode](https://www.linode.com/es/pricing/#compute-shared)
-- [Scaleway](https://www.scaleway.com/en/pricing/?tags=baremetal,available)
-- [Google Cloud](https://cloud.google.com/)
-- [AWS](https://aws.amazon.com/ec2/pricing/)
+Any Linux virtual private server (VPS) or dedicated server that meets the requirements works. The server must run a maintained Linux distribution, provide at least the disk and memory in the table below, and expose ports `80`, `443` and `3000`.
 
 ### Requirements
 
@@ -69,11 +58,6 @@ Disk fills up with Docker images and build cache over time. Notploy can clean th
   ```
 </Callout>
 
-<Callout>
-  **Suggestion:** For cost efficiency with reliable service, we recommend
-  Hetzner as the best value-for-money VPS provider.
-</Callout>
-
 ### Port Requirements
 
 Before installing Notploy, ensure the following ports are available on your server:
@@ -90,11 +74,7 @@ Before installing Notploy, ensure the following ports are available on your serv
 
 Notploy utilizes Docker, so it is essential to have Docker installed on your server. If Docker is not already installed, Notploy's installation script will install it automatically. Use the following command to install Notploy:
 
-
-<div className="flex flex-col gap-10 px-4 bg-green-200 dark:bg-[#031F10] text-green-900 dark:text-green-300 rounded-lg">
-
- Notploy Cloud:  Use Notploy directly without worrying about maintenance or updates. Enjoy a hassle-free experience with Notploy Cloud.  <a href="https://app.notploy.com/register" className="text-green-600 underline">Sign up</a>
-</div>
+To use Notploy Cloud instead of installing Notploy yourself, see [Notploy Cloud](/docs/core/cloud).
 
 ```bash
 curl -sSL https://notploy.com/install.sh | sh
@@ -107,7 +87,6 @@ curl -sSL https://notploy.com/install.sh | sh
 When it runs in a terminal, the script shows one line per step and writes the full output of every command to `/var/log/notploy-install.log` (or to a temporary file under `/tmp` if `/var/log` isn't writable). If a step fails, it prints the last lines of that log. Updates (`sh -s update`) append to the same file. Set `NO_COLOR=1` to disable the colors. When the output isn't a terminal (for example in CI or when redirected to a file), the commands' output is printed directly instead.
 
 See [Manual Installation](/docs/core/manual-installation) if you want to customize your Notploy installation.
-
 
 ### Advanced Installation Options
 
@@ -205,17 +184,7 @@ Open your web browser and navigate to `http://your-ip-from-your-vps:3000`. You w
 
 ### Initial Configuration
 
-1. **Create an Admin Account:** Fill in the necessary details to set up your administrator account. This account will be the admin account for Notploy.
-
-{" "}
-
-<ImageZoom
-  src="/assets/images/setup.webp"
-  width={1300}
-  height={833}
-  alt="home og image"
-  className="rounded-lg"
-/>
+1. **Create an admin account:** fill in the details for the first administrator account.
 
 ### Secure Your Installation
 After setting up your admin account, it's crucial to secure your Notploy installation by enabling HTTPS.

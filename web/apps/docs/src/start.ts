@@ -4,6 +4,7 @@ import {
 	createMiddleware,
 	createStart,
 } from "@tanstack/react-start";
+import { legacyDocRedirects } from "../scripts/redirects.mjs";
 
 /**
  * Redirects previously configured in `next.config.mjs` (all permanent → 308).
@@ -14,13 +15,11 @@ function getRedirect(pathname: string): string | undefined {
 			? pathname.slice(0, -1)
 			: pathname;
 
-	if (path === "/") return "/docs/core";
-	if (path === "/docs/cli/enviroment") return "/docs/cli/environment";
-	if (path === "/docs/core/Docker") return "/docs/core/docker";
+	const exact = legacyDocRedirects.find((entry) => entry.source === path);
+	if (exact) return exact.destination;
 	// old per-tag API pages (`/docs/api/reference-sshKey`) → regenerated pages (`/docs/api/sshkey`)
 	if (path.startsWith("/docs/api/reference-"))
 		return `/docs/api/${path.slice("/docs/api/reference-".length).toLowerCase()}`;
-	if (path === "/docs/templates") return "https://notploy.com/templates";
 	if (path.startsWith("/docs/templates/"))
 		return `https://notploy.com/templates/${path.slice("/docs/templates/".length)}`;
 }

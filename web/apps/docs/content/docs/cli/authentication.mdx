@@ -1,71 +1,81 @@
 ---
 title: Authentication
-description: A guide to authenticating with the Notploy CLI
+description: Create an API key and authenticate the Notploy CLI with the auth command, profiles or environment variables.
 ---
 
-The Notploy CLI authenticates with an API key. You need the URL of your Notploy server and an API key generated from the dashboard.
+The Notploy CLI authenticates with an API key. You need the URL of your Notploy instance and an API key created in the dashboard.
 
-## Creating an API Key
+## Create an API key
 
-Owners and admins can always create API keys. Members need the **API & CLI** permission (see [Permissions](/docs/core/permissions)); without it, the **API keys** block is hidden from their profile.
+Owners and admins can always create API keys. Other members need the API permission. See [Permissions](/docs/core/permissions).
 
-Go to **Settings → Profile**, find the **API keys** block and click **Add API key**. The dialog has these fields:
+1. Open **Profile** and find the **API keys** section.
+2. Select **Add API key**.
+3. Choose a name, an optional prefix, an expiration date, the organization and optional rate limits.
+4. Save the key and copy it when it is shown. Notploy shows it only once.
 
-| Field | Description |
-| --- | --- |
-| **Name** | A name to recognize the key. |
-| **Prefix** (optional) | A prefix added to the generated key. |
-| **Expires** | By default, a key never expires. Setting an expiration date is recommended if the key will be used by a script, CI job, or anything outside your own machine. |
-| **Organization** | The organization the key acts on. The CLI works on this organization's resources, so create one key per organization. |
-| **Advanced limits** (optional) | **Rate limit** (max requests per time window, self-hosted) and **Usage quota** (total requests, optionally refilled over time). Leave them empty for unlimited use. |
-
-After you save, Notploy shows the key once. Copy it and store it safely: treat it like a password.
-
-<ImageZoom  src="/assets/cli/token.webp" width={800} height={388} alt='API keys block in Settings → Profile' className="rounded-lg" />
-
-## Authenticating
-
-There are three ways to provide the server URL and the API key.
-
-### Option 1: The `auth` command
+## Authenticate with a command
 
 ```bash
-notploy auth -u https://panel.example.com -t YOUR_API_KEY
+notploy auth --url https://notploy.example.com --token "YOUR_API_KEY"
 ```
 
-The command validates the credentials against your server and, if they are valid, saves the URL and the API key in a `config.json` file inside the CLI installation directory (the command prints the path). You only need to run it once.
-
-The key is stored in plain text. With a global npm install, writing this file may require write access to the global npm prefix.
-
-| Option | Description |
-| --- | --- |
-| `-u, --url <url>` | URL of your Notploy server |
-| `-t, --token <token>` | API key generated in your Notploy dashboard |
-
-### Option 2: Environment variables
+`auth` validates the credentials against `user.get` before saving them. Use `--no-verify` only when you intentionally want to store a key that cannot be checked yet.
 
 ```bash
-export NOTPLOY_URL="https://panel.example.com"
+notploy auth --url http://localhost:3000 --token dev-key --no-verify
+```
+
+| Option | Purpose |
+| --- | --- |
+| `-u, --url <url>` | URL of the Notploy server |
+| `-t, --token <token>` | API key from the dashboard |
+| `--no-verify` | Save credentials without validating them |
+| `--no-input` | Do not prompt; fail if a value is missing |
+| `--json` | Output machine-readable JSON |
+
+The command stores the URL and key in the user-level configuration file. See [Profiles](/docs/cli/profiles#configuration-location) for the path.
+
+## Environment variables
+
+Environment variables are the preferred method for CI and temporary shells:
+
+```bash
+export NOTPLOY_URL="https://notploy.example.com"
 export NOTPLOY_API_KEY="YOUR_API_KEY"
 ```
 
-When both variables are set, they take priority over the credentials saved by the `auth` command. If only one of them is set, the CLI falls back to `config.json`. `NOTPLOY_AUTH_TOKEN` is still accepted as a legacy alias of `NOTPLOY_API_KEY`. This is the recommended option for CI jobs and scripts.
+`NOTPLOY_AUTH_TOKEN` is accepted as a legacy fallback for `NOTPLOY_API_KEY`. Environment variables take priority over stored profiles.
 
-### Option 3: A `.env` file
+## `.env` file
 
-Create a `.env` file in the directory where you run the CLI:
+The CLI loads `.env` from the current working directory when `NOTPLOY_NO_DOTENV` is not set. Shell variables already set take priority over `.env` values.
 
-```bash
-NOTPLOY_URL="https://panel.example.com"
+```env
+NOTPLOY_URL="https://notploy.example.com"
 NOTPLOY_API_KEY="YOUR_API_KEY"
 ```
 
-The CLI loads it automatically. Variables already defined in your shell take priority over the ones in the `.env` file.
+Do not commit `.env` files.
 
-## Verifying the credentials
-
-Run any read command to confirm the CLI can reach your server, for example:
+## Verify credentials
 
 ```bash
-notploy project all
+notploy auth status --verify --json
+notploy doctor
 ```
+
+`auth status` shows the resolved profile, URL, credential source and a redacted token. It never prints the full key.
+
+## Rotate a key
+
+1. Create a new key in the dashboard.
+2. Authenticate again or update the profile.
+3. Run `notploy doctor` to verify.
+4. Revoke the old key.
+
+## Related documentation
+
+- [Profiles](/docs/cli/profiles)
+- [API authentication](/docs/api#authentication)
+- [SDK authentication](/docs/sdk/authentication)

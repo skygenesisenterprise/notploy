@@ -1,101 +1,100 @@
 ---
+full: true
 title: Notploy API
-description: How to interact with the notploy API for administrators and users
+description: Access Notploy operations over HTTP through the OpenAPI-compatible API layer.
 ---
 
-In some cases, you may need to interact directly with the notploy API. Here's how both administrators and users can do this.
+The Notploy API exposes the server procedures through an OpenAPI-compatible HTTP handler. The handler is `createOpenApiNextHandler` from `@notploy/trpc-openapi`, mounted in the Next.js catch-all route `pages/api/[...trpc].ts` and authenticated by `validateRequest` from `@notploy/server`.
 
-## For Administrators
+## Base URL
 
-1. Access the Swagger UI by navigating to `your-vps-ip:3000/swagger`.
-2. Use the Swagger interface to interact with the API.
-3. By default, access to the Swagger UI is restricted, and only authenticated administrators can access the API.
+The API base URL is your Notploy URL followed by `/api`:
 
-## For Users
+```text
+http://<notploy-host>:3000/api
+```
 
-1. By default, users do not have direct access to the API.
-2. Administrators can grant users access to:
-   - Generate API keys
-   - Access the Swagger UI
-3. If you need access, contact your administrator.
+Example for a local instance:
 
-Note: The API provides advanced functionalities. Make sure you understand the operations you're performing to avoid unintended changes to the system.
+```text
+http://localhost:3000/api
+```
 
-## Usage
+Each procedure is addressed by its namespace and name, for example `/api/project.all` or `/api/application.create`. The generated reference pages in this section list the operations from the maintained OpenAPI specification.
 
-By default the OpenApi base url is `http://localhost:3000/api`, you need to replace with the ip of your notploy instance or the domain name.
+## Authentication
 
-### Authentication
+The API handler accepts two credential types:
 
-The API uses API keys for authentication. Create one in **Settings → Profile**, in the **API keys** block, with **Add API key**, and choose what it can do under **Permissions** (see [API Key Permissions](#api-key-permissions)). Send the key in the `x-api-key` header of every request.
+1. **API key** in the `x-api-key` header. This is the documented method.
+2. **Bearer token** in `Authorization: Bearer <token>`. The server accepts it as a compatibility path for CI/CD clients, especially GitHub Actions.
 
-Let's take a example of authenticated request:
+If no API key or bearer token is present, the handler falls back to the Better Auth session cookie. Requests without a valid credential receive `401`.
+
 ```bash
-curl -X 'GET' \
-  'https://your-domain.com/api/project.all' \
+curl -X GET \
+  'https://notploy.example.com/api/project.all' \
   -H 'accept: application/json' \
-  -H 'x-api-key: YOUR-GENERATED-API-KEY'
-```
-then you will get the something like this:
-
-```json
-[
-  {
-    "projectId": "klZKsyw5g-QT_jrWJ5T-w",
-    "name": "Random",
-    "description": "",
-    "createdAt": "2026-06-19T15:05:58.785Z",
-    "organizationId": "_WrKZbs7iJAA3p4N2Yfyu",
-    "env": "",
-    "environments": [
-      {
-        "environmentId": "Qd3xK0yTn5Jc8mVbR2LwA",
-        "name": "production",
-        "isDefault": true,
-        "applications": [],
-        "mariadb": [],
-        "mongo": [],
-        "mysql": [
-          {
-            "mysqlId": "N3cudwO46TiDXzBm4SaQ1",
-            "name": "mysql",
-            "applicationStatus": "done"
-          }
-        ],
-        "postgres": [],
-        "redis": [
-          {
-            "redisId": "TtFK5S4QFaIjaNGOb8Ku-",
-            "name": "redis",
-            "applicationStatus": "done"
-          }
-        ],
-        "libsql": [],
-        "compose": []
-      }
-    ],
-    "projectTags": []
-  }
-]
+  -H 'x-api-key: YOUR_API_KEY'
 ```
 
-## API Key Permissions
+See [Authentication](/docs/api/authentication) for API key creation and request context rules.
 
-When you create a key, **Permissions** sets what it can do:
+## Authorization
 
-| Type | Allows |
+The API does not use a separate permission system. Every procedure checks the permissions of the authenticated identity:
+
+- For an API key, the identity is the key owner's membership in the organization stored in the key's `metadata.organizationId`. The organization role comes from `member.role`.
+- API keys are organization-scoped credentials. They never receive instance-level administrator privileges, even when the key owner is an instance administrator.
+- A key without a resolvable organization cannot authenticate.
+- Procedures expose permissions through `withPermission(resource, action)`. The rules live in `@notploy/server/services/permission.ts` and `lib/access-control.ts`.
+
+See [API keys and permissions](/docs/api/permissions).
+
+## Request limits
+
+The API catch-all route enforces body size limits before the procedure runs:
+
+| Limit | Default | Environment variable |
+| --- | --- | --- |
+| JSON body size | 10 MiB | `OPENAPI_MAX_JSON_BODY_SIZE` |
+| Multipart upload size | 1 GiB | `OPENAPI_MAX_UPLOAD_SIZE` |
+
+- A multipart request without a numeric `Content-Length` header returns `411` with `{ "message": "Content-Length required" }`.
+- A request above the limit returns `413` with `{ "message": "Payload too large" }`.
+- The handler runs with `bodyParser: false`. Do not add another parser in front of it.
+
+## Health endpoint
+
+The public health endpoint is outside the API procedure namespace:
+
+| Request | Behavior |
 | --- | --- |
-| **Full access** | Everything you can do in the organization. Keys created before permissions existed keep this. |
-| **Read-only** | View services, deployments and logs. Secrets are redacted. |
-| **Choose permissions** (shown as **Custom**) | What a [member](/docs/core/permissions) can do on services, plus the capabilities you tick: creating and deleting projects, environments and services, **Docker**, **Traefik files**, **SSH keys** and **Git providers**. |
-| **Use a role** (shown as **Custom role**, Enterprise) | The permissions of one of the organization's [custom roles](/docs/core/enterprise/custom-roles). Changes to the role apply to the key right away. |
+| `GET /api/health` | Always returns `200` while the process serves HTTP; includes `ok: true`. |
+| `GET /api/health?ready=1` | Returns `200` when the control plane is ready, otherwise `503` with `ok: false`. |
 
-Every type except **Full access** can also be scoped with **Limit to specific projects**: pick the projects, environments and services the key can reach. Without it, the key reaches every project you can.
+Responses use `Cache-Control: no-store` and do not expose component names or internal diagnostics.
 
-Good to know:
+## Swagger UI
 
-- A key only narrows its owner's permissions. A request succeeds only if both you and the key are allowed to do it.
-- Restricted keys (anything but **Full access**) can't create other API keys, manage users, organizations or billing, or open WebSocket connections (terminals, live logs).
-- A key's permissions can't be edited after creation. Delete it and create a new one instead.
-- Services added later to a selected project aren't included automatically, except those the key creates itself.
-- A **Use a role** key stops working if the Enterprise license expires or its owner is no longer an owner or admin. A role used by a key can't be deleted.
+Administrators with the `api` read permission can open `/swagger`. The page loads the OpenAPI document from `settings.getOpenApiDocument` and sends the `x-api-key` value entered in Swagger UI.
+
+## API sections
+
+| Page | Covers |
+| --- | --- |
+| [Authentication](/docs/api/authentication) | API key headers, session fallback and request identity |
+| [API keys and permissions](/docs/api/permissions) | Key creation fields, organization scope and permission checks |
+| [CI/CD tokens](/docs/api/cicd-tokens) | Scoped deployment tokens and the `cicd` procedures |
+| [Requests and responses](/docs/api/conventions) | Paths, methods, input placement, body limits and rate limiting |
+| [Errors](/docs/api/errors) | Error response shape, status codes and common causes |
+| [Webhooks and callbacks](/docs/api/webhooks) | Provider callbacks, deploy webhooks and health routes |
+| [Examples](/docs/api/examples) | Verified request examples |
+| [Troubleshooting](/docs/api/troubleshooting) | Diagnose authentication, payload and compatibility errors |
+| Generated reference | Per-namespace procedures, parameters and schemas |
+
+## Related documentation
+
+- [TypeScript SDK](/docs/sdk)
+- [CLI](/docs/cli)
+- [Core](/docs/core)

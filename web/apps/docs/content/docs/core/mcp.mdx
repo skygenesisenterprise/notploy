@@ -62,7 +62,7 @@ The standalone server exposes the Notploy API as MCP tools and authenticates wit
 - A Notploy **API key**. Create one in **Settings → Profile**, in the **API keys** block (**Add API key**).
 
 <Callout type="warn">
-  The standalone server can do anything its API key allows. A **Full access** key from an owner can delete projects. Give the key only the [permissions](/docs/api#api-key-permissions) the assistant needs, for example **Read-only** or limited to specific projects.
+  The standalone server acts with the organization role of the API key owner. An owner's key can delete projects and services. Create the key from an account with the smallest role the assistant needs, and keep instance-level operations on a dashboard session. See [API keys and permissions](/docs/api/permissions).
 </Callout>
 
 ### Configuration
@@ -190,4 +190,4 @@ docker run --rm -p 3000:3000 \
 
 - [API](/docs/api): the REST API, and API key permissions.
 - [CLI](/docs/cli): manage Notploy from your terminal.
-- [SDK](/docs/core/sdk): call the API from TypeScript.
+- [SDK](/docs/sdk): call the API from TypeScript.

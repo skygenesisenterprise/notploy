@@ -38,31 +38,15 @@ For the other sources, you add a webhook in your Git provider or registry that p
 - Docker Hub (Only for Applications)
 - GitHub Container Registry / GitHub Packages (Only for Applications)
 
-
-
 ### Configuration Steps
 
 1. **Enable Autodeploy**: In your service, go to **Settings → Source** and turn on the **Autodeploy** switch.
 2. **Obtain Webhook URL**: Go to the **Deployments** tab, open the **⋯** menu and click **Copy webhook URL**. From the same menu, **Regenerate webhook** creates a new URL and invalidates the old one.
 
-<ImageZoom
-  src="/assets/webhook-url.webp"
-  alt="Webhook URL"
-  width={1000}
-  height={500}
-/>
-
 3. **Configure Your Repository**:
    - Navigate to your repository settings on your chosen platform.
    - Add the webhook URL provided by Notploy.
    - Select push events as the trigger. For GitHub webhooks, set the content type to `application/json`.
-
-<ImageZoom
-  src="/assets/webhook-github.webp"
-  alt="Webhook URL"
-  width={1000}
-  height={500}
-/>
 
 #### Important Notes
 
@@ -70,11 +54,9 @@ For the other sources, you add a webhook in your Git provider or registry that p
 - **Watch Paths**: If the service has [watch paths](/docs/core/watch-paths), pushes that don't change a matching file are skipped. Azure DevOps doesn't support watch paths.
 - **Docker Tags**: For deployments using Docker Hub or GHCR, ensure the tag pushed matches the one specified in Notploy.
 
-
 <Callout type="info">
     The steps are almost the same for all the Git providers. See the guide of each provider for the exact steps: [GitLab](/docs/core/gitlab#setup-automatic-deployments), [Bitbucket](/docs/core/bitbucket#setup-automatic-deployments), [Gitea](/docs/core/gitea#setup-automatic-deployments) and [Azure DevOps](/docs/core/azure-devops#setup-automatic-deployments).
 </Callout>
-
 
 ## Docker Hub (Applications)
 

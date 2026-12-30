@@ -6,11 +6,11 @@ export const gaId = "G-HZ71HG38HN";
 
 export const siteTitle = "Notploy Documentation";
 export const siteDescription =
-	"Open Source Alternative to Vercel, Netlify and Heroku. Deploy your applications with ease.";
+	"Official documentation for Notploy: install the platform, deploy applications, and manage servers.";
 
-/** `%s | Notploy`, same as the previous Next.js title template */
+/** Global title template: `{page} | Notploy Documentation` */
 export function pageTitle(title?: string) {
-	return title ? `${title} | ${appName}` : siteTitle;
+	return title ? `${title} | ${siteTitle}` : siteTitle;
 }
 
 export function getPageImage(page: { slugs: string[] }) {

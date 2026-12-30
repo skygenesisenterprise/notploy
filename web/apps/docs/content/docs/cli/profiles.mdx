@@ -1,0 +1,68 @@
+---
+title: Profiles
+description: Store separate credentials for local, staging and production Notploy instances.
+---
+
+A profile is a named pair of server URL and API key. The first profile defaults to `default`. Profiles keep staging and production credentials separate.
+
+## Manage profiles
+
+```bash
+notploy profile add local --url http://localhost:3000 --token local-key
+notploy profile add staging --url https://staging.notploy.example.com --token "$STAGING_KEY"
+notploy profile add production --url https://notploy.example.com --token "$PRODUCTION_KEY"
+
+notploy profile use staging
+notploy profile list
+notploy profile show production
+notploy profile remove staging
+```
+
+Use a profile for one command without changing the selected profile:
+
+```bash
+notploy project all --profile production
+notploy --profile production project all
+```
+
+Inspect or remove credentials without printing secrets:
+
+```bash
+notploy auth status
+notploy profile list --json
+notploy auth logout --profile staging
+```
+
+`profile list`, `profile show` and `auth status` always redact tokens.
+
+## Configuration precedence
+
+The CLI resolves each value independently. Higher rows win:
+
+| Setting | Precedence |
+| --- | --- |
+| Profile name | `--profile` → `NOTPLOY_PROFILE` → `notploy.yaml` `profile` → current profile → `default` |
+| Server URL | `--notploy-url` → `NOTPLOY_URL` → selected profile |
+| API key | `--notploy-token` → `NOTPLOY_API_KEY` → `NOTPLOY_AUTH_TOKEN` → selected profile |
+| Request timeout | `--timeout` → `NOTPLOY_TIMEOUT` → `notploy.yaml` `timeoutMs` → `30000` |
+| Resource identifiers | command flag → `NOTPLOY_*_ID` → `notploy.yaml` |
+| `.env` values | Fill variables not already set in the shell |
+
+## Configuration location
+
+CLI configuration is stored outside the package directory:
+
+| Platform | Default location |
+| --- | --- |
+| Linux | `$XDG_CONFIG_HOME/notploy/config.json` or `~/.config/notploy/config.json` |
+| macOS | `~/Library/Application Support/notploy/config.json` |
+| Windows | `%APPDATA%\notploy\config.json` |
+
+Set `NOTPLOY_CONFIG_DIR` to override the directory. The CLI creates the directory with mode `0700` and the configuration file with mode `0600` where the filesystem supports POSIX permissions. Credentials are stored as plain JSON, not in an OS keychain.
+
+Cloud maintenance state is stored separately under `/etc/notploy/cli` by default. See [Cloud](/docs/cli/cloud).
+
+## Related documentation
+
+- [Authentication](/docs/cli/authentication)
+- [Automation](/docs/cli/automation)

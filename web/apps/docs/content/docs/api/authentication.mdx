@@ -1,0 +1,74 @@
+---
+full: true
+title: Authentication
+description: Send an API key in x-api-key or a bearer token and understand how the server resolves the request identity.
+---
+
+The API authenticates requests in `validateRequest` (`packages/server/src/lib/auth.ts`). It extracts a credential in this order:
+
+1. `x-api-key` header, when it is a non-empty string.
+2. `Authorization: Bearer <token>` header, when the `x-api-key` header is absent.
+3. Better Auth session cookie, when no key is present.
+
+## API key header
+
+This is the documented method:
+
+```bash
+curl -X GET \
+  'https://notploy.example.com/api/project.all' \
+  -H 'accept: application/json' \
+  -H 'x-api-key: YOUR_API_KEY'
+```
+
+## Bearer token
+
+The server accepts `Authorization: Bearer <token>` for CI/CD compatibility. Use `x-api-key` unless a tool only supports bearer authentication.
+
+```bash
+curl -X GET \
+  'https://notploy.example.com/api/project.all' \
+  -H 'Authorization: Bearer YOUR_API_KEY'
+```
+
+## Session cookie fallback
+
+When neither header is present, the handler validates the browser session cookie through Better Auth. Dashboard requests use this path. Scripts and integrations should use an API key, not a copied session cookie.
+
+## Request context for API keys
+
+When a key is valid, the server builds the request context from the key record:
+
+| Context field | Source |
+| --- | --- |
+| Session user | Owner of the key |
+| Active organization | `metadata.organizationId` in the `apikey` row |
+| Organization role | `member.role` for the owner in that organization |
+| `user.viaApiKey` | `true` |
+| `user.isInstanceAdmin` | Always `false` |
+| `apiKey` | Key metadata: `id`, `name`, `prefix`, `metadata` (never the secret) |
+
+A key whose `metadata.organizationId` is missing or invalid cannot authenticate. Such a key gets an empty context, and the request fails with `401`.
+
+## Failed authentication
+
+- An invalid or revoked key returns `401`.
+- The API handler returns `401` with JSON `{ "message": "Unauthorized" }` when no user or session is resolved.
+- An authenticated key without the required organization permission returns `403` with a tRPC error body.
+
+## Create a key
+
+1. Open **Profile** in the dashboard.
+2. In the **API keys** section, select **Add API key**.
+3. Enter a name of 1 to 32 characters, an optional prefix and an optional expiration.
+4. Select the organization the key acts for.
+5. Copy the key when it is shown. The stored key secret is never returned again.
+
+Key creation requires the `api` read permission. The procedure is `user.createApiKey`. See [API keys and permissions](/docs/api/permissions).
+
+## Related documentation
+
+- [API keys and permissions](/docs/api/permissions)
+- [CI/CD tokens](/docs/api/cicd-tokens)
+- [SDK authentication](/docs/sdk/authentication)
+- [CLI authentication](/docs/cli/authentication)

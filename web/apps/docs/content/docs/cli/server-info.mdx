@@ -1,0 +1,27 @@
+---
+title: Server info
+description: Report server identity, latency and API compatibility from the CLI.
+---
+
+`notploy server info` reports the resolved profile and URL, request latency, the CLI's expected API specification version and command count, the authenticated user and the server clock when available. It never prints the API key.
+
+## Usage
+
+```bash
+notploy server info
+notploy server info --json
+notploy server info --profile production
+```
+
+| Option | Purpose |
+| --- | --- |
+| `--profile <name>` | Use a specific profile |
+| `--json` | Output machine-readable JSON |
+
+Use this command to check API compatibility when a command returns `404` or behaves differently from your CLI version.
+
+## Related documentation
+
+- [Doctor](/docs/cli/doctor)
+- [Automation](/docs/cli/automation)
+- [Troubleshooting](/docs/sdk/troubleshooting)

@@ -1,0 +1,23 @@
+{
+	"title": "SDK",
+	"description": "Use the official TypeScript SDK to call the Notploy API from code.",
+	"icon": "Braces",
+	"root": true,
+	"pages": [
+		"---Get Started---",
+		"index",
+		"installation",
+		"quickstart",
+		"authentication",
+		"---Using the SDK---",
+		"client",
+		"requests",
+		"errors",
+		"resources",
+		"examples",
+		"---Reference---",
+		"types",
+		"---Troubleshooting---",
+		"troubleshooting"
+	]
+}

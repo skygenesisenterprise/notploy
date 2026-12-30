@@ -1,0 +1,69 @@
+---
+title: Troubleshooting
+description: Diagnose authentication, connection, TypeScript and compatibility problems with @notploy/sdk.
+---
+
+## Authentication errors
+
+### The request returns 401
+
+Check these points in order:
+
+1. The key is sent in the `x-api-key` header, not in `Authorization`.
+2. The header is set on the client you pass to the operation, not only on the singleton.
+3. The key exists and was not revoked in the dashboard.
+4. The key is not expired.
+
+```ts
+client.setConfig({
+  baseUrl: "https://notploy.example.com/api",
+  headers: { "x-api-key": process.env.NOTPLOY_API_KEY ?? "" },
+});
+```
+
+### The request returns 403
+
+The key owner's membership lacks the permission required by the procedure, or the procedure is instance-level and rejects API keys. Check the key's organization and your organization role. See [API keys and permissions](/docs/api/permissions).
+
+## Connection errors
+
+### The request fails before a response is received
+
+- Verify `baseUrl`. It must include `/api`, for example `https://notploy.example.com/api`.
+- Open the base URL in a browser or with `curl` to confirm the server is reachable.
+- Check TLS certificates. Do not disable certificate verification in production.
+- Check proxy and firewall rules between the client and the server.
+
+### A request times out
+
+Increase the timeout or pass an `AbortSignal`:
+
+```ts
+const { data, error } = await projectAll({ timeout: 30000 });
+```
+
+## TypeScript errors
+
+### An operation is not exported
+
+The operation name comes from the OpenAPI path. Check the [API reference](/docs/api) and [Resources](/docs/sdk/resources) for the namespace and procedure. Regenerate or update the SDK version if the operation was added in a newer Notploy release.
+
+### A body or query property is rejected
+
+The generated types reflect the current specification. Read the API reference page for the operation, and check required properties and enum values. Validation errors from the server include an `issues` array.
+
+## API compatibility
+
+### The server returns 404 for an existing SDK function
+
+The instance exposes an older API specification than the SDK version. Use an SDK version that matches your Notploy release, or update the instance. Both the SDK and the server are versioned from the same OpenAPI specification.
+
+### The response shape differs from the types
+
+The types describe the specification, not a customized installation. Compare the instance release with the SDK version before assuming a bug.
+
+## Related documentation
+
+- [Error handling](/docs/sdk/errors)
+- [API troubleshooting](/docs/api)
+- [CLI troubleshooting](/docs/cli/doctor)

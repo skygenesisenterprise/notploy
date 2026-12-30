@@ -1,0 +1,54 @@
+---
+title: Authentication
+description: Create an API key and send it with x-api-key in @notploy/sdk.
+---
+
+The Notploy API authenticates requests with an API key sent in the `x-api-key` header. The SDK does not have a separate login flow.
+
+## Create an API key
+
+1. Sign in to your Notploy instance.
+2. Open **Profile** and find the **API keys** section.
+3. Select **Add API key**, give it a name and choose its permissions.
+4. Copy the key when it is shown. Notploy shows it only once.
+
+Owners and admins can always create API keys. Other members need the `api` read permission. For the permission model, see [API keys and permissions](/docs/api/permissions).
+
+## Configure the header
+
+Use `client.setConfig()` once for the singleton client:
+
+```ts
+import { client } from "@notploy/sdk";
+
+client.setConfig({
+  baseUrl: "https://notploy.example.com/api",
+  headers: {
+    "x-api-key": process.env.NOTPLOY_API_KEY ?? "",
+  },
+});
+```
+
+Or pass the header to a dedicated client:
+
+```ts
+import { createClient } from "@notploy/sdk";
+
+const client = createClient({
+  baseUrl: "https://notploy.example.com/api",
+  headers: { "x-api-key": process.env.NOTPLOY_API_KEY ?? "" },
+});
+```
+
+## Security rules
+
+- Keep API keys out of source control, build logs and documentation examples.
+- Prefer environment variables in scripts and CI jobs.
+- Create one key per integration and rotate it by creating a new key before revoking the old one.
+- A request succeeds only when both the key and its owner are allowed to perform the action. A key narrows its owner's permissions; it never adds permissions.
+
+## Related documentation
+
+- [API authentication](/docs/api#authentication)
+- [Client configuration](/docs/sdk/client)
+- [CLI authentication](/docs/cli/authentication)

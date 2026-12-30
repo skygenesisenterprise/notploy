@@ -6,12 +6,9 @@ description: "Learn about the different build types available in Notploy, includ
 
 import { Callout } from 'fumadocs-ui/components/callout';
 
-
 Notploy offers six build types for deploying applications (Nixpacks, Railpack, Dockerfile, Heroku Buildpacks, Paketo Buildpacks and Static), each suited to different development needs and preferences.
 
 Choose the build type in the application's **Settings** tab, in the **Build** section, with the **Builder** dropdown.
-
-<ImageZoom src="/assets/images/features/build-type-selector.webp" alt="Build type card in the application settings, with the Builder dropdown and the publish directory field" width={1600} height={520} className="rounded-lg"/>
 
 ### Nixpacks
 
@@ -46,7 +43,6 @@ Astro applications after you build it usually create a `dist` directory, so you 
 copy all the files in the `dist` directory to the root of your application, and will use a NGINX Optimized Dockerfile to run your application.
 
 When you set a Publish Directory, a **Single Page Application (SPA)** checkbox appears. Enable it for client-side routed apps (React, Vue, etc.): NGINX then serves `index.html` for any path that isn't a file, so deep links and page reloads work.
-
 
 ### Railpack
 
@@ -109,8 +105,6 @@ When you enable the Dockerfile build type, these additional settings become avai
   Build arguments and environment variables are inappropriate for passing secrets, as they persist in the final image. Always use build-time secrets for sensitive information like API tokens or passwords.
 </Callout>
 
-
-
 ### Buildpack
 
 Notploy supports two types of buildpacks:
@@ -119,7 +113,6 @@ Notploy supports two types of buildpacks:
 - **Paketo**: Provides cloud-native buildpacks that leverage modern standards and practices for building applications.
 
 By choosing the appropriate build type, you can tailor the deployment process to best fit your application's requirements and your operational preferences.
-
 
 ### Static
 

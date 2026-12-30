@@ -1,128 +1,74 @@
 ---
-title: Welcome to Notploy
-description: Notploy is an open source, self-hostable alternative to Heroku, Vercel and Netlify.
+title: Introduction
+description: Notploy is an open-source platform for deploying and operating applications, databases and Docker Compose stacks on servers you control.
 ---
-import { Card, Cards } from 'fumadocs-ui/components/card';
-import { Step, Steps } from 'fumadocs-ui/components/steps';
-import {
-  AppWindow,
-  Bot,
-  Boxes,
-  Cloud,
-  Database,
-  GitBranch,
-  Layers,
-  Rocket,
-  Server,
-  ShieldCheck,
-} from 'lucide-react';
 
-Notploy is an open source platform for deploying and running your applications, databases and Docker Compose stacks on servers you control. You get the experience of a hosted platform (push to deploy, domains with HTTPS, logs, backups) without the lock-in, built on [Docker](https://www.docker.com/) and [Traefik](https://traefik.io/).
+Notploy is an open-source application deployment and infrastructure management platform. It turns Docker servers into a self-service deployment target: you connect a source, Notploy builds and runs it, and then manages domains, HTTPS, logs, backups and updates for you.
 
-<ImageZoom src="/assets/images/welcome-banner.webp" alt="Notploy: open source alternative to Vercel, Netlify and Heroku" width={1758} height={880} className="rounded-lg"/>
+Notploy is built on [Docker](https://www.docker.com/) and [Traefik](https://traefik.io/). It runs on a single Linux server with Docker Swarm, and it can manage additional remote servers over SSH.
 
-## Get started in minutes
+## What Notploy solves
 
-Install Notploy on any Linux server. We recommend at least 2 GB of RAM and 30 GB of disk if you build your apps on the same server (see [Requirements](/docs/core/installation#requirements)):
+Deploying an application on your own server usually means maintaining a Docker build pipeline, a reverse proxy, TLS certificates, deployment scripts, log collection and backups. Notploy gives you one control plane for these tasks:
 
-```bash
-curl -sSL https://notploy.com/install.sh | sh
-```
+- Build and deploy applications from Git, Docker images or uploaded files.
+- Run PostgreSQL, MySQL, MariaDB, MongoDB, Redis and libSQL databases with scheduled backups.
+- Deploy multi-container stacks from a Docker Compose file or a template.
+- Route custom domains to services and issue HTTPS certificates through Let's Encrypt.
+- Manage remote servers, Docker Swarm nodes, build servers and backups from one dashboard.
+- Automate the same operations through the API, CLI, SDK, MCP server, Terraform and Pulumi.
 
-<Steps>
-<Step>
-**Open the dashboard** at `http://<your-server-ip>:3000` and create the admin account.
-</Step>
-<Step>
-**Create a project** and add an application, a database or a Docker Compose service.
-</Step>
-<Step>
-**Connect a source** (GitHub, GitLab, Bitbucket, Gitea, Azure DevOps, a Docker image or a Git URL) and deploy.
-</Step>
-</Steps>
+## Who uses Notploy
 
-Prefer not to manage the installation? [Notploy Cloud](/docs/core/cloud) hosts and updates the dashboard for you; your apps run on a server it creates for you or on your own.
+- Developers who want push-to-deploy on a VPS without a managed platform.
+- Operators who manage several servers and need visibility, backups and access control.
+- Teams that need organizations, roles, single sign-on and audit logs.
+- Automation authors who integrate with the HTTP API, CLI or TypeScript SDK.
 
-<Cards>
-  <Card
-    icon={<Rocket />}
-    href="/docs/core/installation"
-    title="Install Notploy"
-    description="Requirements, the install script and first steps."
-  />
-  <Card
-    icon={<Cloud />}
-    href="/docs/core/cloud"
-    title="Notploy Cloud"
-    description="Use Notploy without installing or updating it yourself."
-  />
-</Cards>
+## How deployments work
 
-## What you can deploy
+1. You create a project and an environment, such as `production`, inside the project.
+2. You add a service: an application, a Docker Compose stack or a database.
+3. You configure a source, such as a Git repository, a Docker image or an inline Compose file.
+4. Notploy builds an image when the source requires a build, then creates or updates the Docker Swarm service.
+5. Traefik routes the configured domains to the running container.
+6. Notploy records the deployment status, logs and history.
 
-<Cards>
-  <Card
-    icon={<AppWindow />}
-    href="/docs/core/applications"
-    title="Applications"
-    description="Any app from Git or a Docker image, built with Nixpacks, Railpack, Dockerfile or Buildpacks."
-  />
-  <Card
-    icon={<Database />}
-    href="/docs/core/databases"
-    title="Databases"
-    description="PostgreSQL, MySQL, MariaDB, MongoDB, Redis and libSQL, with scheduled backups."
-  />
-  <Card
-    icon={<Layers />}
-    href="/docs/core/docker-compose"
-    title="Docker Compose"
-    description="Multi-container stacks, or one-click templates for popular open source apps."
-  />
-  <Card
-    icon={<Server />}
-    href="/docs/core/remote-servers"
-    title="Remote servers"
-    description="Deploy to as many servers as you need, or scale out with Docker Swarm."
-  />
-</Cards>
+Deployments can start manually, from a Git webhook, from a schedule, or through the API, CLI and SDK. The deployment queue limits how many builds run at the same time. See [Architecture](/docs/core/architecture) and [Applications](/docs/core/applications).
 
-## Why Notploy
+## How infrastructure is managed
 
-- **Push to deploy:** auto-deploy on every commit, [preview deployments](/docs/core/applications/preview-deployments) for pull requests, branches and image tags and one-click [rollbacks](/docs/core/applications/rollbacks).
-- **Domains and HTTPS:** custom domains with free Let's Encrypt certificates, handled by Traefik.
-- **Built-in operations:** [logs, monitoring](/docs/core/monitoring), [backups](/docs/core/databases/backups), [scheduled jobs](/docs/core/schedule-jobs) and [notifications](/docs/core/overview).
-- **Teams:** organizations, roles, [custom permissions](/docs/core/enterprise/custom-roles) and SSO for larger teams.
-- **Automation:** [API](/docs/api), [CLI](/docs/cli), [MCP server](/docs/core/mcp), [Terraform](/docs/core/terraform) and [Pulumi](/docs/core/pulumi).
-- **Open source:** free to self-host, with no limits on apps, servers or users.
+Notploy itself runs as a Docker Swarm stack with three core components: the Notploy service, PostgreSQL and Traefik. You can add remote servers over SSH, run builds on dedicated build servers, add Swarm worker nodes, and store backups in S3-compatible destinations. See [Remote servers](/docs/core/remote-servers) and [Cluster](/docs/core/cluster).
 
-## Explore the docs
+## Editions
 
-<Cards>
-  <Card
-    icon={<GitBranch />}
-    href="/docs/core/providers"
-    title="Git providers"
-    description="Connect GitHub, GitLab, Bitbucket, Gitea or Azure DevOps."
-  />
-  <Card
-    icon={<ShieldCheck />}
-    href="/docs/core/guides/production-hardening"
-    title="Production hardening"
-    description="A checklist to secure your server and your Notploy instance."
-  />
-  <Card
-    icon={<Bot />}
-    href="/docs/core/ai"
-    title="AI"
-    description="Analyze logs with AI and manage Notploy from your AI assistant."
-  />
-  <Card
-    icon={<Boxes />}
-    href="/docs/core/interface-overview"
-    title="Interface overview"
-    description="A tour of the dashboard: projects, infrastructure and settings."
-  />
-</Cards>
+| Edition | Control plane | Where your workloads run |
+| --- | --- | --- |
+| Notploy Self | You install and operate it | Your servers |
+| Notploy Cloud | Managed by Notploy | Managed servers or your own servers |
+| Notploy Console | You operate the instance | Your servers |
 
-Questions? Join the community on [Discord](https://discord.gg/GUkDugVh34) or browse the code on [GitHub](https://github.com/skygenesisenterprise/notploy/notploy).
+See [Cloud](/docs/core/cloud) and [Edition differences](/docs/core/differences) for verified differences.
+
+## Choose how you interact with Notploy
+
+| Interface | Use it for | Documentation |
+| --- | --- | --- |
+| Dashboard | Day-to-day management of projects, servers and settings | [Interface overview](/docs/core/interface-overview) |
+| API | HTTP integration and custom automation | [API](/docs/api) |
+| CLI | Terminal and CI/CD operations | [CLI](/docs/cli) |
+| SDK | TypeScript and JavaScript programs | [SDK](/docs/sdk) |
+
+## Start here
+
+| Goal | Guide |
+| --- | --- |
+| Install Notploy on a server | [Installation](/docs/core/installation) |
+| Install with custom settings | [Manual installation](/docs/core/manual-installation) |
+| Deploy an application | [Applications](/docs/core/applications) |
+| Deploy a Docker Compose stack | [Docker Compose](/docs/core/docker-compose) |
+| Deploy a database | [Databases](/docs/core/databases) |
+| Configure a domain and HTTPS | [Domains](/docs/core/domains) |
+| Connect a remote server | [Remote servers](/docs/core/remote-servers) |
+| Update an existing installation | [Installation](/docs/core/installation#updating-notploy) |
+| Automate operations | [API](/docs/api), [CLI](/docs/cli), [SDK](/docs/sdk) |

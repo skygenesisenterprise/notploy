@@ -1,0 +1,67 @@
+---
+full: true
+title: Requests and responses
+description: Request paths, input placement, body limits, rate limiting and versioning behavior of the Notploy API.
+---
+
+## Paths and methods
+
+Each API path is `/<namespace>.<procedure>`, for example `/project.all` or `/application.create`. The generated OpenAPI specification is the source of truth for methods, inputs and responses.
+
+| Item | Convention |
+| --- | --- |
+| Path | `/<namespace>.<procedure>` |
+| Input | Query parameters for `GET`, JSON body for mutations |
+| Output | JSON |
+| Authentication | `x-api-key` header (see [Authentication](/docs/api/authentication)) |
+| OpenAPI document | Served by `settings.getOpenApiDocument` and the static `openapi.json` copy |
+
+Example:
+
+```bash
+curl -X POST \
+  'https://notploy.example.com/api/project.create' \
+  -H 'content-type: application/json' \
+  -H 'x-api-key: YOUR_API_KEY' \
+  -d '{"name":"Example Store","description":"Storefront project"}'
+```
+
+## Input validation
+
+Procedure inputs are validated with Zod schemas. Invalid input returns `400` with `code: "BAD_REQUEST"` and, when available, an `issues` array.
+
+## Body limits
+
+The catch-all API route enforces these limits before the procedure runs:
+
+| Limit | Default | Environment variable |
+| --- | --- | --- |
+| JSON body | 10 MiB | `OPENAPI_MAX_JSON_BODY_SIZE` |
+| Multipart upload | 1 GiB | `OPENAPI_MAX_UPLOAD_SIZE` |
+
+Invalid environment values fall back to the default. Multipart requests must send a numeric `Content-Length` (`411` otherwise). Oversized requests return `413`.
+
+## Rate limiting and quotas
+
+Every API key can carry optional Better Auth limits:
+
+- `rateLimitEnabled`, `rateLimitTimeWindow`, `rateLimitMax` for request rate limiting.
+- `remaining`, `refillAmount`, `refillInterval` for request quotas.
+
+The API does not publish a single global rate limit. Limits depend on the key configuration.
+
+The public audience ingest endpoint (`/api/traffic/events`) has its own limiter: 240 batches per minute per site and 60 per visitor address. It accepts JSON bodies up to 16 KiB with at most 20 events per request.
+
+## Pagination and filtering
+
+The OpenAPI specification does not define a generic pagination envelope. List procedures accept their own query parameters where defined, such as an `applicationId` filter on `deployment.all`. Check the generated reference page for each operation.
+
+## Versioning
+
+The API has no URL version segment. The OpenAPI document reports `info.version` (`1.0.0`). Compatibility depends on the Notploy release: a procedure that does not exist on an older instance returns `404`. Use the SDK or CLI version that matches your instance and update the instance to gain newer procedures.
+
+## Related documentation
+
+- [Errors](/docs/api/errors)
+- [Examples](/docs/api/examples)
+- [TypeScript SDK](/docs/sdk)

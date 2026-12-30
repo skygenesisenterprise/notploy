@@ -60,17 +60,9 @@ For private repositories, you first need an SSH key. The steps are almost the sa
 6. Paste the SSH Key and click on `Add Key`.
 7. In the service, select the key in the **SSH Key** field of the **Public Git URL** source.
 
-
 You can then copy the SSH key and paste it into the settings of your account.
 
 This is for Github, but the same applies for Gitlab, Bitbucket, Gitea, etc.
-
-<ImageZoom
-  src="/assets/private-repository.webp"
-  width={800}
-  height={404}
-  className="rounded-lg"
-/>
 
 This enables you to pull repositories from your private repository, a method consistent across nearly all providers,
 remember to use the SSH URL `git@github.com:user/repo.git` and not the HTTPS URL `https://github.com/user/repo.git`.
@@ -98,7 +90,6 @@ For Docker deployments you have two options:
 
 See [Docker Registry](/docs/core/docker) for details.
 
-
 ## Upload (Applications)
 
 You can upload a `.zip` file directly from your computer and deploy it. In the application, go to **Settings → Source** and choose **Upload**. The form has two fields:
@@ -115,8 +106,6 @@ When Notploy extracts the archive:
 - Archives that contain symbolic links, device files or paths that point outside the application folder are rejected.
 
 If the application uses a [build server](/docs/core/remote-servers/build-server), the archive is extracted on the build server.
-
-
 
 ## Raw (Docker Compose)
 

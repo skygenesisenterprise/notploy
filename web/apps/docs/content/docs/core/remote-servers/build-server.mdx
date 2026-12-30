@@ -75,8 +75,6 @@ If the setup didn't run on connect, open the server in **Infrastructure**, open 
 
 After creating the application:
 
-<ImageZoom src="/assets/images/features/build-server-selector.webp" alt="Build server card in the application settings with the Server and Registry selectors" width={1600} height={376} className="rounded-lg"/>
-
 1. Add a Docker registry (Docker Hub, GHCR, etc.) in **Settings → Registries**, if you don't have one yet.
 2. Open the application and go to the **Build** tab.
 3. In the **Build server** card, choose:
@@ -105,15 +103,11 @@ When you deploy an application with a custom build server:
    - Pulls the built image from the registry
    - Deploys the container on your deployment server(s)
 
-
-
 <Callout type="info">
   After the build image is pushed to the registry, allow a few moments for your deployment server(s) to pull and cache the image before it becomes available for deployment.
 </Callout>
 
-
 ## Docker Registry Configuration
 
 Build servers require a Docker registry to store built images. For detailed instructions on configuring a registry, see the [Docker Registry](/docs/core/registry) guide.
-
 

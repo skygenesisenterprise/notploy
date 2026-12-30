@@ -1,0 +1,58 @@
+---
+full: true
+title: API keys and permissions
+description: Key creation fields, organization scope and how the server evaluates permissions for API requests.
+---
+
+API keys are organization-scoped credentials managed by Better Auth's API key plugin and stored in the `apikey` table (`packages/server/src/db/schema/account.ts`). Notploy adds organization scope in the `metadata` column.
+
+## Key fields
+
+`user.createApiKey` accepts these fields:
+
+| Field | Type | Required | Purpose |
+| --- | --- | --- | --- |
+| `name` | string | Yes | Key name, 1 to 32 characters |
+| `prefix` | string | No | Prefix added to the generated key |
+| `expiresIn` | number | No | Expiration in seconds; omit for a key that does not expire |
+| `metadata.organizationId` | string | Yes | Organization the key acts for |
+| `rateLimitEnabled` | boolean | No | Enable request rate limiting for the key |
+| `rateLimitTimeWindow` | number | No | Rate limit window |
+| `rateLimitMax` | number | No | Maximum requests in the window |
+| `remaining` | number | No | Initial request quota |
+| `refillAmount` | number | No | Quota refill amount |
+| `refillInterval` | number | No | Quota refill interval |
+
+The server verifies that the key owner is a member of `metadata.organizationId` before creating the key.
+
+The key secret is returned only at creation. `user.apiKeys` returns keys for the active organization without the `key` column.
+
+## How permissions are evaluated
+
+1. The server resolves the caller's organization from the key metadata.
+2. It loads the key owner's `member` row for that organization.
+3. It uses `member.role` as the organization role: `owner`, `admin`, `member` or a custom role.
+4. Procedures check permissions with `withPermission(resource, action)`.
+
+Permission resolution is implemented in `packages/server/src/services/permission.ts`:
+
+| Role type | Permission source |
+| --- | --- |
+| `owner`, `admin` | Static role permissions from `packages/server/src/lib/access-control.ts` |
+| `member` | Member role plus legacy boolean fields such as `canCreateProjects`, `canCreateServices` and `canCreateEnvironments` |
+| Custom role | Permission set stored on the organization role |
+
+## Rules for API keys
+
+- A key acts only inside its organization and does not cross tenant boundaries.
+- A key never receives instance administrator privileges. Procedures using `instanceAdminProcedure` reject API keys with `403`, even if the owner is an instance administrator.
+- A key can use a procedure only when the key owner's membership has the required permission.
+- CI/CD API procedures accept only keys that carry a CI/CD scope in `metadata.cicd`. See [CI/CD tokens](/docs/api/cicd-tokens).
+- The audit log records key creation and deletion with the key ID and name.
+
+## Related documentation
+
+- [Authentication](/docs/api/authentication)
+- [CI/CD tokens](/docs/api/cicd-tokens)
+- [Permissions in Core](/docs/core/permissions)
+- [Custom roles](/docs/core/enterprise/custom-roles)

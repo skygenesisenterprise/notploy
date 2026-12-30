@@ -1,0 +1,75 @@
+---
+title: Making requests
+description: Use generated operation functions, request inputs and response fields.
+---
+
+Each API endpoint is exported as a function named from its API path. A path such as `/project.create` becomes `projectCreate`, and `/application.one` becomes `applicationOne`.
+
+## Function shape
+
+Generated operations take one options object and return a promise:
+
+```ts
+import { applicationOne, projectCreate } from "@notploy/sdk";
+
+// Query parameters
+const one = await applicationOne({ query: { applicationId: "app_example123" } });
+
+// Request body
+const created = await projectCreate({
+  body: { name: "Example Store", description: "Storefront project" },
+});
+```
+
+| Input | Property | Used by |
+| --- | --- | --- |
+| Path parameters | `path` | Operations whose URL contains a parameter |
+| Query parameters | `query` | `GET` operations |
+| JSON request body | `body` | Mutations |
+| Client | `client` | Operations that must not use the singleton |
+
+## Response fields
+
+By default each call resolves to an object with these fields:
+
+| Field | When present | Content |
+| --- | --- | --- |
+| `data` | Request succeeded | Parsed response body with the generated type |
+| `error` | Request failed | Error body or transport error |
+| `request` | Request was built | The `Request` object |
+| `response` | A response was received | The `Response` object |
+
+The SDK does not throw by default. Check `error` before using `data`:
+
+```ts
+const { data, error } = await projectAll();
+
+if (error) {
+  console.error(error);
+} else {
+  for (const project of data ?? []) {
+    console.log(project.name);
+  }
+}
+```
+
+To reject instead, pass `throwOnError: true`, or set it on the client.
+
+## Customizing requests
+
+Operations accept standard request options such as `headers`, `signal`, `timeout` and `fetch`:
+
+```ts
+const controller = new AbortController();
+
+const result = await projectAll({
+  signal: controller.signal,
+  headers: { "x-request-id": "req_example123" },
+});
+```
+
+## Related documentation
+
+- [Error handling](/docs/sdk/errors)
+- [Resource overview](/docs/sdk/resources)
+- [API conventions](/docs/api)

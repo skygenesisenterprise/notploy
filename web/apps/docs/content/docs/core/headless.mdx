@@ -3,7 +3,7 @@ title: Headless Mode
 description: "Run Notploy without the web interface and manage it only through the API, CLI, SDK or infrastructure as code."
 ---
 
-In headless mode, Notploy serves only its API. The web interface is never loaded, so the server runs with less memory and the dashboard isn't exposed. You manage everything through the [REST API](/docs/api), the [CLI](/docs/cli), the [SDK](/docs/core/sdk), or [Terraform](/docs/core/terraform) and [Pulumi](/docs/core/pulumi).
+In headless mode, Notploy serves only its API. The web interface is never loaded, so the server runs with less memory and the dashboard isn't exposed. You manage everything through the [REST API](/docs/api), the [CLI](/docs/cli), the [SDK](/docs/sdk), or [Terraform](/docs/core/terraform) and [Pulumi](/docs/core/pulumi).
 
 It's useful when Notploy is the engine behind your own platform or automation, and nobody needs the dashboard.
 
@@ -73,7 +73,7 @@ The API, CLI and SDK authenticate with an API key. To create the first one witho
 
    The response contains the key. Store it safely: it's shown only once.
 
-Create the key right after signing in, because creating API keys counts as a sensitive action and requires a recent sign-in. From then on, send the key in the `x-api-key` header of every request. See [API Key Permissions](/docs/api#api-key-permissions) to create keys that can do less than full access.
+Create the key right after signing in. On the HTTP API, send the key in the `x-api-key` header of every request. An API key acts with the organization role of its owner and never gets instance administrator privileges. See [API keys and permissions](/docs/api/permissions).
 
 ## Limitations
 

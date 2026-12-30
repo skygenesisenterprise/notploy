@@ -57,8 +57,6 @@ Go to **Infrastructure** and click **+** (Add server) in the server list. The **
 
 ### Option A: Run a command (recommended)
 
-<ImageZoom src="/assets/images/features/remote-servers-new-server-dialog.webp" alt="New server dialog on the Run a command tab with Name, Description, Type, Docker cleanup, Run setup on connect and the Generate command button" width={1154} height={1068} className="rounded-lg mx-auto max-w-xl"/>
-
 1. On the **Run a command** tab, enter a **Name**, an optional **Description**, the **Type** (**Deploy** or **Build**, see [Build Server](/docs/core/remote-servers/build-server)) and whether to enable **Docker cleanup**.
 2. Leave **Run setup on connect** on to install Docker, Traefik and the rest of the requirements automatically once the server connects.
 3. Click **Generate command**. Notploy creates an ed25519 SSH key for the server and shows a `curl … | sudo bash` command.
@@ -78,35 +76,11 @@ Use this when you want to choose the SSH key, port or user yourself.
 
 1. Create an SSH key in **Settings → SSH Keys** and copy the public key. See [SSH Keys](/docs/core/ssh-keys). You can also create one with the **New key** button in the New server dialog.
 
-   <ImageZoom
-     src="/assets/ssh-keys.webp"
-     alt="SSH keys settings"
-     width={1000}
-     height={485}
-     className="rounded-lg"
-   />
-
 2. Add the public key to the server. Most providers ask for an SSH key when you create the server. Here's how to add it in Hostinger:
-
-   <ImageZoom
-     src="/assets/hostinger-add-sshkey.webp"
-     alt="Adding SSH key"
-     width={1000}
-     height={509}
-     className="rounded-lg"
-   />
 
    <Callout>The steps are similar across other providers.</Callout>
 
 3. On the **Manual (SSH)** tab, fill in **Name**, **Description**, **Type**, **SSH key**, **IP address**, **Port**, **Username** (often `root`) and **Docker cleanup**, then click **Create**.
-
-   <ImageZoom
-     src="/assets/multi-server-add-server.webp"
-     alt="Add server"
-     width={1000}
-     height={1160}
-     className="rounded-lg"
-   />
 
 ## Set Up the Server
 
@@ -116,23 +90,7 @@ If the setup didn't run on connect, open the ⋯ menu in the server header and c
 
 1. **1. Setup**: if the key is not on the server yet, paste it in your provider (**Paste this key in your provider**) or add it over SSH (**Or run this on the server**). Then, under **Install Notploy on the server**, click **Setup server**. It installs Docker, joins Swarm and starts Traefik, and takes a few minutes. **Edit script** lets you review or change the script first. See [Deployments](/docs/core/remote-servers/deployments).
 
-   <ImageZoom
-     src="/assets/multi-server-setup-2.webp"
-     alt="Setup process"
-     width={1000}
-     height={485}
-     className="rounded-lg"
-   />
-
    If everything is correct, you should see output similar to this:
-
-   <ImageZoom
-     src="/assets/multi-server-setup-3.webp"
-     alt="Server setup output"
-     width={1000}
-     height={666}
-     className="rounded-lg"
-   />
 
 2. **2. Check**: verifies that everything is installed. See [Validate](/docs/core/remote-servers/validate).
 
@@ -147,14 +105,6 @@ The ⋯ menu also has **GPU setup** (see [GPU Support](/docs/core/gpu-support)),
 
 1. Create an application and pick the remote server in its **Server** field. If you leave it on **Notploy**, the app runs on the Notploy server.
 
-   <ImageZoom
-     src="/assets/multi-server-add-app.webp"
-     alt="Add app"
-     width={1000}
-     height={485}
-     className="rounded-lg"
-   />
-
 2. Set the source. For this example, use a test repo:
    - Repo: `https://github.com/skygenesisenterprise/notploy/examples.git`
    - Branch: `main`
@@ -162,20 +112,5 @@ The ⋯ menu also has **GPU setup** (see [GPU Support](/docs/core/gpu-support)),
 
    Click **Deploy** to build the app on the remote server, and follow the build in the **Deployments** tab.
 
-   <ImageZoom
-     src="/assets/multi-server-setup-app.webp"
-     alt="App setup"
-     width={1000}
-     height={485}
-     className="rounded-lg"
-   />
-
 3. Once the build is done, go to **Networking**, add a domain and click **Generate sslip.io domain**. You're good to go! 🎊
 
-<ImageZoom
-  src="/assets/multi-server-finish.webp"
-  alt="Finished setup"
-  width={1000}
-  height={512}
-  className="rounded-lg"
-/>

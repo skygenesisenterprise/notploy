@@ -90,6 +90,7 @@ function docTitle(title: string, slugs: string[], isIndex: boolean) {
 	if (section === "cli") return rest.length ? `${title} – CLI` : "Notploy CLI";
 	if (section === "api")
 		return rest.length ? `${title} – API Reference` : "API Reference";
+	if (section === "sdk") return rest.length ? `${title} – SDK` : "Notploy SDK";
 	if (isIndex && rest.length && GENERIC_TITLES.has(title))
 		return `${title} – ${humanize(rest[rest.length - 1])}`;
 	const folder =
@@ -102,7 +103,7 @@ function docTitle(title: string, slugs: string[], isIndex: boolean) {
 }
 
 const GENERIC_TITLES = new Set(["Introduction", "Overview"]);
-const ACRONYMS = new Set(["api", "cli", "dns", "ssh", "ai", "s3", "sso"]);
+const ACRONYMS = new Set(["api", "cli", "sdk", "dns", "ssh", "ai", "s3", "sso"]);
 
 const humanize = (slug: string) =>
 	slug

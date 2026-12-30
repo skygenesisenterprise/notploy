@@ -30,6 +30,7 @@
 		"docs:check:changed": "node scripts/docs/cli.mjs check --changed",
 		"docs:check:coverage": "node scripts/docs/cli.mjs coverage",
 		"docs:check:links": "node scripts/docs/cli.mjs check --only links",
+		"docs:check:images": "node scripts/docs/cli.mjs check --only images",
 		"docs:generate": "node scripts/docs/cli.mjs generate",
 		"docs:test": "node --test scripts/docs/tests/*.test.mjs",
 		"docs:build": "node scripts/docs/cli.mjs check --only spec,regions,links && pnpm --filter=@notploy/docs run build:docs && pnpm --filter=@notploy/docs run build && pnpm --filter=@notploy/docs run build:static-redirects",

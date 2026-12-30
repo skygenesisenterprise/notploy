@@ -1,0 +1,76 @@
+---
+title: Quickstart
+description: Create a client, list projects and create a project with @notploy/sdk.
+---
+
+This guide makes three calls against a Notploy instance: list projects, read one application and create a project. It uses the examples in the rest of the SDK documentation: the project **Example Store** and the application **storefront**.
+
+## 1. Set the client configuration
+
+The package exports a process-wide `client` singleton. Configure it once with your instance URL and API key:
+
+```ts
+import { client } from "@notploy/sdk";
+
+client.setConfig({
+  baseUrl: "https://notploy.example.com/api",
+  headers: {
+    "x-api-key": process.env.NOTPLOY_API_KEY ?? "",
+  },
+});
+```
+
+The base URL is the Notploy URL followed by `/api`. The header is `x-api-key`. See [Authentication](/docs/sdk/authentication).
+
+## 2. List accessible projects
+
+```ts
+import { projectAll } from "@notploy/sdk";
+
+const { data: projects, error } = await projectAll();
+
+if (error) {
+  console.error("Request failed:", error);
+} else {
+  console.log(projects);
+}
+```
+
+## 3. Read an application
+
+```ts
+import { applicationOne } from "@notploy/sdk";
+
+const { data: application, error } = await applicationOne({
+  query: { applicationId: "app_example123" },
+});
+
+if (!error) {
+  console.log(application?.name);
+}
+```
+
+Mutations take their input in `body`; queries take their input in `query`. See [Making requests](/docs/sdk/requests).
+
+## 4. Create a project
+
+```ts
+import { projectCreate } from "@notploy/sdk";
+
+const { data: project, error } = await projectCreate({
+  body: {
+    name: "Example Store",
+    description: "Storefront project",
+  },
+});
+
+if (error) {
+  console.error("Could not create the project:", error);
+}
+```
+
+## Next steps
+
+- [Creating a client](/docs/sdk/client): use one client per Notploy instance.
+- [Error handling](/docs/sdk/errors): inspect errors and use `throwOnError`.
+- [Resources](/docs/sdk/resources): find the operations for each API namespace.

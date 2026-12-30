@@ -1,0 +1,66 @@
+---
+full: true
+title: CI/CD tokens
+description: Use scoped API keys to resolve, deploy, inspect and cancel deployments from CI/CD pipelines.
+---
+
+CI/CD tokens are API keys with a `cicd` scope stored in `metadata.cicd`. They authenticate through the same headers as other API keys. The `cicd` router accepts only tokens with a valid CI/CD scope, not dashboard sessions.
+
+## Token scope
+
+A CI/CD scope is validated by `parseCicdTokenScope` (`packages/server/src/lib/cicd-scope.ts`):
+
+| Scope field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `projectId` | string | Yes | Project the token belongs to |
+| `environmentIds` | string[] | No | Allowed environments; omit for every environment of the project |
+| `applicationIds` | string[] | No | Allowed applications; omit for every application of the project |
+| `actions` | string[] | No | Allowed actions; default is `resolve`, `deploy`, `status` |
+| `provider` | string | No | Restricts the token to `github`, `gitlab`, `bitbucket`, `gitea` or `generic` |
+| `repository` | string | No | Restricts the token to one repository in `owner/name` form |
+
+Available actions:
+
+| Action | Allows |
+| --- | --- |
+| `resolve` | Resolve a repository and branch to a deploy target |
+| `deploy` | Start a deployment |
+| `status` | Read deployment status and list project deployments |
+| `logs` | Read deployment logs |
+| `cancel` | Cancel a deployment |
+| `redeploy` | Redeploy an existing deployment |
+
+## Authentication
+
+Send the token with `x-api-key` or `Authorization: Bearer`. A token without `metadata.cicd` receives this error:
+
+```json
+{
+  "message": "This API key is not a CI/CD token. Create one from the project's CI/CD page.",
+  "code": "FORBIDDEN"
+}
+```
+
+A token that lacks the requested action receives `FORBIDDEN` with a message naming the action. A token bound to a different provider or repository is rejected.
+
+## Procedures
+
+The `cicd` namespace contains these token-scoped operations. See the generated API reference pages for parameters and responses, or the [/docs/api](/docs/api) overview for the namespace list.
+
+| Procedure | Action required |
+| --- | --- |
+| `cicd.resolve` | `resolve` |
+| `cicd.deploy` | `deploy` |
+| `cicd.status` | `status` |
+| `cicd.list` | `status` |
+| `cicd.logs` | `logs` |
+| `cicd.cancel` | `cancel` |
+| `cicd.redeploy` | `redeploy` |
+
+Token management procedures (`cicd.tokens`, `cicd.createToken`, `cicd.revokeToken`, `cicd.projectDeployments`) require a dashboard session, not a CI/CD token.
+
+## Related documentation
+
+- [Authentication](/docs/api/authentication)
+- [API keys and permissions](/docs/api/permissions)
+- [CLI automation](/docs/cli/automation)

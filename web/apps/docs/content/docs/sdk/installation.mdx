@@ -1,0 +1,49 @@
+---
+title: Installation
+description: Install @notploy/sdk with npm, pnpm, yarn or bun.
+---
+
+`@notploy/sdk` is published as the npm package `@notploy/sdk`.
+
+## Install
+
+Use the package manager of your project:
+
+```bash
+npm install @notploy/sdk
+```
+
+```bash
+pnpm add @notploy/sdk
+```
+
+```bash
+yarn add @notploy/sdk
+```
+
+```bash
+bun add @notploy/sdk
+```
+
+## Requirements
+
+| Requirement | Detail |
+| --- | --- |
+| Runtime | Node.js 20.19 or newer, or a browser or edge runtime with the standard `fetch` API |
+| Module format | ESM (`"type": "module"` in the SDK package) |
+| TypeScript | Optional; types ship with the package in `dist/index.d.ts` |
+| Notploy instance | A reachable instance with the API enabled |
+
+## Verify the installation
+
+Create a small script that imports the package and prints an exported function:
+
+```ts
+import { projectAll } from "@notploy/sdk";
+
+console.log(typeof projectAll); // "function"
+```
+
+## Version matching
+
+The SDK is regenerated from the OpenAPI specification of each Notploy release. Use an SDK version that matches, or is compatible with, your Notploy instance. If a function exists in the SDK but the server returns `404`, the instance exposes an older API specification. See [Troubleshooting](/docs/sdk/troubleshooting).

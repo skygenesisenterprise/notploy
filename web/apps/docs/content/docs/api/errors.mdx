@@ -1,0 +1,72 @@
+---
+full: true
+title: Errors
+description: Error response fields, HTTP status codes and common API failure causes.
+---
+
+## Error body shape
+
+API procedures return error bodies generated from the OpenAPI error schemas:
+
+```json
+{
+  "message": "Invalid input data",
+  "code": "BAD_REQUEST",
+  "issues": []
+}
+```
+
+| Field | Required | Content |
+| --- | --- | --- |
+| `message` | Yes | Human-readable error message |
+| `code` | Yes | Error code such as `BAD_REQUEST` or `FORBIDDEN` |
+| `issues` | No | Validation issues, each with a `message` |
+
+## Status codes
+
+| Status | Code | Typical cause |
+| --- | --- | --- |
+| `400` | `BAD_REQUEST` | Invalid input, missing field, wrong type or failed schema validation |
+| `401` | `UNAUTHORIZED` | Missing, invalid, expired or revoked credential; key without organization metadata |
+| `403` | `FORBIDDEN` | Missing permission, instance-only procedure called with an API key, CI/CD token scope denied |
+| `404` | `NOT_FOUND` | Resource ID does not exist or procedure is absent from the instance |
+| `411` | not applicable | Multipart request without numeric `Content-Length` |
+| `413` | not applicable | Body larger than the configured JSON or upload limit |
+| `500` | `INTERNAL_SERVER_ERROR` | Unexpected server failure |
+
+The API catch-all route returns plain JSON for `401`, `411` and `413`:
+
+```json
+{ "message": "Unauthorized" }
+```
+
+## Common causes
+
+### 401 Unauthorized
+
+- The `x-api-key` header is missing or empty.
+- The key was revoked or expired.
+- The key has no valid `metadata.organizationId`, so it cannot build an organization context.
+
+### 403 Forbidden
+
+- The key owner is not a member of the key's organization.
+- The owner's organization role lacks the permission required by the procedure.
+- The procedure uses `instanceAdminProcedure`, which always rejects API keys.
+- A CI/CD token lacks the required action, or is restricted to another provider or repository.
+
+### 404 Not Found
+
+- The resource identifier does not exist in the caller's organization.
+- The instance exposes an older API specification that does not include the procedure.
+
+### 400 Bad Request
+
+Read `issues` to locate the invalid field. Check required properties and enum values in the generated reference page for the operation.
+
+## Related documentation
+
+- [Authentication](/docs/api/authentication)
+- [Requests and responses](/docs/api/conventions)
+- [Troubleshooting](/docs/api/troubleshooting)
+- [SDK error handling](/docs/sdk/errors)

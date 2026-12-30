@@ -16,7 +16,6 @@ In this tutorial, we will create a simple application using Docker Compose and r
   This tutorial demonstrates the manual method. For most users, we recommend using the Notploy Domains feature as it's simpler and doesn't require editing your Docker Compose file.
 </Callout>
 
-
 ### Steps
 
 1. Create a new project.
@@ -26,8 +25,6 @@ In this tutorial, we will create a simple application using Docker Compose and r
 5. Select the repository: `Notploy/docker-compose-test`.
 6. Select the branch: `main`.
 7. Set the Compose Path to `./docker-compose.yml` and save.
-<ImageZoom src="/assets/images/compose/setup.webp" alt="Docker compose configuration" width={1920} height={930} className="rounded-lg"/>
-
 
 ### Updating Your `docker-compose.yml`
 
@@ -60,7 +57,6 @@ networks:
   my_network:
     external: true
 ```
-
 
 Updated version with notploy-network and Traefik labels:
 
@@ -103,11 +99,7 @@ networks:
 
 Make sure to point the A record to the domain you want to use for your service.
 
-<ImageZoom  src="/assets/images/compose/domain.webp" width={800} height={388} alt='home og image' className="rounded-lg" />
-
 Deploy the application by clicking on "deploy" and wait for the deployment to complete. Then give Traefik about 10 seconds to generate the certificates. You can then access the application through the domain you have set.
-
-<ImageZoom  src="/assets/images/compose/application.webp" width={800} height={422} alt='home og image' className="rounded-lg" />
 
 **Tips**:
 

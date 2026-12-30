@@ -13,8 +13,6 @@ Environment variables in Notploy allow you to:
 - Reference values from within the same service
 - Centrally manage sensitive information
 
-<ImageZoom src="/assets/images/shared-variables.webp" width={800} height={388} alt='Environment variables panel' className="rounded-lg" />
-
 ## Defining Variables
 
 You can declare environment variables either:
@@ -52,7 +50,6 @@ DATABASE_URL=${{project.DATABASE_URL}}
 
 You can use shared environment variables in all the services available in notploy.
 
-
 ## Environment-Level Variables
 
 ### Practical Example
@@ -73,7 +70,6 @@ API_KEY=staging_api_key_12345
 ### 2. Use the Variable in Services
 
 In each service's environment variables tab, reference the environment variable:
-
 
 ```bash
 DATABASE_URL=postgresql://postgres:${{environment.DATABASE_PASSWORD}}@staging-db:5432/postgres

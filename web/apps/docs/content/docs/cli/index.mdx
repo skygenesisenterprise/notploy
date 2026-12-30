@@ -1,76 +1,122 @@
 ---
-title: Introduction
-description: A guide to using the Notploy command-line interface
+title: Notploy CLI
+description: Manage a Notploy instance from the terminal, a script or a CI pipeline.
 ---
 
-Notploy CLI is a command-line tool for remotely managing your Notploy server. Its commands are generated from the Notploy OpenAPI specification, so most API endpoints are available from your terminal.
+`@notploy/cli` is the official command-line interface for Notploy. It has two roles:
+
+- **Application management**: generated commands for the Notploy API, plus authentication profiles, `notploy doctor`, `notploy server info` and an optional `notploy.yaml` project manifest.
+- **Cloud administration**: `notploy cloud` commands that inspect, update and recover a Notploy Cloud installation from its host over SSH. These commands do not call the Notploy API.
+
+## Requirements
+
+- Node.js 20.19 or newer.
+- Network access to your Notploy instance.
+- An API key created in the Notploy dashboard.
 
 ## Installation
 
 ```bash
 npm install -g @notploy/cli
+notploy --version
 ```
 
-Node.js 18 or newer is required.
+Or with pnpm:
 
-## Usage
+```bash
+pnpm add -g @notploy/cli
+```
 
-Every command follows the same shape: a **group** (the resource) and an **action**.
+Run without installing:
+
+```bash
+npx @notploy/cli@latest --help
+```
+
+The package installs the `notploy` binary.
+
+## Quick start
+
+```bash
+# Store and validate credentials.
+notploy auth --url https://notploy.example.com --token "$NOTPLOY_API_KEY"
+
+# Check configuration, connectivity and authentication.
+notploy doctor
+
+# List projects as JSON.
+notploy project all --json
+
+# Create an application.
+notploy application create \
+  --name "storefront" \
+  --environmentId env_example123 \
+  --sourceType github
+
+# Start a deployment.
+notploy application deploy --applicationId app_example123
+```
+
+## Command structure
+
+Generated commands use a group and an action, and options mirror the API properties:
 
 ```bash
 notploy <group> <action> [options]
 ```
 
-Options are passed as `--name value` flags and match the fields of the corresponding API endpoint.
+The checked-in OpenAPI specification generates **717 commands in 63 API groups**. Run `notploy --help` and `notploy <group> --help` for the authoritative surface of your installed version.
 
-```bash
-# List all projects
-notploy project all
+Hand-written command groups are:
 
-# Get a specific project
-notploy project one --projectId abc123
+| Command | Purpose |
+| --- | --- |
+| `notploy auth` | Save and validate credentials, show status, log out |
+| `notploy profile` | Manage named profiles: add, list, show, use, remove |
+| `notploy doctor` | Diagnose configuration, connectivity and authentication |
+| `notploy server info` | Show server identity, latency and API specification information |
+| `notploy cloud` | Inspect, update, recover and roll back a Notploy Cloud installation |
 
-# Create an application
-notploy application create --name "my-app" --environmentId env123
+## Global options
 
-# Deploy an application
-notploy application deploy --applicationId app123
+| Option | Purpose |
+| --- | --- |
+| `--profile <name>` | Select a configuration profile |
+| `--notploy-url <url>` | Override the server URL |
+| `--notploy-token <key>` | Override the API key |
+| `--timeout <ms>` | Request timeout, 1000 to 600000 ms |
+| `--json` | Write one machine-readable JSON document to stdout |
+| `--no-ansi` | Disable ANSI colors |
+| `-h, --help` | Show help |
+| `-V, --version` | Show the CLI version |
 
-# Stop a database
-notploy postgres stop --postgresId pg123
-```
+## Machine output
 
-### Output
+`--json` writes exactly one JSON document to stdout. Diagnostics and progress go to stderr. On failure, stdout receives a JSON error document and the process exits with a stable code:
 
-In an interactive terminal, results are shown as formatted tables. When the output is not a terminal (pipes, CI jobs), the CLI prints plain JSON, so existing scripts keep working.
+| Code | Meaning |
+| --- | --- |
+| `0` | Success |
+| `1` | Unexpected or general failure |
+| `2` | Invalid usage, configuration, manifest or input validation |
+| `3` | Authentication or authorization failure (`401` or `403`) |
+| `4` | API, network or server failure |
+| `5` | Request timeout |
+| `130` | Interrupted with Ctrl-C |
 
-Every command also accepts a `--json` flag that always prints the raw JSON response, which is useful for scripts:
+## Documentation sections
 
-```bash
-notploy project all --json
-```
+| Page | Covers |
+| --- | --- |
+| [Authentication](/docs/cli/authentication) | API keys, profiles, environment variables and configuration location |
+| [Profiles](/docs/cli/profiles) | Named profiles and configuration precedence |
+| [Doctor](/docs/cli/doctor) | Connectivity and configuration diagnostics |
+| [Server info](/docs/cli/server-info) | Server and API compatibility information |
+| [Cloud](/docs/cli/cloud) | Cloud installation maintenance commands |
+| [Automation](/docs/cli/automation) | JSON output, manifests, CI/CD and exit codes |
 
-### Getting help
+## Related documentation
 
-```bash
-# List all groups
-notploy --help
-
-# List the actions of a group
-notploy application --help
-
-# See the options of a specific action
-notploy application deploy --help
-```
-
-## Command groups
-
-These are the available groups. Run `notploy <group> --help` to see the actions of each one.
-
-`admin`, `ai`, `application`, `audit-log`, `backup`, `bitbucket`, `certificates`, `cluster`, `compose`, `custom-role`, `deployment`, `destination`, `dns-provider`, `docker`, `docker-disk-usage`, `docker-image`, `docker-volume`, `domain`, `environment`, `forward-auth`, `git-provider`, `gitea`, `github`, `gitlab`, `libsql`, `license-key`, `mariadb`, `mongo`, `mounts`, `mysql`, `network`, `notification`, `organization`, `overview`, `patch`, `port`, `postgres`, `preview-deployment`, `project`, `redirects`, `redis`, `registry`, `rollback`, `schedule`, `scim`, `security`, `server`, `settings`, `ssh-key`, `sso`, `stripe`, `swarm`, `tag`, `user`, `vault-provider`, `volume-backups`, `whitelabeling`.
-
-The exact list depends on the version of the CLI you have installed, since commands are generated from the API specification available at release time. Run `notploy --help` to see the groups your version supports.
-
-<Callout type="info">
-Some newer Notploy features, such as Sandboxes, the Azure DevOps Git provider, project export/import and service transfer, are not available from the CLI yet. Use the dashboard or the [API](/docs/api) for them.
-</Callout>
+- [API](/docs/api): HTTP endpoints used by the CLI.
+- [SDK](/docs/sdk): programmatic TypeScript access.
+- [Core](/docs/core): platform concepts.

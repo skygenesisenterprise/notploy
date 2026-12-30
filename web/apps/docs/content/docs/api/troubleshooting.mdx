@@ -1,0 +1,44 @@
+---
+full: true
+title: Troubleshooting
+description: Diagnose authentication, permission, payload and compatibility problems on the Notploy API.
+---
+
+## Requests return 401
+
+1. Check that the request sends `x-api-key: <key>` or `Authorization: Bearer <key>`.
+2. Verify the key exists, is enabled and is not expired in **Profile → API keys**.
+3. Check that the key was created for an existing organization. A key without valid `metadata.organizationId` cannot authenticate.
+4. Do not use a copied browser session cookie in scripts. Create an API key instead.
+
+## Requests return 403
+
+- The key owner is not a member of the key's organization.
+- The owner's organization role lacks the permission required by the procedure.
+- The procedure is instance-level. API keys are rejected by `instanceAdminProcedure` even when the owner is an instance administrator. Use a dashboard session with an instance administrator account for those procedures.
+- For CI/CD endpoints, verify that the key has a CI/CD scope and that the scope includes the required action, provider and repository.
+
+## Requests return 400
+
+Read the `issues` array in the response body. Compare required fields and enum values with the generated reference page for the procedure. Remember that validation runs before the procedure, so no partial change is made.
+
+## Requests return 411 or 413
+
+- `411 Content-Length required`: a multipart upload has no numeric `Content-Length` header. Send the length or use a streaming-capable client that sets it.
+- `413 Payload too large`: the JSON body exceeds `OPENAPI_MAX_JSON_BODY_SIZE` (default 10 MiB) or the upload exceeds `OPENAPI_MAX_UPLOAD_SIZE` (default 1 GiB). Raise the environment variable on the Notploy service if required.
+
+## Requests return 404
+
+- Verify the resource ID and that it belongs to the key's organization.
+- Check that the instance version exposes the procedure. Compare the instance release with the CLI or SDK version. `notploy server info` reports the CLI's expected specification version.
+
+## Rate limit or quota responses
+
+Rate limiting and quotas are configured per API key (`rateLimitEnabled`, `rateLimitTimeWindow`, `rateLimitMax`, `remaining`, `refillAmount`, `refillInterval`). Check the key settings or create a key without limits for automation that must not be throttled.
+
+## Related documentation
+
+- [Errors](/docs/api/errors)
+- [Authentication](/docs/api/authentication)
+- [API keys and permissions](/docs/api/permissions)
+- [SDK troubleshooting](/docs/sdk/troubleshooting)

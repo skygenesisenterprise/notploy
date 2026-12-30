@@ -1,0 +1,59 @@
+---
+full: true
+title: Webhooks and callbacks
+description: Provider callbacks, deployment webhooks and public routes served outside the procedure namespace.
+---
+
+Not all HTTP routes are part of the generated OpenAPI procedure reference. The application serves additional routes under `pages/api` in the Notploy application.
+
+## Route list
+
+| Route | Purpose |
+| --- | --- |
+| `/api/health` | Liveness check (`200`) |
+| `/api/health?ready=1` | Readiness check (`200` or `503`) |
+| `/api/deploy/[refreshToken]` | Receives provider deployment webhooks for an application |
+| `/api/deploy/compose/[refreshToken]` | Receives provider deployment webhooks for a Compose service |
+| `/api/providers/github/setup` | Completes the GitHub App installation flow |
+| `/api/providers/gitlab/callback` | Completes the GitLab OAuth flow |
+| `/api/providers/gitea/authorize` | Starts the Gitea OAuth flow |
+| `/api/providers/gitea/callback` | Completes the Gitea OAuth flow |
+| `/api/providers/github/webhook` | Legacy compatibility route; returns a `307` redirect to the Git provider settings page |
+| `/api/stripe/webhook` | Receives billing events from Stripe |
+| `/api/traffic/events` | Receives web traffic analytics events |
+| `/api/auth/[...all]` | Better Auth endpoints |
+
+## Deployment webhooks
+
+Each application and each Compose service has a refresh token in its deploy webhook URL. The matching `/api/deploy/[refreshToken]` or `/api/deploy/compose/[refreshToken]` route:
+
+- Accepts `POST` only. Other methods return `405` with error code `METHOD_NOT_ALLOWED`.
+- Parses the request body as raw bytes (`bodyParser: false`) and verifies the provider signature before deploying.
+- Supports GitHub, GitLab, Bitbucket and Gitea webhook payloads, including push events and tag events.
+- Checks the configured branch and watch paths before queuing a deployment.
+- Returns a JSON response that reports queued or skipped deliveries and includes a delivery ID.
+
+Treat the webhook URL as a secret. Anyone with the URL can attempt to trigger a deployment, subject to signature verification.
+
+## Traffic events
+
+`/api/traffic/events` is the public ingest endpoint of Traffic Manager:
+
+- `POST` with JSON only, body limited to 16 KiB, at most 20 events per request.
+- Strict payload validation rejects unknown keys.
+- The property key identifies the source. The source origin allow-list, or its own domain, decides whether the origin may post.
+- Rate limits: 240 batches per minute per property and 60 per visitor address.
+- The endpoint stores no IP address, user agent, referrer URL or cookie.
+
+## Provider callbacks and billing
+
+- GitLab and Gitea use OAuth callback routes. Configure the provider with the callback URL shown in the dashboard.
+- GitHub App installation returns to `/api/providers/github/setup`.
+- Stripe sends events to `/api/stripe/webhook`. The handler verifies the `stripe-signature` header with `STRIPE_WEBHOOK_SECRET`, accepts a fixed event allow-list and returns `400` for invalid signatures or event types.
+
+## Related documentation
+
+- [Authentication](/docs/api/authentication)
+- [Applications](/docs/core/applications)
+- [Git providers](/docs/core/providers)
+- [Notifications](/docs/core/overview)

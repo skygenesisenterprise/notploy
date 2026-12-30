@@ -1,27 +1,94 @@
 ---
-title: 'Architecture of Notploy'
-description: 'Overview of the core architecture components of Notploy.'
+title: Architecture
+description: Core components of a Notploy installation and how they communicate.
 ---
 
-Understanding the architecture of Notploy is crucial for both deploying and scaling applications. Below is a diagram illustrating the core components:
+Notploy runs as a Docker Swarm stack on one Linux server. The same server can host your applications, or you can add remote servers and Swarm nodes.
 
-<ImageZoom src="/assets/architecture.webp" alt="Architecture Diagram" width={1000} height={755} className="rounded-lg"/>
+## Components
 
+When Notploy is installed, it sets up four core components on the Docker Swarm manager, connected through the `notploy-network` overlay network:
 
-## Installation Process
+1. **Notploy (`notploy` service)**: a single Node.js server that serves both the web interface and the API on port `3000`. The interface is a React application built with **TanStack Start** and **Vite**. The API is exposed through tRPC and a REST/OpenAPI layer at `/api`.
+2. **PostgreSQL (`notploy-postgres` service)**: the primary database (`postgres:16`). It stores configuration, projects, services, deployments and operational data.
+3. **Redis (`notploy-redis` service)**: Redis 7 Alpine on a private overlay network with a named volume. The installer connects the Notploy service with `REDIS_URL`.
+4. **Traefik (`notploy-traefik` container)**: the reverse proxy and load balancer, listening on ports `80` and `443`. It routes traffic to services based on configured domains and certificates.
 
-When Notploy is installed, it sets up the following components on a Docker Swarm manager node, all connected through the `notploy-network` overlay network:
+The deployment queue uses an in-memory per-server FIFO queue by default. When `REDIS_URL` is configured, the self-hosted installation uses the Redis/BullMQ queue backend, which is shared across processes and survives restarts. Cloud runs deployments directly in the background.
 
-1. **Notploy (`notploy` service)**: A single Node.js server that serves both the web interface and the API on port `3000`. The interface is a React application built with **TanStack Start** and **Vite**; the API is exposed through tRPC and REST (OpenAPI) endpoints.
-2. **PostgreSQL (`notploy-postgres` service)**: The primary database (`postgres:16`). It stores all the configuration and operational data.
-3. **Traefik (`notploy-traefik` container)**: The reverse proxy and load balancer, listening on ports `80` and `443`. It routes traffic to your services based on the domains you configure in the UI.
+Optionally, the **monitoring agent** (`notploy-agent` service) runs on each server to collect server and container metrics. See [Monitoring](/docs/core/monitoring).
 
-Notploy doesn't need Redis: deployments are queued in memory inside the Notploy service.
+## Logical architecture
 
-Optionally, you can deploy the **monitoring agent** (`notploy-agent` service) on each server to collect server and container metrics. See [Monitoring](/docs/core/monitoring).
+```text
+                 ┌──────────────────────────────┐
+                 │          Browser             │
+                 │    dashboard, API clients    │
+                 └──────────────┬───────────────┘
+                                │ HTTP / HTTPS
+                 ┌──────────────▼───────────────┐
+                 │           Traefik            │
+                 │     ports 80 and 443         │
+                 └───────┬──────────────┬───────┘
+                         │              │
+          ┌──────────────▼──────┐  ┌────▼─────────────────┐
+          │   Notploy service   │  │  Deployed services   │
+          │  UI, API, queue     │  │  apps, databases,    │
+          │  and schedulers     │  │  Compose stacks      │
+          └──────┬──────────────┘  └────┬─────────────────┘
+                 │                      │
+          ┌──────▼──────────────┐  ┌────▼─────────────────┐
+          │ PostgreSQL + Redis  │  │  Docker engine /     │
+          │ configuration, jobs │  │  Swarm on the host   │
+          └─────────────────────┘  └──────────────────────┘
+```
 
-## Purpose and Functionality
+## Responsibilities
 
-- **Notploy service**: Hosts the UI, the API, the deployment queue and scheduled jobs in one process. It talks to Docker through the Docker socket, or over SSH for [remote servers](/docs/core/remote-servers), to build and run your services.
-- **PostgreSQL**: Delivers reliable and consistent storage for all of Notploy's data.
-- **Traefik**: Reads its routing configuration declaratively, so Notploy can manage domains, certificates and service discovery without manual proxy setup.
+| Component | Responsibility |
+| --- | --- |
+| Notploy service | Hosts the UI, the API, the deployment queue worker and scheduled jobs in one process. Talks to Docker through the Docker socket, or over SSH for [remote servers](/docs/core/remote-servers), to build and run services. |
+| PostgreSQL | Stores reliable and consistent state for projects, services, deployments, settings and credentials metadata. |
+| Redis | Provides the optional shared deployment queue backend through `REDIS_URL`. |
+| Traefik | Reads routing configuration declaratively, so Notploy can manage domains, certificates and service discovery without manual proxy setup. |
+
+## Deployment flow
+
+```text
+Source change or manual trigger
+        │
+        ▼
+Notploy creates a deployment record
+        │
+        ▼
+Deployment queue admits the build
+        │
+        ▼
+Build step (build method, optional build server)
+        │
+        ▼
+Image is stored in the configured registry
+        │
+        ▼
+Docker Swarm service is created or updated
+        │
+        ▼
+Traefik routes domains to healthy containers
+        │
+        ▼
+Deployment status, logs and history are recorded
+```
+
+The exact build step depends on the source and the build method. Prebuilt Docker images skip the build. Remote servers and build servers add an SSH or registry transfer between these stages.
+
+## Installation
+
+The installer initializes Docker Swarm, creates the overlay network, starts PostgreSQL, starts Traefik, starts the Notploy service and exposes the dashboard on port `3000`. See [Installation](/docs/core/installation) and [Manual installation](/docs/core/manual-installation).
+
+## Related documentation
+
+- [Deployment lifecycle](/docs/core/applications)
+- [Remote servers](/docs/core/remote-servers)
+- [Networking](/docs/core/domains)
+- [Domains and certificates](/docs/core/certificates)
+- [Monitoring](/docs/core/monitoring)

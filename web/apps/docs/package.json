@@ -10,6 +10,7 @@
 		"types:check": "tsc --noEmit",
 		"typecheck": "tsc --noEmit",
 		"fix-openapi": "node scripts/fix-openapi.mjs",
+		"check:images": "node scripts/check-images.mjs",
 		"build:docs": "npm run fix-openapi && node generate-docs.mjs && node scripts/fix-api-paths.mjs"
 	},
 	"dependencies": {

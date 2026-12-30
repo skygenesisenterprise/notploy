@@ -1,0 +1,51 @@
+---
+title: Resources
+description: Map API namespaces to the operations exported by @notploy/sdk.
+---
+
+The SDK exports one function per operation in the Notploy OpenAPI specification. This page lists the main namespaces and the naming pattern. For the parameters and response schema of each operation, open the matching page in the [API reference](/docs/api).
+
+## Naming pattern
+
+An API path `/namespace.operation` becomes a camel-case function name:
+
+| API path | SDK export |
+| --- | --- |
+| `/project.all` | `projectAll` |
+| `/project.create` | `projectCreate` |
+| `/application.one` | `applicationOne` |
+| `/application.deploy` | `applicationDeploy` |
+| `/postgres.create` | `postgresCreate` |
+| `/deployment.all` | `deploymentAll` |
+
+## Main namespaces
+
+| Area | Namespaces | Example exports |
+| --- | --- | --- |
+| Projects | `project`, `environment`, `organization`, `tag` | `projectAll`, `environmentCreate`, `organizationOne` |
+| Applications | `application`, `compose`, `deployment`, `rollback`, `previewDeployment` | `applicationCreate`, `applicationDeploy`, `composeCreate` |
+| Databases | `postgres`, `mysql`, `mariadb`, `mongo`, `redis`, `libsql` | `postgresCreate`, `mysqlStart`, `redisOne` |
+| Networking | `domain`, `redirects`, `port`, `certificates`, `dnsProvider` | `domainCreate`, `redirectsCreate`, `certificatesAll` |
+| Servers and Docker | `server`, `cluster`, `swarm`, `docker`, `registry` | `serverCreate`, `serverOne`, `swarmGetNodes` |
+| Storage and backups | `mounts`, `backup`, `destination`, `volumeBackups` | `backupCreate`, `destinationCreate` |
+| Git providers | `github`, `gitlab`, `gitea`, `bitbucket`, `gitProvider` | `githubOne`, `gitProviderAll` |
+| Platform | `user`, `settings`, `security`, `auditLog`, `sso`, `scim`, `ai` | `userGet`, `securityCreate` |
+
+## Complete export list
+
+The generated entry point `packages/sdk/src/generated/index.ts` in the Notploy repository lists every exported operation. The package also exports:
+
+- `client` and the client types.
+- `createClient`, `createConfig` and `mergeHeaders`.
+
+## Finding an operation
+
+1. Find the API namespace in the [API reference](/docs/api).
+2. Note the procedure name, for example `application.one`.
+3. Use the camel-case form: `applicationOne`.
+
+## Related documentation
+
+- [Examples](/docs/sdk/examples)
+- [Type reference](/docs/sdk/types)
+- [API reference](/docs/api)

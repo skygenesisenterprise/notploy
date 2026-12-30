@@ -3,7 +3,6 @@ title: Deployments
 description: "Configure and set up your remote server deployment"
 ---
 
-import { ImageZoom } from "fumadocs-ui/components/image-zoom";
 import { Callout } from "fumadocs-ui/components/callout";
 
 Before deploying to a remote server, Notploy runs a setup script on it. If you connected the server with **Run a command** and left **Run setup on connect** on, this already happened. Otherwise, open the server in **Infrastructure**, open the ⋯ menu in the header, click **Setup server** and stay on the **1. Setup** tab.
@@ -20,13 +19,6 @@ The server setup process prepares the necessary environment for securely and eff
   If your remote server is configured with a different shell (other than bash), you must configure bash as the default shell, as Notploy has been developed and tested with bash.
 </Callout>
 
-<ImageZoom
-  src="/assets/images/server-deploy.webp"
-  alt="Remote Server Setup"
-  width={1000}
-  height={842}
-/>
-
 Under **Install Notploy on the server** there are two buttons:
 
 - **Edit script**: opens the **Modify Script** dialog, where you can view and customize the installation script that will be executed on your server. **Reset** restores the default script.
@@ -35,10 +27,3 @@ Under **Install Notploy on the server** there are two buttons:
 When it finishes, check the result in the **2. Check** tab. See [Validate](/docs/core/remote-servers/validate).
 
 Example of the server setup logs:
-
-<ImageZoom
-  src="/assets/images/server-drawer.webp"
-  alt="Remote Server Setup"
-  width={1000}
-  height={555}
-/>

@@ -18,6 +18,7 @@ import { dirname, join, resolve } from "node:path";
 import { diffSpecs, loadSpecFile, validateSpec } from "./lib/api.mjs";
 import { groupsForChangedFiles } from "./lib/change-detection.mjs";
 import { Diagnostics } from "./lib/diagnostics.mjs";
+import { validateImages } from "./lib/images.mjs";
 import { collectRedirectSources, collectRoutes, validateInternalLinks } from "./lib/links.mjs";
 import { applyGeneratedRegion, parseGeneratedRegions } from "./lib/mdx.mjs";
 import { CONFIG_PATH, CONTENT_ROOT, DOCS_ROOT, REPO_ROOT, fromRepo, repoPath } from "./lib/paths.mjs";
@@ -48,6 +49,7 @@ const ALL_GROUPS = [
 	"templates",
 	"regions",
 	"links",
+	"images",
 	"mapping",
 ];
 
@@ -627,6 +629,12 @@ async function checkLinks(config, diagnostics) {
 	for (const issue of issues) diagnostics.add(issue.severity, issue.code, issue.message, issue);
 }
 
+function checkImages(diagnostics) {
+	for (const issue of validateImages({ contentRoot: CONTENT_ROOT })) {
+		diagnostics.add(issue.severity, issue.code, issue.message, issue);
+	}
+}
+
 function checkMapping(config, namespaces, groups, spec, templates, diagnostics) {
 	if (!config) return;
 	const seenCore = new Set();
@@ -976,6 +984,9 @@ async function run(options) {
 	}
 	if (shouldRun(options, groups, "links")) {
 		await checkLinks(config, diagnostics);
+	}
+	if (shouldRun(options, groups, "images")) {
+		checkImages(diagnostics);
 	}
 	if (shouldRun(options, groups, "mapping")) {
 		checkMapping(config, namespaces, cliGroups, spec, templates, diagnostics);

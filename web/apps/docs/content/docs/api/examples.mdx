@@ -1,0 +1,92 @@
+---
+full: true
+title: Examples
+description: Verified request examples for common Notploy API operations.
+---
+
+Examples use the documentation domain `notploy.example.com`, the project **Example Store** and placeholders for identifiers and keys. Replace placeholders with values from your instance.
+
+## List projects
+
+```bash
+curl -X GET \
+  'https://notploy.example.com/api/project.all' \
+  -H 'accept: application/json' \
+  -H 'x-api-key: YOUR_API_KEY'
+```
+
+## Create a project
+
+```bash
+curl -X POST \
+  'https://notploy.example.com/api/project.create' \
+  -H 'content-type: application/json' \
+  -H 'x-api-key: YOUR_API_KEY' \
+  -d '{"name":"Example Store","description":"Storefront project"}'
+```
+
+## Create an application
+
+```bash
+curl -X POST \
+  'https://notploy.example.com/api/application.create' \
+  -H 'content-type: application/json' \
+  -H 'x-api-key: YOUR_API_KEY' \
+  -d '{"name":"storefront","environmentId":"env_example123"}'
+```
+
+## Start a deployment
+
+```bash
+curl -X POST \
+  'https://notploy.example.com/api/application.deploy' \
+  -H 'content-type: application/json' \
+  -H 'x-api-key: YOUR_API_KEY' \
+  -d '{"applicationId":"app_example123"}'
+```
+
+`application.deploy` starts the deployment and returns without waiting for completion. Use `deployment.all` to read status.
+
+## Read deployment history
+
+```bash
+curl -X GET \
+  'https://notploy.example.com/api/deployment.all?applicationId=app_example123' \
+  -H 'accept: application/json' \
+  -H 'x-api-key: YOUR_API_KEY'
+```
+
+## Check health
+
+```bash
+curl -i 'https://notploy.example.com/api/health'
+curl -i 'https://notploy.example.com/api/health?ready=1'
+```
+
+## Use the CLI
+
+```bash
+notploy auth --url https://notploy.example.com --token "$NOTPLOY_API_KEY"
+notploy project all --json
+notploy application deploy --applicationId app_example123
+```
+
+## Use the SDK
+
+```ts
+import { client, projectAll } from "@notploy/sdk";
+
+client.setConfig({
+  baseUrl: "https://notploy.example.com/api",
+  headers: { "x-api-key": process.env.NOTPLOY_API_KEY ?? "" },
+});
+
+const { data: projects, error } = await projectAll();
+```
+
+## Related documentation
+
+- [Requests and responses](/docs/api/conventions)
+- [Errors](/docs/api/errors)
+- [SDK examples](/docs/sdk/examples)
+- [CLI automation](/docs/cli/automation)

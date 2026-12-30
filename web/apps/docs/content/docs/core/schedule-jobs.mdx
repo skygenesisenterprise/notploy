@@ -3,7 +3,6 @@ title: "Schedule Jobs"
 description: "Learn how to automate tasks using Notploy's Schedule Jobs feature"
 ---
 
-
 Schedule Jobs in Notploy allows you to create and manage automated tasks that run on a specified schedule using cron expressions. Each job execution creates a log entry where you can monitor the output and execution status.
 
 ## Job Types
@@ -55,8 +54,6 @@ A job that has not been executed yet shows a **Never run** badge.
 
 For application and compose jobs, you can run single commands that will be executed inside the target container. Notploy internally uses Docker exec to run these commands:
 
-<ImageZoom src="/assets/images/features/schedule-jobs-create-dialog.webp" alt="New schedule dialog for an application with name, cron schedule, timezone and command" width={1026} height={1084} className="rounded-lg"/>
-
 ```bash
 docker exec <container_id> bash -c "<command>"
 ```
@@ -83,8 +80,6 @@ For Docker Compose jobs, don't change the `COMPOSE_PROJECT_NAME` environment var
 ### Server Jobs
 
 For remote servers, you can write bash scripts to perform various tasks. These scripts are executed directly on the host system and can use any command or tool available on the target server.
-
-<ImageZoom src="/assets/images/features/schedule-jobs-server-dialog.webp" alt="New schedule dialog for a server with name, cron schedule, timezone and a bash script editor" width={1282} height={1500} className="rounded-lg"/>
 
 ### Notploy Server Jobs
 

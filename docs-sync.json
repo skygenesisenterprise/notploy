@@ -1,5 +1,5 @@
 {
-	"$comment": "Connects implementation sources to documentation pages. Keep this file small: it is a map, not a description of the codebase. See scripts/docs/README.md.",
+	"$comment": "Connects implementation sources to documentation pages. Keep this file small: it is a map, not a description of the codebase.",
 	"sections": {
 		"core": {
 			"id": "core",
@@ -7,23 +7,23 @@
 			"dir": "core",
 			"description": "Deploying and operating applications, databases and servers."
 		},
-		"cli": {
-			"id": "cli",
-			"title": "CLI",
-			"dir": "cli",
-			"description": "Every command and flag the notploy binary registers."
-		},
 		"api": {
 			"id": "api",
 			"title": "API",
 			"dir": "api",
 			"description": "HTTP endpoints, schemas and authentication."
 		},
-		"templates": {
-			"id": "templates",
-			"title": "Templates",
-			"dir": "templates",
-			"description": "Blueprints, templates and framework examples."
+		"cli": {
+			"id": "cli",
+			"title": "CLI",
+			"dir": "cli",
+			"description": "Commands and flags the notploy binary registers."
+		},
+		"sdk": {
+			"id": "sdk",
+			"title": "SDK",
+			"dir": "sdk",
+			"description": "TypeScript SDK exports, client options and examples."
 		}
 	},
 	"sources": {
@@ -40,28 +40,7 @@
 		"blueprints": "templates/blueprints",
 		"redirects": "web/apps/docs/scripts/redirects.mjs"
 	},
-	"regions": [
-		{
-			"file": "web/apps/docs/content/docs/core/features.mdx",
-			"id": "core-features",
-			"generator": "core-features"
-		},
-		{
-			"file": "web/apps/docs/content/docs/index.mdx",
-			"id": "docs-map",
-			"generator": "docs-map"
-		},
-		{
-			"file": "web/apps/docs/content/docs/api/index.mdx",
-			"id": "api-namespaces",
-			"generator": "api-namespaces"
-		},
-		{
-			"file": "web/apps/docs/content/docs/templates/index.mdx",
-			"id": "template-catalog",
-			"generator": "template-catalog"
-		}
-	],
+	"regions": [],
 	"api": {
 		"namespaceDocs": {
 			"sshKey": "sshrouter",
@@ -92,23 +71,24 @@
 				"apps/notploy/server/api/routers/tag.ts"
 			],
 			"docs": [
-				"concepts",
-				"environment-variables",
+				"environments",
 				"variables",
 				"auto-deploy",
 				"watch-paths",
 				"patches",
-				"schedule-jobs"
+				"schedule-jobs",
+				"project-export-import",
+				"tags"
 			]
 		},
 		{
 			"id": "deployments",
 			"sources": ["apps/notploy/server/api/routers/deployment.ts"],
 			"docs": [
-				"first-deployment",
-				"verify-deployment",
+				"deployments-queue",
 				"concurrent-builds",
-				"deployment-options"
+				"deployment-options",
+				"troubleshooting/index"
 			]
 		},
 		{
@@ -135,7 +115,8 @@
 				"databases/index",
 				"databases/backups",
 				"databases/restore",
-				"databases/connection/index"
+				"databases/connection/index",
+				"databases/libsql"
 			]
 		},
 		{
@@ -149,8 +130,10 @@
 			"docs": [
 				"backups",
 				"volume-backups",
-				"s3-destinations",
-				"(S3-Destinations)/aws-s3"
+				"(S3-Destinations)/aws-s3",
+				"(S3-Destinations)/cloudflare-r2",
+				"(S3-Destinations)/backblaze-b2",
+				"(S3-Destinations)/cloud-storage"
 			]
 		},
 		{
@@ -159,7 +142,14 @@
 				"apps/notploy/server/api/routers/domain.ts",
 				"apps/notploy/server/api/routers/certificate.ts"
 			],
-			"docs": ["domains/index", "domain-and-tls", "certificates", "tls-network"]
+			"docs": [
+				"domains/index",
+				"domains/generated",
+				"domains/cloudflare",
+				"domains/others",
+				"certificates",
+				"troubleshooting/domains"
+			]
 		},
 		{
 			"id": "dns",
@@ -167,7 +157,10 @@
 			"docs": [
 				"dns-providers/index",
 				"dns-providers/cloudflare",
-				"dns-providers/route53"
+				"dns-providers/route53",
+				"dns-providers/ovh",
+				"dns-providers/porkbun",
+				"dns-providers/infomaniak"
 			]
 		},
 		{
@@ -179,18 +172,29 @@
 				"apps/notploy/server/api/routers/gitea.ts",
 				"apps/notploy/server/api/routers/git-provider.ts"
 			],
-			"docs": ["github", "gitlab", "bitbucket", "gitea", "connect-source"]
+			"docs": [
+				"(Git-Sources)/github",
+				"(Git-Sources)/gitlab",
+				"(Git-Sources)/bitbucket",
+				"(Git-Sources)/gitea",
+				"(Git-Sources)/azure-devops",
+				"(Git-Sources)/docker",
+				"providers"
+			]
 		},
 		{
 			"id": "servers",
 			"sources": ["apps/notploy/server/api/routers/server.ts"],
 			"docs": [
-				"infrastructure",
 				"remote-servers/index",
-				"remote-servers/deploy-server",
+				"remote-servers/instructions",
 				"remote-servers/build-server",
+				"remote-servers/deployments",
+				"remote-servers/security",
+				"remote-servers/security-management",
+				"remote-servers/validate",
 				"ssh-keys",
-				"ssh-access"
+				"managed-servers"
 			]
 		},
 		{
@@ -207,7 +211,12 @@
 				"apps/notploy/server/api/routers/docker-disk-usage.ts",
 				"apps/notploy/server/api/routers/registry.ts"
 			],
-			"docs": ["docker", "registry/index", "volumes-mounts"]
+			"docs": [
+				"docker-dashboard",
+				"registry/index",
+				"networks",
+				"troubleshooting/volumes-mounts"
+			]
 		},
 		{
 			"id": "notifications",
@@ -221,55 +230,45 @@
 		{
 			"id": "secrets",
 			"sources": ["apps/notploy/server/api/routers/vault-provider.ts"],
-			"docs": ["secrets", "secrets-providers/index", "environment-variables"]
+			"docs": ["secrets-providers/index", "variables"]
 		},
 		{
 			"id": "ai",
 			"sources": ["apps/notploy/server/api/routers/ai.ts"],
-			"docs": ["ai"]
+			"docs": ["ai", "custom-ai-providers"]
 		},
 		{
 			"id": "sso",
 			"sources": ["apps/notploy/server/api/routers/proprietary/sso.ts"],
 			"docs": [
-				"sso/index",
-				"sso/okta",
-				"sso/auth0",
-				"sso/azure",
-				"sso/keycloak",
-				"sso/zitadel",
-				"sso/application-authentication"
+				"enterprise/sso/index",
+				"enterprise/sso/okta",
+				"enterprise/sso/auth0",
+				"enterprise/sso/azure",
+				"enterprise/sso/keycloak",
+				"enterprise/sso/zitadel",
+				"enterprise/sso/application-authentication"
 			]
 		},
 		{
 			"id": "scim",
 			"sources": ["apps/notploy/server/api/routers/proprietary/scim.ts"],
-			"docs": ["scim"]
+			"docs": ["enterprise/scim"]
 		},
 		{
 			"id": "audit-logs",
 			"sources": ["apps/notploy/server/api/routers/proprietary/audit-log.ts"],
-			"docs": ["audit-logs"]
+			"docs": ["enterprise/audit-logs"]
 		},
 		{
 			"id": "custom-roles",
 			"sources": ["apps/notploy/server/api/routers/proprietary/custom-role.ts"],
-			"docs": ["(Users)/permissions"]
+			"docs": ["(Users)/permissions", "enterprise/custom-roles"]
 		},
 		{
 			"id": "whitelabeling",
 			"sources": ["apps/notploy/server/api/routers/proprietary/whitelabeling.ts"],
-			"docs": ["whitelabeling"]
-		},
-		{
-			"id": "cicd",
-			"sources": ["apps/notploy/server/api/routers/cicd.ts"],
-			"docs": ["github-actions", "develop/integrations"]
-		},
-		{
-			"id": "traffic",
-			"sources": ["apps/notploy/server/api/routers/traffic.ts"],
-			"docs": ["traffic-manager"]
+			"docs": ["enterprise/whitelabeling"]
 		},
 		{
 			"id": "monitoring",
@@ -277,17 +276,12 @@
 				"apps/notploy/server/api/routers/operational-event.ts",
 				"apps/notploy/server/api/routers/status.ts"
 			],
-			"docs": ["monitoring", "logs-monitoring"]
+			"docs": ["monitoring", "logs-and-metrics", "troubleshooting/logs-monitoring"]
 		},
 		{
 			"id": "security",
 			"sources": ["apps/notploy/server/api/routers/security.ts"],
-			"docs": [
-				"notploy-security",
-				"authentication",
-				"api-keys",
-				"vulnerability-disclosure"
-			]
+			"docs": ["account-security", "account-management", "guides/production-hardening"]
 		},
 		{
 			"id": "organizations",
@@ -295,12 +289,16 @@
 				"apps/notploy/server/api/routers/organization.ts",
 				"apps/notploy/server/api/routers/user.ts"
 			],
-			"docs": ["multi-tenancy", "instance"]
+			"docs": [
+				"multi-tenancy",
+				"(Users)/permissions",
+				"(Users)/ownership-transfer"
+			]
 		},
 		{
 			"id": "cloud",
 			"sources": ["apps/notploy/server/api/routers/stripe.ts"],
-			"docs": ["cloud", "cloud-plans"]
+			"docs": ["cloud", "managed-servers", "differences"]
 		},
 		{
 			"id": "administration",
@@ -308,7 +306,7 @@
 				"apps/notploy/server/api/routers/admin.ts",
 				"apps/notploy/server/api/routers/settings.ts"
 			],
-			"docs": ["administration"]
+			"docs": ["manual-installation", "web-server", "uninstall"]
 		}
 	]
 }

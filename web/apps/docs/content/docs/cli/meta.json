@@ -7,10 +7,16 @@
 		"---Get Started---",
 		"index",
 		"authentication",
+		"profiles",
 		"---Commands---",
 		"application",
 		"databases",
 		"project",
-		"environment"
+		"environment",
+		"doctor",
+		"server-info",
+		"cloud",
+		"---Automation---",
+		"automation"
 	]
 }

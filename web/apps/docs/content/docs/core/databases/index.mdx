@@ -16,7 +16,6 @@ Notploy currently supports a range of popular database systems, ensuring compati
 - **Redis**: An in-memory key-value store often used as a database, cache, and message broker.
 - **libSQL**: An open-source fork of SQLite (sqld) that can be accessed over the network, with optional replica nodes.
 
-
 ### Default images
 
 When you create a database, Notploy fills in the **Docker image** with these defaults. You can change it in the create dialog or later in **Settings → Deploy → Image & command**.
@@ -44,8 +43,6 @@ Tabs: **Connection**, **Logs**, **Monitoring**, **Environment**, **Settings** (s
 
 **Internal connection** shows the Host, Port, User, Database and URL to use from other services. **Public access** lets you set an external **Port** to reach the database from outside the server. See [Connection](/docs/core/databases/connection).
 
-<ImageZoom src="/assets/images/features/databases-connection-tab.webp" alt="PostgreSQL service panel showing the internal connection details and public access settings" width={1600} height={775} className="rounded-lg"/>
-
 ## Environment
 
 If you need to assign environment variables to your application, you can do so here.
@@ -67,7 +64,6 @@ If the monitoring agent isn't running, the tab shows **Monitoring is not set up*
 We offer automated backups for your databases, ensuring that you can recover your data quickly and easily in case of any issues, you can setup a S3 Destinations in settings to store your backups. See [Backups](/docs/core/databases/backups) for details.
 
 The Backups tab is available for Postgres, MySQL, MariaDB, MongoDB and libSQL. Redis does not have database backups.
-
 
 ## Logs
 

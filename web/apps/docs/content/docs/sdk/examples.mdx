@@ -1,0 +1,127 @@
+---
+title: Examples
+description: Verified TypeScript examples for common Notploy SDK operations.
+---
+
+All examples use the documentation values: instance `https://notploy.example.com`, project **Example Store**, environment `production` and application **storefront**. Replace the identifier placeholders with values returned by your instance.
+
+## Connect to a Notploy instance
+
+```ts
+import { client } from "@notploy/sdk";
+
+client.setConfig({
+  baseUrl: "https://notploy.example.com/api",
+  headers: {
+    "x-api-key": process.env.NOTPLOY_API_KEY ?? "",
+  },
+});
+```
+
+## List accessible projects
+
+```ts
+import { projectAll } from "@notploy/sdk";
+
+const { data: projects, error } = await projectAll();
+
+if (error) {
+  throw new Error(`Could not list projects: ${JSON.stringify(error)}`);
+}
+
+for (const project of projects ?? []) {
+  console.log(project.projectId, project.name);
+}
+```
+
+## Create a project
+
+```ts
+import { projectCreate } from "@notploy/sdk";
+
+const { data: project, error } = await projectCreate({
+  body: {
+    name: "Example Store",
+    description: "Storefront project",
+  },
+});
+
+if (error) {
+  console.error(error);
+} else {
+  console.log("Created project:", project?.projectId);
+}
+```
+
+## Read an application
+
+```ts
+import { applicationOne } from "@notploy/sdk";
+
+const { data: application, error } = await applicationOne({
+  query: { applicationId: "app_example123" },
+});
+
+if (!error) {
+  console.log(application?.name, application?.applicationStatus);
+}
+```
+
+## Start a deployment
+
+```ts
+import { applicationDeploy } from "@notploy/sdk";
+
+const { data, error } = await applicationDeploy({
+  body: { applicationId: "app_example123" },
+});
+
+if (error) {
+  console.error("Deployment request failed:", error);
+} else {
+  console.log(data);
+}
+```
+
+`applicationDeploy` starts the deployment. It does not wait for completion. Poll the deployment operations, such as `deploymentAll`, to read the status.
+
+## Read application logs
+
+```ts
+import { applicationReadLogs } from "@notploy/sdk";
+
+const { data: logs, error } = await applicationReadLogs({
+  query: { applicationId: "app_example123", tail: 100 },
+});
+
+if (!error) {
+  console.log(logs);
+}
+```
+
+## Use several instances in one process
+
+```ts
+import { createClient, projectAll } from "@notploy/sdk";
+
+const production = createClient({
+  baseUrl: "https://notploy.example.com/api",
+  headers: { "x-api-key": process.env.PROD_API_KEY ?? "" },
+});
+
+const staging = createClient({
+  baseUrl: "https://staging.notploy.example.com/api",
+  headers: { "x-api-key": process.env.STAGING_API_KEY ?? "" },
+});
+
+const [prodProjects, stagingProjects] = await Promise.all([
+  projectAll({ client: production }),
+  projectAll({ client: staging }),
+]);
+```
+
+## Related documentation
+
+- [Requests](/docs/sdk/requests)
+- [Error handling](/docs/sdk/errors)
+- [CLI](/docs/cli)

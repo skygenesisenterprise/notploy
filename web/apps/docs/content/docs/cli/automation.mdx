@@ -1,0 +1,138 @@
+---
+title: Automation
+description: Use the Notploy CLI in scripts and CI/CD pipelines with JSON output, stable exit codes and project manifests.
+---
+
+The CLI is designed for automation: machine-readable JSON on stdout, diagnostics on stderr, stable exit codes and no interactive prompts in non-interactive contexts.
+
+## JSON output
+
+`--json` guarantees:
+
+- exactly one JSON document on stdout;
+- no spinners, banners, colors or success text on stdout;
+- diagnostics and warnings on stderr;
+- a JSON error document on stdout when a command fails, plus the exit code.
+
+```bash
+notploy project all --json | jq -r '.[].name'
+```
+
+An error document has this shape:
+
+```json
+{
+  "error": {
+    "code": 3,
+    "type": "auth",
+    "message": "UNAUTHORIZED (HTTP 401)",
+    "hint": "Check your API key with 'notploy auth status' or NOTPLOY_API_KEY."
+  }
+}
+```
+
+`type` is one of `general`, `usage`, `auth`, `api`, `timeout` or `interrupted`.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Success |
+| `1` | Unexpected or general failure |
+| `2` | Invalid usage, configuration, manifest or input validation |
+| `3` | Authentication or authorization failure (`401` or `403`) |
+| `4` | API, network or server failure (`404`, `429`, `5xx`, DNS, connection refused) |
+| `5` | Request timeout |
+| `130` | Interrupted with Ctrl-C |
+
+Branch on these codes instead of matching human-readable text.
+
+## Non-interactive behavior
+
+The CLI does not prompt when:
+
+- stdin or stdout is not a TTY;
+- `CI=true`;
+- `NOTPLOY_NO_INPUT=1`;
+- `--no-input` is passed to `auth` or `profile add`.
+
+A missing required value fails with exit code `2` and an actionable message.
+
+## Timeouts
+
+The default timeout is `30000 ms`. The accepted range is `1000` to `600000 ms`.
+
+```bash
+notploy project all --timeout 60000
+NOTPLOY_TIMEOUT=60000 notploy project all
+```
+
+Timeouts return exit code `5`.
+
+## Project manifest
+
+An optional `notploy.yaml` or `notploy.yml` in the working directory supplies non-secret identifiers. It is never required.
+
+```yaml
+version: 1
+profile: production
+projectId: project_example123
+environmentId: env_example123
+applicationId: app_example123
+serverId: server_example123
+timeoutMs: 30000
+environment: production
+environments:
+  production:
+    environmentId: env_prod_example
+    applicationId: app_prod_example
+    serverId: server_prod_example
+  staging:
+    environmentId: env_staging_example
+    applicationId: app_staging_example
+```
+
+Rules:
+
+- `version` must be `1`.
+- Unknown keys are rejected with the file path and a message.
+- Secret-looking keys such as `token`, `apiKey`, `secret`, `password`, `authorization` and `credential` are rejected at any depth.
+- `environments` may only contain `environmentId`, `applicationId` and `serverId`.
+- `environment` must reference a defined environment.
+- Identifiers resolve per field: command flag → `NOTPLOY_*_ID` → manifest value.
+
+Use a profile, `NOTPLOY_API_KEY` or a CI secret store for credentials, not the manifest.
+
+## GitHub Actions example
+
+```yaml
+name: Deploy with Notploy
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      NOTPLOY_URL: ${{ secrets.NOTPLOY_URL }}
+      NOTPLOY_API_KEY: ${{ secrets.NOTPLOY_API_KEY }}
+      NOTPLOY_APPLICATION_ID: ${{ vars.NOTPLOY_APPLICATION_ID }}
+      NOTPLOY_NO_INPUT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install -g @notploy/cli@latest
+      - run: notploy doctor --json
+      - run: notploy application deploy --json > deployment.json
+      - run: notploy deployment all --applicationId "$NOTPLOY_APPLICATION_ID" --json > deployments.json
+```
+
+## Related documentation
+
+- [Authentication](/docs/cli/authentication)
+- [Doctor](/docs/cli/doctor)
+- [Cloud](/docs/cli/cloud)

@@ -146,7 +146,6 @@ Assigns metadata to the service to help identify and organize it. Key-value pair
 ### Note
 Modifying Swarm Settings requires careful consideration as incorrect configurations can disrupt the entire container orchestration. Placement and similar changes can break logs, monitoring and backups. Always ensure you understand the implications of the changes you are making.
 
-
 ### Resources
 
 Manage the memory and CPU resources allocated to your applications or databases. These settings help control resource consumption and ensure fair distribution across your containers.
@@ -229,13 +228,11 @@ This documentation includes:
 - API request/response examples
 - Additional parameters and constraints
 
-
 ## Volumes
 
 ### Volumes/Mounts
 
 Configure persistent storage for your application to ensure data remains intact across container restarts and deployments.
-
 
 **Bind Mount**: Maps a host file or directory to a container file or directory. Typically used for specific configurations or databases.
 1. **Host Path**: Path on the host.
@@ -256,10 +253,6 @@ Your application can also write to a mounted file, for example to save its setti
 
 If the file changes on the server after you open the editor, saving is refused so your edit doesn't overwrite those changes. Reopen the editor to load the latest version, then make your edit again.
 
-<ImageZoom src="/assets/file-mount-configuration.webp" width={800} height={388} className="rounded-lg"/>
-
-<ImageZoom src="/assets/file-mount.webp" width={800} height={382} className="rounded-lg"/>
-
 ## Networking
 
 The **Networking** section also holds the [Domains](/docs/core/domains) and [Networks](/docs/core/networks) cards.
@@ -275,7 +268,6 @@ Redirect requests to your application to another URL based on specified rules, e
 #### Example
 To redirect all traffic from "http://localhost" to "http://mydomain", set the Regex as `http://localhost/(.*)` and the Replacement as `http://mydomain/$1`.
 
-
 ### Security
 
 Add basic authentication to your application to restrict access.
@@ -285,7 +277,6 @@ Add basic authentication to your application to restrict access.
 
 #### Important Note
 Adding basic authentication will prompt users for a username and password before allowing access to the application. Use this for environments where an additional layer of security is required.
-
 
 ### Ports
 

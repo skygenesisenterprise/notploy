@@ -1,0 +1,63 @@
+---
+title: Type reference
+description: Public exports, client options, request and response types, and error types of @notploy/sdk.
+---
+
+The package exports runtime functions and TypeScript types from its single entry point, `@notploy/sdk`.
+
+## Runtime exports
+
+| Export | Kind | Purpose |
+| --- | --- | --- |
+| `client` | client instance | Process-wide singleton client |
+| `createClient` | function | Create an independent client for one instance |
+| `createConfig` | function | Build a client configuration object |
+| `mergeHeaders` | function | Merge header sources into one `Headers` object |
+| Operation functions | functions | One typed function per OpenAPI operation, for example `projectAll` |
+
+## Type exports
+
+| Type | Purpose |
+| --- | --- |
+| `Client` | Client type returned by `createClient()` |
+| `ClientOptions` | Client options accepted by the factory |
+| `Config` | Full client configuration |
+| `RequestOptions` | Options accepted by each operation |
+| `RequestResult` | Result union for requests with and without `throwOnError` |
+| `ResponseStyle` | `"fields"` or `"data"` |
+| Request body and response types | Generated from the OpenAPI specification and named after each operation |
+
+## Client options
+
+| Option | Type | Default |
+| --- | --- | --- |
+| `baseUrl` | `string` | `https://your-notploy-instance.com/api` |
+| `headers` | `HeadersInit` | none |
+| `fetch` | `typeof fetch` | `globalThis.fetch` |
+| `responseStyle` | `"fields" \| "data"` | `"fields"` |
+| `throwOnError` | `boolean` | `false` |
+| `parseAs` | `"auto" \| "json" \| "text" \| "blob" \| "arrayBuffer" \| "formData" \| "stream"` | `"auto"` |
+
+## Request options
+
+Each operation takes the client options plus:
+
+| Option | Purpose |
+| --- | --- |
+| `path` | Path parameters |
+| `query` | Query parameters |
+| `body` | JSON request body |
+| `client` | Client to use instead of the singleton |
+| `headers` | Additional request headers |
+| `signal` | `AbortSignal` for cancelling the request |
+| `timeout` | Request timeout in milliseconds |
+
+## Error types
+
+The generated types include `ErrorBadRequest`, `ErrorUnauthorized`, `ErrorForbidden` and `ErrorInternalServerError`. Each has `message`, `code` and an optional `issues` array.
+
+## Related documentation
+
+- [Creating a client](/docs/sdk/client)
+- [Making requests](/docs/sdk/requests)
+- [Error handling](/docs/sdk/errors)

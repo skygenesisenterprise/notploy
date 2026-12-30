@@ -1,0 +1,41 @@
+---
+title: Doctor
+description: Diagnose CLI configuration, connectivity, authentication and manifest problems.
+---
+
+`notploy doctor` checks the connection path before a deployment or CI pipeline fails partway through.
+
+## Usage
+
+```bash
+notploy doctor
+notploy doctor --json
+notploy doctor --offline
+notploy doctor --profile production --json
+```
+
+| Option | Purpose |
+| --- | --- |
+| `--offline` | Skip network checks |
+| `--profile <name>` | Diagnose a specific profile |
+| `--json` | Output machine-readable JSON |
+
+## Checks performed
+
+- Node.js version against the CLI requirement.
+- Presence and permissions of the configuration file.
+- Timeout configuration.
+- Profile and credential resolution.
+- `notploy.yaml` validity, when present.
+- Connectivity and authentication against `user.get`.
+- Legacy configuration migration notices.
+
+## Exit codes
+
+`doctor` returns `0` when no check fails, `2` for configuration or manifest failures, `3` for authentication failures, `4` for connectivity or API failures and `5` for timeouts. Warnings do not fail the command.
+
+## Related documentation
+
+- [Authentication](/docs/cli/authentication)
+- [Profiles](/docs/cli/profiles)
+- [Automation](/docs/cli/automation)
