@@ -17,165 +17,53 @@ import {
 	isNavigationItemActive,
 	type Navigation,
 	type NavigationEnvironment,
-	type NavigationItem,
 } from "./navigation";
 import { OrganizationSwitcher } from "./organization-switcher";
 import { useWorkspaceLicense } from "./use-workspace-license";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-const GROUP_PREFERENCES_STORAGE_KEY = "notploy:sidebar:open-groups:v1";
-
-function readGroupPreferences(): Record<string, boolean> {
-	if (typeof window === "undefined") return {};
-	try {
-		const raw = window.localStorage.getItem(GROUP_PREFERENCES_STORAGE_KEY);
-		if (!raw) return {};
-		const parsed: unknown = JSON.parse(raw);
-		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-			return {};
-		}
-		const preferences: Record<string, boolean> = {};
-		for (const [id, value] of Object.entries(parsed)) {
-			if (typeof value === "boolean") preferences[id] = value;
-		}
-		return preferences;
-	} catch {
-		return {};
-	}
-}
 
 interface SidebarNavigationProps {
 	navigation: Navigation;
 	pathname: string;
 	currentTab?: string;
-	activeGroupId?: string;
 }
 
+/**
+ * Flat, single-click navigation. Static section headings are rendered as
+ * non-interactive labels; every visible destination is a direct menu button.
+ */
 function SidebarNavigation({
 	navigation,
 	pathname,
 	currentTab,
-	activeGroupId,
 }: SidebarNavigationProps) {
-	const [openGroups, setOpenGroups] =
-		useState<Record<string, boolean>>(readGroupPreferences);
-
-	useEffect(() => {
-		if (!activeGroupId) return;
-		setOpenGroups((previous) => {
-			if (Object.hasOwn(previous, activeGroupId)) return previous;
-			return { ...previous, [activeGroupId]: true };
-		});
-	}, [activeGroupId]);
-
-	useEffect(() => {
-		try {
-			window.localStorage.setItem(
-				GROUP_PREFERENCES_STORAGE_KEY,
-				JSON.stringify(openGroups),
-			);
-		} catch {
-			// Storage can be unavailable in private mode or full quota.
-		}
-	}, [openGroups]);
-
 	const location = { pathname, tab: currentTab };
-
-	const renderItem = (item: NavigationItem) => {
-		const isActive = isNavigationItemActive(item, location);
-		return (
-			<Sidebar.MenuButton
-				key={item.id}
-				icon={item.icon}
-				href={item.href}
-				active={isActive}
-				aria-current={isActive ? "page" : undefined}
-				tooltip={item.label}
-			>
-				{item.label}
-			</Sidebar.MenuButton>
-		);
-	};
 
 	return (
 		<>
 			{navigation.sections.map((section) => (
-				<Sidebar.Group key={section.id} className="gap-1 pb-2">
+				<Sidebar.Group key={section.id} className="gap-0.5 pb-1">
 					{!section.hideLabel && section.label && (
-						<Sidebar.GroupLabel className="[&_div]:text-[13px] [&_div]:font-medium">
+						<Sidebar.GroupLabel className="[&>div>div]:mb-1 [&>div>div]:mt-3 [&>div>div]:text-[12px] [&>div>div]:font-medium">
 							{section.label}
 						</Sidebar.GroupLabel>
 					)}
 					<Sidebar.Menu>
-						{section.items.map((item) => renderItem(item))}
-						{section.groups?.map((group) => {
-							if (group.items.length === 1) {
-								return renderItem(group.items[0] as NavigationItem);
-							}
-
-							const activeInGroup =
-								group.id === activeGroupId ||
-								group.items.some((item) =>
-									isNavigationItemActive(item, location),
-								);
-							const isOpen = openGroups[group.id] ?? activeInGroup;
-
+						{section.items.map((item) => {
+							const isActive = isNavigationItemActive(item, location);
 							return (
-								<Sidebar.MenuItem key={group.id}>
-									<Sidebar.Collapsible
-										open={isOpen}
-										onOpenChange={(next) =>
-											setOpenGroups((previous) => ({
-												...previous,
-												[group.id]: next,
-											}))
-										}
-										autoScrollOnOpen
-									>
-										<Sidebar.CollapsibleTrigger
-											render={
-												<Sidebar.MenuButton
-													icon={group.icon}
-													tooltip={group.label}
-												>
-													<span className="truncate">{group.label}</span>
-													<Sidebar.MenuChevron />
-												</Sidebar.MenuButton>
-											}
-										/>
-										<Sidebar.CollapsibleContent>
-											<Sidebar.MenuSub className="mt-0.5 gap-0.5 pl-3 [&>li[aria-hidden]]:hidden">
-												{group.items.map((item) => {
-													const isActive = isNavigationItemActive(
-														item,
-														location,
-													);
-													return (
-														<Sidebar.MenuSubButton
-															key={item.id}
-															href={item.href}
-															active={isActive}
-															aria-current={isActive ? "page" : undefined}
-															className="min-h-8 rounded-md px-2 text-[13px] font-normal"
-														>
-															<item.icon
-																aria-hidden
-																className={cn(
-																	"size-4 shrink-0",
-																	isActive
-																		? "text-notploy-default"
-																		: "text-notploy-subtle",
-																)}
-															/>
-															<span className="truncate">{item.label}</span>
-														</Sidebar.MenuSubButton>
-													);
-												})}
-											</Sidebar.MenuSub>
-										</Sidebar.CollapsibleContent>
-									</Sidebar.Collapsible>
-								</Sidebar.MenuItem>
+								<Sidebar.MenuButton
+									key={item.id}
+									icon={item.icon}
+									href={item.href}
+									active={isActive}
+									aria-current={isActive ? "page" : undefined}
+									tooltip={item.label}
+								>
+									{item.label}
+								</Sidebar.MenuButton>
 							);
 						})}
 					</Sidebar.Menu>
@@ -199,24 +87,12 @@ function MobileCloser() {
 }
 
 const SKELETON_SIDEBAR_SECTIONS = [
-	["w-20", "w-24", "w-28", "w-24", "w-28", "w-24"],
-	[
-		"w-24",
-		"w-20",
-		"w-20",
-		"w-24",
-		"w-32",
-		"w-28",
-		"w-24",
-		"w-28",
-		"w-28",
-		"w-16",
-		"w-32",
-		"w-28",
-		"w-40",
-		"w-24",
-	],
-	["w-16", "w-24", "w-24", "w-16", "w-28"],
+	["w-24", "w-20", "w-20", "w-24", "w-20"],
+	["w-20", "w-16", "w-16", "w-20", "w-28", "w-32"],
+	["w-16", "w-28", "w-36"],
+	["w-16", "w-28", "w-20", "w-24"],
+	["w-24", "w-32", "w-24"],
+	["w-16", "w-16", "w-28"],
 ] as const;
 
 const SKELETON_FOOTER_ITEMS = ["w-28", "w-20"] as const;
@@ -414,7 +290,6 @@ export default function Page({ children, pageTitle }: Props) {
 							navigation={navigation}
 							pathname={pathname}
 							currentTab={currentTab}
-							activeGroupId={activeNavigation?.group?.id}
 						/>
 					</Sidebar.Content>
 					{navigation.external.length > 0 && (

@@ -3,12 +3,13 @@
 import { Breadcrumbs, Sidebar as NotploySidebar } from "@notploy/react";
 import { AccountMenu } from "./account-menu";
 import { HelpMenu } from "./help-menu";
-import type {
-	Navigation,
-	NavigationEnvironment,
-	NavigationGroup,
-	NavigationItem,
-	NavigationSection,
+import {
+	type Navigation,
+	type NavigationEnvironment,
+	type NavigationGroup,
+	type NavigationItem,
+	type NavigationSection,
+	navigationBreadcrumbs,
 } from "./navigation";
 import { NotificationsButton } from "./notifications-button";
 import { QuickSearch } from "./quick-search";
@@ -50,12 +51,7 @@ export function GlobalHeader({
 	const supportUrl =
 		navigation.external.find((item) => item.id === "support")?.href ??
 		"https://discord.gg/GUkDugVh34";
-	const groupLabel =
-		activeNavigation?.group?.label ?? activeNavigation?.section.label;
-	const groupHref =
-		activeNavigation?.group?.items[0]?.href ??
-		activeNavigation?.section.items[0]?.href ??
-		activeNavigation?.item.href;
+	const breadcrumbs = navigationBreadcrumbs(activeNavigation);
 
 	return (
 		<header className="z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-4">
@@ -63,21 +59,21 @@ export function GlobalHeader({
 
 			<div className="flex min-w-0 flex-1 items-center">
 				<Breadcrumbs size="sm" className="mr-0">
-					{activeNavigation ? (
+					{breadcrumbs ? (
 						<>
-							{groupLabel && (
+							<span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-notploy-subtle">
+								{breadcrumbs.sectionLabel}
+							</span>
+							<Breadcrumbs.Separator />
+							{breadcrumbs.groupLabel && breadcrumbs.groupHref && (
 								<>
-									<Breadcrumbs.Link
-										href={groupHref ?? activeNavigation.item.href}
-									>
-										{groupLabel}
+									<Breadcrumbs.Link href={breadcrumbs.groupHref}>
+										{breadcrumbs.groupLabel}
 									</Breadcrumbs.Link>
 									<Breadcrumbs.Separator />
 								</>
 							)}
-							<Breadcrumbs.Current>
-								{activeNavigation.item.label}
-							</Breadcrumbs.Current>
+							<Breadcrumbs.Current>{breadcrumbs.itemLabel}</Breadcrumbs.Current>
 						</>
 					) : standaloneTitle ? (
 						<Breadcrumbs.Current>{standaloneTitle}</Breadcrumbs.Current>

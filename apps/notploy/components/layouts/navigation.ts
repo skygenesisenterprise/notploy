@@ -5,6 +5,7 @@ import {
 	Book,
 	Briefcase,
 	Buildings,
+	Certificate,
 	ChartBarHorizontal,
 	ChartPie,
 	ClipboardText,
@@ -23,7 +24,6 @@ import {
 	House,
 	Key,
 	Stack as Layers,
-	Layout,
 	Link,
 	Network,
 	Newspaper,
@@ -32,9 +32,8 @@ import {
 	Pulse,
 	Robot,
 	Rocket,
-	ShieldCheck,
-	SidebarSimple,
 	SignIn,
+	SlidersHorizontal,
 	SquaresFour,
 	Stack,
 	TagSimple,
@@ -97,6 +96,8 @@ export type NavigationItem = {
 	 * tier, including unlicensed self-hosted instances.
 	 */
 	minLicense?: LicenseTier;
+	/** Previous display names and common synonyms used by global search. */
+	searchAliases?: readonly string[];
 	isEnabled?: (opts: NavigationContext) => boolean;
 };
 
@@ -166,6 +167,7 @@ type NavigationDestination = {
 	activeTab?: string | null;
 	activeRoutes?: readonly ActiveRoute[];
 	environments?: readonly NavigationEnvironment[];
+	searchAliases?: readonly string[];
 	isEnabled?: (opts: NavigationContext) => boolean;
 };
 
@@ -236,14 +238,14 @@ const NAVIGATION_DESTINATIONS = {
 	docker: {
 		label: "Docker",
 		href: "/docker",
-		icon: Stack,
+		icon: Cube,
 		activeTab: null,
 		isEnabled: ({ permissions }) => !!permissions?.docker.read,
 	},
 	swarm: {
 		label: "Swarm",
 		href: "/swarm",
-		icon: Path,
+		icon: Stack,
 		isEnabled: ({ permissions }) => !!permissions?.docker.read,
 	},
 	runtime: {
@@ -259,27 +261,31 @@ const NAVIGATION_DESTINATIONS = {
 		isEnabled: ({ permissions }) => !!permissions?.docker.read,
 	},
 	traefik: {
-		label: "Traefik Manager",
+		label: "Traefik",
 		href: "/traefik",
-		icon: SidebarSimple,
+		icon: Path,
+		searchAliases: ["Traefik Manager"],
 		isEnabled: ({ permissions }) => !!permissions?.traefikFiles.read,
 	},
 	certificates: {
-		label: "Certificates",
+		label: "SSL/TLS Certificates",
 		href: "/settings/certificates",
-		icon: ShieldCheck,
+		icon: Certificate,
+		searchAliases: ["Certificates"],
 		isEnabled: ({ permissions }) => !!permissions?.certificate.read,
 	},
 	sso: {
-		label: "SSO",
+		label: "Single Sign-On",
 		href: "/settings/sso",
 		icon: SignIn,
+		searchAliases: ["SSO", "Single Sign On"],
 		isEnabled: ({ permissions }) => !!permissions?.organization.update,
 	},
 	secrets: {
-		label: "Secrets Manager",
+		label: "Secrets",
 		href: "/settings/secrets",
 		icon: Vault,
+		searchAliases: ["Secrets Manager"],
 		isEnabled: ({ permissions }) => !!permissions?.vaultProvider.create,
 	},
 	gitProviders: {
@@ -313,9 +319,10 @@ const NAVIGATION_DESTINATIONS = {
 		isEnabled: ({ permissions }) => !!permissions?.organization.update,
 	},
 	webServer: {
-		label: "Web Server",
+		label: "Instance Settings",
 		href: "/settings/server",
-		icon: Layout,
+		icon: SlidersHorizontal,
+		searchAliases: ["Web Server"],
 		isEnabled: ({ permissions }) => !!permissions?.organization.update,
 	},
 	storage: {
@@ -488,6 +495,21 @@ const CLOUD_DESTINATION_MIN_LICENSE = {
 } satisfies Record<NavigationDestinationId, LicenseTier>;
 
 /**
+ * Cloud keeps its established display labels. Self-Hosted reorganizes the
+ * sidebar into functional sections and adopts clearer labels for these
+ * destinations; the ids and routes stay unchanged in both editions.
+ */
+const CLOUD_DESTINATION_LABELS: Partial<
+	Record<NavigationDestinationId, string>
+> = {
+	traefik: "Traefik Manager",
+	certificates: "Certificates",
+	sso: "SSO",
+	secrets: "Secrets Manager",
+	webServer: "Web Server",
+};
+
+/**
  * A destination as it appears in the shared navigation tree. Every environment
  * reads the same sections and groups; a placement only declares which
  * environments render it, plus any environment-specific label or licence.
@@ -517,13 +539,19 @@ type NavigationGroupDefinition = {
 	isEnabled?: (opts: NavigationContext) => boolean;
 };
 
-type NavigationSectionId = "overview" | "infrastructure" | "organization";
+type NavigationSectionId =
+	| "overview"
+	| "infrastructure"
+	| "networkingEdge"
+	| "security"
+	| "integrations"
+	| "organization";
 
 /**
- * One shared section model across Self and Cloud. Sections and groups keep the
- * same identity, labels and order in both environments; destinations simply
- * appear where they are needed. Empty groups and sections are removed after
- * filtering.
+ * One shared section model across Self and Cloud. Each edition composes its
+ * own section layout from the same placement declarations below, so destination
+ * ids, labels, routes, icons and visibility rules are never duplicated. Empty
+ * groups and sections are removed after filtering.
  */
 type NavigationSectionDefinition = {
 	id: NavigationSectionId;
@@ -536,50 +564,143 @@ type NavigationSectionDefinition = {
 	isEnabled?: (opts: NavigationContext) => boolean;
 };
 
-const NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
-	{
-		id: "overview",
-		label: "Overview",
-		items: [
-			{ destination: "monitoring" },
-			{ destination: "services", environments: ["self", "cloud"] },
-			{ destination: "projects" },
-			{ destination: "deployments" },
-			{ destination: "schedules", environments: ["self", "cloud"] },
-		],
-	},
+/** Shared placement declarations, keyed by the stable destination id. */
+const PLACEMENTS = {
+	monitoring: { destination: "monitoring" },
+	services: { destination: "services" },
+	projects: { destination: "projects" },
+	deployments: { destination: "deployments" },
+	schedules: { destination: "schedules" },
+
+	servers: { destination: "servers" },
+	docker: { destination: "docker" },
+	swarm: { destination: "swarm" },
+	networks: { destination: "networks" },
+	objectStorage: { destination: "objectStorage" },
+	webServer: { destination: "webServer" },
+
+	traefik: { destination: "traefik" },
+	dnsProviders: { destination: "dnsProviders" },
+	certificates: { destination: "certificates" },
+
+	secrets: { destination: "secrets" },
+	sso: { destination: "sso" },
+	sessions: { destination: "sessions" },
+	auditLogs: { destination: "auditLogs" },
+
+	gitProviders: { destination: "gitProviders" },
+	containerRegistries: { destination: "containerRegistries" },
+	aiProviders: { destination: "aiProviders" },
+
+	team: { destination: "team" },
+	tags: { destination: "tags" },
+	notifications: { destination: "notifications" },
+} as const satisfies Record<string, NavigationPlacement>;
+
+const OVERVIEW_ITEMS: readonly NavigationPlacement[] = [
+	PLACEMENTS.monitoring,
+	PLACEMENTS.services,
+	PLACEMENTS.projects,
+	PLACEMENTS.deployments,
+	PLACEMENTS.schedules,
+];
+
+/**
+ * Self-Hosted functional sections: flat, static headings with every
+ * destination one click away. Section and destination order is intentional.
+ */
+const SELF_NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
+	{ id: "overview", label: "Overview", items: OVERVIEW_ITEMS },
 	{
 		id: "infrastructure",
 		label: "Infrastructure",
 		items: [
-			{ destination: "servers", environments: ["self", "cloud"] },
-			{ destination: "docker", environments: ["self", "cloud"] },
-			{ destination: "swarm", environments: ["self", "cloud"] },
-			{ destination: "networks", environments: ["self", "cloud"] },
-			{ destination: "traefik", environments: ["self", "cloud"] },
-			{ destination: "dnsProviders" },
-			{ destination: "webServer" },
-			{ destination: "objectStorage" },
-			{ destination: "certificates" },
-			{ destination: "sso", environments: ["self", "cloud"] },
-			{ destination: "secrets" },
-			{ destination: "gitProviders" },
-			{ destination: "containerRegistries" },
-			{ destination: "aiProviders", environments: ["self", "cloud"] },
+			PLACEMENTS.servers,
+			PLACEMENTS.docker,
+			PLACEMENTS.swarm,
+			PLACEMENTS.networks,
+			PLACEMENTS.objectStorage,
+			PLACEMENTS.webServer,
+		],
+	},
+	{
+		id: "networkingEdge",
+		label: "Networking & Edge",
+		items: [
+			PLACEMENTS.traefik,
+			PLACEMENTS.dnsProviders,
+			PLACEMENTS.certificates,
+		],
+	},
+	{
+		id: "security",
+		label: "Security",
+		items: [
+			PLACEMENTS.secrets,
+			PLACEMENTS.sso,
+			PLACEMENTS.sessions,
+			PLACEMENTS.auditLogs,
+		],
+	},
+	{
+		id: "integrations",
+		label: "Integrations",
+		items: [
+			PLACEMENTS.gitProviders,
+			PLACEMENTS.containerRegistries,
+			PLACEMENTS.aiProviders,
+		],
+	},
+	{
+		id: "organization",
+		label: "Organization",
+		items: [PLACEMENTS.team, PLACEMENTS.tags, PLACEMENTS.notifications],
+	},
+];
+
+/** Cloud preserves its existing three-section layout and destination order. */
+const CLOUD_NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
+	{ id: "overview", label: "Overview", items: OVERVIEW_ITEMS },
+	{
+		id: "infrastructure",
+		label: "Infrastructure",
+		items: [
+			PLACEMENTS.servers,
+			PLACEMENTS.docker,
+			PLACEMENTS.swarm,
+			PLACEMENTS.networks,
+			PLACEMENTS.traefik,
+			PLACEMENTS.dnsProviders,
+			PLACEMENTS.webServer,
+			PLACEMENTS.objectStorage,
+			PLACEMENTS.certificates,
+			PLACEMENTS.sso,
+			PLACEMENTS.secrets,
+			PLACEMENTS.gitProviders,
+			PLACEMENTS.containerRegistries,
+			PLACEMENTS.aiProviders,
 		],
 	},
 	{
 		id: "organization",
 		label: "Organization",
 		items: [
-			{ destination: "team", environments: ["self", "cloud"] },
-			{ destination: "sessions", environments: ["self", "cloud"] },
-			{ destination: "auditLogs", environments: ["self", "cloud"] },
-			{ destination: "tags", environments: ["self", "cloud"] },
-			{ destination: "notifications", environments: ["self", "cloud"] },
+			PLACEMENTS.team,
+			PLACEMENTS.sessions,
+			PLACEMENTS.auditLogs,
+			PLACEMENTS.tags,
+			PLACEMENTS.notifications,
 		],
 	},
 ];
+
+const NAVIGATION_SECTIONS_BY_ENVIRONMENT: Record<
+	NavigationEnvironment,
+	readonly NavigationSectionDefinition[]
+> = {
+	self: SELF_NAVIGATION_SECTIONS,
+	cloud: CLOUD_NAVIGATION_SECTIONS,
+};
 
 type ExternalNavigationDestination = {
 	label: string;
@@ -771,9 +892,14 @@ function resolvePlacement(
 	const minLicense = requiredLicenseForPlacement(placement, environment);
 	if (!passesLicense(minLicense, context.license ?? null)) return undefined;
 
+	const fallbackLabel =
+		environment === "cloud"
+			? (CLOUD_DESTINATION_LABELS[placement.destination] ?? destination.label)
+			: destination.label;
+
 	return {
 		id: placement.destination,
-		label: labelForEnvironment(placement.label, destination.label, environment),
+		label: labelForEnvironment(placement.label, fallbackLabel, environment),
 		href: destination.href,
 		icon: destination.icon,
 		activeTab: destination.activeTab,
@@ -781,6 +907,9 @@ function resolvePlacement(
 			? [...destination.activeRoutes]
 			: undefined,
 		minLicense,
+		searchAliases: destination.searchAliases
+			? [...destination.searchAliases]
+			: undefined,
 		isEnabled: destination.isEnabled,
 	};
 }
@@ -878,7 +1007,7 @@ export function createNavigation(opts: {
 	}
 
 	const sections: NavigationSection[] = [];
-	for (const section of NAVIGATION_SECTIONS) {
+	for (const section of NAVIGATION_SECTIONS_BY_ENVIRONMENT[opts.environment]) {
 		const resolved = resolveSection(section, context, opts.environment);
 		if (resolved) sections.push(resolved);
 	}
@@ -980,4 +1109,57 @@ export function navigationSearchEntries(
 	}
 
 	return entries;
+}
+
+export type NavigationActiveMatch = NonNullable<
+	ReturnType<typeof findActiveNavigation>
+>;
+
+/**
+ * Breadcrumb data derived from the same active navigation match as the sidebar.
+ * Static section headings have no destination; only navigable parent groups
+ * (if ever introduced) expose a link target.
+ */
+export function navigationBreadcrumbs(
+	active: NavigationActiveMatch | undefined,
+):
+	| {
+			sectionLabel: string;
+			itemLabel: string;
+			groupLabel?: string;
+			groupHref?: string;
+	  }
+	| undefined {
+	if (!active) return undefined;
+
+	return {
+		sectionLabel: active.section.label,
+		itemLabel: active.item.label,
+		groupLabel: active.group?.label,
+		groupHref: active.group?.items[0]?.href,
+	};
+}
+
+/**
+ * Filters permission-checked search entries by destination label, section label
+ * and search aliases (previous display names kept discoverable after renames).
+ */
+export function searchNavigationEntries(
+	entries: readonly NavigationSearchEntry[],
+	query: string,
+): NavigationSearchEntry[] {
+	const needle = query.trim().toLowerCase();
+	if (!needle) return [...entries];
+
+	return entries.filter((entry) =>
+		[
+			entry.item.label,
+			...(entry.item.searchAliases ?? []),
+			entry.sectionLabel,
+			entry.groupLabel ?? "",
+		]
+			.join(" ")
+			.toLowerCase()
+			.includes(needle),
+	);
 }

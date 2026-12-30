@@ -9,6 +9,7 @@ import {
 	type Navigation,
 	type NavigationSearchEntry,
 	navigationSearchEntries,
+	searchNavigationEntries,
 } from "./navigation";
 
 interface QuickSearchProps {
@@ -59,20 +60,10 @@ export function QuickSearch({ navigation }: QuickSearchProps) {
 		[navigation],
 	);
 
-	const results = useMemo(() => {
-		const needle = query.trim().toLowerCase();
-		if (!needle) return entries;
-		return entries.filter((entry) => {
-			const haystack = [
-				entry.item.label,
-				entry.sectionLabel,
-				entry.groupLabel ?? "",
-			]
-				.join(" ")
-				.toLowerCase();
-			return haystack.includes(needle);
-		});
-	}, [entries, query]);
+	const results = useMemo(
+		() => searchNavigationEntries(entries, query),
+		[entries, query],
+	);
 
 	const go = (entry: NavigationSearchEntry | undefined) => {
 		if (!entry) return;

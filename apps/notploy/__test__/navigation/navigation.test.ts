@@ -1,4 +1,11 @@
-import { House } from "@phosphor-icons/react";
+import {
+	Certificate,
+	Cube,
+	House,
+	Path,
+	SlidersHorizontal,
+	Stack,
+} from "@phosphor-icons/react";
 import { describe, expect, it } from "vitest";
 import {
 	createNavigation,
@@ -9,7 +16,10 @@ import {
 	type NavigationEnvironment,
 	type NavigationItem,
 	type NavigationSection,
+	navigationBreadcrumbs,
+	navigationSearchEntries,
 	navigationSectionItems,
+	searchNavigationEntries,
 } from "@/components/layouts/navigation";
 
 type NavigationOptions = Parameters<typeof createNavigation>[0];
@@ -70,9 +80,31 @@ function groupIds(navigation: Navigation): string[] {
 	);
 }
 
-const SECTION_IDS = ["overview", "infrastructure", "organization"] as const;
+const SELF_SECTION_IDS = [
+	"overview",
+	"infrastructure",
+	"networkingEdge",
+	"security",
+	"integrations",
+	"organization",
+] as const;
 
-const SECTION_LABELS = ["Overview", "Infrastructure", "Organization"] as const;
+const SELF_SECTION_LABELS = [
+	"Overview",
+	"Infrastructure",
+	"Networking & Edge",
+	"Security",
+	"Integrations",
+	"Organization",
+] as const;
+
+const CLOUD_SECTION_IDS = ["overview", "infrastructure", "organization"] as const;
+
+const CLOUD_SECTION_LABELS = [
+	"Overview",
+	"Infrastructure",
+	"Organization",
+] as const;
 
 function create(
 	environment: NavigationEnvironment,
@@ -96,19 +128,19 @@ const SELF_EXACT = [
 	"docker",
 	"swarm",
 	"networks",
+	"objectStorage",
+	"webServer",
 	"traefik",
 	"dnsProviders",
-	"webServer",
-	"objectStorage",
 	"certificates",
-	"sso",
 	"secrets",
+	"sso",
+	"sessions",
+	"auditLogs",
 	"gitProviders",
 	"containerRegistries",
 	"aiProviders",
 	"team",
-	"sessions",
-	"auditLogs",
 	"tags",
 	"notifications",
 ];
@@ -419,9 +451,13 @@ describe("navigation permissions", () => {
 		]);
 		expect(
 			navigation.sections
-				.find((section) => section.id === "organization")
+				.find((section) => section.id === "security")
 				?.items.map((item) => item.id),
 		).toEqual(["sessions"]);
+		// Empty sections (Organization here) are hidden automatically.
+		expect(
+			navigation.sections.find((section) => section.id === "organization"),
+		).toBeUndefined();
 	});
 });
 
@@ -432,10 +468,10 @@ describe("navigation structure", () => {
 			const navigation = create(environment);
 
 			expect(navigation.sections.map((section) => section.id)).toEqual(
-				SECTION_IDS,
+				environment === "self" ? SELF_SECTION_IDS : CLOUD_SECTION_IDS,
 			);
 			expect(navigation.sections.map((section) => section.label)).toEqual(
-				SECTION_LABELS,
+				environment === "self" ? SELF_SECTION_LABELS : CLOUD_SECTION_LABELS,
 			);
 
 			for (const section of navigation.sections) {
@@ -542,12 +578,22 @@ describe("navigation structure", () => {
 		expect(findItem(cloud, "tags")?.label).toBe("Tags");
 		expect(findItem(self, "team")?.label).toBe("Users");
 		expect(findItem(cloud, "team")?.label).toBe("Users");
-		expect(findItem(self, "secrets")?.label).toBe("Secrets Manager");
+		expect(findItem(self, "secrets")?.label).toBe("Secrets");
 		expect(findItem(self, "containerRegistries")?.label).toBe(
 			"Container Registries",
 		);
-		expect(findItem(self, "traefik")?.label).toBe("Traefik Manager");
+		expect(findItem(self, "traefik")?.label).toBe("Traefik");
 		expect(findItem(self, "sessions")?.label).toBe("Sessions");
+		expect(findItem(self, "webServer")?.label).toBe("Instance Settings");
+		expect(findItem(self, "sso")?.label).toBe("Single Sign-On");
+		expect(findItem(self, "certificates")?.label).toBe("SSL/TLS Certificates");
+
+		// Cloud retains its established labels.
+		expect(findItem(cloud, "secrets")?.label).toBe("Secrets Manager");
+		expect(findItem(cloud, "traefik")?.label).toBe("Traefik Manager");
+		expect(findItem(cloud, "webServer")?.label).toBe("Web Server");
+		expect(findItem(cloud, "sso")?.label).toBe("SSO");
+		expect(findItem(cloud, "certificates")?.label).toBe("Certificates");
 	});
 });
 
@@ -616,7 +662,7 @@ describe("navigation routes", () => {
 			pathname: "/settings/certificates",
 		});
 
-		expect(active?.section.id).toBe("infrastructure");
+		expect(active?.section.id).toBe("networkingEdge");
 		expect(active?.group).toBeUndefined();
 		expect(active?.item.id).toBe("certificates");
 	});
@@ -732,5 +778,272 @@ describe("external navigation", () => {
 				}),
 			]),
 		);
+	});
+});
+
+describe("self-hosted functional sections", () => {
+	const EXPECTED_SECTIONS: Array<{
+		id: string;
+		label: string;
+		items: Array<[string, string]>;
+	}> = [
+		{
+			id: "overview",
+			label: "Overview",
+			items: [
+				["monitoring", "/monitoring"],
+				["services", "/services"],
+				["projects", "/projects"],
+				["deployments", "/deployments"],
+				["schedules", "/schedules"],
+			],
+		},
+		{
+			id: "infrastructure",
+			label: "Infrastructure",
+			items: [
+				["servers", "/settings/servers"],
+				["docker", "/docker"],
+				["swarm", "/swarm"],
+				["networks", "/networks"],
+				["objectStorage", "/settings/destinations"],
+				["webServer", "/settings/server"],
+			],
+		},
+		{
+			id: "networkingEdge",
+			label: "Networking & Edge",
+			items: [
+				["traefik", "/traefik"],
+				["dnsProviders", "/settings/dns"],
+				["certificates", "/settings/certificates"],
+			],
+		},
+		{
+			id: "security",
+			label: "Security",
+			items: [
+				["secrets", "/settings/secrets"],
+				["sso", "/settings/sso"],
+				["sessions", "/settings/sessions"],
+				["auditLogs", "/settings/audit-logs"],
+			],
+		},
+		{
+			id: "integrations",
+			label: "Integrations",
+			items: [
+				["gitProviders", "/settings/git-providers"],
+				["containerRegistries", "/settings/registry"],
+				["aiProviders", "/settings/ai"],
+			],
+		},
+		{
+			id: "organization",
+			label: "Organization",
+			items: [
+				["team", "/settings/users"],
+				["tags", "/settings/tags"],
+				["notifications", "/settings/notifications"],
+			],
+		},
+	];
+
+	it("renders six flat sections with 24 destinations in the expected order", () => {
+		const navigation = create("self");
+
+		expect(navigation.sections).toHaveLength(6);
+		expect(
+			navigation.sections.map(({ id, label, items }) => ({
+				id,
+				label,
+				items: items.map((item) => [item.id, item.href]),
+			})),
+		).toEqual(EXPECTED_SECTIONS);
+		expect(groupIds(navigation)).toEqual([]);
+		expect(itemIds(navigation)).toHaveLength(24);
+		expect(navigation.external.map((item) => item.label)).toEqual([
+			"Documentation",
+			"Support",
+		]);
+	});
+
+	it("keeps Projects third in Overview and never reintroduces Home", () => {
+		const overview = create("self").sections[0];
+
+		expect(overview?.label).toBe("Overview");
+		expect(overview?.items[2]?.id).toBe("projects");
+		expect(overview?.items[2]?.href).toBe("/projects");
+		expect(overview?.items.map((item) => item.id)).not.toContain("home");
+		expect(overview?.items.map((item) => item.label)).not.toContain("Home");
+	});
+
+	it("preserves canonical routes for every renamed destination", () => {
+		const navigation = create("self");
+		const routes: Record<string, string> = {
+			webServer: "/settings/server",
+			traefik: "/traefik",
+			certificates: "/settings/certificates",
+			secrets: "/settings/secrets",
+			sso: "/settings/sso",
+		};
+
+		for (const [id, href] of Object.entries(routes)) {
+			expect(findItem(navigation, id)?.href).toBe(href);
+		}
+	});
+
+	it("uses the suggested Phosphor icons for reorganized destinations", () => {
+		const navigation = create("self");
+
+		expect(findItem(navigation, "docker")?.icon).toBe(Cube);
+		expect(findItem(navigation, "swarm")?.icon).toBe(Stack);
+		expect(findItem(navigation, "webServer")?.icon).toBe(SlidersHorizontal);
+		expect(findItem(navigation, "traefik")?.icon).toBe(Path);
+		expect(findItem(navigation, "certificates")?.icon).toBe(Certificate);
+	});
+
+	it("resolves section and label breadcrumbs from the centralized config", () => {
+		const navigation = create("self");
+		const expected: Array<[string, string, string]> = [
+			["/monitoring", "Overview", "Monitoring"],
+			["/services", "Overview", "Services"],
+			["/projects", "Overview", "Projects"],
+			["/deployments", "Overview", "Deployments"],
+			["/schedules", "Overview", "Schedules"],
+			["/settings/servers", "Infrastructure", "Servers"],
+			["/docker", "Infrastructure", "Docker"],
+			["/swarm", "Infrastructure", "Swarm"],
+			["/networks", "Infrastructure", "Networks"],
+			["/settings/destinations", "Infrastructure", "Object Storage"],
+			["/settings/server", "Infrastructure", "Instance Settings"],
+			["/traefik", "Networking & Edge", "Traefik"],
+			["/settings/dns", "Networking & Edge", "DNS Providers"],
+			["/settings/certificates", "Networking & Edge", "SSL/TLS Certificates"],
+			["/settings/secrets", "Security", "Secrets"],
+			["/settings/sso", "Security", "Single Sign-On"],
+			["/settings/sessions", "Security", "Sessions"],
+			["/settings/audit-logs", "Security", "Audit Logs"],
+			["/settings/git-providers", "Integrations", "Git Providers"],
+			["/settings/registry", "Integrations", "Container Registries"],
+			["/settings/ai", "Integrations", "AI Providers"],
+			["/settings/users", "Organization", "Users"],
+			["/settings/tags", "Organization", "Tags"],
+			["/settings/notifications", "Organization", "Notifications"],
+		];
+
+		for (const [pathname, sectionLabel, itemLabel] of expected) {
+			const breadcrumbs = navigationBreadcrumbs(
+				findActiveNavigation(navigation, { pathname }),
+			);
+
+			expect(breadcrumbs?.sectionLabel).toBe(sectionLabel);
+			expect(breadcrumbs?.itemLabel).toBe(itemLabel);
+			// Static section headings are not clickable links.
+			expect(breadcrumbs?.groupHref).toBeUndefined();
+		}
+	});
+
+	it("finds renamed destinations through previous names as search aliases", () => {
+		const entries = navigationSearchEntries(create("self"));
+		const aliases: Array<[string, string, string]> = [
+			["SSO", "sso", "Single Sign-On"],
+			["Secrets Manager", "secrets", "Secrets"],
+			["Web Server", "webServer", "Instance Settings"],
+			["Traefik Manager", "traefik", "Traefik"],
+			["Certificates", "certificates", "SSL/TLS Certificates"],
+		];
+
+		for (const [query, id, label] of aliases) {
+			const results = searchNavigationEntries(entries, query);
+			expect(results.map((entry) => entry.item.id)).toContain(id);
+			expect(results.find((entry) => entry.item.id === id)?.item.label).toBe(
+				label,
+			);
+		}
+
+		const bySection = searchNavigationEntries(entries, "Security");
+		expect(bySection.map((entry) => entry.item.id)).toEqual([
+			"secrets",
+			"sso",
+			"sessions",
+			"auditLogs",
+		]);
+		expect(new Set(entries.map((entry) => entry.item.id)).size).toBe(
+			entries.length,
+		);
+	});
+
+	it("hides empty sections and preserves permissions across sections", () => {
+		const restricted = create("self", {
+			permissions: permissions("docker.read", "organization.update"),
+		});
+
+		expect(restricted.sections.map((section) => section.id)).toEqual([
+			"overview",
+			"infrastructure",
+			"security",
+			"integrations",
+		]);
+		expect(
+			restricted.sections.find((section) => section.id === "infrastructure")
+				?.items.map((item) => item.id),
+		).toEqual(["docker", "swarm", "networks", "webServer"]);
+		expect(
+			restricted.sections.find((section) => section.id === "security")
+				?.items.map((item) => item.id),
+		).toEqual(["sso", "sessions"]);
+		expect(
+			restricted.sections.find((section) => section.id === "networkingEdge"),
+		).toBeUndefined();
+		expect(
+			restricted.sections.find((section) => section.id === "organization"),
+		).toBeUndefined();
+	});
+
+	it("keeps visibility identical between Self and Cloud for every permission set", () => {
+		const permissionSets = [
+			permissions(),
+			permissions("service.read"),
+			permissions("docker.read", "organization.update"),
+			permissions("server.read", "certificate.read", "member.read"),
+			ALL_PERMISSIONS,
+		];
+
+		for (const grants of permissionSets) {
+			const selfIds = new Set(
+				itemIds(create("self", { permissions: grants })),
+			);
+			const cloudIds = new Set(
+				itemIds(create("cloud", { permissions: grants, license: "enterprise" })),
+			);
+			expect(selfIds).toEqual(cloudIds);
+		}
+	});
+
+	it("allows unrestricted navigation without requiring projects", () => {
+		const navigation = create("self");
+		const ids = itemIds(navigation);
+
+		for (const id of [
+			"servers",
+			"docker",
+			"swarm",
+			"networks",
+			"dnsProviders",
+			"traefik",
+			"certificates",
+			"gitProviders",
+			"containerRegistries",
+			"sso",
+			"team",
+			"notifications",
+			"webServer",
+		]) {
+			expect(ids).toContain(id);
+		}
+		expect(navigation.sections.map((section) => section.items.length)).toEqual([
+			5, 6, 3, 4, 3, 3,
+		]);
 	});
 });
