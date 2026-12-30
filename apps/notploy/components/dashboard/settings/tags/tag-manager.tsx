@@ -4,12 +4,7 @@ import { DialogAction } from "@/components/shared/dialog-action";
 import { TagBadge } from "@/components/shared/tag-badge";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+	Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/utils/api";
 import { HandleTag } from "./handle-tag";
 
@@ -22,8 +17,8 @@ export const TagManager = () => {
 
 	return (
 		<div className="w-full">
-			<Card className="h-full bg-sidebar p-2.5 rounded-xl w-full">
-				<div className="rounded-xl bg-background shadow-md">
+			<div className="w-full">
+				<div className="flex flex-col w-full">
 					<CardHeader>
 						<CardTitle className="text-xl flex flex-row gap-2">
 							<TagIcon className="size-6 text-muted-foreground self-center" />
@@ -112,7 +107,7 @@ export const TagManager = () => {
 						)}
 					</CardContent>
 				</div>
-			</Card>
+			</div>
 		</div>
 	);
 };

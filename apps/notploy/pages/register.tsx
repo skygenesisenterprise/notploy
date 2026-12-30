@@ -1,20 +1,21 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { IS_CLOUD, isAdminPresent, validateRequest } from "@notploy/server";
-import { Warning } from "@phosphor-icons/react";
+import { Plus, UserPlus } from "@phosphor-icons/react";
 import type { GetServerSidePropsContext } from "next";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { type ReactElement, useEffect, useState } from "react";
+import { type ComponentProps, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { OnboardingLayout } from "@/components/layouts/onboarding-layout";
+import {
+	AuthDivider,
+	AuthError,
+	OnboardingLayout,
+} from "@/components/layouts/onboarding-layout";
 import { SignInWithGithub } from "@/components/proprietary/auth/sign-in-with-github";
 import { SignInWithGoogle } from "@/components/proprietary/auth/sign-in-with-google";
-import { AlertBlock } from "@/components/shared/alert-block";
-import { Logo } from "@/components/shared/logo";
 import { Button } from "@/components/ui/button";
-import { CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import {
 	Form,
 	FormControl,
@@ -28,7 +29,6 @@ import { pushToDataLayer } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
 import { appRouter } from "@/server/api/root";
 import { generateServerSideHelper } from "@/utils/create-server-helpers";
-import { useWhitelabelingPublic } from "@/utils/hooks/use-whitelabeling";
 
 const registerSchema = z
 	.object({
@@ -43,6 +43,7 @@ const registerSchema = z
 			.min(1, {
 				message: "Email is required",
 			})
+			.trim()
 			.email({
 				message: "Email must be a valid email",
 			}),
@@ -75,13 +76,11 @@ const registerSchema = z
 type Register = z.infer<typeof registerSchema>;
 
 interface Props {
-	hasAdmin: boolean;
 	isCloud: boolean;
 }
 
 const Register = ({ isCloud }: Props) => {
 	const router = useRouter();
-	const { config: whitelabeling } = useWhitelabelingPublic();
 	const [isError, setIsError] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [data, setData] = useState<any>(null);
@@ -124,182 +123,108 @@ const Register = ({ isCloud }: Props) => {
 			}
 		}
 	};
+
+	const field = (
+		name: keyof Register,
+		label: string,
+		props: ComponentProps<typeof Input> = {},
+	) => (
+		<FormField
+			control={form.control}
+			name={name}
+			render={({ field }) => (
+				<FormItem>
+					<FormLabel>{label}</FormLabel>
+					<FormControl>
+						<Input {...props} {...field} />
+					</FormControl>
+					<FormMessage />
+				</FormItem>
+			)}
+		/>
+	);
+
 	return (
-		<div className="">
-			<div className="flex  w-full items-center justify-center ">
-				<div className="flex flex-col items-center gap-4 w-full">
-					<CardTitle className="text-2xl font-bold flex  items-center gap-2">
-						<Link href="/" className="flex flex-row items-center gap-2">
-							<Logo
-								className="size-12"
-								logoUrl={
-									whitelabeling?.loginLogoUrl ||
-									whitelabeling?.logoUrl ||
-									undefined
-								}
-							/>
-						</Link>
-						{isCloud ? "Sign Up" : "Setup the server"}
-					</CardTitle>
-					<CardDescription>
-						Enter your email and password to{" "}
-						{isCloud ? "create an account" : "setup the server"}
-					</CardDescription>
-					<div className="mx-auto w-full max-w-lg bg-transparent">
-						{isError && (
-							<div className="my-2 flex flex-row items-center gap-2 rounded-lg bg-red-50 p-2 dark:bg-red-950">
-								<Warning className="text-red-600 dark:text-red-400" />
-								<span className="text-sm text-red-600 dark:text-red-400">
-									{error}
-								</span>
-							</div>
-						)}
-						{isCloud && data && (
-							<AlertBlock type="success" className="my-2">
-								<span>
-									Registered successfully, please check your inbox or spam
-									folder to confirm your account.
-								</span>
-							</AlertBlock>
-						)}
-						<CardContent className="p-0">
-							{isCloud && (
-								<div className="flex flex-col gap-2">
-									<SignInWithGithub />
-									<SignInWithGoogle />
-								</div>
-							)}
-							{isCloud && (
-								<p className="mb-4 text-center text-xs text-muted-foreground">
-									Or register with email
-								</p>
-							)}
-							<Form {...form}>
-								<form
-									method="post"
-									onSubmit={form.handleSubmit(onSubmit)}
-									className="grid gap-4"
-								>
-									<div className="space-y-4">
-										<FormField
-											control={form.control}
-											name="name"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>First Name</FormLabel>
-													<FormControl>
-														<Input placeholder="John" {...field} />
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										<FormField
-											control={form.control}
-											name="lastName"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Last Name</FormLabel>
-													<FormControl>
-														<Input placeholder="Doe" {...field} />
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										<FormField
-											control={form.control}
-											name="email"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Email</FormLabel>
-													<FormControl>
-														<Input placeholder="email@notploy.com" {...field} />
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										<FormField
-											control={form.control}
-											name="password"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Password</FormLabel>
-													<FormControl>
-														<Input
-															type="password"
-															placeholder="Password"
-															{...field}
-														/>
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-
-										<FormField
-											control={form.control}
-											name="confirmPassword"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Confirm Password</FormLabel>
-													<FormControl>
-														<Input
-															type="password"
-															placeholder="Password"
-															{...field}
-														/>
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-
-										<Button
-											type="submit"
-											isLoading={form.formState.isSubmitting}
-											className="w-full"
-										>
-											Register
-										</Button>
-									</div>
-								</form>
-							</Form>
-							<div className="flex flex-row justify-between flex-wrap">
-								{isCloud && (
-									<div className="mt-4 text-center text-sm flex gap-2 text-muted-foreground">
-										Already have account?
-										<Link className="underline" href="/">
-											Sign in
-										</Link>
-									</div>
-								)}
-
-								<div className="mt-4 text-center text-sm flex flex-row justify-center gap-2  text-muted-foreground">
-									Need help?
-									<Link
-										className="underline"
-										href="https://notploy.com"
-										target="_blank"
-									>
-										Contact us
-									</Link>
-								</div>
-							</div>
-						</CardContent>
-					</div>
+		<OnboardingLayout
+			title={isCloud ? "Create your account" : "Set up your server"}
+			description={
+				isCloud
+					? "Deploy apps to a server you own. Setup takes about 5 minutes."
+					: "Create the admin account for this instance."
+			}
+			footer={
+				<>
+					{isCloud && (
+						<>
+							Have an account? <Link href="/">Sign in</Link>
+							<span className="text-muted-foreground/70">·</span>
+						</>
+					)}
+					<a href="https://notploy.com" target="_blank" rel="noreferrer">
+						Need help?
+					</a>
+				</>
+			}
+		>
+			{isError && <AuthError>{error}</AuthError>}
+			{isCloud && data && (
+				<div className="rounded-md border border-green-600/25 bg-green-600/10 px-3 py-2 text-sm text-green-600 dark:border-green-500/25 dark:bg-green-500/10 dark:text-green-500">
+					Check your inbox (or spam folder) to confirm your account.
 				</div>
-			</div>
-		</div>
+			)}
+			<Form {...form}>
+				<form
+					method="post"
+					onSubmit={form.handleSubmit(onSubmit)}
+					className="flex flex-col gap-4"
+				>
+					<div className="grid grid-cols-2 gap-3">
+						{field("name", "First name", {
+							placeholder: "John",
+							autoComplete: "given-name",
+						})}
+						{field("lastName", "Last name", {
+							placeholder: "Doe",
+							autoComplete: "family-name",
+						})}
+					</div>
+					{field("email", "Email", {
+						placeholder: "you@example.com",
+						autoComplete: "email",
+					})}
+					{field("password", "Password", {
+						type: "password",
+						autoComplete: "new-password",
+					})}
+					{field("confirmPassword", "Confirm password", {
+						type: "password",
+						autoComplete: "new-password",
+					})}
+					<Button
+						type="submit"
+						isLoading={form.formState.isSubmitting}
+						className="w-full"
+					>
+						{isCloud ? <Plus /> : <UserPlus />}
+						{isCloud ? "Create account" : "Register"}
+					</Button>
+				</form>
+			</Form>
+			{isCloud && (
+				<>
+					<AuthDivider />
+					<div className="grid grid-cols-2 gap-2">
+						<SignInWithGithub display="short" />
+						<SignInWithGoogle display="short" />
+					</div>
+				</>
+			)}
+		</OnboardingLayout>
 	);
 };
 
 export default Register;
 
-Register.getLayout = (page: ReactElement) => {
-	return <OnboardingLayout>{page}</OnboardingLayout>;
-};
 export async function getServerSideProps(context: GetServerSidePropsContext) {
 	const helpers = generateServerSideHelper(appRouter, context);
 	// Prefetch the public branding so the onboarding logo and app name render
@@ -313,7 +238,7 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
 			return {
 				redirect: {
 					permanent: false,
-					destination: "/dashboard/home",
+					destination: "/home",
 				},
 			};
 		}

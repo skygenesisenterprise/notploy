@@ -108,7 +108,7 @@ export const UserNav = ({
 				{environment === "self" && (
 					<DropdownMenuItem
 						className="cursor-pointer gap-2"
-						onSelect={() => router.push("/dashboard/settings/profile")}
+						onSelect={() => router.push("/settings/profile")}
 					>
 						<User className="size-4 text-muted-foreground" />
 						Profile

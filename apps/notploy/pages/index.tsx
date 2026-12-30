@@ -5,7 +5,12 @@ import {
 	isAdminPresent,
 } from "@notploy/server";
 import { validateRequest } from "@notploy/server/lib/auth";
-import { CircleNotch, Fingerprint } from "@phosphor-icons/react";
+import {
+	ArrowRight,
+	CircleNotch,
+	Fingerprint,
+	SignIn,
+} from "@phosphor-icons/react";
 import {
 	browserSupportsWebAuthn,
 	startAuthentication,
@@ -15,18 +20,20 @@ import type { GetServerSidePropsContext } from "next";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import QRCode from "qrcode";
-import { type ReactElement, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { OnboardingLayout } from "@/components/layouts/onboarding-layout";
+import {
+	AuthDivider,
+	AuthError,
+	OnboardingLayout,
+} from "@/components/layouts/onboarding-layout";
 import { SignInWithGithub } from "@/components/proprietary/auth/sign-in-with-github";
 import { SignInWithGoogle } from "@/components/proprietary/auth/sign-in-with-google";
 import { SignInWithSSO } from "@/components/proprietary/sso/sign-in-with-sso";
-import { AlertBlock } from "@/components/shared/alert-block";
-import { Logo } from "@/components/shared/logo";
 import { Button } from "@/components/ui/button";
-import { CardContent, CardDescription } from "@/components/ui/card";
+import { CardDescription } from "@/components/ui/card";
 import {
 	Dialog,
 	DialogContent,
@@ -51,6 +58,7 @@ import {
 } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
 import {
 	getSecurityKeyQrLoginStatus,
 	getTwoFactorMethod,
@@ -63,11 +71,11 @@ import {
 	type WebAuthnTwoFactorOptions,
 } from "@/lib/webauthn-two-factor";
 import { appRouter } from "@/server/api/root";
+import { api } from "@/utils/api";
 import { generateServerSideHelper } from "@/utils/create-server-helpers";
-import { useWhitelabelingPublic } from "@/utils/hooks/use-whitelabeling";
 
 const LoginSchema = z.object({
-	email: z.string().email(),
+	email: z.string().trim().email(),
 	password: z.string().min(8),
 });
 
@@ -81,9 +89,11 @@ interface Props {
 	IS_CLOUD: boolean;
 	enforceSSO: boolean;
 }
+
 export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 	const router = useRouter();
-	const { config: whitelabeling } = useWhitelabelingPublic();
+	const { data: showSignInWithSSO = true } =
+		api.sso.showSignInWithSSO.useQuery();
 	const [isLoginLoading, setIsLoginLoading] = useState(false);
 	const [isTwoFactorLoading, setIsTwoFactorLoading] = useState(false);
 	const [isBackupCodeLoading, setIsBackupCodeLoading] = useState(false);
@@ -194,7 +204,7 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 
 			if (status === "approved" && token) {
 				toast.success("Logged in successfully");
-				router.push("/dashboard/home");
+				router.push("/home");
 				return;
 			}
 			if (status === "expired") {
@@ -260,7 +270,7 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 			}
 
 			toast.success("Logged in successfully");
-			router.push("/dashboard/home");
+			router.push("/home");
 		} catch (caught) {
 			if (!isCeremonyCancellation(caught)) {
 				const message =
@@ -313,7 +323,7 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 			}
 
 			toast.success("Logged in successfully");
-			router.push("/dashboard/home");
+			router.push("/home");
 		} catch {
 			toast.error("An error occurred while logging in");
 		} finally {
@@ -342,7 +352,7 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 			}
 
 			toast.success("Logged in successfully");
-			router.push("/dashboard/home");
+			router.push("/home");
 		} catch {
 			toast.error("An error occurred while verifying 2FA code");
 		} finally {
@@ -377,7 +387,7 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 				}
 
 				toast.success("Logged in successfully");
-				router.push("/dashboard/home");
+				router.push("/home");
 				return;
 			}
 
@@ -394,7 +404,7 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 			}
 
 			toast.success("Logged in successfully");
-			router.push("/dashboard/home");
+			router.push("/home");
 		} catch {
 			toast.error("An error occurred while verifying backup code");
 		} finally {
@@ -402,15 +412,17 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 		}
 	};
 
-	const loginContent = (
-		<>
-			{IS_CLOUD && <SignInWithGithub />}
-			{IS_CLOUD && <SignInWithGoogle />}
+	const providerCount = (showSignInWithSSO ? 1 : 0) + (IS_CLOUD ? 2 : 0);
+	const providerDisplay =
+		providerCount <= 1 ? "full" : providerCount === 2 ? "short" : "icon";
+
+	const loginContent = (openSSO?: () => void) => (
+		<div className="flex flex-col gap-5">
 			<Form {...loginForm}>
 				<form
 					method="post"
 					onSubmit={loginForm.handleSubmit(onSubmit)}
-					className="space-y-4"
+					className="flex flex-col gap-4"
 					id="login-form"
 				>
 					<FormField
@@ -420,7 +432,11 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 							<FormItem>
 								<FormLabel>Email</FormLabel>
 								<FormControl>
-									<Input placeholder="john@example.com" {...field} />
+									<Input
+										placeholder="you@example.com"
+										autoComplete="email"
+										{...field}
+									/>
 								</FormControl>
 								<FormMessage />
 							</FormItem>
@@ -435,7 +451,8 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 								<FormControl>
 									<Input
 										type="password"
-										placeholder="Enter your password"
+										placeholder="************"
+										autoComplete="current-password"
 										{...field}
 									/>
 								</FormControl>
@@ -444,332 +461,337 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 						)}
 					/>
 					<Button className="w-full" type="submit" isLoading={isLoginLoading}>
-						Login
+						Continue
+						<ArrowRight className="size-4" />
 					</Button>
 				</form>
 			</Form>
-		</>
+			{providerCount > 0 && (
+				<>
+					<AuthDivider />
+					<div
+						className={cn(
+							"grid gap-2",
+							providerCount === 2 && "grid-cols-2",
+							providerCount === 3 && "grid-cols-3",
+							providerCount === 4 && "grid-cols-4",
+						)}
+					>
+						{openSSO && (
+							<Button
+								variant="outline"
+								className="w-full"
+								type="button"
+								aria-label="Sign in with SSO"
+								title={providerDisplay === "icon" ? "SSO" : undefined}
+								onClick={openSSO}
+							>
+								<SignIn className="size-[18px]" />
+								{providerDisplay === "full" && "Sign in with SSO"}
+								{providerDisplay === "short" && "SSO"}
+							</Button>
+						)}
+						{IS_CLOUD && <SignInWithGithub display={providerDisplay} />}
+						{IS_CLOUD && <SignInWithGoogle display={providerDisplay} />}
+					</div>
+				</>
+			)}
+		</div>
+	);
+
+	const forgotPasswordLink = IS_CLOUD ? (
+		<Link href="/send-reset-password" className="hover:underline">
+			Forgot password?
+		</Link>
+	) : (
+		<a
+			href="https://docs.notploy.com/docs/core/reset-password"
+			target="_blank"
+			rel="noreferrer"
+			className="hover:underline"
+		>
+			Forgot password?
+		</a>
 	);
 
 	return (
-		<>
-			<div className="flex flex-col space-y-2 text-center">
-				<h1 className="text-2xl font-semibold tracking-tight">
-					<div className="flex flex-row items-center justify-center gap-2">
-						<Logo
-							className="size-12"
-							logoUrl={
-								whitelabeling?.loginLogoUrl ||
-								whitelabeling?.logoUrl ||
-								undefined
-							}
-						/>
-						Sign in
-					</div>
-				</h1>
-				<p className="text-sm text-muted-foreground">
-					Enter your email and password to sign in
-				</p>
-			</div>
-			{error && (
-				<AlertBlock type="error" className="my-2">
-					<span>{error}</span>
-				</AlertBlock>
-			)}
-			<CardContent className="p-0">
-				{!isTwoFactor ? (
+		<OnboardingLayout
+			title={isTwoFactor ? "Two-factor authentication" : "Sign in"}
+			description={
+				isTwoFactor
+					? "Enter the 6-digit code from your authenticator app."
+					: "Enter your email and password to sign in"
+			}
+			footer={
+				isTwoFactor ? undefined : IS_CLOUD ? (
 					<>
-						{/* Managed cloud keeps the SSO button (an organization may not have a
-						    source); self-hosted shows the source directly once configured and
-						    otherwise keeps the local form. */}
-						{IS_CLOUD ? (
-							<SignInWithSSO>{loginContent}</SignInWithSSO>
-						) : enforceSSO ? (
-							<SignInWithSSO enforce />
-						) : (
-							loginContent
-						)}
+						<span>
+							No account? <Link href="/register">Create one</Link>
+						</span>
+						<span className="ml-auto">{forgotPasswordLink}</span>
 					</>
 				) : (
-					<>
-						<form
-							method="post"
-							onSubmit={onTwoFactorSubmit}
-							className="space-y-4"
-							id="two-factor-form"
-							autoComplete="on"
-						>
-							<div className="flex flex-col gap-2">
-								{twoFactorMethod === "securityKey" ? (
-									<>
-										<Label>Scan to approve</Label>
-										{qrExpired ? (
-											<div className="flex flex-col items-center gap-2 rounded-lg border p-4">
-												<CardDescription>This QR code expired.</CardDescription>
-												<Button
-													type="button"
-													variant="outline"
-													onClick={() => setQrNonce((nonce) => nonce + 1)}
-												>
-													Show a new QR code
-												</Button>
-											</div>
-										) : qrCodeUrl ? (
-											<div className="flex flex-col items-center gap-2 rounded-lg border p-4">
-												{/** biome-ignore lint/performance/noImgElement: generated data URL */}
-												<img
-													src={qrCodeUrl}
-													alt="QR code to approve this sign-in"
-													className="size-44 rounded bg-white p-2"
-												/>
-												<CardDescription className="text-center">
-													Scan with your phone while signed in to this account
-													to approve the sign-in.
-												</CardDescription>
-											</div>
-										) : (
-											<div className="flex items-center justify-center rounded-lg border p-6">
-												<CircleNotch className="size-5 animate-spin text-muted-foreground" />
-											</div>
-										)}
-										<div className="my-1 flex items-center gap-3">
-											<span className="h-px flex-1 bg-border" />
-											<span className="text-xs uppercase text-muted-foreground">
-												or
-											</span>
-											<span className="h-px flex-1 bg-border" />
+					<span className="ml-auto">{forgotPasswordLink}</span>
+				)
+			}
+		>
+			{error && <AuthError>{error}</AuthError>}
+			{!isTwoFactor ? (
+				enforceSSO ? (
+					<SignInWithSSO enforce />
+				) : showSignInWithSSO ? (
+					<SignInWithSSO>{(openSSO) => loginContent(openSSO)}</SignInWithSSO>
+				) : (
+					loginContent()
+				)
+			) : (
+				<>
+					<form
+						method="post"
+						onSubmit={onTwoFactorSubmit}
+						className="flex flex-col gap-5"
+						id="two-factor-form"
+						autoComplete="on"
+					>
+						<div className="flex flex-col gap-2">
+							{twoFactorMethod === "securityKey" ? (
+								<>
+									<Label>Scan to approve</Label>
+									{qrExpired ? (
+										<div className="flex flex-col items-center gap-2 rounded-lg border p-4">
+											<CardDescription>This QR code expired.</CardDescription>
+											<Button
+												type="button"
+												variant="outline"
+												onClick={() => setQrNonce((nonce) => nonce + 1)}
+											>
+												Show a new QR code
+											</Button>
 										</div>
-										<Button
-											variant="outline"
-											className="w-full"
-											type="button"
-											disabled={!securityKeyOptions}
-											isLoading={isSecurityKeyLoading}
-											onClick={onSecurityKeySubmit}
-										>
-											<Fingerprint className="size-4" />
-											Use a security key on this device
-										</Button>
-										{hasNoSecurityKey && (
-											<CardDescription>
-												No security key could be used for this sign-in. Use one
-												of your backup codes instead.
+									) : qrCodeUrl ? (
+										<div className="flex flex-col items-center gap-2 rounded-lg border p-4">
+											{/** biome-ignore lint/performance/noImgElement: generated data URL */}
+											<img
+												src={qrCodeUrl}
+												alt="QR code to approve this sign-in"
+												className="size-44 rounded bg-white p-2"
+											/>
+											<CardDescription className="text-center">
+												Scan with your phone while signed in to this account to
+												approve the sign-in.
 											</CardDescription>
-										)}
-									</>
-								) : (
-									<>
-										<Label htmlFor="totp-code">2FA Code</Label>
-										<InputOTP
-											id="totp-code"
-											name="totp"
-											value={twoFactorCode}
-											onChange={setTwoFactorCode}
-											maxLength={6}
-											pattern={REGEXP_ONLY_DIGITS}
-											autoFocus
-										>
-											<InputOTPGroup>
-												<InputOTPSlot index={0} />
-												<InputOTPSlot index={1} />
-												<InputOTPSlot index={2} />
-											</InputOTPGroup>
-											<InputOTPSeparator />
-											<InputOTPGroup>
-												<InputOTPSlot index={3} />
-												<InputOTPSlot index={4} />
-												<InputOTPSlot index={5} />
-											</InputOTPGroup>
-										</InputOTP>
-										<CardDescription>
-											Enter the 6-digit code from your authenticator app
-										</CardDescription>{" "}
-										<button
-											type="button"
-											onClick={() => setIsBackupCodeModalOpen(true)}
-											className="text-sm text-muted-foreground hover:underline self-start mt-2"
-										>
-											Lost access to your authenticator app?
-										</button>
-										{isWebAuthnSupported && hasSecurityKey && (
-											<>
-												<div className="flex items-center gap-3 my-1">
-													<span className="h-px flex-1 bg-border" />
-													<span className="text-xs uppercase text-muted-foreground">
-														or
-													</span>
-													<span className="h-px flex-1 bg-border" />
-												</div>
-												<Button
-													variant="outline"
-													className="w-full"
-													type="button"
-													disabled={!securityKeyOptions}
-													isLoading={isSecurityKeyLoading}
-													onClick={onSecurityKeySubmit}
-												>
-													<Fingerprint className="size-4" />
-													Use a security key
-												</Button>{" "}
-												<CardDescription>
-													Use a hardware key or a security key stored in your
-													browser or password manager (Bitwarden, 1Password,
-													iCloud Keychain).
-												</CardDescription>
-											</>
-										)}
-										{isWebAuthnSupported && hasNoSecurityKey && (
-											<CardDescription>
-												No security key is registered on this account. After
-												signing in, add one from Profile → Security to use it
-												next time.
-											</CardDescription>
-										)}
-									</>
-								)}
-							</div>
-
-							<div className="grid grid-cols-2 gap-4">
-								<Button
-									variant="outline"
-									className="w-full"
-									type="button"
-									onClick={() => {
-										setIsTwoFactor(false);
-										setTwoFactorCode("");
-										setTwoFactorMethod(null);
-										setQrCodeUrl(null);
-										setQrExpired(false);
-										setSecurityKeyOptions(null);
-										setHasSecurityKey(false);
-										setHasNoSecurityKey(false);
-										setError(null);
-									}}
-								>
-									Back
-								</Button>
-								{twoFactorMethod === "securityKey" ? (
+										</div>
+									) : (
+										<div className="flex items-center justify-center rounded-lg border p-6">
+											<CircleNotch className="size-5 animate-spin text-muted-foreground" />
+										</div>
+									)}
+									<div className="my-1 flex items-center gap-3">
+										<span className="h-px flex-1 bg-border" />
+										<span className="text-xs uppercase text-muted-foreground">
+											or
+										</span>
+										<span className="h-px flex-1 bg-border" />
+									</div>
 									<Button
+										variant="outline"
 										className="w-full"
 										type="button"
-										onClick={() => setIsBackupCodeModalOpen(true)}
+										disabled={!securityKeyOptions}
+										isLoading={isSecurityKeyLoading}
+										onClick={onSecurityKeySubmit}
 									>
-										Use a backup code
+										<Fingerprint className="size-4" />
+										Use a security key on this device
 									</Button>
-								) : (
+									{hasNoSecurityKey && (
+										<CardDescription>
+											No security key could be used for this sign-in. Use one of
+											your backup codes instead.
+										</CardDescription>
+									)}
+								</>
+							) : (
+								<>
+									<Label htmlFor="totp-code">2FA Code</Label>
+									<InputOTP
+										id="totp-code"
+										name="totp"
+										value={twoFactorCode}
+										onChange={setTwoFactorCode}
+										maxLength={6}
+										pattern={REGEXP_ONLY_DIGITS}
+										autoFocus
+									>
+										<InputOTPGroup>
+											<InputOTPSlot index={0} />
+											<InputOTPSlot index={1} />
+											<InputOTPSlot index={2} />
+										</InputOTPGroup>
+										<InputOTPSeparator />
+										<InputOTPGroup>
+											<InputOTPSlot index={3} />
+											<InputOTPSlot index={4} />
+											<InputOTPSlot index={5} />
+										</InputOTPGroup>
+									</InputOTP>
+									<CardDescription>
+										Enter the 6-digit code from your authenticator app
+									</CardDescription>
+									<button
+										type="button"
+										onClick={() => setIsBackupCodeModalOpen(true)}
+										className="mt-2 self-start text-sm text-muted-foreground hover:text-foreground"
+									>
+										Lost access to your authenticator app?
+									</button>
+									{isWebAuthnSupported && hasSecurityKey && (
+										<>
+											<div className="my-1 flex items-center gap-3">
+												<span className="h-px flex-1 bg-border" />
+												<span className="text-xs uppercase text-muted-foreground">
+													or
+												</span>
+												<span className="h-px flex-1 bg-border" />
+											</div>
+											<Button
+												variant="outline"
+												className="w-full"
+												type="button"
+												disabled={!securityKeyOptions}
+												isLoading={isSecurityKeyLoading}
+												onClick={onSecurityKeySubmit}
+											>
+												<Fingerprint className="size-4" />
+												Use a security key
+											</Button>
+											<CardDescription>
+												Use a hardware key or a security key stored in your
+												browser or password manager (Bitwarden, 1Password,
+												iCloud Keychain).
+											</CardDescription>
+										</>
+									)}
+									{isWebAuthnSupported && hasNoSecurityKey && (
+										<CardDescription>
+											No security key is registered on this account. After
+											signing in, add one from Profile → Security to use it next
+											time.
+										</CardDescription>
+									)}
+								</>
+							)}
+						</div>
+
+						<div className="grid grid-cols-2 gap-4">
+							<Button
+								variant="outline"
+								className="w-full"
+								type="button"
+								onClick={() => {
+									setIsTwoFactor(false);
+									setTwoFactorCode("");
+									setTwoFactorMethod(null);
+									setQrCodeUrl(null);
+									setQrExpired(false);
+									setSecurityKeyOptions(null);
+									setHasSecurityKey(false);
+									setHasNoSecurityKey(false);
+									setError(null);
+								}}
+							>
+								Back
+							</Button>
+							{twoFactorMethod === "securityKey" ? (
+								<Button
+									className="w-full"
+									type="button"
+									onClick={() => setIsBackupCodeModalOpen(true)}
+								>
+									Use a backup code
+								</Button>
+							) : (
+								<Button
+									className="w-full"
+									type="submit"
+									isLoading={isTwoFactorLoading}
+								>
+									Verify
+								</Button>
+							)}
+						</div>
+					</form>
+
+					<Dialog
+						open={isBackupCodeModalOpen}
+						onOpenChange={setIsBackupCodeModalOpen}
+					>
+						<DialogContent className="sm:max-w-sm">
+							<DialogHeader>
+								<DialogTitle>Enter Backup Code</DialogTitle>
+								<DialogDescription>
+									Enter one of your backup codes to access your account
+								</DialogDescription>
+							</DialogHeader>
+
+							<form
+								method="post"
+								onSubmit={onBackupCodeSubmit}
+								className="space-y-4"
+							>
+								<div className="flex flex-col gap-2">
+									<Label htmlFor="backup-code">Backup Code</Label>
+									<Input
+										id="backup-code"
+										value={backupCode}
+										onChange={(e) => setBackupCode(e.target.value)}
+										placeholder="Enter your backup code"
+										className="font-mono"
+										autoFocus
+									/>
+									<CardDescription>
+										Enter one of the backup codes you received when setting up
+										2FA
+									</CardDescription>
+								</div>
+
+								<div className="flex gap-4">
+									<Button
+										variant="outline"
+										className="w-full"
+										type="button"
+										onClick={() => {
+											setIsBackupCodeModalOpen(false);
+											setBackupCode("");
+										}}
+									>
+										Cancel
+									</Button>
 									<Button
 										className="w-full"
 										type="submit"
-										isLoading={isTwoFactorLoading}
+										isLoading={isBackupCodeLoading}
 									>
 										Verify
 									</Button>
-								)}
-							</div>
-						</form>
-
-						<Dialog
-							open={isBackupCodeModalOpen}
-							onOpenChange={setIsBackupCodeModalOpen}
-						>
-							<DialogContent>
-								<DialogHeader>
-									<DialogTitle>Enter Backup Code</DialogTitle>
-									<DialogDescription>
-										Enter one of your backup codes to access your account
-									</DialogDescription>
-								</DialogHeader>
-
-								<form
-									method="post"
-									onSubmit={onBackupCodeSubmit}
-									className="space-y-4"
-								>
-									<div className="flex flex-col gap-2">
-										<Label>Backup Code</Label>
-										<Input
-											value={backupCode}
-											onChange={(e) => setBackupCode(e.target.value)}
-											placeholder="Enter your backup code"
-											className="font-mono"
-										/>
-										<CardDescription>
-											Enter one of the backup codes you received when setting up
-											2FA
-										</CardDescription>
-									</div>
-
-									<div className="flex gap-4">
-										<Button
-											variant="outline"
-											className="w-full"
-											type="button"
-											onClick={() => {
-												setIsBackupCodeModalOpen(false);
-												setBackupCode("");
-											}}
-										>
-											Cancel
-										</Button>
-										<Button
-											className="w-full"
-											type="submit"
-											isLoading={isBackupCodeLoading}
-										>
-											Verify
-										</Button>
-									</div>
-								</form>
-							</DialogContent>
-						</Dialog>
-					</>
-				)}
-
-				<div className="flex flex-row justify-between flex-wrap">
-					<div className="mt-4 text-center text-sm flex flex-row justify-center gap-2">
-						{IS_CLOUD && (
-							<Link
-								className="hover:underline text-muted-foreground"
-								href="/register"
-							>
-								Create an account
-							</Link>
-						)}
-					</div>
-
-					<div className="mt-4 text-sm flex flex-row justify-center gap-2">
-						{IS_CLOUD ? (
-							<Link
-								className="hover:underline text-muted-foreground"
-								href="/send-reset-password"
-							>
-								Lost your password?
-							</Link>
-						) : (
-							<Link
-								className="hover:underline text-muted-foreground"
-								href="https://docs.notploy.com/docs/core/reset-password"
-								target="_blank"
-							>
-								Lost your password?
-							</Link>
-						)}
-					</div>
-				</div>
-				<div className="p-2" />
-			</CardContent>
-		</>
+								</div>
+							</form>
+						</DialogContent>
+					</Dialog>
+				</>
+			)}
+		</OnboardingLayout>
 	);
 }
 
-Home.getLayout = (page: ReactElement) => {
-	return <OnboardingLayout>{page}</OnboardingLayout>;
-};
 export async function getServerSideProps(context: GetServerSidePropsContext) {
 	const helpers = generateServerSideHelper(appRouter, context);
 	// Prefetch the public branding so the login/onboarding logo and app name
 	// render correctly on the server (no flash of default branding).
-	await helpers.whitelabeling.getPublic.prefetch();
+	await Promise.all([
+		helpers.whitelabeling.getPublic.prefetch(),
+		helpers.sso.showSignInWithSSO.prefetch(),
+	]);
 
 	if (IS_CLOUD) {
 		try {
@@ -778,7 +800,7 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
 				return {
 					redirect: {
 						permanent: false,
-						destination: "/dashboard/home",
+						destination: "/home",
 					},
 				};
 			}
@@ -809,7 +831,7 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
 		return {
 			redirect: {
 				permanent: false,
-				destination: "/dashboard/home",
+				destination: "/home",
 			},
 		};
 	}

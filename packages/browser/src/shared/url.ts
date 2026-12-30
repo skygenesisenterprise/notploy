@@ -73,11 +73,12 @@ export function validateInstanceUrl(input: string): UrlValidation {
 	return { valid: true, normalized };
 }
 
-/** The dashboard lives at `<origin>/dashboard`. */
+/** The dashboard starts at `<origin>/home`. */
 export function dashboardUrl(instanceUrl: string, path = ""): string {
 	const base = instanceUrl.replace(/\/+$/, "");
-	const suffix = path.startsWith("/") ? path : path ? `/${path}` : "";
-	return `${base}/dashboard${suffix}`;
+	if (!path) return `${base}/home`;
+	const suffix = path.startsWith("/") ? path : `/${path}`;
+	return `${base}${suffix}`;
 }
 
 /** Canonical page where API keys are created. */

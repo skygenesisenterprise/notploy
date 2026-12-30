@@ -194,7 +194,7 @@ export const ShowRollbackSettings = ({ applicationId, children }: Props) => {
 											<FormDescription className="text-amber-600 dark:text-amber-500">
 												No registries available. Please{" "}
 												<Link
-													href="/dashboard/settings/registry"
+													href="/settings/registry"
 													className="underline font-medium hover:text-amber-700 dark:hover:text-amber-400"
 												>
 													configure a registry

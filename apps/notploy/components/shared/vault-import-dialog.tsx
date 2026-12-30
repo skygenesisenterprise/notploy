@@ -222,7 +222,7 @@ export const VaultImportDialog = ({
 						<p className="text-muted-foreground">
 							Connect a provider under{" "}
 							<Link
-								href="/dashboard/settings/secrets"
+								href="/settings/secrets"
 								className="underline underline-offset-4"
 							>
 								Settings → Secrets

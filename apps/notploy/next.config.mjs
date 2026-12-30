@@ -73,6 +73,20 @@ const nextConfig = {
 	 * the routes manifest at build time (`next build`), where the Compose service
 	 * name is already the default.
 	 */
+	async redirects() {
+		return [
+			{
+				source: "/dashboard",
+				destination: "/home",
+				permanent: false,
+			},
+			{
+				source: "/dashboard/:path*",
+				destination: "/:path*",
+				permanent: false,
+			},
+		];
+	},
 	async rewrites() {
 		// The API service uses this same Next config for its own route handlers.
 		// In production the rewrite below is baked into .next/routes-manifest.json

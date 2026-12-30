@@ -86,7 +86,7 @@ export const ServiceBackups = ({
 			description={descriptions[kind]}
 			actions={
 				<Button variant="outline" size="sm" asChild>
-					<Link href="/dashboard/settings/destinations">
+					<Link href="/settings/destinations">
 						<CloudArrowUp />
 						Object Storage
 					</Link>
@@ -109,7 +109,7 @@ export const ServiceBackups = ({
 						</p>
 					</div>
 					<Button asChild>
-						<Link href="/dashboard/settings/destinations">
+						<Link href="/settings/destinations">
 							Configure Object Storage
 						</Link>
 					</Button>

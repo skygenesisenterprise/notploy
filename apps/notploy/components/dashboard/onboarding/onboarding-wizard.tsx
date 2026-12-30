@@ -71,8 +71,8 @@ export const OnboardingWizard = ({ onClose }: Props) => {
 		await onClose();
 		router.push(
 			projectId && environmentId
-				? `/dashboard/project/${projectId}/environment/${environmentId}`
-				: "/dashboard/projects",
+				? `/project/${projectId}/environment/${environmentId}`
+				: "/projects",
 		);
 	};
 

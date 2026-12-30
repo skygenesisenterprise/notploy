@@ -1,27 +1,9 @@
 "use client";
 
 import type { OverviewServiceType } from "@notploy/server/services/overview-shared";
+import { ArrowsClockwise, ArrowsDownUp, CircleNotch, Circuitry, DotsThree, Globe, HardDrives, MagnifyingGlass, Prohibit, } from "@phosphor-icons/react";
 import {
-	ArrowsClockwise,
-	ArrowsDownUp,
-	CircleNotch,
-	Circuitry,
-	DotsThree,
-	Globe,
-	HardDrives,
-	MagnifyingGlass,
-	Prohibit,
-} from "@phosphor-icons/react";
-import {
-	type ColumnDef,
-	flexRender,
-	getCoreRowModel,
-	getPaginationRowModel,
-	getSortedRowModel,
-	type PaginationState,
-	type SortingState,
-	useReactTable,
-} from "@tanstack/react-table";
+	type ColumnDef, flexRender, getCoreRowModel, getPaginationRowModel, getSortedRowModel, type PaginationState, type SortingState, useReactTable, } from "@tanstack/react-table";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -183,7 +165,7 @@ const SummaryMetric = ({ label, value }: { label: string; value: number }) => (
 
 const ServiceDetails = ({ service }: { service: ServiceRow | null }) => {
 	if (!service) return null;
-	const detailHref = `/dashboard/project/${service.projectId}/environment/${service.environmentId}/services/${service.type}/${service.id}`;
+	const detailHref = `/project/${service.projectId}/environment/${service.environmentId}/services/${service.type}/${service.id}`;
 	const query = service.serverId
 		? `?serverId=${encodeURIComponent(service.serverId)}`
 		: "";
@@ -212,7 +194,7 @@ const ServiceDetails = ({ service }: { service: ServiceRow | null }) => {
 						<DetailValue label="Environment">
 							<Link
 								className="hover:underline"
-								href={`/dashboard/project/${service.projectId}/environment/${service.environmentId}`}
+								href={`/project/${service.projectId}/environment/${service.environmentId}`}
 							>
 								{service.environmentName}
 							</Link>
@@ -238,11 +220,11 @@ const ServiceDetails = ({ service }: { service: ServiceRow | null }) => {
 						<Link href={detailHref}>Open service</Link>
 					</Button>
 					<Button asChild variant="outline">
-						<Link href={`/dashboard/deployments${query}`}>Deployments</Link>
+						<Link href={`/deployments${query}`}>Deployments</Link>
 					</Button>
 					{service.serverId && (
 						<Button asChild variant="outline">
-							<Link href={`/dashboard/containers${query}`}>Containers</Link>
+							<Link href={`/containers${query}`}>Containers</Link>
 						</Button>
 					)}
 				</div>
@@ -442,7 +424,7 @@ export const ShowOverviewServices = () => {
 						</span>
 						<Link
 							className="block truncate text-xs text-muted-foreground hover:underline"
-							href={`/dashboard/project/${row.original.projectId}/environment/${row.original.environmentId}`}
+							href={`/project/${row.original.projectId}/environment/${row.original.environmentId}`}
 						>
 							{row.original.environmentName}
 						</Link>
@@ -556,8 +538,8 @@ export const ShowOverviewServices = () => {
 	});
 
 	return (
-		<Card className="min-h-[85vh] w-full rounded-xl bg-sidebar p-2.5">
-			<div className="flex min-h-[calc(85vh-1.25rem)] flex-col gap-6 rounded-xl bg-background p-4 shadow-md sm:p-6">
+		<div className="w-full">
+			<div className="flex flex-col gap-6 w-full">
 				<header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
 					<div className="space-y-1">
 						<h1 className="text-2xl font-semibold tracking-tight">Services</h1>
@@ -681,7 +663,7 @@ export const ShowOverviewServices = () => {
 								Services control center.
 							</p>
 							<Button asChild variant="outline">
-								<Link href="/dashboard/projects">View projects</Link>
+								<Link href="/projects">View projects</Link>
 							</Button>
 						</div>
 					) : filteredServices.length === 0 ? (
@@ -783,6 +765,6 @@ export const ShowOverviewServices = () => {
 			>
 				<ServiceDetails service={selected} />
 			</Dialog>
-		</Card>
+		</div>
 	);
 };

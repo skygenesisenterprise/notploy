@@ -36,7 +36,7 @@ export const deploymentTarget = (deployment: DeploymentLike) => {
 		name: owner.name,
 		project: environment.project.name,
 		environment: environment.name,
-		href: `/dashboard/project/${environment.project.projectId}/environment/${environment.environmentId}/services/${serviceType}/${serviceId}`,
+		href: `/project/${environment.project.projectId}/environment/${environment.environmentId}/services/${serviceType}/${serviceId}`,
 	};
 };
 

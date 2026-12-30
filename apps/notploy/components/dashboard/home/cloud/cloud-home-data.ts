@@ -87,7 +87,7 @@ export const buildCloudHomeModel = (data: CloudHomeData): CloudHomeModel => {
 			description: stats
 				? `${stats.compose} compose stacks · ${stats.databases} databases`
 				: "Applications in this workspace",
-			href: "/dashboard/overview",
+			href: "/overview",
 			icon: AppWindow,
 			tone: "info",
 		},
@@ -99,7 +99,7 @@ export const buildCloudHomeModel = (data: CloudHomeData): CloudHomeModel => {
 			description: stats
 				? `${stats.status.running} running · ${stats.status.error} failed`
 				: "Everything this workspace runs",
-			href: "/dashboard/overview",
+			href: "/overview",
 			icon: Cube,
 		},
 		{
@@ -110,7 +110,7 @@ export const buildCloudHomeModel = (data: CloudHomeData): CloudHomeModel => {
 			description: stats
 				? `Across ${stats.projects} projects`
 				: "Environments in this workspace",
-			href: "/dashboard/projects",
+			href: "/projects",
 			icon: Stack,
 		},
 		{
@@ -121,7 +121,7 @@ export const buildCloudHomeModel = (data: CloudHomeData): CloudHomeModel => {
 			description: canReadDeployments
 				? `${inProgress} in progress · ${failedDeployments.length} failed`
 				: "The deployment read permission is required",
-			href: "/dashboard/deployments",
+			href: "/deployments",
 			icon: Rocket,
 			tone: failedDeployments.length > 0 ? "critical" : "neutral",
 		},

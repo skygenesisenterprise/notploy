@@ -294,7 +294,7 @@ export const getServicesByServerId = async (
 				projectName: row.environment.project.name as string,
 				environmentId,
 				environmentName: row.environment.name as string,
-				url: `/dashboard/project/${projectId}/environment/${environmentId}/services/${type}/${row[idColumn]}`,
+				url: `/project/${projectId}/environment/${environmentId}/services/${type}/${row[idColumn]}`,
 			});
 		}
 	}

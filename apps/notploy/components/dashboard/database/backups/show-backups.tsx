@@ -170,7 +170,7 @@ export const ShowBackups = ({
 						To create a backup it is required to configure at least 1 object
 						storage bucket. Please, go to{" "}
 						<Link
-							href="/dashboard/settings/destinations"
+							href="/settings/destinations"
 							className="text-foreground"
 						>
 							Object Storage

@@ -61,7 +61,7 @@ export const SelfHome = () => {
 				>
 					{overview.permissions?.project.create && <HandleProject />}
 					<Button asChild variant="outline">
-						<Link href="/dashboard/settings/git-providers">
+						<Link href="/settings/git-providers">
 							Connect a Git provider
 						</Link>
 					</Button>
@@ -88,7 +88,7 @@ export const SelfHome = () => {
 							emptyMessage="No deployment or operational event has been recorded yet."
 							action={
 								<Link
-									href="/dashboard/deployments"
+									href="/deployments"
 									className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
 								>
 									All deployments{" "}

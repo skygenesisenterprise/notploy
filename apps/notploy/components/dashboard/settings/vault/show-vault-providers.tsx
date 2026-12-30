@@ -7,12 +7,7 @@ import { DialogAction } from "@/components/shared/dialog-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+	Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Tooltip,
 	TooltipContent,
@@ -109,8 +104,8 @@ export const ShowVaultProviders = () => {
 
 	return (
 		<div className="w-full">
-			<Card className="h-full bg-sidebar p-2.5 rounded-xl">
-				<div className="rounded-xl bg-background shadow-md">
+			<div className="w-full">
+				<div className="flex flex-col w-full">
 					<div className="flex flex-wrap items-center justify-between gap-4 p-6">
 						<CardHeader className="flex-1 p-0">
 							<CardTitle className="text-xl flex flex-row gap-2">
@@ -156,7 +151,7 @@ export const ShowVaultProviders = () => {
 										vaultProviderIcons[
 											vaultProviderIconKey(provider.providerType)
 										];
-									const href = `/dashboard/settings/secrets/${provider.vaultProviderId}`;
+									const href = `/settings/secrets/${provider.vaultProviderId}`;
 									const assignmentCount = provider.assignments.length;
 									return (
 										<li
@@ -266,7 +261,7 @@ export const ShowVaultProviders = () => {
 						)}
 					</CardContent>
 				</div>
-			</Card>
+			</div>
 		</div>
 	);
 };

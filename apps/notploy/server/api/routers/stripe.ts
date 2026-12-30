@@ -484,8 +484,8 @@ export const stripeRouter = createTRPCRouter({
 				billing_address_collection: "required",
 				tax_id_collection: { enabled: true },
 				allow_promotion_codes: true,
-				success_url: `${WEBSITE_URL}/dashboard/settings/servers?success=true`,
-				cancel_url: `${WEBSITE_URL}/dashboard/settings/billing`,
+				success_url: `${WEBSITE_URL}/settings/servers?success=true`,
+				cancel_url: `${WEBSITE_URL}/settings/billing`,
 			});
 
 			return { sessionId: session.id, url: session.url };
@@ -510,7 +510,7 @@ export const stripeRouter = createTRPCRouter({
 			try {
 				const session = await stripe.billingPortal.sessions.create({
 					customer: stripeCustomerId,
-					return_url: `${WEBSITE_URL}/dashboard/settings/billing`,
+					return_url: `${WEBSITE_URL}/settings/billing`,
 				});
 
 				return { url: session.url };

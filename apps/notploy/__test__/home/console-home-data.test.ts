@@ -301,7 +301,7 @@ describe("buildConsoleHomeModel", () => {
 			"status-incident-cloud-i-1",
 		]);
 		expect(model.activity.items[0]).toMatchObject({
-			href: "/dashboard/incidents",
+			href: "/incidents",
 			tone: "critical",
 		});
 	});

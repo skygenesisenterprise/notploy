@@ -42,21 +42,21 @@ export const ServerFilter = ({ children, emptyAction }: Props) => {
 
 	if (isLoadingServers || isLoadingCloud) {
 		return (
-			<Card className="bg-sidebar p-2.5 rounded-xl w-full">
-				<div className="rounded-xl bg-background shadow-md flex flex-col gap-2 items-center justify-center min-h-[60vh]">
+			<div className="w-full">
+				<div className="flex flex-col gap-2 items-center justify-center min-h-[60vh] w-full">
 					<span className="text-muted-foreground text-lg font-medium">
 						Loading...
 					</span>
 					<CircleNotch className="animate-spin size-8 text-muted-foreground" />
 				</div>
-			</Card>
+			</div>
 		);
 	}
 
 	if (isCloud && !servers?.length) {
 		return (
-			<Card className="bg-sidebar p-2.5 rounded-xl w-full">
-				<div className="rounded-xl bg-background shadow-md flex flex-col items-center justify-center gap-5 min-h-[60vh] border border-dashed px-4">
+			<div className="w-full">
+				<div className="flex flex-col items-center justify-center gap-5 min-h-[60vh] border border-dashed px-4 w-full">
 					<div className="flex items-center justify-center size-16 rounded-full bg-muted">
 						<HardDrives className="size-8 text-muted-foreground" />
 					</div>
@@ -71,14 +71,14 @@ export const ServerFilter = ({ children, emptyAction }: Props) => {
 					{emptyAction ??
 						(permissions?.server.create && (
 							<Button asChild>
-								<Link href="/dashboard/settings/servers">
+								<Link href="/settings/servers">
 									<Plus className="size-4" />
 									Add Server
 								</Link>
 							</Button>
 						))}
 				</div>
-			</Card>
+			</div>
 		);
 	}
 

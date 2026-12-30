@@ -124,8 +124,8 @@ export const ShowOverviewDomains = () => {
 	);
 
 	return (
-		<Card className="bg-sidebar p-2.5 rounded-xl w-full">
-			<div className="rounded-xl bg-background shadow-md p-6 flex flex-col gap-4">
+		<div className="w-full">
+			<div className="flex flex-col gap-4 w-full">
 				<div className="flex flex-wrap items-center gap-3 justify-between">
 					<h3 className="text-lg font-medium">
 						Domains{" "}
@@ -234,7 +234,7 @@ export const ShowOverviewDomains = () => {
 							</TableHeader>
 							<TableBody>
 								{pagedDomains.map((domain) => {
-									const href = `/dashboard/project/${domain.projectId}/environment/${domain.environmentId}/services/${domain.serviceOwnerType}/${domain.serviceOwnerId}`;
+									const href = `/project/${domain.projectId}/environment/${domain.environmentId}/services/${domain.serviceOwnerType}/${domain.serviceOwnerId}`;
 									return (
 										<TableRow key={domain.domainId}>
 											<TableCell>
@@ -378,6 +378,6 @@ export const ShowOverviewDomains = () => {
 					</>
 				)}
 			</div>
-		</Card>
+		</div>
 	);
 };

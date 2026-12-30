@@ -34,8 +34,8 @@ export const ShowOverviewDeployments = () => {
 	};
 
 	return (
-		<Card className="min-h-[85vh] w-full rounded-xl bg-sidebar p-2.5">
-			<div className="flex h-full min-h-[calc(85vh-1.25rem)] flex-col gap-6 rounded-xl bg-background p-4 shadow-md sm:p-6">
+		<div className="w-full">
+			<div className="flex flex-col gap-6 w-full">
 				<header className="space-y-1">
 					<h1 className="text-3xl font-semibold tracking-tight">Deployments</h1>
 					<p className="text-sm text-muted-foreground">
@@ -60,6 +60,6 @@ export const ShowOverviewDeployments = () => {
 					</TabsContent>
 				</Tabs>
 			</div>
-		</Card>
+		</div>
 	);
 };

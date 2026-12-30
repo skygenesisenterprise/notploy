@@ -41,7 +41,7 @@ export default function Document({
 	}
 
 	return (
-		<Html lang="en" className="font-sans">
+		<Html lang="en" className="font-sans" suppressHydrationWarning>
 			<Head>
 				{/* Rendered on the server so the correct branding is present on first
 				    paint (and for social scrapers), avoiding a flash of / fallback to

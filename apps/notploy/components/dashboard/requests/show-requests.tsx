@@ -1,9 +1,4 @@
-import {
-	ArrowsDownUp,
-	Calendar as CalendarIcon,
-	Info,
-	WarningCircle,
-} from "@phosphor-icons/react";
+import { ArrowsDownUp, Calendar as CalendarIcon, Info, WarningCircle, } from "@phosphor-icons/react";
 import { format } from "date-fns";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -13,12 +8,7 @@ import { DialogAction } from "@/components/shared/dialog-action";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+	Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -92,8 +82,8 @@ export const ShowRequests = () => {
 
 	return (
 		<div className="w-full">
-			<Card className="h-full bg-sidebar  p-2.5 rounded-xl  max-w-8xl mx-auto">
-				<div className="rounded-xl bg-background shadow-md ">
+			<div className="w-full">
+				<div className="flex flex-col w-full">
 					<CardHeader className="">
 						<CardTitle className="text-xl flex flex-row gap-2">
 							<ArrowsDownUp className="size-6 text-muted-foreground self-center" />
@@ -108,7 +98,7 @@ export const ShowRequests = () => {
 								When you activate, you need to reload traefik to apply the
 								changes, you can reload traefik in{" "}
 								<Link
-									href="/dashboard/settings/server"
+									href="/settings/server"
 									className="text-primary"
 								>
 									Settings
@@ -263,7 +253,7 @@ export const ShowRequests = () => {
 						)}
 					</CardContent>
 				</div>
-			</Card>
+			</div>
 		</div>
 	);
 };

@@ -13,6 +13,7 @@ import {
 	Cube,
 	Database,
 	DeviceMobile,
+	FlowArrow,
 	Folder,
 	Gauge,
 	GitBranch,
@@ -29,6 +30,7 @@ import {
 	Newspaper,
 	Package,
 	Path,
+	PlugsConnected,
 	Pulse,
 	Question,
 	Robot,
@@ -36,6 +38,7 @@ import {
 	ShieldCheck,
 	SidebarSimple,
 	SignIn,
+	SlidersHorizontal,
 	SquaresFour,
 	Stack,
 	TagSimple,
@@ -111,6 +114,7 @@ export type NavigationItem = {
 export type NavigationGroup = {
 	id: string;
 	label: string;
+	icon?: IconType;
 	items: NavigationItem[];
 	environments?: NavigationEnvironment[];
 	minLicense?: LicenseTier;
@@ -119,6 +123,7 @@ export type NavigationGroup = {
 export type NavigationSection = {
 	id: string;
 	label: string;
+	hideLabel?: boolean;
 	items: NavigationItem[];
 	groups?: NavigationGroup[];
 	environments?: NavigationEnvironment[];
@@ -138,6 +143,13 @@ export type ExternalNavigationItem = {
 export type Navigation = {
 	sections: NavigationSection[];
 	external: ExternalNavigationItem[];
+};
+
+export type NavigationSearchEntry = {
+	item: NavigationItem;
+	sectionId: string;
+	sectionLabel: string;
+	groupLabel?: string;
 };
 
 type ActiveRoute = {
@@ -167,246 +179,247 @@ type NavigationDestination = {
 const NAVIGATION_DESTINATIONS = {
 	home: {
 		label: "Home",
-		href: "/dashboard/home",
+		href: "/home",
 		icon: House,
 	},
 	projects: {
 		label: "Projects",
-		href: "/dashboard/projects",
+		href: "/projects",
 		icon: Folder,
 	},
 	monitoring: {
 		label: "Monitoring",
-		href: "/dashboard/monitoring",
+		href: "/monitoring",
 		icon: ChartBarHorizontal,
 	},
 	services: {
 		label: "Services",
-		href: "/dashboard/overview",
+		href: "/overview",
 		icon: SquaresFour,
 		activeTab: null,
 		isEnabled: ({ permissions }) => !!permissions?.service.read,
 	},
 	deployments: {
 		label: "Deployments",
-		href: "/dashboard/deployments",
+		href: "/deployments",
 		icon: Rocket,
 		activeTab: null,
 		isEnabled: ({ permissions }) => !!permissions?.deployment.read,
 	},
 	schedules: {
 		label: "Schedules",
-		href: "/dashboard/schedules",
+		href: "/schedules",
 		icon: Clock,
 		isEnabled: ({ permissions }) => !!permissions?.organization.update,
 	},
 	incidents: {
 		label: "Incidents",
-		href: "/dashboard/incidents",
+		href: "/incidents",
 		icon: Warning,
+		isEnabled: ({ auth }) => auth?.role === "owner" || auth?.role === "admin",
 	},
 	operations: {
 		label: "Operations",
-		href: "/dashboard/operations",
+		href: "/operations",
 		icon: Pulse,
 	},
 	traffic: {
 		label: "Traffic",
-		href: "/dashboard/website/traffic",
+		href: "/website/traffic",
 		icon: TrendUp,
 		isEnabled: ({ permissions }) => !!permissions?.traffic.read,
 	},
 	servers: {
 		label: "Servers",
-		href: "/dashboard/settings/servers",
+		href: "/settings/servers",
 		icon: HardDrives,
 		isEnabled: ({ permissions }) => !!permissions?.server.read,
 	},
 	docker: {
 		label: "Docker",
-		href: "/dashboard/docker",
+		href: "/docker",
 		icon: Stack,
 		activeTab: null,
 		isEnabled: ({ permissions }) => !!permissions?.docker.read,
 	},
 	swarm: {
 		label: "Swarm",
-		href: "/dashboard/swarm",
+		href: "/swarm",
 		icon: Path,
 		isEnabled: ({ permissions }) => !!permissions?.docker.read,
 	},
 	runtime: {
 		label: "Runtime",
-		href: "/dashboard/containers",
+		href: "/containers",
 		icon: Cube,
 		isEnabled: ({ permissions }) => !!permissions?.docker.read,
 	},
 	networks: {
 		label: "Networks",
-		href: "/dashboard/networks",
+		href: "/networks",
 		icon: Network,
 		isEnabled: ({ permissions }) => !!permissions?.docker.read,
 	},
 	traefik: {
-		label: "Traefik Manager",
-		href: "/dashboard/traefik",
+		label: "Traefik",
+		href: "/traefik",
 		icon: SidebarSimple,
 		isEnabled: ({ permissions }) => !!permissions?.traefikFiles.read,
 	},
 	certificates: {
 		label: "Certificates",
-		href: "/dashboard/settings/certificates",
+		href: "/settings/certificates",
 		icon: ShieldCheck,
 		isEnabled: ({ permissions }) => !!permissions?.certificate.read,
 	},
 	sso: {
 		label: "SSO",
-		href: "/dashboard/settings/sso",
+		href: "/settings/sso",
 		icon: SignIn,
 		isEnabled: ({ permissions }) => !!permissions?.organization.update,
 	},
 	secrets: {
 		label: "Secrets Manager",
-		href: "/dashboard/settings/secrets",
+		href: "/settings/secrets",
 		icon: Vault,
 		isEnabled: ({ permissions }) => !!permissions?.vaultProvider.create,
 	},
 	gitProviders: {
 		label: "Git Providers",
-		href: "/dashboard/settings/git-providers",
+		href: "/settings/git-providers",
 		icon: GitBranch,
 		isEnabled: ({ permissions }) => !!permissions?.gitProviders.read,
 	},
 	containerRegistries: {
 		label: "Container Registries",
-		href: "/dashboard/settings/registry",
+		href: "/settings/registry",
 		icon: Package,
 		isEnabled: ({ permissions }) => !!permissions?.registry.read,
 	},
 	dnsProviders: {
 		label: "DNS Providers",
-		href: "/dashboard/settings/dns",
+		href: "/settings/dns",
 		icon: Globe,
 		isEnabled: ({ permissions }) => !!permissions?.dnsProvider.read,
 	},
 	objectStorage: {
 		label: "Object Storage",
-		href: "/dashboard/settings/destinations",
+		href: "/settings/destinations",
 		icon: HardDrive,
 		isEnabled: ({ permissions }) => !!permissions?.objectStorage.read,
 	},
 	aiProviders: {
 		label: "AI Providers",
-		href: "/dashboard/settings/ai",
+		href: "/settings/ai",
 		icon: Robot,
 		isEnabled: ({ permissions }) => !!permissions?.organization.update,
 	},
 	webServer: {
 		label: "Web Server",
-		href: "/dashboard/settings/server",
+		href: "/settings/server",
 		icon: Layout,
 		isEnabled: ({ permissions }) => !!permissions?.organization.update,
 	},
 	storage: {
 		label: "Storage",
-		href: "/dashboard/storage",
+		href: "/storage",
 		icon: Database,
 	},
 	team: {
-		label: "Team & Access",
-		href: "/dashboard/settings/users",
+		label: "Members",
+		href: "/settings/users",
 		icon: Users,
 		isEnabled: ({ permissions }) => !!permissions?.member.read,
 	},
 	sessions: {
-		label: "Sessions",
-		href: "/dashboard/settings/sessions",
+		label: "Organization Sessions",
+		href: "/settings/sessions",
 		icon: DeviceMobile,
 	},
 	auditLogs: {
 		label: "Audit Logs",
-		href: "/dashboard/settings/audit-logs",
+		href: "/settings/audit-logs",
 		icon: ClipboardText,
 		isEnabled: ({ permissions }) => !!permissions?.auditLog.read,
 	},
 	tags: {
 		label: "Tags",
-		href: "/dashboard/settings/tags",
+		href: "/settings/tags",
 		icon: TagSimple,
 		isEnabled: ({ permissions }) => !!permissions?.tag.read,
 	},
 	notifications: {
 		label: "Notifications",
-		href: "/dashboard/settings/notifications",
+		href: "/settings/notifications",
 		icon: Bell,
 		isEnabled: ({ permissions }) => !!permissions?.notification.read,
 	},
 	apiKeys: {
-		label: "API Keys",
-		href: "/dashboard/settings/api-keys",
+		label: "Organization API Keys",
+		href: "/settings/api-keys",
 		icon: Key,
 		isEnabled: ({ permissions }) => !!permissions?.api.read,
 	},
 	billing: {
 		label: "Billing",
-		href: "/dashboard/settings/billing",
+		href: "/settings/billing",
 		icon: CreditCard,
 		isEnabled: ({ permissions }) => !!permissions?.billing?.read,
 	},
 	profile: {
 		label: "Profile",
-		href: "/dashboard/settings/profile",
+		href: "/settings/profile",
 		icon: User,
 	},
 	workspaces: {
 		label: "Workspaces",
-		href: "/dashboard/workspaces",
+		href: "/workspaces",
 		icon: Buildings,
 	},
 	applications: {
 		label: "Applications",
-		href: "/dashboard/applications",
+		href: "/applications",
 		icon: AppWindow,
 	},
 	domains: {
 		label: "Domains",
-		href: "/dashboard/domains",
+		href: "/domains",
 		icon: Link,
 	},
 	usage: {
 		label: "Usage",
-		href: "/dashboard/usage",
+		href: "/usage",
 		icon: ChartPie,
 	},
 	capacity: {
 		label: "Capacity",
-		href: "/dashboard/capacity",
+		href: "/capacity",
 		icon: Gauge,
 	},
 	platformServices: {
 		label: "Platform Services",
-		href: "/dashboard/platform-services",
+		href: "/platform-services",
 		icon: Layers,
 	},
 	maintenance: {
 		label: "Maintenance",
-		href: "/dashboard/maintenance",
+		href: "/maintenance",
 		icon: Wrench,
 	},
 	community: {
 		label: "Community",
-		href: "/dashboard/website/community",
+		href: "/website/community",
 		icon: Handshake,
 		isEnabled: ({ permissions }) => !!permissions?.community.read,
 	},
 	blog: {
 		label: "Blog",
-		href: "/dashboard/website/blog",
+		href: "/website/blog",
 		icon: Newspaper,
 	},
 	careers: {
 		label: "Careers",
-		href: "/dashboard/website/careers",
+		href: "/website/careers",
 		icon: Briefcase,
 	},
 } satisfies Record<string, NavigationDestination>;
@@ -499,13 +512,18 @@ type NavigationPlacement = {
 type NavigationGroupDefinition = {
 	id: string;
 	label: string;
+	icon?: IconType;
 	items: readonly NavigationPlacement[];
 	environments?: readonly NavigationEnvironment[];
 	minLicense?: LicenseTier;
 	isEnabled?: (opts: NavigationContext) => boolean;
 };
 
-type NavigationSectionId = "overview" | "infrastructure" | "organization";
+type NavigationSectionId =
+	| "primary"
+	| "build-deploy"
+	| "infrastructure"
+	| "organization";
 
 /**
  * One shared section model across Self and Cloud. Sections and groups keep the
@@ -516,6 +534,7 @@ type NavigationSectionId = "overview" | "infrastructure" | "organization";
 type NavigationSectionDefinition = {
 	id: NavigationSectionId;
 	label: string;
+	hideLabel?: boolean;
 	items?: readonly NavigationPlacement[];
 	groups?: readonly NavigationGroupDefinition[];
 	environments?: readonly NavigationEnvironment[];
@@ -525,35 +544,58 @@ type NavigationSectionDefinition = {
 
 const NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
 	{
-		id: "overview",
-		label: "Overview",
+		id: "primary",
+		label: "Primary",
+		hideLabel: true,
+		items: [
+			{ destination: "home" },
+			{ destination: "projects" },
+			{ destination: "deployments" },
+		],
 		groups: [
 			{
-				id: "workspace",
-				label: "Workspace",
-				items: [{ destination: "home" }, { destination: "projects" }],
+				id: "observability",
+				label: "Observability",
+				icon: Pulse,
+				items: [
+					{ destination: "monitoring", environments: ["self"] },
+					{ destination: "incidents", environments: ["self", "cloud"] },
+					{ destination: "traffic", environments: ["self", "cloud"] },
+				],
+			},
+		],
+	},
+	{
+		id: "build-deploy",
+		label: "Build & Deploy",
+		groups: [
+			{
+				id: "applications",
+				label: "Applications",
+				icon: AppWindow,
+				items: [{ destination: "services", environments: ["self", "cloud"] }],
 			},
 			{
-				id: "operations",
-				label: "Operations",
+				id: "automation",
+				label: "Automation",
+				icon: FlowArrow,
+				items: [{ destination: "schedules", environments: ["self", "cloud"] }],
+			},
+			{
+				id: "integrations",
+				label: "Integrations",
+				icon: PlugsConnected,
 				items: [
-					{
-						destination: "monitoring",
-						environments: ["self"],
-					},
+					{ destination: "gitProviders" },
+					{ destination: "containerRegistries" },
+					{ destination: "aiProviders", environments: ["self", "cloud"] },
 				],
 			},
 			{
-				id: "delivery",
-				label: "Delivery",
-				items: [
-					{ destination: "services", environments: ["self", "cloud"] },
-					{ destination: "deployments" },
-					{
-						destination: "schedules",
-						environments: ["self", "cloud"],
-					},
-				],
+				id: "storage-databases",
+				label: "Storage & Databases",
+				icon: Database,
+				items: [{ destination: "objectStorage" }],
 			},
 		],
 	},
@@ -562,118 +604,76 @@ const NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
 		label: "Infrastructure",
 		groups: [
 			{
-				id: "compute-runtime",
-				label: "Compute & Runtime",
+				id: "compute",
+				label: "Compute",
+				icon: HardDrives,
 				items: [
-					{
-						destination: "servers",
-						environments: ["self", "cloud"],
-					},
-					{
-						destination: "docker",
-						environments: ["self", "cloud"],
-					},
-					{
-						destination: "swarm",
-						environments: ["self", "cloud"],
-					},
+					{ destination: "servers", environments: ["self", "cloud"] },
+					{ destination: "docker", environments: ["self", "cloud"] },
+					{ destination: "swarm", environments: ["self", "cloud"] },
+					{ destination: "runtime", environments: ["self", "cloud"] },
 				],
 			},
 			{
-				id: "networking-edge",
-				label: "Networking & Edge",
+				id: "networking",
+				label: "Networking",
+				icon: Network,
 				items: [
-					{
-						destination: "networks",
-						environments: ["self", "cloud"],
-					},
+					{ destination: "networks", environments: ["self", "cloud"] },
 					{ destination: "traefik", environments: ["self", "cloud"] },
-					{ destination: "dnsProviders" },
 					{ destination: "webServer", environments: ["self"] },
 				],
 			},
 			{
-				id: "storage-data",
-				label: "Storage & Data",
-				items: [{ destination: "objectStorage" }],
+				id: "domains-dns",
+				label: "Domains & DNS",
+				icon: Globe,
+				items: [{ destination: "dnsProviders" }],
 			},
 			{
-				id: "security-secrets",
-				label: "Security & Secrets",
-				items: [
-					{ destination: "certificates" },
-					{ destination: "sso" },
-					{destination: "secrets"},
-				],
-			},
-			{
-				id: "integrations-providers",
-				label: "Integrations & Providers",
-				items: [
-					{destination: "gitProviders"},
-					{destination: "containerRegistries"},
-					{ destination: "aiProviders", environments: ["self", "cloud"] },
-				],
+				id: "security",
+				label: "Security",
+				icon: ShieldCheck,
+				items: [{ destination: "certificates" }, { destination: "secrets" }],
 			},
 		],
 	},
 	{
 		id: "organization",
-		label: "Organization",
+		label: "Manage organization",
 		groups: [
 			{
-				id: "members-access",
-				label: "Members & Access",
+				id: "team-access",
+				label: "Team & Access",
+				icon: Users,
 				items: [
-					{
-						destination: "team",
-						environments: ["self", "cloud"],
-						label: { self: "Users" },
-					},
-					{
-						destination: "apiKeys",
-						environments: ["cloud"],
-					},
-					{
-						destination: "sessions",
-						environments: ["self", "cloud"],
-					},
+					{ destination: "team", environments: ["self", "cloud"] },
+					{ destination: "sso", environments: ["self", "cloud"] },
 				],
 			},
 			{
-				id: "governance",
-				label: "Governance",
+				id: "activity",
+				label: "Activity",
+				icon: ClipboardText,
 				items: [
-					{
-						destination: "auditLogs",
-						environments: ["self", "cloud"],
-					},
-					{
-						destination: "tags",
-						environments: ["self", "cloud"],
-						label: { cloud: "Workspace & Tags" },
-					},
+					{ destination: "auditLogs", environments: ["self", "cloud"] },
+					{ destination: "sessions", environments: ["self", "cloud"] },
 				],
 			},
 			{
 				id: "usage-billing",
 				label: "Usage & Billing",
-				items: [
-					{
-						destination: "billing",
-						environments: ["cloud"],
-					},
-				],
+				icon: CreditCard,
+				items: [{ destination: "billing", environments: ["cloud"] }],
 			},
 			{
-				id: "account",
-				label: "Account",
+				id: "settings",
+				label: "Settings",
+				icon: SlidersHorizontal,
 				items: [
-					{
-						destination: "notifications",
-						environments: ["self", "cloud"],
-					},
-					{ destination: "profile", environments: ["cloud"] },
+					{ destination: "notifications", environments: ["self", "cloud"] },
+					{ destination: "apiKeys", environments: ["cloud"] },
+					{ destination: "tags", environments: ["self", "cloud"] },
 				],
 			},
 		],
@@ -718,14 +718,8 @@ function getRoute(href: string): { pathname: string; tab?: string } {
 
 function normalizePathname(pathname: string): string {
 	const normalized = pathname.replace(/\/+$/, "") || "/";
-	if (
-		normalized === "/dashboard/projects" ||
-		normalized.startsWith("/dashboard/projects/")
-	) {
-		return normalized.replace(
-			/^\/dashboard\/projects(?=\/|$)/,
-			"/dashboard/project",
-		);
+	if (normalized === "/projects" || normalized.startsWith("/projects/")) {
+		return normalized.replace(/^\/projects(?=\/|$)/, "/project");
 	}
 	return normalized;
 }
@@ -906,6 +900,7 @@ function resolveSection(
 		groups.push({
 			id: group.id,
 			label: group.label,
+			icon: group.icon,
 			items: groupItems,
 			minLicense: group.minLicense,
 			isEnabled: group.isEnabled,
@@ -917,6 +912,7 @@ function resolveSection(
 	return {
 		id: section.id,
 		label: section.label,
+		hideLabel: section.hideLabel,
 		items,
 		groups: groups.length > 0 ? groups : undefined,
 		minLicense: section.minLicense,
@@ -1014,13 +1010,59 @@ export function isNavigationItemActive(
 export function findActiveNavigation(
 	navigation: Navigation,
 	location: { pathname: string; tab?: string },
-): { section: NavigationSection; item: NavigationItem } | undefined {
+):
+	| {
+			section: NavigationSection;
+			group?: NavigationGroup;
+			item: NavigationItem;
+	  }
+	| undefined {
 	for (const section of navigation.sections) {
-		const item = navigationSectionItems(section).find((candidate) =>
+		const direct = section.items.find((candidate) =>
 			isNavigationItemActive(candidate, location),
 		);
-		if (item) return { section, item };
+		if (direct) return { section, item: direct };
+
+		for (const group of section.groups ?? []) {
+			const item = group.items.find((candidate) =>
+				isNavigationItemActive(candidate, location),
+			);
+			if (item) return { section, group, item };
+		}
 	}
 
 	return undefined;
+}
+
+/**
+ * Flat, permission-filtered search entries for the navigation palette.
+ * Presentation keeps the section and group labels as breadcrumbs.
+ */
+export function navigationSearchEntries(
+	navigation: Navigation,
+): NavigationSearchEntry[] {
+	const entries: NavigationSearchEntry[] = [];
+
+	for (const section of navigation.sections) {
+		for (const item of section.items) {
+			entries.push({
+				item,
+				sectionId: section.id,
+				sectionLabel: section.label,
+			});
+		}
+
+		for (const group of section.groups ?? []) {
+			for (const item of group.items) {
+				entries.push({
+					item,
+					sectionId: section.id,
+					sectionLabel: section.label,
+					groupLabel: group.label,
+				});
+			}
+		}
+	}
+
+	return entries;
 }

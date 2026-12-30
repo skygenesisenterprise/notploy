@@ -1,9 +1,4 @@
-import {
-	CircleNotch,
-	HardDrive,
-	Heartbeat,
-	Trash,
-} from "@phosphor-icons/react";
+import { CircleNotch, HardDrive, Heartbeat, Trash, } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -12,12 +7,7 @@ import { DialogAction } from "@/components/shared/dialog-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+	Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Tooltip,
 	TooltipContent,
@@ -124,8 +114,8 @@ export const ShowObjectStorage = () => {
 
 	return (
 		<div className="w-full">
-			<Card className="h-full bg-sidebar p-2.5 rounded-xl">
-				<div className="rounded-xl bg-background shadow-md">
+			<div className="w-full">
+				<div className="flex flex-col w-full">
 					<div className="flex flex-wrap items-center justify-between gap-4 p-6">
 						<CardHeader className="flex-1 p-0">
 							<CardTitle className="text-xl flex flex-row gap-2">
@@ -180,7 +170,7 @@ export const ShowObjectStorage = () => {
 											className="group relative flex items-center gap-3 rounded-lg border bg-background px-4 py-3 transition-colors duration-150 ease-out hover:border-foreground/20 hover:bg-muted/50 focus-within:border-ring"
 										>
 											<Link
-												href={`/dashboard/settings/destinations/${provider.objectStorageProviderId}`}
+												href={`/settings/destinations/${provider.objectStorageProviderId}`}
 												aria-label={`View buckets for ${provider.name}`}
 												className="absolute inset-0 rounded-lg outline-none"
 											/>
@@ -266,7 +256,7 @@ export const ShowObjectStorage = () => {
 						)}
 					</CardContent>
 				</div>
-			</Card>
+			</div>
 		</div>
 	);
 };

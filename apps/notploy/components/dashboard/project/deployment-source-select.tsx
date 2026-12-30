@@ -78,7 +78,7 @@ export const DeploymentSourceSelect = ({
 					{canManageProviders ? (
 						<>
 							<Link
-								href="/dashboard/settings/git-providers"
+								href="/settings/git-providers"
 								className="text-foreground underline underline-offset-4"
 							>
 								Connect one

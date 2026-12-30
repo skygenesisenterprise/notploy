@@ -96,7 +96,7 @@ export const ConsoleHome = () => {
 							<span className="hidden sm:inline">Refresh</span>
 						</Button>
 						<Button asChild size="sm">
-							<Link href="/dashboard/incidents">
+							<Link href="/incidents">
 								Incidents
 								{model.attention.total > 0 && (
 									<span className="ml-1 rounded-full bg-primary-foreground/20 px-1.5 tabular-nums">
@@ -139,7 +139,7 @@ export const ConsoleHome = () => {
 						emptyMessage="No deployment, incident, maintenance, backup or operational event was recorded in the retained windows."
 						action={
 							<Link
-								href="/dashboard/deployments"
+								href="/deployments"
 								className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
 							>
 								Deployments <ArrowRight className="size-3.5" aria-hidden />

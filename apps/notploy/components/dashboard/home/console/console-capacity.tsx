@@ -14,7 +14,7 @@ const capacityTone = (percentage: number | null): HomeTone => {
 };
 
 const resourceHref = (serverId: string): string =>
-	`/dashboard/monitoring?workspace=server:${encodeURIComponent(serverId)}`;
+	`/monitoring?workspace=server:${encodeURIComponent(serverId)}`;
 
 export const ConsoleCapacityPanel = ({
 	capacity,
@@ -148,7 +148,7 @@ export const ConsoleCapacityPanel = ({
 			description={`${capacity.reportingServers}/${capacity.totalServers} monitored server(s) reporting`}
 			action={
 				<Link
-					href="/dashboard/monitoring"
+					href="/monitoring"
 					className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
 				>
 					Monitoring <ArrowRight className="size-3.5" aria-hidden />

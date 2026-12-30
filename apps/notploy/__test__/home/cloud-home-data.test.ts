@@ -69,7 +69,7 @@ describe("buildCloudHomeModel", () => {
 		expect(metric(model, "applications")).toMatchObject({
 			value: 4,
 			description: "2 compose stacks · 1 databases",
-			href: "/dashboard/overview",
+			href: "/overview",
 		});
 		expect(metric(model, "environments")).toMatchObject({ value: 3 });
 		expect(metric(model, "deployments")).toMatchObject({ value: 0 });

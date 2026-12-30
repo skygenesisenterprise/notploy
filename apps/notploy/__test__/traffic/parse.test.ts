@@ -59,8 +59,8 @@ describe("normalizeRoute", () => {
 	});
 
 	it("keeps readable segments and groups static assets", () => {
-		expect(normalizeRoute("/dashboard/Website/Traffic/")).toBe(
-			"/dashboard/website/traffic",
+		expect(normalizeRoute("/Website/Traffic/")).toBe(
+			"/website/traffic",
 		);
 		expect(normalizeRoute("/_next/static/chunks/main-1a2b3c/dashboard.js")).toBe(
 			"/:static/js",

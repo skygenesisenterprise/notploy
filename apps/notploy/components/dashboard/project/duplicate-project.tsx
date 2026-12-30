@@ -112,7 +112,7 @@ export const DuplicateProject = ({
 				setOpen(false);
 				if (duplicateType === "new-project") {
 					router.push(
-						`/dashboard/project/${newProject?.projectId}/environment/${newProject?.environmentId}`,
+						`/project/${newProject?.projectId}/environment/${newProject?.environmentId}`,
 					);
 				}
 			},

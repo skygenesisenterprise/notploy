@@ -4,12 +4,7 @@ import { toast } from "sonner";
 import { DialogAction } from "@/components/shared/dialog-action";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+	Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/utils/api";
 import { HandleSSHKeys } from "./handle-ssh-keys";
 
@@ -21,8 +16,8 @@ export const ShowDestinations = () => {
 
 	return (
 		<div className="w-full">
-			<Card className="h-full bg-sidebar  p-2.5 rounded-xl w-full">
-				<div className="rounded-xl bg-background shadow-md ">
+			<div className="w-full">
+				<div className="flex flex-col w-full">
 					<CardHeader className="">
 						<CardTitle className="text-xl flex flex-row gap-2">
 							<KeyRound className="size-6 text-muted-foreground self-center" />
@@ -128,7 +123,7 @@ export const ShowDestinations = () => {
 						)}
 					</CardContent>
 				</div>
-			</Card>
+			</div>
 		</div>
 	);
 };

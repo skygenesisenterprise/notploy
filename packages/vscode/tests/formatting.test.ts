@@ -62,7 +62,7 @@ describe("normalizeInstanceUrl", () => {
 describe("dashboard URLs", () => {
 	it("builds a dashboard URL without doubling slashes", () => {
 		expect(dashboardUrl("https://notploy.example.com/")).toBe(
-			"https://notploy.example.com/dashboard",
+			"https://notploy.example.com/home",
 		);
 	});
 
@@ -70,13 +70,13 @@ describe("dashboard URLs", () => {
 		expect(
 			projectDashboardUrl("https://notploy.example.com", "p1", "e1", "a1"),
 		).toBe(
-			"https://notploy.example.com/dashboard/project/p1/environment/e1/services/application/a1",
+			"https://notploy.example.com/project/p1/environment/e1/services/application/a1",
 		);
 	});
 
 	it("degrades gracefully when ids are missing", () => {
 		expect(projectDashboardUrl("https://x.dev", "p1")).toBe(
-			"https://x.dev/dashboard/project/p1",
+			"https://x.dev/project/p1",
 		);
 	});
 });

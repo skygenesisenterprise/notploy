@@ -235,7 +235,7 @@ export const TemplateGenerator = ({ environmentId }: Props) => {
 												<span>
 													To use AI-powered template generation, please{" "}
 													<Link
-														href="/dashboard/settings/ai"
+														href="/settings/ai"
 														className="font-medium underline underline-offset-4"
 													>
 														enable AI in your settings
@@ -343,7 +343,7 @@ export const TemplateGenerator = ({ environmentId }: Props) => {
 									stepper.next();
 									// if (stepper.isLast) {
 									// 	// setIsOpen(false);
-									// 	// push("/dashboard/projects");
+									// 	// push("/projects");
 									// } else {
 									// 	stepper.next();
 									// }

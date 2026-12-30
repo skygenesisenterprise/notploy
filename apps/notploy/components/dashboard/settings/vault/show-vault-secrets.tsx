@@ -1,16 +1,5 @@
 import type { VaultSecretRecord } from "@notploy/server";
-import {
-	ArrowLeft,
-	ArrowsClockwise,
-	Check,
-	CircleNotch,
-	Copy,
-	Key,
-	MagnifyingGlass,
-	NotePencil,
-	Plus,
-	Trash,
-} from "@phosphor-icons/react";
+import { ArrowLeft, ArrowsClockwise, Check, CircleNotch, Copy, Key, MagnifyingGlass, NotePencil, Plus, Trash, } from "@phosphor-icons/react";
 import copy from "copy-to-clipboard";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -21,12 +10,7 @@ import { DialogAction } from "@/components/shared/dialog-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+	Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
 	Table,
@@ -192,12 +176,12 @@ export const ShowVaultSecrets = ({ vaultProviderId }: Props) => {
 
 	return (
 		<div className="w-full">
-			<Card className="h-full bg-sidebar p-2.5 rounded-xl">
-				<div className="rounded-xl bg-background shadow-md">
+			<div className="w-full">
+				<div className="flex flex-col w-full">
 					<div className="flex flex-wrap items-start justify-between gap-4 p-6">
 						<div className="flex flex-1 flex-row items-start gap-3">
 							<Button variant="ghost" size="icon" asChild>
-								<Link href="/dashboard/settings/secrets">
+								<Link href="/settings/secrets">
 									<ArrowLeft className="size-4" />
 									<span className="sr-only">Back to secrets providers</span>
 								</Link>
@@ -455,7 +439,7 @@ export const ShowVaultSecrets = ({ vaultProviderId }: Props) => {
 						)}
 					</CardContent>
 				</div>
-			</Card>
+			</div>
 		</div>
 	);
 };

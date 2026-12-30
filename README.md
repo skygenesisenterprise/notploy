@@ -4,7 +4,7 @@
 
 <p><strong>The open-source platform for deploying and operating applications.</strong></p>
 
-<p>Applications, databases, Docker Compose projects, servers and clusters. One control plane, a desktop client and the shared foundation that holds them together.</p>
+<p>Applications, databases, Docker Compose projects, servers and clusters. One control plane and the shared foundation that holds them together.</p>
 
 <p>
   <a href="https://notploy.com">Website</a> ·
@@ -35,7 +35,7 @@ and agencies that want a modern deploy experience without giving up control of
 their servers.
 
 Run the control plane on your own infrastructure with Docker Compose or Docker
-Swarm, manage it from the web dashboard or the Electron desktop client, or use [Notploy Cloud](https://app.notploy.com) for a managed
+Swarm, manage it from the web dashboard, or use [Notploy Cloud](https://app.notploy.com) for a managed
 experience. Every client consumes the same backend through `@notploy/sdk`.
 
 [v1.4.5 upgrade and validation notes](RELEASE_NOTES_v1.4.5.md)
@@ -53,7 +53,7 @@ Notploy includes multiple features to make your life easier.
 - **Multi Server**: Deploy to remote servers over SSH, run workloads on separate machines, and keep ingress and execution concerns separated.
 - **Environment Variables & Secrets**: Manage configuration with environment variables and keep secrets out of your codebase.
 - **Monitoring & Status**: Track infrastructure and application health with the monitoring service and the status product.
-- **Desktop & Web Clients**: Manage everything from the web dashboard or the Electron desktop client, both backed by the same API contracts.
+- **Web Dashboard**: Manage everything from the web dashboard, backed by the same API contracts.
 - **CLI / API / SDK / MCP**: Manage everything from the command line, the REST/OpenAPI and tRPC API, the TypeScript SDK, or the [MCP server](packages/mcp).
 - **Users & Permissions**: Organize work with organizations and permission controls.
 - **Self-Hosted & Cloud**: Self-host Notploy on your own infrastructure, or use [Notploy Cloud](https://app.notploy.com) for a managed experience.
@@ -101,7 +101,6 @@ pnpm typecheck    # type-check
 pnpm lint         # lint
 pnpm docs:dev     # docs site
 pnpm web:dev      # website
-pnpm desktop:dev  # Electron desktop client
 ```
 
 The app needs PostgreSQL and a filled-in `.env`. For a ready-to-run local stack, use `make docker-up self`. See `.env.example` and the package scripts for service-specific commands.
@@ -114,7 +113,6 @@ The app needs PostgreSQL and a filled-in `.env`. For a ready-to-run local stack,
 | Website | [notploy.com](https://notploy.com) |
 | Template gallery | [templates.notploy.com](https://templates.notploy.com) |
 | Hosted platform | [app.notploy.com](https://app.notploy.com) |
-| Desktop client | [`apps/notploy/electron`](apps/notploy/electron) |
 | MCP server | [`packages/mcp`](packages/mcp) |
 | Monitoring | [`apps/monitoring`](apps/monitoring) |
 | Status engine | [`packages/status`](packages/status) |

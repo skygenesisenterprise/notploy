@@ -1,31 +1,11 @@
-import {
-	Bell,
-	CircleNotch,
-	Envelope,
-	NotePencil,
-	Trash,
-} from "@phosphor-icons/react";
+import { Bell, CircleNotch, Envelope, NotePencil, Trash, } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import {
-	DiscordIcon,
-	GotifyIcon,
-	LarkIcon,
-	MattermostIcon,
-	NtfyIcon,
-	ResendIcon,
-	SlackIcon,
-	TeamsIcon,
-	TelegramIcon,
-} from "@/components/icons/notification-icons";
+	DiscordIcon, GotifyIcon, LarkIcon, MattermostIcon, NtfyIcon, ResendIcon, SlackIcon, TeamsIcon, TelegramIcon, } from "@/components/icons/notification-icons";
 import { DialogAction } from "@/components/shared/dialog-action";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+	Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/utils/api";
 import { HandleNotifications } from "./handle-notifications";
 
@@ -37,8 +17,8 @@ export const ShowNotifications = () => {
 
 	return (
 		<div className="w-full">
-			<Card className="h-full bg-sidebar  p-2.5 rounded-xl w-full">
-				<div className="rounded-xl bg-background shadow-md ">
+			<div className="w-full">
+				<div className="flex flex-col w-full">
 					<CardHeader className="">
 						<CardTitle className="text-xl flex flex-row gap-2">
 							<Bell className="size-6 text-muted-foreground self-center" />
@@ -182,7 +162,7 @@ export const ShowNotifications = () => {
 						)}
 					</CardContent>
 				</div>
-			</Card>
+			</div>
 		</div>
 	);
 };

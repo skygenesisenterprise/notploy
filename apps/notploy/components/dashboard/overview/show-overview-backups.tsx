@@ -1,13 +1,7 @@
 import type { OverviewBackup } from "@notploy/server/services/overview-shared";
 import { getBackupOverviewIcon } from "@notploy/server/services/overview-shared";
 import {
-	ArrowsClockwise,
-	ArrowsDownUp,
-	CircleNotch,
-	Circuitry,
-	Globe,
-	HardDrives,
-} from "@phosphor-icons/react";
+	ArrowsClockwise, ArrowsDownUp, CircleNotch, Circuitry, Globe, HardDrives, } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { DB_ENGINE_ICONS } from "@/components/icons/data-tools-icons";
@@ -57,7 +51,7 @@ const renderRowIcon = (row: OverviewBackup) => {
 
 const detailHref = (row: OverviewBackup) => {
 	if (!row.projectId || !row.environmentId || !row.serviceOwnerId) return null;
-	return `/dashboard/project/${row.projectId}/environment/${row.environmentId}/services/${row.serviceOwnerType}/${row.serviceOwnerId}`;
+	return `/project/${row.projectId}/environment/${row.environmentId}/services/${row.serviceOwnerType}/${row.serviceOwnerId}`;
 };
 
 export const ShowOverviewBackups = () => {
@@ -107,8 +101,8 @@ export const ShowOverviewBackups = () => {
 	}, [backups, destinationId, serviceOwnerId, sortDirection]);
 
 	return (
-		<Card className="bg-sidebar p-2.5 rounded-xl w-full">
-			<div className="rounded-xl bg-background shadow-md p-6 flex flex-col gap-4">
+		<div className="w-full">
+			<div className="flex flex-col gap-4 w-full">
 				<div className="flex flex-wrap items-center gap-3 justify-between">
 					<h3 className="text-lg font-medium">
 						Backups{" "}
@@ -249,6 +243,6 @@ export const ShowOverviewBackups = () => {
 					</Table>
 				)}
 			</div>
-		</Card>
+		</div>
 	);
 };

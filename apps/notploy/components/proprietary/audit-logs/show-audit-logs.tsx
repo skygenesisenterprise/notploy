@@ -77,8 +77,8 @@ function AuditLogsContent() {
 	];
 
 	return (
-		<Card className="min-h-[85vh] w-full rounded-xl bg-sidebar p-2.5">
-			<div className="flex h-full min-h-[calc(85vh-1.25rem)] flex-col gap-6 rounded-xl bg-background p-4 shadow-md sm:p-6">
+		<div className="w-full">
+			<div className="flex flex-col gap-6 w-full">
 				<header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
 					<div className="space-y-1">
 						<h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight">
@@ -133,7 +133,7 @@ function AuditLogsContent() {
 					onClearFilters={clearFilters}
 				/>
 			</div>
-		</Card>
+		</div>
 	);
 }
 

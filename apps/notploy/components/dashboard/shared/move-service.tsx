@@ -143,7 +143,7 @@ export const MoveService = ({ id, type, currentEnvironmentId }: Props) => {
 			toast.success("Service moved successfully");
 			setIsOpen(false);
 			router.push(
-				`/dashboard/project/${preview.data.target.projectId}/environment/${preview.data.target.environmentId}`,
+				`/project/${preview.data.target.projectId}/environment/${preview.data.target.environmentId}`,
 			);
 		} catch (error) {
 			toast.error(

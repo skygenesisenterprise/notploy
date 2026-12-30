@@ -38,8 +38,11 @@ const isDirectory = (kind: string | null) =>
 	kind === "ldap" || kind === "active-directory";
 
 interface SignInWithSSOProps {
-	/** Content shown alongside the collapsed button (e.g. local form). */
-	children?: React.ReactNode;
+	/**
+	 * Content shown alongside the collapsed button (e.g. local form), or a
+	 * render prop that receives the callback opening the SSO form.
+	 */
+	children?: React.ReactNode | ((openSSO: () => void) => React.ReactNode);
 	/**
 	 * When true the source is the only option: the form is shown directly with
 	 * no toggle button and no local fallback (self-hosted with a source).
@@ -100,7 +103,7 @@ export function SignInWithSSO({
 
 			const { data, error } = await authClient.signIn.sso({
 				email: values.email,
-				callbackURL: "/dashboard/home",
+				callbackURL: "/home",
 				errorCallbackURL: "/",
 			});
 			if (error) {
@@ -134,7 +137,7 @@ export function SignInWithSSO({
 				toast.error(error.message ?? "Invalid directory credentials");
 				return;
 			}
-			window.location.href = "/dashboard/home";
+			window.location.href = "/home";
 		} catch (err) {
 			toast.error(
 				err instanceof Error ? err.message : "Failed to sign in with directory",
@@ -145,25 +148,30 @@ export function SignInWithSSO({
 	};
 
 	if (!expanded) {
+		const openSSO = () => setExpanded(true);
+		if (!enforce && typeof children === "function") {
+			return <>{children(openSSO)}</>;
+		}
+		const fallback = typeof children === "function" ? null : children;
 		return (
-			<div className="mb-4 space-y-2">
+			<div className="space-y-2">
 				<Button
 					type="button"
 					variant="outline"
 					className="w-full"
-					onClick={() => setExpanded(true)}
+					onClick={openSSO}
 				>
-					<SignIn className="mr-2 size-4" />
+					<SignIn className="size-4" />
 					Sign in with SSO
 				</Button>
-				{!enforce && children}
+				{!enforce && fallback}
 			</div>
 		);
 	}
 
 	if (step === "password") {
 		return (
-			<div className="mb-4 space-y-2">
+			<div className="space-y-2">
 				<form
 					onSubmit={(event) => {
 						event.preventDefault();
@@ -209,7 +217,7 @@ export function SignInWithSSO({
 	}
 
 	return (
-		<div className="mb-4 space-y-3">
+		<div className="space-y-3">
 			{socialProvider && (
 				<Button
 					type="button"

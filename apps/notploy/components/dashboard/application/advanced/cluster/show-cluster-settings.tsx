@@ -210,7 +210,7 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 											To use a cluster feature, you need to configure at least a
 											registry first. Please, go to{" "}
 											<Link
-												href="/dashboard/docker?tab=swarm&subtab=nodes"
+												href="/docker?tab=swarm&subtab=nodes"
 												className="text-foreground"
 											>
 												Settings

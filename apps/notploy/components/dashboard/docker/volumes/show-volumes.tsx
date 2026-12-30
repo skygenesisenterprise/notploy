@@ -1,23 +1,8 @@
 "use client";
 
+import { ArrowsDownUp, CircleNotch, Eye, FolderOpen, HardDrive, Trash, } from "@phosphor-icons/react";
 import {
-	ArrowsDownUp,
-	CircleNotch,
-	Eye,
-	FolderOpen,
-	HardDrive,
-	Trash,
-} from "@phosphor-icons/react";
-import {
-	type ColumnDef,
-	flexRender,
-	getCoreRowModel,
-	getPaginationRowModel,
-	getSortedRowModel,
-	type PaginationState,
-	type SortingState,
-	useReactTable,
-} from "@tanstack/react-table";
+	type ColumnDef, flexRender, getCoreRowModel, getPaginationRowModel, getSortedRowModel, type PaginationState, type SortingState, useReactTable, } from "@tanstack/react-table";
 import type { inferRouterOutputs } from "@trpc/server";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -28,12 +13,7 @@ import { DialogAction } from "@/components/shared/dialog-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+	Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Dialog,
 	DialogContent,
@@ -313,8 +293,8 @@ export const ShowVolumes = ({ serverId }: Props) => {
 
 	return (
 		<div className="w-full">
-			<Card className="h-full bg-sidebar p-2.5 rounded-xl">
-				<div className="rounded-xl bg-background shadow-md ">
+			<div className="w-full">
+				<div className="flex flex-col w-full">
 					<CardHeader className="">
 						<CardTitle className="text-xl flex flex-row gap-2">
 							<HardDrive className="size-6 text-muted-foreground self-center" />
@@ -428,7 +408,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 						)}
 					</CardContent>
 				</div>
-			</Card>
+			</div>
 		</div>
 	);
 };

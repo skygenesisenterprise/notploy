@@ -8,6 +8,7 @@ import NextTopLoader from "nextjs-toploader";
 import type { ReactElement, ReactNode } from "react";
 import { SearchCommand } from "@/components/dashboard/search-command";
 import { Analytics } from "@/components/shared/analytics";
+import { NotployProvider } from "@/components/shared/notploy-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { api } from "@/utils/api";
@@ -49,17 +50,20 @@ const MyApp = ({
 			</style>
 			<TooltipProvider>
 				<ThemeProvider
-					attribute="class"
+					attribute="data-mode"
 					defaultTheme="system"
 					enableSystem
+					enableColorScheme
 					disableTransitionOnChange
 					forcedTheme={Component.theme}
 				>
-					<NextTopLoader color="var(--sidebar-ring)" />
-					<Analytics />
-					<Toaster richColors />
-					<SearchCommand />
-					{getLayout(<Component {...pageProps} />)}
+					<NotployProvider>
+						<NextTopLoader color="var(--ring)" />
+						<Analytics />
+						<Toaster richColors />
+						<SearchCommand />
+						{getLayout(<Component {...pageProps} />)}
+					</NotployProvider>
 				</ThemeProvider>
 			</TooltipProvider>
 		</>

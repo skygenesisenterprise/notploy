@@ -146,7 +146,7 @@ export function DeploymentDetailDialog({
 								{service ? (
 									<Link
 										className="inline-flex items-center gap-1 text-primary hover:underline"
-										href={`/dashboard/project/${service.projectId}`}
+										href={`/project/${service.projectId}`}
 									>
 										{service.projectName}
 										<ArrowSquareOut className="size-3" />
@@ -159,7 +159,7 @@ export function DeploymentDetailDialog({
 								{service ? (
 									<Link
 										className="inline-flex items-center gap-1 text-primary hover:underline"
-										href={`/dashboard/project/${service.projectId}/environment/${service.environmentId}`}
+										href={`/project/${service.projectId}/environment/${service.environmentId}`}
 									>
 										{service.environmentName}
 										<ArrowSquareOut className="size-3" />
@@ -177,7 +177,7 @@ export function DeploymentDetailDialog({
 										</p>
 										<Link
 											className="inline-flex items-center gap-1 text-primary hover:underline"
-											href="/dashboard/overview"
+											href="/overview"
 										>
 											View services
 											<ArrowSquareOut className="size-3" />

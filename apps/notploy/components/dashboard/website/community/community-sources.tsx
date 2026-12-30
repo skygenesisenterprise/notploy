@@ -194,7 +194,7 @@ export const CommunitySourcesPanel = ({
 					) : githubProviders.length === 0 ? (
 						<p className="text-sm text-muted-foreground">
 							No GitHub App is configured. Install one from{" "}
-							<a className="underline" href="/dashboard/settings/git">
+							<a className="underline" href="/settings/git">
 								Git settings
 							</a>
 							, then come back here.

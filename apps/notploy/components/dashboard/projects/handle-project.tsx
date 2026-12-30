@@ -195,7 +195,7 @@ export const HandleProject = ({ projectId }: Props) => {
 
 					if (environmentIdToUse && projectIdToUse) {
 						router.push(
-							`/dashboard/project/${projectIdToUse}/environment/${environmentIdToUse}`,
+							`/project/${projectIdToUse}/environment/${environmentIdToUse}`,
 						);
 					}
 				} else {

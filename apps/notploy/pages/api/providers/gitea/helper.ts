@@ -36,7 +36,7 @@ export const findGitea = async (giteaId: string): Promise<Gitea | null> => {
 export const redirectWithError = (res: NextApiResponse, error: string) => {
 	return res.redirect(
 		307,
-		`/dashboard/settings/git-providers?error=${encodeURIComponent(error)}`,
+		`/settings/git-providers?error=${encodeURIComponent(error)}`,
 	);
 };
 

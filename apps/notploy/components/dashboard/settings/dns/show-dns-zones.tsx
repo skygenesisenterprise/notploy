@@ -3,12 +3,7 @@ import Link from "next/link";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+	Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/utils/api";
 
 interface Props {
@@ -55,12 +50,12 @@ export const ShowDnsZones = ({ dnsProviderId }: Props) => {
 
 	return (
 		<div className="w-full">
-			<Card className="h-full bg-sidebar p-2.5 rounded-xl">
-				<div className="rounded-xl bg-background shadow-md">
+			<div className="w-full">
+				<div className="flex flex-col w-full">
 					<div className="flex flex-wrap items-center justify-between gap-4 p-6">
 						<div className="flex flex-1 flex-row items-center gap-3">
 							<Button variant="ghost" size="icon" asChild>
-								<Link href="/dashboard/settings/dns">
+								<Link href="/settings/dns">
 									<ArrowLeft className="size-4" />
 									<span className="sr-only">Back to DNS providers</span>
 								</Link>
@@ -102,7 +97,7 @@ export const ShowDnsZones = ({ dnsProviderId }: Props) => {
 								{data?.map((zone) => (
 									<Link
 										key={zone.id}
-										href={`/dashboard/settings/dns/${dnsProviderId}/${zone.id}`}
+										href={`/settings/dns/${dnsProviderId}/${zone.id}`}
 										className="group flex flex-col justify-between gap-6 rounded-xl border bg-background p-4 outline-none transition-colors duration-150 ease-out hover:border-foreground/20 hover:bg-muted/40 focus-visible:border-ring"
 									>
 										<div className="flex items-start gap-3">
@@ -128,7 +123,7 @@ export const ShowDnsZones = ({ dnsProviderId }: Props) => {
 						)}
 					</CardContent>
 				</div>
-			</Card>
+			</div>
 		</div>
 	);
 };

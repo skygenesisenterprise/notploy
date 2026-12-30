@@ -1,14 +1,6 @@
 import { createMetricUsage } from "@notploy/server/monitoring/status";
 import {
-	CaretDown,
-	Check,
-	CircleNotch,
-	Cpu,
-	HardDrive,
-	HardDrives,
-	Memory as MemoryStick,
-	Network,
-} from "@phosphor-icons/react";
+	CaretDown, Check, CircleNotch, Cpu, HardDrive, HardDrives, Memory as MemoryStick, Network, } from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import { useEffect, useMemo } from "react";
 import { ContainerFreeMonitoring } from "@/components/dashboard/monitoring/free/container/show-free-container-monitoring";
@@ -335,8 +327,8 @@ export function MonitoringOverview() {
 	};
 
 	return (
-		<Card className="min-h-[85vh] w-full rounded-xl bg-sidebar p-2.5">
-			<div className="flex h-full min-h-[calc(85vh-1.25rem)] flex-col gap-6 rounded-xl bg-background p-4 shadow-md sm:p-6">
+		<div className="w-full">
+			<div className="flex flex-col gap-6 w-full">
 				<header className="space-y-1">
 					<div className="flex flex-wrap items-center justify-between gap-3">
 						<h1 className="text-3xl font-semibold tracking-tight">
@@ -532,6 +524,6 @@ export function MonitoringOverview() {
 					</>
 				)}
 			</div>
-		</Card>
+		</div>
 	);
 }

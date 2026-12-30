@@ -2,13 +2,7 @@ import { Briefcase, CircleNotch } from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-	Card,
-	CardAction,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+	Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Job } from "@/lib/ghost";
 import { useDebounce } from "@/utils/hooks/use-debounce";
 import { SearchAndFilter } from "../blog/search-and-filter";
@@ -101,8 +95,8 @@ export const ShowCareers = ({ jobs, isPending }: ShowCareersProps) => {
 
 	return (
 		<div className="w-full">
-			<Card className="h-full bg-sidebar p-2.5 rounded-xl w-full min-h-[45vh]">
-				<div className="rounded-xl bg-background shadow-md h-full">
+			<div className="w-full">
+				<div className="flex flex-col w-full">
 					<CardHeader>
 						<CardTitle className="text-xl flex flex-row gap-2">
 							<Briefcase className="size-6 text-muted-foreground self-center" />
@@ -151,7 +145,7 @@ export const ShowCareers = ({ jobs, isPending }: ShowCareersProps) => {
 						)}
 					</CardContent>
 				</div>
-			</Card>
+			</div>
 		</div>
 	);
 };

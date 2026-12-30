@@ -236,7 +236,7 @@ const NetworkDetails = ({
 											<TableCell>
 												<Link
 													className="font-medium hover:underline"
-													href={`/dashboard/containers${serverId ? `?serverId=${encodeURIComponent(serverId)}` : ""}`}
+													href={`/containers${serverId ? `?serverId=${encodeURIComponent(serverId)}` : ""}`}
 												>
 													{container.name}
 												</Link>

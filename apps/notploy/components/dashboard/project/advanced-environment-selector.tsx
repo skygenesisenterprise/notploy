@@ -147,11 +147,11 @@ export const AdvancedEnvironmentSelector = ({
 				);
 				if (firstEnv) {
 					router.push(
-						`/dashboard/project/${projectId}/environment/${firstEnv.environmentId}`,
+						`/project/${projectId}/environment/${firstEnv.environmentId}`,
 					);
 				} else {
 					// No other environments, redirect to project page
-					router.push(`/dashboard/project/${projectId}`);
+					router.push(`/project/${projectId}`);
 				}
 			}
 		} catch (error) {
@@ -172,7 +172,7 @@ export const AdvancedEnvironmentSelector = ({
 
 			// Navigate to the new duplicated environment
 			router.push(
-				`/dashboard/project/${projectId}/environment/${result.environmentId}`,
+				`/project/${projectId}/environment/${result.environmentId}`,
 			);
 		} catch (error) {
 			toast.error("Failed to duplicate environment");
@@ -229,7 +229,7 @@ export const AdvancedEnvironmentSelector = ({
 									className="flex-1 cursor-pointer"
 									onClick={() => {
 										router.push(
-											`/dashboard/project/${projectId}/environment/${environment.environmentId}`,
+											`/project/${projectId}/environment/${environment.environmentId}`,
 										);
 									}}
 								>

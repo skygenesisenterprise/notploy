@@ -188,7 +188,7 @@ function bind(): void {
 		const tabs = (globalThis as unknown as { chrome?: typeof chrome }).chrome
 			?.tabs;
 		if (!active) return;
-		const url = `${active.url}/dashboard/settings/api-keys`;
+		const url = `${active.url}/settings/api-keys`;
 		if (tabs?.create) await tabs.create({ url });
 		else window.open(url, "_blank", "noopener");
 	});

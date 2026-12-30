@@ -64,7 +64,7 @@ const events: OperationalEventFeedLike = {
 			title: "Backup failed",
 			message: "The backup destination rejected the upload.",
 			severity: "warning",
-			resourceHref: "/dashboard/settings/destinations",
+			resourceHref: "/settings/destinations",
 			lastSeenAt: "2026-10-16T08:00:00.000Z",
 		},
 	],

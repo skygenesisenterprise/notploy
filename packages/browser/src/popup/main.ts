@@ -141,7 +141,7 @@ function render(snapshot: SnapshotView): void {
 		});
 		el<HTMLButtonElement>("openKeys").addEventListener("click", () => {
 			if (snapshot.origin)
-				openUrl(`${snapshot.origin}/dashboard/settings/api-keys`);
+				openUrl(`${snapshot.origin}/settings/api-keys`);
 		});
 		bindLinks(content);
 		return;

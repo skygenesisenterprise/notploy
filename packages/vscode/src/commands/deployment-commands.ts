@@ -247,7 +247,7 @@ export function registerDeploymentCommands(
 					if (!deployment) return;
 					const url =
 						dashboardForNode(instance.url, new DeploymentNode(deployment)) ??
-						`${instance.url.replace(/\/+$/, "")}/dashboard`;
+						`${instance.url.replace(/\/+$/, "")}/home`;
 					await openExternal(url);
 				});
 			},

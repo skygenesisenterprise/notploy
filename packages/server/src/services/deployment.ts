@@ -74,7 +74,7 @@ export async function resolveServicePath(
 				return { href: null, label: "Application" };
 			}
 			return {
-				href: `/dashboard/project/${app.environment.project.projectId}/environment/${app.environment.environmentId}/services/application/${app.applicationId}`,
+				href: `/project/${app.environment.project.projectId}/environment/${app.environment.environmentId}/services/application/${app.applicationId}`,
 				label: "Application",
 			};
 		}
@@ -84,7 +84,7 @@ export async function resolveServicePath(
 				return { href: null, label: "Compose" };
 			}
 			return {
-				href: `/dashboard/project/${comp.environment.project.projectId}/environment/${comp.environment.environmentId}/services/compose/${comp.composeId}`,
+				href: `/project/${comp.environment.project.projectId}/environment/${comp.environment.environmentId}/services/compose/${comp.composeId}`,
 				label: "Compose",
 			};
 		}
@@ -1401,12 +1401,12 @@ export const updateDeploymentStatus = async (
 			deployment.compose?.name ??
 			deployment.title;
 		const resourceHref = deployment.serverId
-			? "/dashboard/settings/servers"
+			? "/settings/servers"
 			: project && deployment.application
-				? `/dashboard/project/${project.projectId}/environment/${deployment.application.environmentId}/services/application/${deployment.application.applicationId}`
+				? `/project/${project.projectId}/environment/${deployment.application.environmentId}/services/application/${deployment.application.applicationId}`
 				: project && deployment.compose
-					? `/dashboard/project/${project.projectId}/environment/${deployment.compose.environmentId}/services/compose/${deployment.compose.composeId}`
-					: "/dashboard/deployments";
+					? `/project/${project.projectId}/environment/${deployment.compose.environmentId}/services/compose/${deployment.compose.composeId}`
+					: "/deployments";
 		const fingerprint = `deployment-failure:${resourceType}:${resourceId}`;
 
 		if (organizationId && deploymentStatus === "error") {

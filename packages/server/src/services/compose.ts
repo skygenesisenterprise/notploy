@@ -283,7 +283,7 @@ export const deployCompose = async ({
 	);
 	await assertCentralizedComposeSupported(compose);
 
-	const buildLink = `${await getNotployUrl()}/dashboard/project/${
+	const buildLink = `${await getNotployUrl()}/project/${
 		compose.environment.projectId
 	}/environment/${compose.environmentId}/services/compose/${compose.composeId}?tab=deployments`;
 	const deployment = await createDeploymentCompose({

@@ -293,7 +293,7 @@ export const AdvanceBreadcrumb = ({
 
 			if (targetEnvironmentId) {
 				router.push(
-					`/dashboard/project/${selectedProjectId}/environment/${targetEnvironmentId}`,
+					`/project/${selectedProjectId}/environment/${targetEnvironmentId}`,
 				);
 			}
 		}
@@ -303,7 +303,7 @@ export const AdvanceBreadcrumb = ({
 
 	// Navigate to environment
 	const handleEnvironmentSelect = (envId: string) => {
-		router.push(`/dashboard/project/${projectId}/environment/${envId}`);
+		router.push(`/project/${projectId}/environment/${envId}`);
 		setEnvironmentOpen(false);
 	};
 
@@ -312,7 +312,7 @@ export const AdvanceBreadcrumb = ({
 		if (!environmentId) return;
 
 		router.push(
-			`/dashboard/project/${projectId}/environment/${environmentId}/services/${service.type}/${service.id}`,
+			`/project/${projectId}/environment/${environmentId}/services/${service.type}/${service.id}`,
 		);
 		setServiceOpen(false);
 	};
@@ -637,7 +637,7 @@ export const AdvanceBreadcrumb = ({
 							className="size-7 ml-1 hidden md:flex"
 							onClick={() => {
 								router.push(
-									`/dashboard/project/${projectId}/environment/${environmentId}`,
+									`/project/${projectId}/environment/${environmentId}`,
 								);
 							}}
 						>

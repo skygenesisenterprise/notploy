@@ -1,21 +1,10 @@
-import {
-	ArrowsClockwise,
-	HardDrives,
-	Tray,
-	Warning,
-} from "@phosphor-icons/react";
+import { ArrowsClockwise, HardDrives, Tray, Warning, } from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import * as React from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardAction,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+	Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
 	Select,
@@ -274,12 +263,12 @@ export const ShowIncidents = ({ overview }: { overview: StatusOverview }) => {
 
 	return (
 		<div className="w-full">
-			<Card className="h-full bg-sidebar p-2.5 rounded-xl w-full min-h-[45vh]">
-				<div className="rounded-xl bg-background shadow-md h-full">
+			<div className="w-full">
+				<div className="flex flex-col w-full">
 					{header}
 					<CardContent>{body}</CardContent>
 				</div>
-			</Card>
+			</div>
 		</div>
 	);
 };

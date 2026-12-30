@@ -46,8 +46,8 @@ export const CompleteStep = ({ projectId, environmentId, onFinish }: Props) => {
 
 	const projectHref =
 		projectId && environmentId
-			? `/dashboard/project/${projectId}/environment/${environmentId}`
-			: "/dashboard/projects";
+			? `/project/${projectId}/environment/${environmentId}`
+			: "/projects";
 
 	const handleFinish = async () => {
 		setIsFinishing(true);

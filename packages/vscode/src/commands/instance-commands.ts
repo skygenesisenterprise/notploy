@@ -253,7 +253,7 @@ export function registerInstanceCommands(
 			async (node?: InstanceNode) => {
 				await runCommand(deps, "Notploy: Open Dashboard", async () => {
 					const instance = node?.instance ?? (await target.activeInstance());
-					await openExternal(`${instance.url.replace(/\/+$/, "")}/dashboard`);
+					await openExternal(`${instance.url.replace(/\/+$/, "")}/home`);
 				});
 			},
 		),

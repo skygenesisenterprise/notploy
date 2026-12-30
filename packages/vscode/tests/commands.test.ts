@@ -151,7 +151,7 @@ describe("dashboardForNode", () => {
 				"https://x.dev",
 				new ProjectNode(PROJECT as never, async () => []),
 			),
-		).toContain("/dashboard/project/p1");
+		).toContain("/project/p1");
 
 		expect(
 			dashboardForNode(

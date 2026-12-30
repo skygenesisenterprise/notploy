@@ -97,7 +97,7 @@ export const buildApplicationDashboardUrl = async (input: {
 	applicationId: string;
 }) => {
 	const base = await getNotployUrl();
-	return `${base}/dashboard/project/${input.projectId}/environment/${input.environmentId}/services/application/${input.applicationId}`;
+	return `${base}/project/${input.projectId}/environment/${input.environmentId}/services/application/${input.applicationId}`;
 };
 
 /**

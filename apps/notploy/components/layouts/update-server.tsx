@@ -53,7 +53,7 @@ export const UpdateServerButton = () => {
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<Button variant="outline" className="w-full" asChild>
-							<Link href="/dashboard/settings/profile#update">
+							<Link href="/settings/profile#update">
 								<DownloadSimple className="h-4 w-4 shrink-0" />
 								<span className="truncate font-medium group-data-[collapsible=icon]:hidden">
 									Update Available

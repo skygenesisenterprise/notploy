@@ -615,7 +615,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 														<AlertBlock type="warning">
 															You need to set an IP address in your{" "}
 															<Link
-																href="/dashboard/settings/server"
+																href="/settings/server"
 																className="text-primary"
 															>
 																{application?.serverId
@@ -696,7 +696,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 												<code>{host}</code> will not resolve automatically. Add
 												one in the{" "}
 												<Link
-													href="/dashboard/settings/dns"
+													href="/settings/dns"
 													className="text-primary"
 												>
 													DNS settings
@@ -902,7 +902,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 																		<strong>None</strong> serves TLS using any
 																		certificate you created in the{" "}
 																		<Link
-																			href="/dashboard/settings/certificates"
+																			href="/settings/certificates"
 																			className="text-primary"
 																		>
 																			Certificates

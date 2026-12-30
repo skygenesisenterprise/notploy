@@ -5,15 +5,10 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+	Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { authClient } from "@/lib/auth-client";
 
-const LINKING_CALLBACK_URL = "/dashboard/settings/profile";
+const LINKING_CALLBACK_URL = "/settings/profile";
 
 const TRUSTED_PROVIDERS = ["google", "github"] as const;
 type SocialProvider = (typeof TRUSTED_PROVIDERS)[number];
@@ -110,8 +105,8 @@ export function LinkingAccount() {
 	const canUnlink = accounts.length > 1;
 
 	return (
-		<Card className="h-full bg-sidebar p-2.5 rounded-xl max-w-6xl mx-auto w-full">
-			<div className="rounded-xl bg-background shadow-md">
+		<div className="w-full">
+			<div className="flex flex-col w-full">
 				<CardHeader>
 					<div className="flex flex-row gap-2 flex-wrap justify-between items-center">
 						<div>
@@ -240,6 +235,6 @@ export function LinkingAccount() {
 					</div>
 				</CardContent>
 			</div>
-		</Card>
+		</div>
 	);
 }

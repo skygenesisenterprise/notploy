@@ -89,7 +89,7 @@ export const buildSelfHomeModel = (data: SelfHomeData): SelfHomeModel => {
 			description: stats
 				? `${stats.environments} environments`
 				: "Projects on this instance",
-			href: "/dashboard/projects",
+			href: "/projects",
 			icon: FolderSimplePlus,
 		},
 		{
@@ -100,7 +100,7 @@ export const buildSelfHomeModel = (data: SelfHomeData): SelfHomeModel => {
 			description: stats
 				? `${stats.status.running} running · ${stats.status.error} failed`
 				: "Applications, compose stacks and databases",
-			href: "/dashboard/overview",
+			href: "/overview",
 			icon: Cube,
 			tone: "info",
 		},
@@ -112,7 +112,7 @@ export const buildSelfHomeModel = (data: SelfHomeData): SelfHomeModel => {
 			description: canReadDeployments
 				? `${inProgress} in progress · ${failedDeployments.length} failed`
 				: "The deployment read permission is required",
-			href: "/dashboard/deployments",
+			href: "/deployments",
 			icon: Rocket,
 			tone: failedDeployments.length > 0 ? "critical" : "neutral",
 		},
@@ -124,7 +124,7 @@ export const buildSelfHomeModel = (data: SelfHomeData): SelfHomeModel => {
 			description: canReadServers
 				? `Active out of ${servers.length} registered`
 				: "The server read permission is required",
-			href: "/dashboard/settings/servers",
+			href: "/settings/servers",
 			icon: HardDrives,
 			tone: "neutral",
 		},

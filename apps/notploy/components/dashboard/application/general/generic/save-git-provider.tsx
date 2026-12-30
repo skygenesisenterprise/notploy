@@ -181,7 +181,7 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 					) : (
 						<Button
 							variant="secondary"
-							onClick={() => router.push("/dashboard/settings/ssh-keys")}
+							onClick={() => router.push("/settings/ssh-keys")}
 							type="button"
 							className="col-span-2 lg:col-span-1 lg:mt-7"
 						>

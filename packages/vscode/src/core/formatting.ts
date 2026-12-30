@@ -175,11 +175,12 @@ export function normalizeInstanceUrl(input: string): string {
 	}
 }
 
-/** The URL the dashboard lives at, given an instance origin. */
+/** The URL the dashboard starts at, given an instance origin. */
 export function dashboardUrl(instanceUrl: string, path = ""): string {
 	const base = instanceUrl.replace(/\/+$/, "");
-	const suffix = path.startsWith("/") ? path : path ? `/${path}` : "";
-	return `${base}/dashboard${suffix}`;
+	if (!path) return `${base}/home`;
+	const suffix = path.startsWith("/") ? path : `/${path}`;
+	return `${base}${suffix}`;
 }
 
 /**

@@ -264,7 +264,7 @@ function HomeDataChartBlock({
 }
 
 function getWorkloadHref(service: Service) {
-	return `/dashboard/project/${service.projectId}/environment/${service.environmentId}/services/${service.type}/${service.id}`;
+	return `/project/${service.projectId}/environment/${service.environmentId}/services/${service.type}/${service.id}`;
 }
 
 function getDeploymentService(deployment: HomeDeployment) {
@@ -276,7 +276,7 @@ function getDeploymentService(deployment: HomeDeployment) {
 			name: application.name,
 			project: application.environment.project.name,
 			environment: application.environment.name,
-			href: `/dashboard/project/${application.environment.project.projectId}/environment/${application.environment.environmentId}/services/application/${application.applicationId}`,
+			href: `/project/${application.environment.project.projectId}/environment/${application.environment.environmentId}/services/application/${application.applicationId}`,
 		};
 	}
 
@@ -285,7 +285,7 @@ function getDeploymentService(deployment: HomeDeployment) {
 			name: compose.name,
 			project: compose.environment.project.name,
 			environment: compose.environment.name,
-			href: `/dashboard/project/${compose.environment.project.projectId}/environment/${compose.environment.environmentId}/services/compose/${compose.composeId}`,
+			href: `/project/${compose.environment.project.projectId}/environment/${compose.environment.environmentId}/services/compose/${compose.composeId}`,
 		};
 	}
 
@@ -560,7 +560,7 @@ function InfrastructureBlock({
 					{canReadServers && (
 						<li>
 							<Link
-								href="/dashboard/settings/servers"
+								href="/settings/servers"
 								className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:px-5"
 							>
 								<HardDrives
@@ -586,14 +586,14 @@ function InfrastructureBlock({
 					)}
 					{canReadDocker &&
 						[
-							{ label: "Docker", href: "/dashboard/docker" },
+							{ label: "Docker", href: "/docker" },
 							{
 								label: "Containers",
-								href: "/dashboard/docker?tab=containers",
+								href: "/docker?tab=containers",
 							},
 							{
 								label: "Networks",
-								href: "/dashboard/docker?tab=networks",
+								href: "/docker?tab=networks",
 							},
 						].map((resource) => (
 							<li key={resource.href}>
@@ -618,7 +618,7 @@ function InfrastructureBlock({
 					{canReadMonitoring && (
 						<li>
 							<Link
-								href="/dashboard/monitoring"
+								href="/monitoring"
 								className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:px-5"
 							>
 								<ClockCounterClockwise
@@ -670,7 +670,7 @@ function RecentActivityBlock({
 		<section aria-label="Recent deployments" className="space-y-3">
 			<SectionHeading
 				title="Recent deployments"
-				href="/dashboard/deployments"
+				href="/deployments"
 				hrefLabel="All deployments"
 			/>
 			{isLoading ? (
@@ -752,7 +752,7 @@ function ProjectSummaryBlock({
 		<section aria-label="Projects" className="space-y-3">
 			<SectionHeading
 				title="Projects"
-				href="/dashboard/projects"
+				href="/projects"
 				hrefLabel="All projects"
 			/>
 			{isLoading ? (
@@ -1260,10 +1260,10 @@ export const ShowHome = () => {
 
 function HomeFrame({ children }: { children: React.ReactNode }) {
 	return (
-		<Card className="h-full min-h-[85vh] w-full rounded-xl bg-sidebar p-2.5">
-			<div className="h-full rounded-xl bg-background p-4 shadow-md sm:p-6">
+		<div className="w-full">
+			<div className="flex flex-col w-full">
 				{children}
 			</div>
-		</Card>
+		</div>
 	);
 }

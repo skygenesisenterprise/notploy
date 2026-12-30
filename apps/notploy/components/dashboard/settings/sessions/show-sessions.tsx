@@ -372,8 +372,8 @@ export const ShowSessions = () => {
 	};
 
 	return (
-		<Card className="min-h-[85vh] w-full rounded-xl bg-sidebar p-2.5">
-			<div className="flex h-full min-h-[calc(85vh-1.25rem)] flex-col gap-6 rounded-xl bg-background p-4 shadow-md sm:p-6">
+		<div className="w-full">
+			<div className="flex flex-col gap-6 w-full">
 				<header className="space-y-1">
 					<div className="flex flex-wrap items-center justify-between gap-3">
 						<div>
@@ -562,7 +562,7 @@ export const ShowSessions = () => {
 					onClose={() => setSelectedSession(null)}
 				/>
 			</div>
-		</Card>
+		</div>
 	);
 };
 

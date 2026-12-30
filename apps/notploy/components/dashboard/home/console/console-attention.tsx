@@ -166,7 +166,7 @@ export const ConsoleAttentionPanel = ({
 			}
 			action={
 				<Link
-					href="/dashboard/incidents"
+					href="/incidents"
 					className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
 				>
 					Incidents <ArrowRight className="size-3.5" aria-hidden />

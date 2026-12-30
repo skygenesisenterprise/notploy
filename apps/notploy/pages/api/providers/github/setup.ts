@@ -19,7 +19,7 @@ type Query = {
 	githubUrl?: string;
 };
 
-const SETTINGS_PATH = "/dashboard/settings/git-providers";
+const SETTINGS_PATH = "/settings/git-providers";
 
 /**
  * Custom GitHub App callback.

@@ -61,19 +61,19 @@ describe("validateInstanceUrl", () => {
 describe("dashboard links", () => {
 	it("builds dashboard and api-keys urls", () => {
 		expect(dashboardUrl("https://notploy.example.com/")).toBe(
-			"https://notploy.example.com/dashboard",
+			"https://notploy.example.com/home",
 		);
 		expect(apiKeysUrl("https://notploy.example.com")).toBe(
-			"https://notploy.example.com/dashboard/settings/api-keys",
+			"https://notploy.example.com/settings/api-keys",
 		);
 	});
 
 	it("builds deep project links", () => {
 		expect(projectDashboardUrl("https://n.example.com", "p1")).toBe(
-			"https://n.example.com/dashboard/project/p1",
+			"https://n.example.com/project/p1",
 		);
 		expect(projectDashboardUrl("https://n.example.com", "p1", "e1", "a1")).toBe(
-			"https://n.example.com/dashboard/project/p1/environment/e1/services/application/a1",
+			"https://n.example.com/project/p1/environment/e1/services/application/a1",
 		);
 	});
 });

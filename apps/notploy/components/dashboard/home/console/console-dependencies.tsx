@@ -56,7 +56,7 @@ export const ConsoleDependencyPanel = ({
 							{dependencies.servers.map((server) => (
 								<li key={server.serverId}>
 									<Link
-										href="/dashboard/settings/servers"
+										href="/settings/servers"
 										className="flex items-center justify-between gap-3 px-3 py-2 transition-colors hover:bg-muted/40"
 									>
 										<span className="min-w-0 truncate text-sm">
@@ -82,7 +82,7 @@ export const ConsoleDependencyPanel = ({
 						</p>
 					)}
 					<Link
-						href="/dashboard/overview"
+						href="/overview"
 						className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
 					>
 						All workloads <ArrowRight className="size-3.5" aria-hidden />

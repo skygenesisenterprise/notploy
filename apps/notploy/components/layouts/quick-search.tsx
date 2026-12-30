@@ -1,0 +1,154 @@
+"use client";
+
+import { CommandPalette, Button as NotployButton } from "@notploy/react";
+import { MagnifyingGlass } from "@phosphor-icons/react";
+import { useRouter } from "next/router";
+import { useEffect, useMemo, useState } from "react";
+import { api } from "@/utils/api";
+import {
+	type Navigation,
+	type NavigationSearchEntry,
+	navigationSearchEntries,
+} from "./navigation";
+
+interface QuickSearchProps {
+	navigation: Navigation;
+}
+
+/**
+ * Cloudflare-inspired quick search entry. Searches the same filtered
+ * navigation tree, so it only exposes destinations allowed for the current
+ * organization, permissions, licence and edition.
+ */
+export function QuickSearch({ navigation }: QuickSearchProps) {
+	const router = useRouter();
+	const { data: session } = api.user.session.useQuery();
+	const [open, setOpen] = useState(false);
+	const [query, setQuery] = useState("");
+	const [highlightedId, setHighlightedId] = useState<string | null>(null);
+	const [isMac, setIsMac] = useState(false);
+
+	useEffect(() => {
+		setIsMac(
+			typeof navigator !== "undefined" &&
+				/Mac|iPhone|iPad|iPod/.test(navigator.platform),
+		);
+	}, []);
+
+	useEffect(() => {
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
+				event.preventDefault();
+				setOpen((previous) => !previous);
+			}
+		};
+
+		document.addEventListener("keydown", onKeyDown);
+		return () => document.removeEventListener("keydown", onKeyDown);
+	}, []);
+
+	useEffect(() => {
+		if (!open) {
+			setQuery("");
+			setHighlightedId(null);
+		}
+	}, [open]);
+
+	const entries = useMemo(
+		() => navigationSearchEntries(navigation),
+		[navigation],
+	);
+
+	const results = useMemo(() => {
+		const needle = query.trim().toLowerCase();
+		if (!needle) return entries;
+		return entries.filter((entry) => {
+			const haystack = [
+				entry.item.label,
+				entry.sectionLabel,
+				entry.groupLabel ?? "",
+			]
+				.join(" ")
+				.toLowerCase();
+			return haystack.includes(needle);
+		});
+	}, [entries, query]);
+
+	const go = (entry: NavigationSearchEntry | undefined) => {
+		if (!entry) return;
+		setOpen(false);
+		void router.push(entry.item.href);
+	};
+
+	const activeEntry =
+		results.find((entry) => entry.item.id === highlightedId) ?? results[0];
+
+	return (
+		<>
+			<NotployButton
+				variant="secondary"
+				size="sm"
+				onClick={() => setOpen(true)}
+				aria-label="Quick search"
+				aria-keyshortcuts="Control+K Meta+K"
+				title="Quick search (Ctrl K)"
+				className="h-8 w-full justify-start gap-2 rounded-lg border border-border bg-transparent px-2.5 text-xs font-normal text-notploy-subtle shadow-none hover:bg-accent group-data-[state=collapsed]/sidebar:w-8 group-data-[state=collapsed]/sidebar:justify-center group-data-[state=collapsed]/sidebar:px-0"
+			>
+				<MagnifyingGlass className="size-4 shrink-0" />
+				<span className="min-w-0 flex-1 truncate text-left group-data-[state=collapsed]/sidebar:hidden">
+					Quick search...
+				</span>
+				<kbd className="shrink-0 rounded border border-border bg-background px-1.5 py-0.5 font-sans text-[10px] leading-none text-notploy-subtle group-data-[state=collapsed]/sidebar:hidden">
+					{isMac ? "⌘ K" : "Ctrl K"}
+				</kbd>
+			</NotployButton>
+
+			<CommandPalette.Root
+				open={open}
+				onOpenChange={setOpen}
+				items={results}
+				value={query}
+				onValueChange={setQuery}
+				itemToStringValue={(entry) => entry.item.label}
+				onItemHighlighted={(entry) => setHighlightedId(entry?.item.id ?? null)}
+				onSelect={(entry) => go(entry)}
+				getSelectableItems={(list) => list}
+				filter={() => true}
+			>
+				<CommandPalette.Input
+					placeholder="Search navigation..."
+					onKeyDown={(event) => {
+						if (event.key === "Enter" && !event.metaKey && !event.ctrlKey) {
+							event.preventDefault();
+							go(activeEntry);
+						}
+					}}
+				/>
+				<CommandPalette.List>
+					{results.length > 0 ? (
+						<CommandPalette.Results>
+							{(entry: NavigationSearchEntry) => (
+								<CommandPalette.ResultItem
+									key={entry.item.id}
+									value={entry}
+									title={entry.item.label}
+									breadcrumbs={[
+										entry.sectionLabel,
+										...(entry.groupLabel ? [entry.groupLabel] : []),
+									]}
+									icon={<entry.item.icon aria-hidden className="size-4" />}
+									onClick={() => go(entry)}
+								/>
+							)}
+						</CommandPalette.Results>
+					) : (
+						<CommandPalette.Empty>No destinations found</CommandPalette.Empty>
+					)}
+				</CommandPalette.List>
+				<CommandPalette.Footer>
+					<span>↑↓ to navigate · Enter to open · Esc to close</span>
+				</CommandPalette.Footer>
+			</CommandPalette.Root>
+		</>
+	);
+}

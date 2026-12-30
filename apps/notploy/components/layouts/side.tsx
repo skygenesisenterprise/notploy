@@ -1,743 +1,219 @@
 "use client";
-import {
-	ArrowSquareOut,
-	ArrowUpRight,
-	Bell,
-	CaretUpDown,
-	Check,
-	CheckCircle,
-	CircleNotch,
-	Clock,
-	Info,
-	Star,
-	Trash,
-	Warning,
-	WarningCircle,
-} from "@phosphor-icons/react";
-import Link from "next/link";
+
+import { Sidebar, useSidebar } from "@notploy/react";
 import { usePathname } from "next/navigation";
 import { useRouter } from "next/router";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
-import { TruncateTooltip } from "@/components/shared/truncate-tooltip";
-import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
-import {
-	Command,
-	CommandEmpty,
-	CommandGroup,
-	CommandInput,
-	CommandItem,
-	CommandList,
-} from "@/components/ui/command";
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from "@/components/ui/popover";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
-import {
-	SIDEBAR_COOKIE_NAME,
-	Sidebar,
-	SidebarContent,
-	SidebarFooter,
-	SidebarGroup,
-	SidebarGroupLabel,
-	SidebarHeader,
-	SidebarInset,
-	SidebarMenu,
-	SidebarMenuButton,
-	SidebarMenuItem,
-	SidebarProvider,
-	SidebarRail,
-	SidebarTrigger,
-	useSidebar,
-} from "@/components/ui/sidebar";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { authClient } from "@/lib/auth-client";
 import { resolveAppEnvironment } from "@/lib/product";
 import { cn } from "@/lib/utils";
-import { api, type RouterOutputs } from "@/utils/api";
+import { api } from "@/utils/api";
+import { useAppName } from "@/utils/hooks/use-app-name";
 import { TrialBanner } from "../dashboard/billing/trial-banner";
-import { AddOrganization } from "../dashboard/organization/handle-organization";
-import { GithubIcon } from "../icons/data-tools-icons";
-import { DialogAction } from "../shared/dialog-action";
-import { Logo } from "../shared/logo";
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
-import { TimeBadge } from "../ui/time-badge";
+import { GlobalHeader } from "./global-header";
 import {
 	createNavigation,
 	findActiveNavigation,
 	isNavigationItemActive,
-	type LicenseTier,
 	type Navigation,
 	type NavigationEnvironment,
 	type NavigationItem,
-	navigationSectionItems,
 } from "./navigation";
-import { UpdateServerButton } from "./update-server";
-import { UserNav } from "./user-nav";
+import { OrganizationSwitcher } from "./organization-switcher";
+import { QuickSearch } from "./quick-search";
+import {
+	clearRecentIds,
+	isRecentEligible,
+	RecentsMenu,
+	readRecentIds,
+	recentScopeKey,
+	recordRecentId,
+} from "./recent-navigation";
+import { useWorkspaceLicense } from "./use-workspace-license";
 
-/**
- * Renders each product domain as one heading with a flat list of destinations.
- */
+const SIDEBAR_COOKIE_NAME = "sidebar_state";
+const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
+const GROUP_PREFERENCES_STORAGE_KEY = "notploy:sidebar:open-groups:v1";
+
+function readGroupPreferences(): Record<string, boolean> {
+	if (typeof window === "undefined") return {};
+	try {
+		const raw = window.localStorage.getItem(GROUP_PREFERENCES_STORAGE_KEY);
+		if (!raw) return {};
+		const parsed: unknown = JSON.parse(raw);
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+			return {};
+		}
+		const preferences: Record<string, boolean> = {};
+		for (const [id, value] of Object.entries(parsed)) {
+			if (typeof value === "boolean") preferences[id] = value;
+		}
+		return preferences;
+	} catch {
+		return {};
+	}
+}
+
+interface SidebarNavigationProps {
+	navigation: Navigation;
+	pathname: string;
+	currentTab?: string;
+	activeGroupId?: string;
+	recentIds: string[];
+	onClearRecents: () => void;
+}
+
 function SidebarNavigation({
 	navigation,
 	pathname,
 	currentTab,
-}: {
-	navigation: Navigation;
-	pathname: string;
-	currentTab?: string;
-}) {
-	const renderItems = (items: NavigationItem[]) => (
-		<SidebarMenu className="gap-0.5">
-			{items.map((item) => {
-				const isActive = isNavigationItemActive(item, {
-					pathname,
-					tab: currentTab,
-				});
-
-				return (
-					<SidebarMenuItem key={item.href}>
-						<SidebarMenuButton
-							asChild
-							tooltip={item.label}
-							isActive={isActive}
-							className={cn(isActive && "bg-border")}
-						>
-							<Link href={item.href} className="flex w-full items-center gap-2">
-								<item.icon
-									aria-hidden
-									className={cn(
-										"size-4 shrink-0",
-										isActive ? "text-primary" : "text-muted-foreground",
-									)}
-								/>
-								<span className="truncate">{item.label}</span>
-							</Link>
-						</SidebarMenuButton>
-					</SidebarMenuItem>
-				);
-			})}
-		</SidebarMenu>
-	);
-
-	return (
-		<>
-			{navigation.sections.map((section) => {
-				const items = navigationSectionItems(section);
-
-				return (
-					<SidebarGroup key={section.id} className="pb-1 pt-1 first:pt-0">
-						<SidebarGroupLabel className="h-6 cursor-default px-2 text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
-							{section.label}
-						</SidebarGroupLabel>
-						{renderItems(items)}
-					</SidebarGroup>
-				);
-			})}
-		</>
-	);
-}
-
-interface Props {
-	children: React.ReactNode;
-	/**
-	 * Human readable title of the current page, resolved by `DashboardLayout`.
-	 * Used as a standalone breadcrumb for pages that are not part of the
-	 * sidebar navigation (for example `settings/profile` on self-hosted, where
-	 * it is reached from the account menu).
-	 */
-	pageTitle?: string;
-}
-
-const LICENSE_META: Record<
-	LicenseTier,
-	{ label: string; variant: "blank" | "blue" | "green"; hint: string }
-> = {
-	free: {
-		label: "Free",
-		variant: "blank",
-		hint: "Free licence — no active paid subscription",
-	},
-	pro: {
-		label: "Pro",
-		variant: "blue",
-		hint: "Pro licence — active paid subscription",
-	},
-	enterprise: {
-		label: "Enterprise",
-		variant: "green",
-		hint: "Enterprise licence — managed agreement",
-	},
-};
-
-function LicenseBadge({
-	license,
-	className,
-}: {
-	license: LicenseTier;
-	className?: string;
-}) {
-	const meta = LICENSE_META[license];
-	return (
-		<Badge
-			variant={meta.variant}
-			title={meta.hint}
-			aria-label={meta.hint}
-			className={cn("shrink-0 tracking-wide uppercase", className)}
-		>
-			{meta.label}
-		</Badge>
-	);
-}
-
-/**
- * Resolves the cloud licence tier of the active workspace.
- *
- * Licence tiers are a Cloud concept: self-hosted instances are unlicensed, so
- * they always return `null`. Only the `cloud` product reports a tier (and only
- * there is the subscription queried).
- *
- * Local development has no real subscription, so it defaults to the Enterprise
- * licence: that keeps licence gating from blocking developers. The dev stack is
- * the only place NODE_ENV is not "production" (mirrors
- * `allowUnlicensedDevInstance`); production always resolves the real tier.
- */
-function useWorkspaceLicense(): LicenseTier | null {
-	const { data: product } = api.settings.getProduct.useQuery();
-	const { data: user } = api.user.get.useQuery();
-	const { data: currentPlan } = api.stripe.getCurrentPlan.useQuery(undefined, {
-		enabled: product === "cloud",
-		refetchOnWindowFocus: false,
-	});
-
-	if (product !== "cloud") return null;
-	if (process.env.NODE_ENV !== "production" || user?.user.isEnterpriseCloud) {
-		return "enterprise";
-	}
-	return currentPlan ? "pro" : "free";
-}
-
-function LogoWrapper() {
-	return <SidebarLogo />;
-}
-
-function SidebarLogo() {
-	const { state } = useSidebar();
-	const { data: isCloud } = api.settings.isCloud.useQuery();
-	const { data: user } = api.user.get.useQuery();
-	const { data: session } = api.user.session.useQuery();
-	const {
-		data: organizations,
-		refetch,
-		isLoading,
-	} = api.organization.all.useQuery();
-	const { mutateAsync: deleteOrganization, isPending: isRemoving } =
-		api.organization.delete.useMutation();
-	const { mutateAsync: setDefaultOrganization, isPending: isSettingDefault } =
-		api.organization.setDefault.useMutation();
-	const { isMobile } = useSidebar();
-	const isCollapsed = state === "collapsed" && !isMobile;
-	const { data: activeOrganization } = api.organization.active.useQuery();
-
-	const organizationDisplayName =
-		activeOrganization?.name ?? "Select Organization";
-
-	// Workspace licence, resolved once and shared with the navigation engine.
-	const license = useWorkspaceLicense();
-
-	const [_activeTeam, setActiveTeam] = useState<
-		typeof activeOrganization | null
-	>(null);
-	const [organizationSelectorOpen, setOrganizationSelectorOpen] =
-		useState(false);
+	activeGroupId,
+	recentIds,
+	onClearRecents,
+}: SidebarNavigationProps) {
+	const [openGroups, setOpenGroups] =
+		useState<Record<string, boolean>>(readGroupPreferences);
 
 	useEffect(() => {
-		if (activeOrganization) {
-			setActiveTeam(activeOrganization);
+		if (!activeGroupId) return;
+		setOpenGroups((previous) => {
+			if (Object.hasOwn(previous, activeGroupId)) return previous;
+			return { ...previous, [activeGroupId]: true };
+		});
+	}, [activeGroupId]);
+
+	useEffect(() => {
+		try {
+			window.localStorage.setItem(
+				GROUP_PREFERENCES_STORAGE_KEY,
+				JSON.stringify(openGroups),
+			);
+		} catch {
+			// Storage can be unavailable in private mode or full quota.
 		}
-	}, [activeOrganization]);
+	}, [openGroups]);
+
+	const location = { pathname, tab: currentTab };
+
+	const renderItem = (item: NavigationItem) => {
+		const isActive = isNavigationItemActive(item, location);
+		return (
+			<Sidebar.MenuButton
+				key={item.id}
+				icon={item.icon}
+				href={item.href}
+				active={isActive}
+				aria-current={isActive ? "page" : undefined}
+				tooltip={item.label}
+			>
+				{item.label}
+			</Sidebar.MenuButton>
+		);
+	};
 
 	return (
 		<>
-			{isLoading ? (
-				<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[5vh] pt-4">
-					<CircleNotch className="animate-spin size-4" />
-				</div>
-			) : (
-				<SidebarMenu
-					className={cn(
-						"flex gap-2",
-						isCollapsed ? "flex-col" : "flex-row justify-between items-center",
+			{navigation.sections.map((section) => (
+				<Sidebar.Group key={section.id} className="gap-1 pb-2">
+					{!section.hideLabel && section.label && (
+						<Sidebar.GroupLabel className="[&_div]:text-[13px] [&_div]:font-medium">
+							{section.label}
+						</Sidebar.GroupLabel>
 					)}
-				>
-					{/* Organization Logo and Selector */}
-					<SidebarMenuItem className={"w-full min-w-0"}>
-						<Popover
-							open={organizationSelectorOpen}
-							onOpenChange={setOrganizationSelectorOpen}
-						>
-							<PopoverTrigger asChild>
-								<SidebarMenuButton
-									size={isCollapsed ? "sm" : "lg"}
-									className={cn(
-										"data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground",
-										isCollapsed
-											? "flex justify-center items-center p-2 h-10 w-10 mx-auto"
-											: "h-auto min-h-12",
-									)}
-								>
-									<div
-										className={cn(
-											"flex min-w-0 flex-1 items-center gap-2",
-											isCollapsed && "justify-center",
-										)}
-									>
-										<div
-											className={cn(
-												"flex size-6 shrink-0 items-center justify-center rounded-sm border",
-											)}
-										>
-											<Logo
-												className={cn(
-													"transition-all",
-													isCollapsed ? "size-4" : "size-5",
-												)}
-												logoUrl={activeOrganization?.logo || undefined}
-											/>
-										</div>
-										<div
-											className={cn(
-												"flex flex-col items-start min-w-0 flex-1",
-												isCollapsed && "hidden",
-											)}
-										>
-											<TruncateTooltip
-												text={organizationDisplayName}
-												className="w-full text-sm font-medium"
-											/>
-											{license && (
-												<LicenseBadge license={license} className="mt-0.5" />
-											)}
-										</div>
-									</div>
-									<CaretUpDown
-										className={cn("ml-auto shrink-0", isCollapsed && "hidden")}
+					<Sidebar.Menu>
+						{section.items.map((item) => (
+							<Fragment key={item.id}>
+								{renderItem(item)}
+								{section.id === "primary" && item.id === "home" && (
+									<RecentsMenu
+										navigation={navigation}
+										recentIds={recentIds}
+										location={location}
+										open={openGroups.recents ?? false}
+										onOpenChange={(next) =>
+											setOpenGroups((previous) => ({
+												...previous,
+												recents: next,
+											}))
+										}
+										onClear={onClearRecents}
 									/>
-								</SidebarMenuButton>
-							</PopoverTrigger>
-							<PopoverContent
-								className="w-96 p-0"
-								align="start"
-								side={isMobile ? "bottom" : "right"}
-								sideOffset={4}
-							>
-								<Command>
-									<CommandInput
-										placeholder="Search organizations..."
-										className="h-9"
-									/>
-									<CommandList className="max-h-[min(60vh,24rem)]">
-										<CommandEmpty>No organizations found.</CommandEmpty>
-										<CommandGroup heading="Organizations">
-											{organizations?.map((org) => {
-												const isDefault = org.members?.[0]?.isDefault ?? false;
-												return (
-													<CommandItem
-														key={org.id}
-														value={org.name}
-														onSelect={async () => {
-															setOrganizationSelectorOpen(false);
-															await authClient.organization.setActive({
-																organizationId: org.id,
-															});
-															window.location.reload();
-														}}
-														className="flex items-center justify-between gap-1"
-													>
-														<div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-															<div className="flex size-6 shrink-0 items-center justify-center rounded-sm border">
-																<Logo
-																	className={cn(
-																		"transition-all",
-																		state === "collapsed" ? "size-4" : "size-5",
-																	)}
-																	logoUrl={org.logo ?? undefined}
-																/>
-															</div>
-															<div className="flex min-w-0 flex-1 flex-col items-start">
-																<span className="w-full truncate">
-																	{org.name}
-																</span>
-																{license &&
-																	org.id === activeOrganization?.id && (
-																		<LicenseBadge
-																			license={license}
-																			className="mt-0.5 max-w-full"
-																		/>
-																	)}
-															</div>
-														</div>
+								)}
+							</Fragment>
+						))}
+						{section.groups?.map((group) => {
+							if (group.items.length === 1) {
+								return renderItem(group.items[0] as NavigationItem);
+							}
 
-														{/* biome-ignore lint/a11y/noStaticElementInteractions: stopPropagation wrapper around action button, not interactive */}
-														<div
-															className="flex shrink-0 items-center gap-2"
-															onClick={(e) => e.stopPropagation()}
-															onKeyDown={(e) => e.stopPropagation()}
+							const activeInGroup =
+								group.id === activeGroupId ||
+								group.items.some((item) =>
+									isNavigationItemActive(item, location),
+								);
+							const isOpen = openGroups[group.id] ?? activeInGroup;
+
+							return (
+								<Sidebar.MenuItem key={group.id}>
+									<Sidebar.Collapsible
+										open={isOpen}
+										onOpenChange={(next) =>
+											setOpenGroups((previous) => ({
+												...previous,
+												[group.id]: next,
+											}))
+										}
+										autoScrollOnOpen
+									>
+										<Sidebar.CollapsibleTrigger
+											render={
+												<Sidebar.MenuButton
+													icon={group.icon}
+													tooltip={group.label}
+												>
+													<span className="truncate">{group.label}</span>
+													<Sidebar.MenuChevron />
+												</Sidebar.MenuButton>
+											}
+										/>
+										<Sidebar.CollapsibleContent>
+											<Sidebar.MenuSub className="mt-0.5 gap-0.5 pl-3 [&>li[aria-hidden]]:hidden">
+												{group.items.map((item) => {
+													const isActive = isNavigationItemActive(
+														item,
+														location,
+													);
+													return (
+														<Sidebar.MenuSubButton
+															key={item.id}
+															href={item.href}
+															active={isActive}
+															aria-current={isActive ? "page" : undefined}
+															className="min-h-8 rounded-md px-2 text-[13px] font-normal"
 														>
-															<Button
-																variant="ghost"
-																size="icon"
+															<item.icon
+																aria-hidden
 																className={cn(
-																	"group",
-																	isDefault
-																		? "hover:bg-yellow-500/10"
-																		: "hover:bg-blue-500/10",
+																	"size-4 shrink-0",
+																	isActive
+																		? "text-notploy-default"
+																		: "text-notploy-subtle",
 																)}
-																isLoading={isSettingDefault && !isDefault}
-																disabled={isDefault}
-																onClick={async (e) => {
-																	if (isDefault) return;
-																	e.stopPropagation();
-																	await setDefaultOrganization({
-																		organizationId: org.id,
-																	})
-																		.then(() => {
-																			refetch();
-																			toast.success(
-																				"Default organization updated",
-																			);
-																		})
-																		.catch((error) => {
-																			toast.error(
-																				error?.message ||
-																					"Error setting default organization",
-																			);
-																		});
-																}}
-																title={
-																	isDefault
-																		? "Default organization"
-																		: "Set as default"
-																}
-															>
-																{isDefault ? (
-																	<Star
-																		fill="#eab308"
-																		stroke="#eab308"
-																		className="size-4 text-yellow-500"
-																	/>
-																) : (
-																	<Star
-																		fill="none"
-																		stroke="currentColor"
-																		className="size-4 text-gray-400 group-hover:text-blue-500 transition-colors"
-																	/>
-																)}
-															</Button>
-															{org.ownerId === session?.user?.id && (
-																<>
-																	<AddOrganization organizationId={org.id} />
-																	<DialogAction
-																		title="Delete Organization"
-																		description="Are you sure you want to delete this organization?"
-																		type="destructive"
-																		onClick={async () => {
-																			await deleteOrganization({
-																				organizationId: org.id,
-																			})
-																				.then(() => {
-																					refetch();
-																					toast.success(
-																						"Organization deleted successfully",
-																					);
-																				})
-																				.catch((error) => {
-																					toast.error(
-																						error?.message ||
-																							"Error deleting organization",
-																					);
-																				});
-																		}}
-																	>
-																		<Button
-																			variant="ghost"
-																			size="icon"
-																			className="group hover:bg-red-500/10"
-																			isLoading={isRemoving}
-																		>
-																			<Trash className="size-4 text-primary group-hover:text-red-500" />
-																		</Button>
-																	</DialogAction>
-																</>
-															)}
-														</div>
-													</CommandItem>
-												);
-											})}
-										</CommandGroup>
-									</CommandList>
-																			{/* Both Self-hosted and Cloud expose organization creation
-										    to the same roles. */}
-									{(user?.role === "owner" ||
-										user?.role === "admin" ||
-										isCloud) && (
-										<div className="border-t p-1">
-											<AddOrganization />
-										</div>
-									)}
-								</Command>
-							</PopoverContent>
-						</Popover>
-					</SidebarMenuItem>
-				</SidebarMenu>
-			)}
+															/>
+															<span className="truncate">{item.label}</span>
+														</Sidebar.MenuSubButton>
+													);
+												})}
+											</Sidebar.MenuSub>
+										</Sidebar.CollapsibleContent>
+									</Sidebar.Collapsible>
+								</Sidebar.MenuItem>
+							);
+						})}
+					</Sidebar.Menu>
+				</Sidebar.Group>
+			))}
 		</>
-	);
-}
-
-function NotificationsButton() {
-	const { data: eventData } = api.operationalEvent.list.useQuery(undefined, {
-		refetchInterval: 30_000,
-	});
-	const { data: invitations, refetch: refetchInvitations } =
-		api.user.getInvitations.useQuery();
-	const { refetch } = api.organization.all.useQuery();
-	const utils = api.useUtils();
-	const acknowledgeEvent = api.operationalEvent.acknowledge.useMutation();
-	const attentionCount =
-		(eventData?.actionCount ?? 0) + (invitations?.length ?? 0);
-	type OperationalEvent =
-		RouterOutputs["operationalEvent"]["list"]["recent"][number];
-
-	const eventIcon = (severity: OperationalEvent["severity"]) => {
-		switch (severity) {
-			case "critical":
-				return <WarningCircle className="size-4 text-destructive" />;
-			case "warning":
-				return <Warning className="size-4 text-yellow-500" />;
-			case "success":
-				return <CheckCircle className="size-4 text-emerald-500" />;
-			default:
-				return <Info className="size-4 text-muted-foreground" />;
-		}
-	};
-
-	const renderEvent = (event: OperationalEvent, actionable: boolean) => (
-		<div
-			key={event.eventId}
-			className="flex items-start gap-3 rounded-lg border bg-background p-3"
-		>
-			<div className="mt-0.5 shrink-0">{eventIcon(event.severity)}</div>
-			<div className="min-w-0 flex-1 space-y-1">
-				<div className="flex flex-wrap items-center gap-1.5">
-					<span className="font-medium">{event.title}</span>
-					<Badge
-						variant={
-							event.severity === "critical"
-								? "destructive"
-								: event.severity === "warning"
-									? "yellow"
-									: event.severity === "success"
-										? "green"
-										: "secondary"
-						}
-					>
-						{event.severity}
-					</Badge>
-				</div>
-				<p className="text-xs text-muted-foreground">{event.message}</p>
-				<div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-					<span className="capitalize">{event.category.replace("-", " ")}</span>
-					<span aria-hidden="true">·</span>
-					<time dateTime={event.lastSeenAt}>
-						{new Date(event.lastSeenAt).toLocaleString()}
-					</time>
-					{event.occurrenceCount > 1 && (
-						<span>· {event.occurrenceCount} occurrences</span>
-					)}
-				</div>
-				<div className="flex items-center gap-2 pt-1">
-					{event.resourceHref && (
-						<Button variant="link" size="xs" className="h-auto px-0" asChild>
-							<Link href={event.resourceHref}>
-								{event.resourceName ?? "Open resource"}
-								<ArrowSquareOut />
-							</Link>
-						</Button>
-					)}
-					{actionable && (
-						<Button
-							variant="ghost"
-							size="xs"
-							className="h-auto px-1.5 text-muted-foreground"
-							disabled={acknowledgeEvent.isPending}
-							onClick={async () => {
-								try {
-									await acknowledgeEvent.mutateAsync({
-										eventId: event.eventId,
-									});
-									await utils.operationalEvent.list.invalidate();
-								} catch {
-									toast.error("Unable to acknowledge this event");
-								}
-							}}
-						>
-							<Check />
-							Acknowledge
-						</Button>
-					)}
-				</div>
-			</div>
-		</div>
-	);
-
-	return (
-		<Popover>
-			<PopoverTrigger asChild>
-				<Button
-					variant="ghost"
-					size="icon"
-					className="relative"
-					aria-label={
-						attentionCount > 0
-							? `Notifications, ${attentionCount} require attention`
-							: "Notifications"
-					}
-				>
-					<Bell className="size-4" />
-					{attentionCount > 0 && (
-						<span className="absolute -top-0.5 -right-0.5 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-medium text-destructive-foreground">
-							{attentionCount > 99 ? "99+" : attentionCount}
-						</span>
-					)}
-				</Button>
-			</PopoverTrigger>
-			<PopoverContent
-				align="end"
-				side="bottom"
-				className="w-[min(26rem,calc(100vw-2rem))] p-0"
-			>
-				<div className="flex items-center justify-between border-b px-4 py-3">
-					<div>
-						<div className="font-semibold">Event center</div>
-						<div className="text-xs text-muted-foreground">
-							Operational events and actions
-						</div>
-					</div>
-					<Clock className="size-4 text-muted-foreground" />
-				</div>
-				<Tabs defaultValue="action-required" className="gap-0">
-					<TabsList className="mx-3 mt-3 grid w-auto grid-cols-2">
-						<TabsTrigger value="action-required">
-							Action required
-							{attentionCount > 0 && (
-								<span className="rounded-full bg-destructive/10 px-1.5 text-[10px] text-destructive">
-									{attentionCount}
-								</span>
-							)}
-						</TabsTrigger>
-						<TabsTrigger value="recent">Recent</TabsTrigger>
-					</TabsList>
-					<TabsContent value="action-required" className="mt-0">
-						<ScrollArea className="h-[min(26rem,60vh)]">
-							<div className="space-y-2 p-3">
-								{invitations?.map((invitation) => (
-									<div
-										key={invitation.id}
-										className="flex items-start gap-3 rounded-lg border bg-background p-3"
-									>
-										<WarningCircle className="mt-0.5 size-4 shrink-0 text-blue-500" />
-										<div className="min-w-0 flex-1 space-y-1">
-											<div className="font-medium">
-												Invitation to {invitation.organization?.name}
-											</div>
-											<p className="text-xs text-muted-foreground">
-												Role: {invitation.role} · Expires{" "}
-												{new Date(invitation.expiresAt).toLocaleString()}
-											</p>
-											<DialogAction
-												title="Accept Invitation"
-												description="Are you sure you want to accept this invitation?"
-												type="default"
-												onClick={async () => {
-													const { error } =
-														await authClient.organization.acceptInvitation({
-															invitationId: invitation.id,
-														});
-
-													if (error) {
-														toast.error(
-															error.message || "Error accepting invitation",
-														);
-													} else {
-														toast.success("Invitation accepted successfully");
-														await refetchInvitations();
-														await refetch();
-													}
-												}}
-											>
-												<Button size="xs" variant="secondary" className="mt-1">
-													Accept invitation
-												</Button>
-											</DialogAction>
-										</div>
-									</div>
-								))}
-								{eventData?.actionRequired.map((event) =>
-									renderEvent(event, true),
-								)}
-								{attentionCount === 0 && (
-									<div className="flex flex-col items-center gap-2 py-10 text-center">
-										<CheckCircle className="size-6 text-emerald-500" />
-										<p className="font-medium">All clear</p>
-										<p className="text-xs text-muted-foreground">
-											No actions need your attention.
-										</p>
-									</div>
-								)}
-							</div>
-						</ScrollArea>
-					</TabsContent>
-					<TabsContent value="recent" className="mt-0">
-						<ScrollArea className="h-[min(26rem,60vh)]">
-							<div className="space-y-2 p-3">
-								{eventData?.recent.map((event) => renderEvent(event, false))}
-								{eventData?.recent.length === 0 && (
-									<div className="py-10 text-center text-sm text-muted-foreground">
-										No recent events in the last 14 days.
-									</div>
-								)}
-							</div>
-						</ScrollArea>
-					</TabsContent>
-				</Tabs>
-				{eventData?.actionCount !== undefined && (
-					<div className="border-t px-4 py-2 text-xs text-muted-foreground">
-						{eventData.actionCount} operational{" "}
-						{eventData.actionCount === 1 ? "issue" : "issues"} requiring
-						attention
-						{eventData.actionRequired.some(
-							(event) => event.severity === "critical",
-						) && (
-							<span className="ml-1 font-medium text-destructive">
-								· Critical issue
-							</span>
-						)}
-					</div>
-				)}
-			</PopoverContent>
-		</Popover>
 	);
 }
 
@@ -754,81 +230,60 @@ function MobileCloser() {
 	return null;
 }
 
-// The shell only renders after a client effect reads the sidebar cookie, so the
-// first paint used to be an empty screen. This skeleton keeps the same structure
-// as the real shell, so the layout does not move when the content arrives.
-const SIDEBAR_SKELETON_GROUPS: readonly (readonly string[])[] = [
-	["w-32", "w-24", "w-28", "w-20", "w-36"],
-	["w-24", "w-28", "w-20", "w-32"],
-	["w-28", "w-24", "w-32"],
-];
+function SidebarFooterToggle() {
+	return (
+		<div className="flex w-full min-w-0 items-center">
+			<Sidebar.Trigger />
+		</div>
+	);
+}
 
 function PageSkeleton() {
 	return (
-		<SidebarProvider
+		<div
+			className="flex h-svh flex-col overflow-hidden bg-background"
 			aria-busy="true"
-			style={
-				{
-					"--sidebar-width": "19.5rem",
-					"--sidebar-width-mobile": "19.5rem",
-				} as React.CSSProperties
-			}
 		>
-			<Sidebar collapsible="icon" variant="floating">
-				<SidebarHeader>
-					<div className="flex h-8 items-center gap-2 px-2">
-						<Skeleton className="size-7 shrink-0 rounded-lg" />
-						<Skeleton className="h-4 w-24" />
-					</div>
-				</SidebarHeader>
-				<SidebarContent>
-					{SIDEBAR_SKELETON_GROUPS.map((group, groupIndex) => (
-						<SidebarGroup key={groupIndex} className="gap-1">
-							<Skeleton className="mb-1 h-3 w-20" />
-							<SidebarMenu className="gap-0.5">
-								{group.map((width) => (
-									<SidebarMenuItem key={width}>
-										<div className="flex h-8 items-center gap-2 rounded-md px-2">
-											<Skeleton className="size-4 shrink-0 rounded" />
-											<Skeleton className={cn("h-3.5", width)} />
-										</div>
-									</SidebarMenuItem>
-								))}
-							</SidebarMenu>
-						</SidebarGroup>
+			<div className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-3">
+				<Skeleton className="size-6 shrink-0 rounded-md" />
+				<Skeleton className="h-4 w-36" />
+				<Skeleton className="ml-auto size-8 rounded-full" />
+			</div>
+			<div className="flex min-h-0 flex-1">
+				<div className="hidden w-[260px] shrink-0 flex-col gap-2 border-r border-border p-3 md:flex">
+					<Skeleton className="h-8 w-full rounded-md" />
+					<Skeleton className="mt-2 h-3 w-20" />
+					{["w-28", "w-24", "w-32"].map((width) => (
+						<div key={width} className="flex h-8 items-center gap-2 px-2">
+							<Skeleton className="size-4 shrink-0 rounded" />
+							<Skeleton className={cn("h-3.5", width)} />
+						</div>
 					))}
-				</SidebarContent>
-				<SidebarFooter>
-					<div className="flex items-center gap-2 px-2 py-1">
-						<Skeleton className="size-8 shrink-0 rounded-full" />
-						<div className="flex flex-col gap-1.5">
-							<Skeleton className="h-3 w-20" />
-							<Skeleton className="h-2.5 w-28" />
+					<Skeleton className="mt-3 h-3 w-24" />
+					{["w-28", "w-20", "w-24"].map((width) => (
+						<div key={width} className="flex h-8 items-center gap-2 px-2">
+							<Skeleton className="size-4 shrink-0 rounded" />
+							<Skeleton className={cn("h-3.5", width)} />
 						</div>
-					</div>
-				</SidebarFooter>
-			</Sidebar>
-			<SidebarInset>
-				<div className="shrink-0 bg-background">
-					<div className="flex h-16 items-center gap-2 px-4">
-						<Skeleton className="size-7 shrink-0 rounded-md" />
-						<Skeleton className="h-4 w-40" />
+					))}
+				</div>
+				<div className="min-w-0 flex-1 overflow-hidden p-4 md:p-6">
+					<Skeleton className="h-8 w-56 max-w-full" />
+					<Skeleton className="mt-2 h-4 w-80 max-w-full" />
+					<div className="mt-6 grid gap-4 lg:grid-cols-2">
+						{["a", "b", "c", "d"].map((key) => (
+							<Skeleton key={key} className="h-44 w-full rounded-lg" />
+						))}
 					</div>
 				</div>
-				<div className="min-h-0 flex-1 overflow-hidden">
-					<div className="flex w-full flex-col gap-4 p-4 pt-0">
-						<Skeleton className="h-8 w-56 max-w-full" />
-						<Skeleton className="h-4 w-80 max-w-full" />
-						<div className="mt-2 grid gap-4 lg:grid-cols-2">
-							{["a", "b", "c", "d"].map((key) => (
-								<Skeleton key={key} className="h-44 w-full rounded-xl" />
-							))}
-						</div>
-					</div>
-				</div>
-			</SidebarInset>
-		</SidebarProvider>
+			</div>
+		</div>
 	);
+}
+
+interface Props {
+	children: React.ReactNode;
+	pageTitle?: string;
 }
 
 export default function Page({ children, pageTitle }: Props) {
@@ -849,6 +304,7 @@ export default function Page({ children, pageTitle }: Props) {
 
 	const pathname = usePathname();
 	const router = useRouter();
+	const appName = useAppName();
 	const { data: auth, isLoading: authLoading } = api.user.get.useQuery();
 	const { data: permissions, isLoading: permissionsLoading } =
 		api.user.getPermissions.useQuery();
@@ -857,11 +313,11 @@ export default function Page({ children, pageTitle }: Props) {
 		staleTime: 5 * 60 * 1000,
 		refetchOnWindowFocus: false,
 	});
-
 	const { data: isCloud, isLoading: isCloudLoading } =
 		api.settings.isCloud.useQuery();
 	const { data: product, isLoading: productLoading } =
 		api.settings.getProduct.useQuery();
+	const { data: activeOrganization } = api.organization.active.useQuery();
 	const license = useWorkspaceLicense();
 
 	// Update management is Self-only. Avoid any update API request on Cloud and
@@ -876,43 +332,37 @@ export default function Page({ children, pageTitle }: Props) {
 		enabled: canManageUpdates,
 		retry: false,
 		refetchInterval: (query) =>
-			query.state.data?.preferences.automaticChecksEnabled
-				? 7 * 60_000
-				: false,
+			query.state.data?.preferences.automaticChecksEnabled ? 7 * 60_000 : false,
 	});
-	const updateAvailableForSidebar =
+	const updateAvailable =
 		canManageUpdates &&
 		updateOverview.data?.updateAvailable === true &&
 		updateOverview.data?.latestEligible?.status === "ready";
+	const updateTag = updateAvailable
+		? updateOverview.data?.latestEligible?.tag
+		: null;
 
-	// The sidebar tree is built from the session, the permissions and the
-	// product. Render it only when all three answered: otherwise the menu shows
-	// an empty (or wrong) tree first and then grows under the reader's cursor.
-	// Errors count as answered — a refused query must not lock the shell.
+	// Render the sidebar tree only when session, permissions and product all
+	// answered, so the menu never shows an empty or wrong tree first.
 	const isNavigationReady =
 		!authLoading && !permissionsLoading && !isCloudLoading && !productLoading;
 
-	// Navigation only has two surfaces: self-hosted and Cloud. Any other
-	// product value falls back to Cloud here.
-	const resolvedEnvironment = resolveAppEnvironment({
-		product,
-		isCloud,
-	});
+	const resolvedEnvironment = resolveAppEnvironment({ product, isCloud });
 	const environment: NavigationEnvironment =
 		resolvedEnvironment === "self" ? "self" : "cloud";
 
-	const navigation = createNavigation({
-		// Self-hosted exposes the infrastructure control plane, Cloud keeps its
-		// deployment-centric menu.
-		environment,
-		auth,
-		permissions,
-		license,
-		whitelabeling,
-	});
+	const navigation = useMemo(
+		() =>
+			createNavigation({
+				environment,
+				auth,
+				permissions,
+				license,
+				whitelabeling,
+			}),
+		[environment, auth, permissions, license, whitelabeling],
+	);
 
-	// Several entries share a page and only differ by `?tab=` (the Docker
-	// resources, the overview tabs), so the tab is part of the location.
 	const currentTab =
 		typeof router.query.tab === "string" ? router.query.tab : undefined;
 
@@ -920,210 +370,99 @@ export default function Page({ children, pageTitle }: Props) {
 		pathname,
 		tab: currentTab,
 	});
-	const activeSectionHref = activeNavigation
-		? (navigationSectionItems(activeNavigation.section)[0]?.href ??
-			activeNavigation.item.href)
-		: undefined;
 
-	// Pages without a navigation entry still deserve a location in the header.
-	// `DashboardLayout` falls back to the generic app name for unknown routes,
-	// which we ignore so we never show a meaningless "Notploy" crumb.
 	const standaloneTitle =
 		!activeNavigation && pageTitle && pageTitle !== "Notploy"
 			? pageTitle
 			: undefined;
+
+	const recentScope = recentScopeKey(auth?.user?.id, activeOrganization?.id);
+	const [recentIds, setRecentIds] = useState<string[]>([]);
+
+	useEffect(() => {
+		setRecentIds(readRecentIds(window.localStorage, recentScope));
+	}, [recentScope]);
+
+	const activeItemId = activeNavigation?.item.id;
+	const activeItemHref = activeNavigation?.item.href;
+
+	useEffect(() => {
+		if (!activeItemId || !activeItemHref) return;
+		if (!isRecentEligible({ id: activeItemId, href: activeItemHref })) return;
+		const next = recordRecentId(window.localStorage, recentScope, activeItemId);
+		setRecentIds(next);
+	}, [activeItemId, activeItemHref, recentScope]);
+
+	const clearRecents = () => {
+		clearRecentIds(window.localStorage, recentScope);
+		setRecentIds([]);
+	};
 
 	if (!isLoaded || !isNavigationReady) {
 		return <PageSkeleton />;
 	}
 
 	return (
-		<SidebarProvider
+		<Sidebar.Provider
 			defaultOpen={defaultOpen}
-			open={defaultOpen}
 			onOpenChange={(open) => {
 				setDefaultOpen(open);
-
 				// biome-ignore lint/suspicious/noDocumentCookie: this sets the cookie to keep the sidebar state.
-				document.cookie = `${SIDEBAR_COOKIE_NAME}=${open}`;
+				document.cookie = `${SIDEBAR_COOKIE_NAME}=${open}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
 			}}
-			style={
-				{
-					"--sidebar-width": "19.5rem",
-					"--sidebar-width-mobile": "19.5rem",
-				} as React.CSSProperties
-			}
+			variant="sidebar"
+			collapsible="icon"
+			className="flex h-svh min-h-0 flex-col overflow-hidden bg-background"
 		>
 			<MobileCloser />
-			<Sidebar collapsible="icon" variant="floating">
-				<SidebarHeader>
-					{/* <SidebarMenuButton
-						className="group-data-[collapsible=icon]:p-0!"
-						size="lg"
-					> */}
-					<LogoWrapper />
-					{/* </SidebarMenuButton> */}
-				</SidebarHeader>
-				<SidebarContent>
-					<SidebarNavigation
-						navigation={navigation}
-						pathname={pathname}
-						currentTab={currentTab}
-					/>
-					{/* Links leaving the platform (docs, community). They carry an
-					    outbound indicator so it is obvious they open in a new tab. */}
-					<SidebarGroup className="group-data-[collapsible=icon]:hidden">
-						<SidebarGroupLabel className="h-6 cursor-default px-2 text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
-							Resources
-						</SidebarGroupLabel>
-						<SidebarMenu className="gap-0.5">
-							{navigation.external.map((item) => (
-								<SidebarMenuItem key={item.label}>
-									<SidebarMenuButton asChild tooltip={item.label}>
-										<a
-											href={item.href}
-											target="_blank"
-											rel="noopener noreferrer"
-											className="group/external flex w-full items-center gap-2"
-										>
-											<item.icon
-												aria-hidden
-												className="size-4 shrink-0 text-muted-foreground"
-											/>
-											<span className="truncate">{item.label}</span>
-											<ArrowUpRight
-												aria-hidden
-												className="ml-auto size-3.5 shrink-0 text-muted-foreground/60 transition-colors group-hover/external:text-primary"
-											/>
-										</a>
-									</SidebarMenuButton>
-								</SidebarMenuItem>
-							))}
-						</SidebarMenu>
-					</SidebarGroup>
-				</SidebarContent>{" "}
-				<SidebarFooter>
-					<SidebarMenu className="flex flex-col gap-2">
-						{canManageUpdates && (
-							<SidebarMenuItem>
-								<UpdateServerButton />
-							</SidebarMenuItem>
-						)}
-						<SidebarMenuItem>
-							<UserNav environment={environment} />
-						</SidebarMenuItem>
-						{whitelabeling?.footerText && (
-							<div className="px-3 text-xs text-muted-foreground text-center group-data-[collapsible=icon]:hidden">
-								{whitelabeling.footerText}
-							</div>
-						)}{" "}
-						{/* Cloud surfaces its own product version elsewhere. Self-hosted
-						    shows the build version under the account
-						    block. */}
-						{environment !== "cloud" && notployVersion && (
-							<div className="px-3 text-center text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
-								{canManageUpdates ? (
-									<Link
-										href="/dashboard/settings/profile#update"
-										className="inline-flex items-center gap-1 rounded-sm px-1 py-0.5 underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-										title={
-											updateAvailableForSidebar &&
-											updateOverview.data?.latestEligible
-												? `Update available: ${updateOverview.data.latestEligible.tag}`
-												: "Open Profile → Update"
-										}
-									>
-										<span>Version {notployVersion}</span>
-										{updateAvailableForSidebar &&
-											updateOverview.data?.latestEligible && (
-												<span className="text-emerald-500">
-													· Update available
-												</span>
-											)}
-									</Link>
-								) : (
-									<span>
-										Version {notployVersion}
-										{notployVersion.includes("-rc") ? " · RC" : ""}
-									</span>
-								)}
-							</div>
-						)}
-					</SidebarMenu>
-				</SidebarFooter>
-				<SidebarRail />
-			</Sidebar>
-			<SidebarInset>
-				<div className="z-30 shrink-0 bg-background">
-					{isCloud === true && <TrialBanner />}
-					{/* The header is the constant part of the shell: the sidebar toggle
-					    and the {section} > {page} breadcrumb. The project, environment
-					    and service context lives inside the pages themselves. */}
-					<header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-						<div className="flex w-full min-w-0 items-center gap-3 px-4">
-							<div className="flex min-w-0 flex-1 items-center gap-2">
-								<SidebarTrigger className="-ml-1 shrink-0" />
-								<Separator
-									orientation="vertical"
-									className="mx-1 h-4 self-center"
-								/>
-								<Breadcrumb className="min-w-0">
-									<BreadcrumbList className="flex-nowrap">
-										{activeNavigation ? (
-											<>
-												<BreadcrumbItem>
-													<BreadcrumbLink asChild>
-														<Link
-															href={
-																activeSectionHref ?? activeNavigation.item.href
-															}
-															className="flex items-center gap-1.5 whitespace-nowrap"
-														>
-															{activeNavigation.section.label}
-														</Link>
-													</BreadcrumbLink>
-												</BreadcrumbItem>
-												<BreadcrumbSeparator />
-												<BreadcrumbItem className="min-w-0">
-													<span aria-current="page" className="truncate">
-														{activeNavigation.item.label}
-													</span>
-												</BreadcrumbItem>
-											</>
-										) : (
-											standaloneTitle && (
-												<BreadcrumbItem className="min-w-0">
-													<span aria-current="page" className="truncate">
-														{standaloneTitle}
-													</span>
-												</BreadcrumbItem>
-											)
-										)}
-									</BreadcrumbList>
-								</Breadcrumb>{" "}
-							</div>
-							<div className="flex shrink-0 items-center gap-1">
-								<TimeBadge />
-								<NotificationsButton />
-								<Button variant="ghost" size="icon" asChild>
-									<Link
-										href="https://github.com/skygenesisenterprise/notploy"
-										target="_blank"
-										rel="noopener noreferrer"
-										aria-label="Notploy on GitHub"
-									>
-										<GithubIcon className="size-4" />
-									</Link>
-								</Button>
-							</div>
+			<div className="flex min-h-0 min-w-0 flex-1">
+				<Sidebar className="h-full">
+					<Sidebar.Header className="h-14 shrink-0 gap-2 px-3">
+						<div className="min-w-0 flex-1">
+							<OrganizationSwitcher />
 						</div>
-					</header>
+						<Sidebar.Close className="ml-auto md:hidden" />
+					</Sidebar.Header>
+					<div className="shrink-0 px-3 pt-2 pb-1 group-data-[state=collapsed]/sidebar:px-2">
+						<QuickSearch navigation={navigation} />
+					</div>
+					<Sidebar.Content>
+						<SidebarNavigation
+							navigation={navigation}
+							pathname={pathname}
+							currentTab={currentTab}
+							activeGroupId={activeNavigation?.group?.id}
+							recentIds={recentIds}
+							onClearRecents={clearRecents}
+						/>
+					</Sidebar.Content>
+					<Sidebar.Footer>
+						<SidebarFooterToggle />
+					</Sidebar.Footer>
+				</Sidebar>
+				<div className="flex min-h-0 min-w-0 flex-1 flex-col">
+					<GlobalHeader
+						navigation={navigation}
+						environment={environment}
+						appName={appName}
+						product={product}
+						notployVersion={notployVersion}
+						canManageUpdates={canManageUpdates}
+						updateTag={updateTag}
+						activeNavigation={activeNavigation}
+						standaloneTitle={standaloneTitle}
+					/>
+					<main
+						id="main-content"
+						className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-background"
+					>
+						{isCloud === true && <TrialBanner />}
+						<div className="flex w-full min-w-0 flex-col p-4 md:p-6">
+							{children}
+						</div>
+					</main>
 				</div>
-
-				<div className="min-h-0 flex-1 overflow-y-auto">
-					<div className="flex w-full flex-col p-4 pt-0">{children}</div>
-				</div>
-			</SidebarInset>
-		</SidebarProvider>
+			</div>
+		</Sidebar.Provider>
 	);
 }

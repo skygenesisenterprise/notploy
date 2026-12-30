@@ -846,8 +846,8 @@ export const settingsRouter = createTRPCRouter({
 			return true;
 		}),
 	/**
-	 * Backward-compatible shape kept for the existing SDK, CLI and desktop
-	 * clients. Self-only and instance-administrator-only: Cloud must not expose
+	 * Backward-compatible shape kept for the existing SDK and CLI clients.
+	 * Self-only and instance-administrator-only: Cloud must not expose
 	 * self-hosted update management, and ordinary members must not poll it.
 	 */
 	getUpdateData: protectedProcedure.mutation(async ({ ctx }) => {

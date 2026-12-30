@@ -61,7 +61,7 @@ export const sendTrialExpiringEmail = async (
 			planName: plan ? (PLAN_LABELS[plan] ?? plan) : "Trial",
 			daysRemaining,
 			endsOn: format(trialEndsAt, "MMM dd, yyyy"),
-			billingUrl: `${WEBSITE_URL}/dashboard/settings/billing`,
+			billingUrl: `${WEBSITE_URL}/settings/billing`,
 		}),
 	);
 

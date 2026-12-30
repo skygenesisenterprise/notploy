@@ -1,62 +1,60 @@
-import Head from "next/head";
 import { useRouter } from "next/router";
 import { useEffect } from "react";
 import { api } from "@/utils/api";
-import { useAppName } from "@/utils/hooks/use-app-name";
 import { ImpersonationBar } from "../dashboard/impersonation/impersonation-bar";
 import { HubSpotWidget } from "../shared/HubSpotWidget";
 import Page from "./side";
 
 const DASHBOARD_PAGE_TITLES: Record<string, string> = {
-	"/dashboard/home": "Home",
-	"/dashboard/projects": "Projects",
-	"/dashboard/overview": "Services",
-	"/dashboard/deployments": "Deployments",
-	"/dashboard/schedules": "Schedules",
-	"/dashboard/docker": "Docker",
-	"/dashboard/containers": "Containers",
-	"/dashboard/monitoring": "Monitoring",
-	"/dashboard/requests": "Requests",
-	"/dashboard/incidents": "Incidents",
-	"/dashboard/operations": "Operations",
-	"/dashboard/workspaces": "Workspaces",
-	"/dashboard/applications": "Applications",
-	"/dashboard/usage": "Usage",
-	"/dashboard/capacity": "Capacity",
-	"/dashboard/maintenance": "Maintenance",
-	"/dashboard/domains": "Domains",
-	"/dashboard/storage": "Storage",
-	"/dashboard/platform-services": "Platform Services",
-	"/dashboard/website/traffic": "Traffic",
-	"/dashboard/website/community": "Community",
-	"/dashboard/traefik": "Traefik",
-	"/dashboard/settings/ai": "AI",
-	"/dashboard/settings/api-keys": "API Keys",
-	"/dashboard/settings/audit-logs": "Audit Logs",
-	"/dashboard/settings/billing": "Billing",
-	"/dashboard/settings/certificates": "Certificates",
-	"/dashboard/settings/deployments": "Build Settings",
-	"/dashboard/settings/destinations": "Object Storage",
-	"/dashboard/settings/dns": "DNS Providers",
-	"/dashboard/settings/git-providers": "Git Providers",
-	"/dashboard/settings/invoices": "Invoices",
-	"/dashboard/settings/notifications": "Notifications",
-	"/dashboard/settings/profile": "Profile",
-	"/dashboard/settings/registry": "Container Registries",
-	"/dashboard/settings/secrets": "Secrets Manager",
-	"/dashboard/settings/server": "Web Server",
-	"/dashboard/settings/servers": "Servers",
-	"/dashboard/settings/sessions": "Sessions",
-	"/dashboard/settings/sso": "SSO",
-	"/dashboard/settings/tags": "Tags",
-	"/dashboard/settings/users": "Users",
-	"/dashboard/settings/whitelabeling": "Whitelabeling",
-	"/dashboard/website/blog": "Blog",
-	"/dashboard/website/careers": "Careers",
+	"/home": "Home",
+	"/projects": "Projects",
+	"/overview": "Services",
+	"/deployments": "Deployments",
+	"/schedules": "Schedules",
+	"/docker": "Docker",
+	"/containers": "Containers",
+	"/monitoring": "Monitoring",
+	"/requests": "Requests",
+	"/incidents": "Incidents",
+	"/operations": "Operations",
+	"/workspaces": "Workspaces",
+	"/applications": "Applications",
+	"/usage": "Usage",
+	"/capacity": "Capacity",
+	"/maintenance": "Maintenance",
+	"/domains": "Domains",
+	"/storage": "Storage",
+	"/platform-services": "Platform Services",
+	"/website/traffic": "Traffic",
+	"/website/community": "Community",
+	"/traefik": "Traefik",
+	"/settings/ai": "AI",
+	"/settings/api-keys": "API Keys",
+	"/settings/audit-logs": "Audit Logs",
+	"/settings/billing": "Billing",
+	"/settings/certificates": "Certificates",
+	"/settings/deployments": "Build Settings",
+	"/settings/destinations": "Object Storage",
+	"/settings/dns": "DNS Providers",
+	"/settings/git-providers": "Git Providers",
+	"/settings/invoices": "Invoices",
+	"/settings/notifications": "Notifications",
+	"/settings/profile": "Profile",
+	"/settings/registry": "Container Registries",
+	"/settings/secrets": "Secrets Manager",
+	"/settings/server": "Web Server",
+	"/settings/servers": "Servers",
+	"/settings/sessions": "Sessions",
+	"/settings/sso": "SSO",
+	"/settings/tags": "Tags",
+	"/settings/users": "Users",
+	"/settings/whitelabeling": "Whitelabeling",
+	"/website/blog": "Blog",
+	"/website/careers": "Careers",
 };
 
 const TAB_TITLES: Record<string, Record<string, string>> = {
-	"/dashboard/docker": {
+	"/docker": {
 		containers: "Containers",
 		events: "Docker Events",
 		health: "Health",
@@ -66,7 +64,7 @@ const TAB_TITLES: Record<string, Record<string, string>> = {
 		swarm: "Swarm",
 		volumes: "Storage",
 	},
-	"/dashboard/overview": {
+	"/overview": {
 		backups: "Backups",
 		deployments: "Deployments",
 		domains: "Domains",
@@ -88,19 +86,19 @@ function getDashboardPageTitle(
 	const knownTitle = DASHBOARD_PAGE_TITLES[pathname];
 	if (knownTitle) return knownTitle;
 
-	if (pathname === "/dashboard/settings/dns/[dnsProviderId]") {
+	if (pathname === "/settings/dns/[dnsProviderId]") {
 		return "DNS Provider";
 	}
 	if (
-		pathname === "/dashboard/settings/destinations/[objectStorageProviderId]"
+		pathname === "/settings/destinations/[objectStorageProviderId]"
 	) {
 		return "Object Storage";
 	}
-	if (pathname === "/dashboard/settings/dns/[dnsProviderId]/[zoneId]") {
+	if (pathname === "/settings/dns/[dnsProviderId]/[zoneId]") {
 		return "DNS Zone";
 	}
 	if (
-		pathname === "/dashboard/project/[projectId]/environment/[environmentId]"
+		pathname === "/project/[projectId]/environment/[environmentId]"
 	) {
 		return "Environment";
 	}
@@ -135,9 +133,6 @@ export const DashboardLayout = ({ children, metaName }: Props) => {
 	const router = useRouter();
 	const { data: haveRootAccess } = api.user.haveRootAccess.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
-	// Each environment brands the browser tab: Notploy or Notploy Cloud
-	// (a whitelabel app name overrides both).
-	const appName = useAppName();
 	const pageTitle =
 		metaName ?? getDashboardPageTitle(router.pathname, router.query);
 	const { data: currentPlan } = api.stripe.getCurrentPlan.useQuery(undefined, {
@@ -151,12 +146,12 @@ export const DashboardLayout = ({ children, metaName }: Props) => {
 
 	const { data: onboardingStatus } = api.project.onboardingStatus.useQuery();
 	const shouldRedirectToOnboarding =
-		router.pathname !== "/dashboard/home" &&
+		router.pathname !== "/home" &&
 		onboardingStatus?.shouldShowOnboarding === true;
 
 	useEffect(() => {
 		if (shouldRedirectToOnboarding) {
-			router.replace("/dashboard/home");
+			router.replace("/home");
 		}
 	}, [shouldRedirectToOnboarding, router]);
 
@@ -166,9 +161,6 @@ export const DashboardLayout = ({ children, metaName }: Props) => {
 
 	return (
 		<>
-			<Head>
-				<title>{`${pageTitle} | ${appName}`}</title>
-			</Head>
 			<Page pageTitle={pageTitle}>{children}</Page>
 			{isChatEnabled && <HubSpotWidget />}
 

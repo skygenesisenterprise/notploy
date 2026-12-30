@@ -34,7 +34,7 @@ const event = (
 	title: "Server unreachable",
 	message: "The monitoring agent lost contact with the node.",
 	severity: "critical",
-	resourceHref: "/dashboard/settings/servers",
+	resourceHref: "/settings/servers",
 	lastSeenAt: "2026-10-16T09:00:00.000Z",
 	...overrides,
 });
@@ -72,7 +72,7 @@ describe("buildActivityPanel", () => {
 		]);
 		expect(panel.items[0]?.badge).toBe("Failed");
 		expect(panel.items[0]?.href).toBe(
-			"/dashboard/project/proj-1/environment/env-1/services/application/app-1",
+			"/project/proj-1/environment/env-1/services/application/app-1",
 		);
 	});
 

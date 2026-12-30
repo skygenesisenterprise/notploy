@@ -1,26 +1,13 @@
 "use client";
 
-import {
-	CircleNotch,
-	NotePencil,
-	Pulse,
-	Robot,
-	ShieldCheck,
-	Sparkle,
-	Trash,
-} from "@phosphor-icons/react";
+import { CircleNotch, NotePencil, Pulse, Robot, ShieldCheck, Sparkle, Trash, } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "@/components/shared/dialog-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+	Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Tooltip,
 	TooltipContent,
@@ -118,8 +105,8 @@ export const ShowAiProviders = () => {
 
 	return (
 		<div className="w-full">
-			<Card className="h-full bg-sidebar p-2.5 rounded-xl">
-				<div className="rounded-xl bg-background shadow-md">
+			<div className="w-full">
+				<div className="flex flex-col w-full">
 					<div className="flex flex-wrap items-center justify-between gap-4 p-6">
 						<CardHeader className="flex-1 p-0">
 							<CardTitle className="text-xl flex flex-row gap-2">
@@ -286,7 +273,7 @@ export const ShowAiProviders = () => {
 						)}
 					</CardContent>
 				</div>
-			</Card>
+			</div>
 		</div>
 	);
 };

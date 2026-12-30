@@ -152,7 +152,7 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 						You need to add at least one registry to use build servers. Please
 						go to{" "}
 						<Link
-							href="/dashboard/settings/registry"
+							href="/settings/registry"
 							className="text-primary underline"
 						>
 							Settings

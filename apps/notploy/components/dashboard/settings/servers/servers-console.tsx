@@ -295,7 +295,7 @@ export const ServersConsole = ({ serverId }: Props) => {
 									variant="ghost"
 									onClick={() =>
 										window.location.assign(
-											"/dashboard/settings/servers?success=true",
+											"/settings/servers?success=true",
 										)
 									}
 								>
@@ -475,7 +475,7 @@ function ServerRowActions({
 			{canReadMonitoring && isCloud && isActive && (
 				<Button asChild variant="outline" size="sm">
 					<Link
-						href={`/dashboard/monitoring?workspace=server:${server.serverId}`}
+						href={`/monitoring?workspace=server:${server.serverId}`}
 					>
 						Monitoring
 					</Link>

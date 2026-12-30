@@ -1,9 +1,4 @@
-import {
-	ArrowLeft,
-	CircleNotch,
-	HardDrive,
-	Trash,
-} from "@phosphor-icons/react";
+import { ArrowLeft, CircleNotch, HardDrive, Trash, } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -12,12 +7,7 @@ import { DialogAction } from "@/components/shared/dialog-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+	Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Tooltip,
 	TooltipContent,
@@ -54,12 +44,12 @@ export const ShowObjectStorageBuckets = ({
 
 	return (
 		<div className="w-full">
-			<Card className="h-full bg-sidebar p-2.5 rounded-xl">
-				<div className="rounded-xl bg-background shadow-md">
+			<div className="w-full">
+				<div className="flex flex-col w-full">
 					<div className="flex flex-wrap items-center justify-between gap-4 p-6">
 						<div className="flex flex-1 flex-row items-center gap-3">
 							<Button variant="ghost" size="icon" asChild>
-								<Link href="/dashboard/settings/destinations">
+								<Link href="/settings/destinations">
 									<ArrowLeft className="size-4" />
 									<span className="sr-only">Back to object storage</span>
 								</Link>
@@ -183,7 +173,7 @@ export const ShowObjectStorageBuckets = ({
 						)}
 					</CardContent>
 				</div>
-			</Card>
+			</div>
 		</div>
 	);
 };

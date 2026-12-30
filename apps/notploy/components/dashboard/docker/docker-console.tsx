@@ -189,7 +189,7 @@ export const DockerConsole = () => {
 					>
 						{canCreateServer && (
 							<Button asChild>
-								<Link href="/dashboard/settings/servers">Add server</Link>
+								<Link href="/settings/servers">Add server</Link>
 							</Button>
 						)}
 					</ConsoleEmpty>

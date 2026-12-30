@@ -1,30 +1,6 @@
+import { ArrowLeft, ArrowsDownUp, CircleNotch, Cloud, CloudSlash, Columns as Columns3, DownloadSimple, MagnifyingGlass, NotePencil, Plus, SlidersHorizontal, Trash, TreeView, UploadSimple, } from "@phosphor-icons/react";
 import {
-	ArrowLeft,
-	ArrowsDownUp,
-	CircleNotch,
-	Cloud,
-	CloudSlash,
-	Columns as Columns3,
-	DownloadSimple,
-	MagnifyingGlass,
-	NotePencil,
-	Plus,
-	SlidersHorizontal,
-	Trash,
-	TreeView,
-	UploadSimple,
-} from "@phosphor-icons/react";
-import {
-	type ColumnDef,
-	flexRender,
-	getCoreRowModel,
-	getPaginationRowModel,
-	getSortedRowModel,
-	type PaginationState,
-	type SortingState,
-	useReactTable,
-	type VisibilityState,
-} from "@tanstack/react-table";
+	type ColumnDef, flexRender, getCoreRowModel, getPaginationRowModel, getSortedRowModel, type PaginationState, type SortingState, useReactTable, type VisibilityState, } from "@tanstack/react-table";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -34,12 +10,7 @@ import { FocusShortcutInput } from "@/components/shared/focus-shortcut-input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+	Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Dialog,
 	DialogContent,
@@ -463,12 +434,12 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 
 	return (
 		<div className="w-full ">
-			<Card className="h-full bg-sidebar p-2.5 rounded-xl">
-				<div className="rounded-xl bg-background shadow-md">
+			<div className="w-full">
+				<div className="flex flex-col w-full">
 					<div className="flex flex-wrap items-center justify-between gap-4 p-6">
 						<div className="flex flex-1 flex-row items-center gap-3">
 							<Button variant="ghost" size="icon" asChild>
-								<Link href={`/dashboard/settings/dns/${dnsProviderId}`}>
+								<Link href={`/settings/dns/${dnsProviderId}`}>
 									<ArrowLeft className="size-4" />
 									<span className="sr-only">Back to domains</span>
 								</Link>
@@ -822,7 +793,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 						</div>
 					</CardContent>
 				</div>
-			</Card>
+			</div>
 
 			<Dialog open={importOpen} onOpenChange={setImportOpen}>
 				<DialogContent className="sm:max-w-lg">

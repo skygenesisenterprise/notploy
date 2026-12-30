@@ -1,15 +1,4 @@
-import {
-	ArrowsClockwise,
-	CircleNotch,
-	Copy,
-	Cube,
-	DotsThree,
-	HardDrives,
-	MagnifyingGlass,
-	Play,
-	ShippingContainer,
-	Square,
-} from "@phosphor-icons/react";
+import { ArrowsClockwise, CircleNotch, Copy, Cube, DotsThree, HardDrives, MagnifyingGlass, Play, ShippingContainer, Square, } from "@phosphor-icons/react";
 import copy from "copy-to-clipboard";
 import { formatDistanceToNow } from "date-fns";
 import dynamic from "next/dynamic";
@@ -173,8 +162,8 @@ export const ShowContainers = ({ serverId }: Props) => {
 	const failedHosts = servers.filter((host) => host.error);
 
 	return (
-		<Card className="w-full rounded-xl bg-sidebar p-2.5">
-			<div className="rounded-xl bg-background shadow-md">
+		<div className="w-full">
+			<div className="flex flex-col w-full">
 				<header className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center sm:p-6">
 					<div className="space-y-1">
 						<h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
@@ -319,7 +308,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 										</p>
 									</div>
 									<Button asChild variant="outline" size="sm">
-										<Link href="/dashboard/deployments">View deployments</Link>
+										<Link href="/deployments">View deployments</Link>
 									</Button>
 								</div>
 							) : filteredContainers.length === 0 ? (
@@ -360,7 +349,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 					)}
 				</div>
 			</div>
-		</Card>
+		</div>
 	);
 };
 
@@ -702,7 +691,7 @@ function ContainerDetails({
 								current Docker API. Use{" "}
 								<Link
 									className="text-primary underline"
-									href="/dashboard/monitoring"
+									href="/monitoring"
 									onClick={() => onOpenChange(false)}
 								>
 									Monitoring
@@ -743,7 +732,7 @@ function ContainerDetails({
 							)}
 							<Button asChild variant="outline" size="sm">
 								<Link
-									href={`/dashboard/networks${serverId ? `?serverId=${serverId}` : ""}`}
+									href={`/networks${serverId ? `?serverId=${serverId}` : ""}`}
 									onClick={() => onOpenChange(false)}
 								>
 									View networks
@@ -787,7 +776,7 @@ function ContainerDetails({
 							)}
 							<Button asChild variant="outline" size="sm">
 								<Link
-									href={`/dashboard/volumes${serverId ? `?serverId=${serverId}` : ""}`}
+									href={`/volumes${serverId ? `?serverId=${serverId}` : ""}`}
 									onClick={() => onOpenChange(false)}
 								>
 									View volumes

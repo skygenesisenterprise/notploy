@@ -1,12 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import {
-	CircleNotch,
-	Plus,
-	ShieldCheck,
-	Sparkle,
-	Trash,
-	Users,
-} from "@phosphor-icons/react";
+	CircleNotch, Plus, ShieldCheck, Sparkle, Trash, Users, } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -15,12 +9,7 @@ import { AlertBlock } from "@/components/shared/alert-block";
 import { DialogAction } from "@/components/shared/dialog-action";
 import { Button } from "@/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+	Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Dialog,
 	DialogContent,
@@ -627,8 +616,8 @@ type CreateRoleSchema = z.infer<typeof createRoleSchema>;
 
 export const ManageCustomRoles = () => {
 	return (
-		<Card className="h-full bg-sidebar p-2.5 rounded-xl w-full">
-			<div className="rounded-xl bg-background shadow-md">
+		<div className="w-full">
+			<div className="flex flex-col w-full">
 				<CardHeader>
 					<CardTitle className="text-xl flex flex-row gap-2">
 						<ShieldCheck className="size-6 text-muted-foreground self-center" />
@@ -642,7 +631,7 @@ export const ManageCustomRoles = () => {
 					<CustomRolesContent />
 				</CardContent>
 			</div>
-		</Card>
+		</div>
 	);
 };
 

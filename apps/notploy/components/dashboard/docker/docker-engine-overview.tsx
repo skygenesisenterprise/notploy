@@ -192,13 +192,13 @@ function DockerEngineDetails({
 }) {
 	const query = serverQuery(serverId);
 	const links = [
-		{ label: "Containers", href: `/dashboard/containers${query}`, icon: Cube },
-		{ label: "Images", href: `/dashboard/images${query}`, icon: Layers },
-		{ label: "Networks", href: `/dashboard/networks${query}`, icon: Network },
-		{ label: "Volumes", href: `/dashboard/volumes${query}`, icon: Database },
-		{ label: "Events", href: `/dashboard/events${query}`, icon: Clock },
-		{ label: "Health", href: `/dashboard/health${query}`, icon: Check },
-		{ label: "Swarm", href: `/dashboard/swarm${query}`, icon: Path },
+		{ label: "Containers", href: `/containers${query}`, icon: Cube },
+		{ label: "Images", href: `/images${query}`, icon: Layers },
+		{ label: "Networks", href: `/networks${query}`, icon: Network },
+		{ label: "Volumes", href: `/volumes${query}`, icon: Database },
+		{ label: "Events", href: `/events${query}`, icon: Clock },
+		{ label: "Health", href: `/health${query}`, icon: Check },
+		{ label: "Swarm", href: `/swarm${query}`, icon: Path },
 	];
 
 	return (
@@ -292,7 +292,7 @@ function DockerEngineDetails({
 							</p>
 						</div>
 						<Button asChild variant="outline" size="sm">
-							<Link href={`/dashboard/swarm${query}`}>View Swarm</Link>
+							<Link href={`/swarm${query}`}>View Swarm</Link>
 						</Button>
 					</div>
 

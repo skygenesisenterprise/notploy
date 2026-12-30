@@ -33,7 +33,7 @@ export const ProviderNotConfigured = ({ providerType }: Props) => {
 			</span>
 			{canManageProviders && (
 				<Button asChild variant="outline" size="sm">
-					<Link href="/dashboard/settings/git-providers">
+					<Link href="/settings/git-providers">
 						Configure {label}
 					</Link>
 				</Button>

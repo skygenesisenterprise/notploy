@@ -104,7 +104,7 @@ export const ShowExternalPostgresCredentials = ({ postgresId }: Props) => {
 				{!getIp && (
 					<AlertBlock type="warning">
 						You need to set an IP address in your{" "}
-						<Link href="/dashboard/settings/server" className="text-primary">
+						<Link href="/settings/server" className="text-primary">
 							{data?.serverId
 								? "Remote Servers -> Server -> Edit Server -> Update IP Address"
 								: "Web Server -> Server -> Update Server IP"}

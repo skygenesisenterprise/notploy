@@ -291,8 +291,8 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 					/>
 				))}
 			</div>
-			<Card className="h-full bg-sidebar p-2.5 rounded-xl">
-				<div className="rounded-xl bg-background shadow-md">
+			<div className="w-full">
+				<div className="flex flex-col w-full">
 					<CardHeader>
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div>
@@ -422,7 +422,7 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 						)}
 					</CardContent>
 				</div>
-			</Card>
+			</div>
 		</div>
 	);
 };

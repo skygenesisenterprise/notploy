@@ -4,7 +4,7 @@ import { ConsoleHome } from "./console/console-home";
 import { SelfHome } from "./self/self-home";
 
 /**
- * Homepage entry point (`/dashboard/home`).
+ * Homepage entry point (`/home`).
  *
  * The environment is resolved from the product the instance was launched as and
  * passed down by `getServerSideProps`, so the composition follows the instance

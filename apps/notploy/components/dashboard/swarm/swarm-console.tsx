@@ -337,7 +337,7 @@ const ServiceDetails = ({
 									variant="outline"
 									size="sm"
 								>
-									<Link href={`/dashboard/networks${serverQuery}`}>
+									<Link href={`/networks${serverQuery}`}>
 										<Network className="size-4" aria-hidden />
 										{network.target}
 									</Link>
@@ -644,7 +644,7 @@ export const SwarmConsole = ({ serverId }: Props) => {
 					row.original.containerId ? (
 						<Link
 							className="font-mono text-xs hover:underline"
-							href={`/dashboard/containers${serverId ? `?serverId=${encodeURIComponent(serverId)}` : ""}`}
+							href={`/containers${serverId ? `?serverId=${encodeURIComponent(serverId)}` : ""}`}
 						>
 							{row.original.containerId.slice(0, 12)}
 						</Link>
@@ -943,13 +943,13 @@ export const SwarmConsole = ({ serverId }: Props) => {
 
 						<div className="flex flex-wrap items-center gap-2 border-t pt-4">
 							<Button asChild size="sm" variant="outline">
-								<Link href={`/dashboard/containers${serverQuery}`}>
+								<Link href={`/containers${serverQuery}`}>
 									<ShippingContainer className="size-4" aria-hidden />
 									Containers
 								</Link>
 							</Button>
 							<Button asChild size="sm" variant="outline">
-								<Link href={`/dashboard/networks${serverQuery}`}>
+								<Link href={`/networks${serverQuery}`}>
 									<Network className="size-4" aria-hidden />
 									Networks
 								</Link>

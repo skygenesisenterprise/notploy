@@ -340,31 +340,31 @@ export function ServerResourceDetails({ server }: { server: Server }) {
 							{canReadDocker && (
 								<>
 									<ResourceLink
-										href={`/dashboard/docker?serverId=${server.serverId}`}
+										href={`/docker?serverId=${server.serverId}`}
 										onClick={() => setOpen(false)}
 									>
 										Containers
 									</ResourceLink>
 									<ResourceLink
-										href={`/dashboard/docker?tab=images&serverId=${server.serverId}`}
+										href={`/docker?tab=images&serverId=${server.serverId}`}
 										onClick={() => setOpen(false)}
 									>
 										Images
 									</ResourceLink>
 									<ResourceLink
-										href={`/dashboard/networks?serverId=${server.serverId}`}
+										href={`/networks?serverId=${server.serverId}`}
 										onClick={() => setOpen(false)}
 									>
 										Networks
 									</ResourceLink>
 									<ResourceLink
-										href={`/dashboard/docker?tab=volumes&serverId=${server.serverId}`}
+										href={`/docker?tab=volumes&serverId=${server.serverId}`}
 										onClick={() => setOpen(false)}
 									>
 										Volumes
 									</ResourceLink>
 									<ResourceLink
-										href={`/dashboard/docker?tab=events&serverId=${server.serverId}`}
+										href={`/docker?tab=events&serverId=${server.serverId}`}
 										onClick={() => setOpen(false)}
 									>
 										Events
@@ -373,7 +373,7 @@ export function ServerResourceDetails({ server }: { server: Server }) {
 							)}
 							{canReadDocker && canReadServer && (
 								<ResourceLink
-									href={`/dashboard/docker?tab=health&serverId=${server.serverId}`}
+									href={`/docker?tab=health&serverId=${server.serverId}`}
 									onClick={() => setOpen(false)}
 								>
 									Health
@@ -381,7 +381,7 @@ export function ServerResourceDetails({ server }: { server: Server }) {
 							)}
 							{canReadMonitoring && (
 								<ResourceLink
-									href={`/dashboard/monitoring?workspace=server:${server.serverId}`}
+									href={`/monitoring?workspace=server:${server.serverId}`}
 									onClick={() => setOpen(false)}
 								>
 									Monitoring

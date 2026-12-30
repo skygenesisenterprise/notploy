@@ -48,7 +48,7 @@ export function registerWorkspaceCommands(
 						);
 						if (choice === "Open Dashboard") {
 							await openExternal(
-								`${instance.url.replace(/\/+$/, "")}/dashboard`,
+								`${instance.url.replace(/\/+$/, "")}/home`,
 							);
 						}
 						return;

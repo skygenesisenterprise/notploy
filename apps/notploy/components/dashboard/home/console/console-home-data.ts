@@ -532,7 +532,7 @@ const serviceHref = (service: {
 	projectId: string;
 	environmentId: string;
 }): string =>
-	`/dashboard/project/${service.projectId}/environment/${service.environmentId}/services/${service.type}/${service.id}`;
+	`/project/${service.projectId}/environment/${service.environmentId}/services/${service.type}/${service.id}`;
 
 const backupHref = (backup: BackupRunLike): string | undefined => {
 	if (
@@ -543,7 +543,7 @@ const backupHref = (backup: BackupRunLike): string | undefined => {
 	) {
 		return undefined;
 	}
-	return `/dashboard/project/${backup.projectId}/environment/${backup.environmentId}/services/${backup.serviceOwnerType}/${backup.serviceOwnerId}`;
+	return `/project/${backup.projectId}/environment/${backup.environmentId}/services/${backup.serviceOwnerType}/${backup.serviceOwnerId}`;
 };
 
 const incidentSeverity = (severity: string): ConsoleSeverity =>
@@ -873,7 +873,7 @@ export const buildConsoleAttention = ({
 						: page.page.name,
 					state: incident.state,
 					meta: `updated ${relativeTime(incident.updatedAt)}`,
-					href: "/dashboard/incidents",
+					href: "/incidents",
 					source: "Status platform",
 					at: isoTime(incident.updatedAt),
 				});
@@ -902,7 +902,7 @@ export const buildConsoleAttention = ({
 					resource: component.name,
 					state: observedStatus,
 					meta: `observed ${relativeTime(component.observedAt)}`,
-					href: "/dashboard/incidents",
+					href: "/incidents",
 					source: "Status platform",
 					at: isoTime(component.observedAt),
 				});
@@ -924,7 +924,7 @@ export const buildConsoleAttention = ({
 					resource: page.page.name,
 					state: maintenance.state,
 					meta: `updated ${relativeTime(maintenance.updatedAt)}`,
-					href: "/dashboard/incidents",
+					href: "/incidents",
 					source: "Status platform",
 					at: isoTime(maintenance.updatedAt),
 				});
@@ -984,7 +984,7 @@ export const buildConsoleAttention = ({
 				resource: probe.label,
 				state: "unhealthy",
 				meta: "current probe",
-				href: "/dashboard/monitoring",
+				href: "/monitoring",
 				source: "Control plane",
 				at: now,
 			});
@@ -1180,7 +1180,7 @@ export const buildConsoleAttention = ({
 				resource: run.serviceName,
 				state: "error",
 				meta: `created ${relativeTime(run.createdAt)}`,
-				href: backupHref(run) ?? "/dashboard/overview",
+				href: backupHref(run) ?? "/overview",
 				source: "Backups",
 				at: isoTime(run.createdAt),
 			});
@@ -1244,7 +1244,7 @@ export const buildConsoleAttention = ({
 						: days < 0
 							? `expired ${Math.abs(days)} day(s) ago`
 							: `expires in ${days} day(s)`,
-				href: "/dashboard/settings/certificates",
+				href: "/settings/certificates",
 				source: "Certificates",
 				at: now,
 			});
@@ -1305,7 +1305,7 @@ export const buildConsoleAttention = ({
 				resource: "HTTP observability",
 				state: availability.state,
 				meta: "last 24 hours",
-				href: "/dashboard/website/traffic",
+				href: "/website/traffic",
 				source: "Traffic",
 				at: isoTime(traffic.lastEventAt ?? traffic.generatedAt),
 			});
@@ -1320,7 +1320,7 @@ export const buildConsoleAttention = ({
 				resource: "HTTP observability",
 				state: "no data",
 				meta: "last 24 hours",
-				href: "/dashboard/website/traffic",
+				href: "/website/traffic",
 				source: "Traffic",
 				at: isoTime(traffic.generatedAt),
 			});
@@ -1352,7 +1352,7 @@ export const buildConsoleAttention = ({
 				resource: entry.name,
 				state: "saturated",
 				meta: "latest monitoring sample",
-				href: `/dashboard/monitoring?workspace=server:${encodeURIComponent(
+				href: `/monitoring?workspace=server:${encodeURIComponent(
 					entry.serverId,
 				)}`,
 				source: "Monitoring",
@@ -1596,7 +1596,7 @@ export const buildConsoleActivity = ({
 					id: `status-incident-${page.page.slug}-${incident.id}`,
 					title: incident.title,
 					subtitle: `${page.page.name} · incident ${incident.state}`,
-					href: "/dashboard/incidents",
+					href: "/incidents",
 					badge: incident.state,
 					tone: incidentStateTone(incident.state),
 					meta: relativeTime(incident.updatedAt),
@@ -1609,7 +1609,7 @@ export const buildConsoleActivity = ({
 					id: `status-maintenance-${page.page.slug}-${maintenance.id}`,
 					title: maintenance.title,
 					subtitle: `${page.page.name} · maintenance ${maintenance.state}`,
-					href: "/dashboard/incidents",
+					href: "/incidents",
 					badge: maintenance.state,
 					tone:
 						maintenance.state === "in_progress"
@@ -1669,7 +1669,7 @@ export const buildConsoleActivity = ({
 				id: `backup-${run.deploymentId}`,
 				title: `${run.kind === "volumeBackup" ? "Volume backup" : "Backup"} · ${run.serviceName}`,
 				subtitle: `Destination ${run.destinationName}`,
-				href: backupHref(run) ?? "/dashboard/overview",
+				href: backupHref(run) ?? "/overview",
 				badge: run.status ?? "unknown",
 				tone:
 					run.status === "done"
@@ -1887,7 +1887,7 @@ export const buildConsoleHomeModel = (
 						? "critical"
 						: "warning"
 					: "neutral",
-			href: "/dashboard/incidents",
+			href: "/incidents",
 			icon: BellRinging,
 		},
 		{
@@ -1902,7 +1902,7 @@ export const buildConsoleHomeModel = (
 				? `${services.length} service(s) with a recorded state`
 				: "The service read permission is required",
 			tone: failedWorkloads > 0 ? "critical" : "neutral",
-			href: "/dashboard/overview",
+			href: "/overview",
 			icon: AppWindow,
 		},
 		{
@@ -1917,7 +1917,7 @@ export const buildConsoleHomeModel = (
 				? "Latest failed deployments recorded (up to 5)"
 				: "The deployment read permission is required",
 			tone: failedDeployments > 0 ? "warning" : "neutral",
-			href: "/dashboard/deployments",
+			href: "/deployments",
 			icon: Rocket,
 		},
 		{
@@ -1937,7 +1937,7 @@ export const buildConsoleHomeModel = (
 					: expiringCertificates > 0
 						? "warning"
 						: "neutral",
-			href: "/dashboard/settings/certificates",
+			href: "/settings/certificates",
 			icon: ShieldCheck,
 		},
 		{
@@ -1959,7 +1959,7 @@ export const buildConsoleHomeModel = (
 				(cpuResource?.percentage ?? 0) >= saturationThreshold
 					? "warning"
 					: "neutral",
-			href: "/dashboard/monitoring",
+			href: "/monitoring",
 			icon: Gauge,
 		},
 	];

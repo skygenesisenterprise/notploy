@@ -1,10 +1,5 @@
 import type { Icon as IconType } from "@phosphor-icons/react";
-import {
-	ArrowsClockwise,
-	ArrowsDownUp,
-	CircleNotch,
-	MagnifyingGlass,
-} from "@phosphor-icons/react";
+import { ArrowsClockwise, ArrowsDownUp, CircleNotch, MagnifyingGlass, } from "@phosphor-icons/react";
 import { flexRender, type useReactTable } from "@tanstack/react-table";
 
 import type { ReactNode } from "react";
@@ -28,11 +23,11 @@ import {
  */
 
 export const ConsoleShell = ({ children }: { children: ReactNode }) => (
-	<Card className="min-h-[85vh] w-full rounded-xl bg-sidebar p-2.5">
-		<div className="flex min-h-[calc(85vh-1.25rem)] w-full flex-col gap-6 rounded-xl bg-background p-4 shadow-md sm:p-6">
+	<div className="w-full">
+		<div className="flex w-full flex-col gap-6">
 			{children}
 		</div>
-	</Card>
+	</div>
 );
 
 interface ConsoleHeaderProps {

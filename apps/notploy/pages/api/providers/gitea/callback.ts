@@ -86,7 +86,7 @@ export default async function handler(
 
 		return res.redirect(
 			307,
-			"/dashboard/settings/git-providers?connected=true",
+			"/settings/git-providers?connected=true",
 		);
 	} catch (updateError) {
 		console.error("Failed to update Gitea provider:", updateError);

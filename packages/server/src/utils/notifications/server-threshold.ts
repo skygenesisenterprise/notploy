@@ -53,7 +53,7 @@ export const sendServerThresholdNotifications = async (
 			resourceType: "server",
 			resourceId: payload.ServerId,
 			resourceName: payload.ServerName,
-			resourceHref: "/dashboard/monitoring",
+			resourceHref: "/monitoring",
 		});
 	} else if (payload.ServerId) {
 		await resolveOperationalEvent(organizationId, fingerprint);

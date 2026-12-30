@@ -40,7 +40,6 @@ allowBuilds:
   core-js: true
   core-js-pure: true
   cpu-features: true
-  electron-winstaller: true
   esbuild: true
   free-email-domains: true
   msgpackr-extract: true
@@ -71,6 +70,10 @@ peerDependencyRules:
     - drizzle-kit
 
 permissions:
+  '@tanstack/react-router':
+    skills: false
+  '@tanstack/react-start':
+    skills: false
   '@trpc/client':
     skills: [client-setup, links, superjson]
   '@trpc/next':

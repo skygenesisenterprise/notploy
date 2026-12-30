@@ -109,7 +109,7 @@ export const CloudHome = () => {
 				actions={
 					<>
 						<Button asChild variant="outline" size="sm">
-							<Link href="/dashboard/settings/billing">
+							<Link href="/settings/billing">
 								<CreditCard className="size-4" aria-hidden />
 								<span className="hidden sm:inline">Billing</span>
 							</Link>
@@ -151,7 +151,7 @@ export const CloudHome = () => {
 						<PlanUsagePanel
 							rows={model.usage}
 							usageState={model.usageState}
-							onBillingHref="/dashboard/settings/billing"
+							onBillingHref="/settings/billing"
 						/>
 					</div>
 					<div className="space-y-4 xl:col-span-5">
@@ -160,7 +160,7 @@ export const CloudHome = () => {
 							emptyMessage="No deployment or operational event has been recorded for this workspace yet."
 							action={
 								<Link
-									href="/dashboard/deployments"
+									href="/deployments"
 									className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
 								>
 									All deployments{" "}
