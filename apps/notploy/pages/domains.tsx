@@ -1,21 +1,18 @@
-import { Link } from "@phosphor-icons/react";
+import { Globe } from "@phosphor-icons/react";
 import type { ReactElement } from "react";
-import { ConsoleComingSoon } from "@/components/dashboard/console/console-coming-soon";
+import { UpcomingModule } from "@/components/dashboard/upcoming/upcoming-module";
 import { DashboardLayout } from "@/components/layouts/dashboard-layout";
-import { consolePageProps } from "@/lib/console-page";
 
-export default function DomainsPage() {
+export default function Page() {
 	return (
-		<ConsoleComingSoon
-			icon={Link}
-			title="Domains"
-			description="Manage domains and DNS routing for the platform."
+		<UpcomingModule
+			icon={Globe}
+			title="All Domains"
+			description="Central view of application domains, DNS providers, certificates and routing."
 		/>
 	);
 }
 
-DomainsPage.getLayout = (page: ReactElement) => {
-	return <DashboardLayout>{page}</DashboardLayout>;
-};
-
-export const getServerSideProps = consolePageProps;
+Page.getLayout = (page: ReactElement) => (
+	<DashboardLayout metaName="All Domains">{page}</DashboardLayout>
+);

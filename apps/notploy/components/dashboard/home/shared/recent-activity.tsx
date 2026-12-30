@@ -1,10 +1,10 @@
 import { ArrowRight, CircleNotch } from "@phosphor-icons/react";
 import Link from "next/link";
 import type * as React from "react";
-import { Badge } from "@/components/ui/badge";
 import { HOME_TONES } from "../home-state";
 import type { HomeActivityPanel } from "../types";
 import { HomePanel, HomePanelMessage } from "./home-panel";
+import { HomeStatusBadge } from "./home-primitives";
 
 interface RecentActivityProps {
 	title?: string;
@@ -15,13 +15,12 @@ interface RecentActivityProps {
 }
 
 /**
- * Recent operational activity. A failed source is stated instead of being
- * rendered as an empty list, and a source that could not be read is never
- * presented as "nothing happened".
+ * Recent operational activity as a compact timeline. A failed source is
+ * stated instead of being rendered as an empty list.
  */
 export const RecentActivityPanel = ({
 	title = "Recent activity",
-	description = "Events and operations that need a look",
+	description,
 	panel,
 	emptyMessage,
 	action,
@@ -30,39 +29,56 @@ export const RecentActivityPanel = ({
 
 	if (panel.items.length > 0) {
 		body = (
-			<ul className="mt-3 divide-y border-t">
+			<ul className="divide-y divide-border">
 				{panel.items.map((item) => {
 					const tone = HOME_TONES[item.tone ?? "neutral"];
+					const badgeTone =
+						item.tone === "healthy"
+							? "healthy"
+							: item.tone === "warning"
+								? "warning"
+								: item.tone === "critical"
+									? "critical"
+									: item.tone === "info"
+										? "info"
+										: "neutral";
 					const content = (
 						<>
 							<span
-								className={`size-2 shrink-0 rounded-full ${tone.dot}`}
+								className={`mt-1.5 size-1.5 shrink-0 rounded-full ${tone.dot}`}
 								aria-hidden
 							/>
 							<span className="min-w-0 flex-1">
-								<span className="block truncate text-sm font-medium">
+								<span className="block truncate text-[13px] font-medium">
 									{item.title}
 								</span>
 								{item.subtitle && (
-									<span className="block truncate text-xs text-muted-foreground">
+									<span className="block truncate text-[11px] text-muted-foreground">
 										{item.subtitle}
+									</span>
+								)}
+								{item.meta && (
+									<span className="mt-0.5 block font-mono text-[10px] text-muted-foreground sm:hidden">
+										{item.meta}
 									</span>
 								)}
 							</span>
 							{item.badge && (
-								<Badge variant={tone.badge} className="hidden sm:inline-flex">
+								<HomeStatusBadge tone={badgeTone} dot={false} className="hidden sm:inline-flex">
 									{item.badge}
-								</Badge>
+								</HomeStatusBadge>
 							)}
 							{item.meta && (
-								<span className="shrink-0 text-xs text-muted-foreground">
+								<span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground sm:inline">
 									{item.meta}
 								</span>
 							)}
-							<ArrowRight
-								className="size-4 shrink-0 text-muted-foreground"
-								aria-hidden
-							/>
+							{item.href ? (
+								<ArrowRight
+									className="size-3.5 shrink-0 text-muted-foreground"
+									aria-hidden
+								/>
+							) : null}
 						</>
 					);
 					return (
@@ -70,12 +86,12 @@ export const RecentActivityPanel = ({
 							{item.href ? (
 								<Link
 									href={item.href}
-									className="flex min-w-0 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:px-5"
+									className="flex min-w-0 items-start gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40 sm:items-center sm:px-5"
 								>
 									{content}
 								</Link>
 							) : (
-								<div className="flex min-w-0 items-center gap-3 px-4 py-3 sm:px-5">
+								<div className="flex min-w-0 items-start gap-3 px-4 py-2.5 sm:items-center sm:px-5">
 									{content}
 								</div>
 							)}
@@ -113,7 +129,7 @@ export const RecentActivityPanel = ({
 		<HomePanel title={title} description={description} action={action}>
 			{body}
 			{panel.items.length > 0 && panel.message && (
-				<p className="border-t px-4 py-3 text-xs text-muted-foreground sm:px-5">
+				<p className="border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground sm:px-5">
 					{panel.message}
 				</p>
 			)}

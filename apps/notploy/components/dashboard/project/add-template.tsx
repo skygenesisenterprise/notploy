@@ -77,11 +77,20 @@ const TEMPLATE_BASE_URL_KEY = "notploy_template_base_url";
 interface Props {
 	environmentId: string;
 	baseUrl?: string;
+	controlledOpen?: boolean;
+	onOpenChange?: (open: boolean) => void;
 }
 
-export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
+export const AddTemplate = ({
+	environmentId,
+	baseUrl,
+	controlledOpen,
+	onOpenChange,
+}: Props) => {
 	const [query, setQuery] = useState("");
-	const [open, setOpen] = useState(false);
+	const [internalOpen, setInternalOpen] = useState(false);
+	const open = controlledOpen ?? internalOpen;
+	const setOpen = onOpenChange ?? setInternalOpen;
 	const [viewMode, setViewMode] = useState<"detailed" | "icon">("detailed");
 	const [selectedTags, setSelectedTags] = useState<string[]>([]);
 	const [showBookmarksOnly, setShowBookmarksOnly] = useState(false);
@@ -264,15 +273,17 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger className="w-full">
-				<DropdownMenuItem
-					className="w-full cursor-pointer space-x-3"
-					onSelect={(e) => e.preventDefault()}
-				>
-					<PuzzlePiece className="size-4 text-muted-foreground" />
-					<span>Template</span>
-				</DropdownMenuItem>
-			</DialogTrigger>
+			{controlledOpen === undefined ? (
+				<DialogTrigger className="w-full">
+					<DropdownMenuItem
+						className="w-full cursor-pointer space-x-3"
+						onSelect={(e) => e.preventDefault()}
+					>
+						<PuzzlePiece className="size-4 text-muted-foreground" />
+						<span>Template</span>
+					</DropdownMenuItem>
+				</DialogTrigger>
+			) : null}
 			<DialogContent className="sm:max-w-[90vw] p-0">
 				<DialogHeader className="sticky top-0 z-10 bg-background p-6 border-b">
 					<div className="flex flex-col space-y-6">

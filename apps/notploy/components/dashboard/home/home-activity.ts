@@ -10,6 +10,7 @@ import type {
 	DeploymentLike,
 	HomeActivityItem,
 	HomeActivityPanel,
+	HomeAttentionModel,
 	OperationalEventFeedLike,
 	OperationalEventLike,
 	SourceState,
@@ -40,7 +41,7 @@ export const deploymentTarget = (deployment: DeploymentLike) => {
 	};
 };
 
-const relativeTime = (value: string): string =>
+export const relativeTime = (value: string): string =>
 	formatDistanceToNow(new Date(value), { addSuffix: true });
 
 const deploymentItem = (
@@ -68,6 +69,21 @@ const eventItem = (event: OperationalEventLike): HomeActivityItem => ({
 	tone: severityTone(event.severity),
 	meta: relativeTime(event.lastSeenAt),
 });
+
+/**
+ * Removes activity entries already listed by the Attention panel, so the same
+ * failure is never shown twice on the same page.
+ */
+export const withoutAttentionItems = (
+	panel: HomeActivityPanel,
+	attention: HomeAttentionModel,
+): HomeActivityPanel => {
+	const attentionIds = new Set(attention.items.map((item) => item.id));
+	return {
+		...panel,
+		items: panel.items.filter((item) => !attentionIds.has(item.id)),
+	};
+};
 
 export const buildActivityPanel = ({
 	activity,

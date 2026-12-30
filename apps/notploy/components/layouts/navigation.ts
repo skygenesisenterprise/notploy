@@ -1,47 +1,77 @@
 import type { Icon as IconType } from "@phosphor-icons/react";
 import {
-	AppWindow,
+	Archive,
+	ArrowBendUpRight,
+	ArrowsClockwise,
+	ArrowsLeftRight,
+	Bank,
 	Bell,
 	Book,
-	Briefcase,
+	Broadcast,
 	Buildings,
 	Certificate,
-	ChartBarHorizontal,
+	ChartLineUp,
 	ChartPie,
+	CirclesFour,
 	ClipboardText,
 	Clock,
+	Cloud,
+	Coins,
+	Cpu,
 	CreditCard,
 	Cube,
+	Cylinder,
 	Database,
+	Desktop,
 	DeviceMobile,
-	Folder,
+	Envelope,
+	Factory,
+	Fingerprint,
+	Fire,
+	FolderOpen,
 	Gauge,
+	GearSix,
 	GitBranch,
 	Globe,
-	Handshake,
+	GlobeHemisphereEast,
+	GlobeHemisphereWest,
 	HardDrive,
 	HardDrives,
 	House,
 	Key,
-	Stack as Layers,
+	Lightning,
 	Link,
+	Monitor,
 	Network,
-	Newspaper,
 	Package,
 	Path,
+	Plugs,
 	Pulse,
+	Receipt,
 	Robot,
 	Rocket,
+	RocketLaunch,
+	Scroll,
+	ShareNetwork,
+	ShieldCheck,
+	ShieldStar,
+	ShieldWarning,
 	SignIn,
 	SlidersHorizontal,
 	SquaresFour,
 	Stack,
+	StackSimple,
+	Table,
 	TagSimple,
-	TrendUp,
-	User,
+	TerminalWindow,
+	Tray,
+	Tree,
+	TreeStructure,
 	Users,
+	UsersThree,
 	Vault,
-	Warning,
+	Wallet,
+	WebhooksLogo,
 	Wrench,
 } from "@phosphor-icons/react";
 import type { inferRouterOutputs } from "@trpc/server";
@@ -54,9 +84,8 @@ type PermissionsOutput =
 
 /**
  * Deployment environments a navigation node can target.
- *
- * - `self`    self-hosted Notploy
- * - `cloud`   managed Notploy Cloud
+ * - `self`  self-hosted Notploy
+ * - `cloud` managed Notploy Cloud
  */
 export type NavigationEnvironment = "self" | "cloud";
 
@@ -77,10 +106,19 @@ const LICENSE_RANK: Record<LicenseTier, number> = {
 export type NavigationContext = {
 	auth?: AuthQueryOutput;
 	permissions?: PermissionsOutput;
+	/** Console shares Cloud navigation but has no workspace billing surface. */
+	billingAvailable?: boolean;
 	/** Current workspace licence tier. `null`/omitted means unlicensed. */
 	license?: LicenseTier | null;
+	/**
+	 * Operational capabilities exposed by the current backend and connected
+	 * infrastructure providers. A destination that declares `capability` only
+	 * renders when the capability is listed here.
+	 */
+	capabilities?: readonly string[];
 };
 
+/** A navigable page in the sidebar. */
 export type NavigationItem = {
 	/** Stable destination identifier, independent from its label and href. */
 	id: string;
@@ -98,35 +136,35 @@ export type NavigationItem = {
 	minLicense?: LicenseTier;
 	/** Previous display names and common synonyms used by global search. */
 	searchAliases?: readonly string[];
+	/** Operational capability required to render the item. */
+	capability?: string;
 	isEnabled?: (opts: NavigationContext) => boolean;
 };
 
-/**
- * A logical grouping inside a section.
- *
- * Groups are **structural only**: `SidebarNavigation` renders one flat list per
- * section, so group labels are not displayed. They exist to keep the shared
- * model readable, to scope environment/licence rules, and to preserve a stable
- * ordering that both the sidebar and the breadcrumb consume.
- */
-export type NavigationGroup = {
+/** An expandable folder of pages. One nesting level only. */
+export type NavigationFolder = {
 	id: string;
 	label: string;
-	icon?: IconType;
+	icon: IconType;
 	items: NavigationItem[];
 	environments?: NavigationEnvironment[];
 	minLicense?: LicenseTier;
+	capability?: string;
 	isEnabled?: (opts: NavigationContext) => boolean;
 };
-export type NavigationSection = {
-	id: string;
-	label: string;
-	hideLabel?: boolean;
+
+export type Navigation = {
+	/** Direct pages rendered before the separator. */
 	items: NavigationItem[];
-	groups?: NavigationGroup[];
-	environments?: NavigationEnvironment[];
-	minLicense?: LicenseTier;
-	isEnabled?: (opts: NavigationContext) => boolean;
+	/** Expandable folders rendered after the separator. */
+	folders: NavigationFolder[];
+	external: ExternalNavigationItem[];
+};
+
+export type NavigationSearchEntry = {
+	item: NavigationItem;
+	folderId?: string;
+	folderLabel?: string;
 };
 
 export type ExternalNavigationItem = {
@@ -138,27 +176,15 @@ export type ExternalNavigationItem = {
 	isEnabled?: (opts: NavigationContext) => boolean;
 };
 
-export type Navigation = {
-	sections: NavigationSection[];
-	external: ExternalNavigationItem[];
-};
-
-export type NavigationSearchEntry = {
-	item: NavigationItem;
-	sectionId: string;
-	sectionLabel: string;
-	groupLabel?: string;
-};
-
 type ActiveRoute = {
 	href: string;
 	activeTab?: string | null;
 };
 
 /**
- * Intrinsic properties of a destination: its identity, where it lives and how
- * it is reached. Presentation concerns (section, group, order, label overrides
- * and environment-specific licence) belong to the layouts below.
+ * Intrinsic properties of a page: its identity, where it lives and how it is
+ * reached. Presentation concerns (placement, folder, order, label overrides and
+ * environment-specific licence) belong to the layouts below.
  */
 type NavigationDestination = {
 	label: string;
@@ -168,14 +194,20 @@ type NavigationDestination = {
 	activeRoutes?: readonly ActiveRoute[];
 	environments?: readonly NavigationEnvironment[];
 	searchAliases?: readonly string[];
+	capability?: string;
 	isEnabled?: (opts: NavigationContext) => boolean;
 };
+
+const isOwnerOrAdmin = ({ auth }: NavigationContext) =>
+	auth?.role === "owner" || auth?.role === "admin";
+const isNotMember = ({ auth }: NavigationContext) => auth?.role !== "member";
 
 /**
  * Every page reachable from the sidebar, declared once. The object key is the
  * stable destination id used by layouts and rendered as `NavigationItem.id`.
  */
 const NAVIGATION_DESTINATIONS = {
+	// Direct pages — Home and Projects are the only top-level destinations.
 	home: {
 		label: "Home",
 		href: "/home",
@@ -184,50 +216,22 @@ const NAVIGATION_DESTINATIONS = {
 	projects: {
 		label: "Projects",
 		href: "/projects",
-		icon: Folder,
-	},
-	monitoring: {
-		label: "Monitoring",
-		href: "/monitoring",
-		icon: ChartBarHorizontal,
-	},
-	services: {
-		label: "Services",
-		href: "/services",
 		icon: SquaresFour,
-		activeTab: null,
-		activeRoutes: [{ href: "/overview", activeTab: null }],
-		isEnabled: ({ permissions }) => !!permissions?.service.read,
 	},
 	deployments: {
 		label: "Deployments",
 		href: "/deployments",
-		icon: Rocket,
+		icon: RocketLaunch,
 		activeTab: null,
 		isEnabled: ({ permissions }) => !!permissions?.deployment.read,
 	},
-	schedules: {
-		label: "Schedules",
-		href: "/schedules",
-		icon: Clock,
-		isEnabled: ({ permissions }) => !!permissions?.organization.update,
-	},
-	incidents: {
-		label: "Incidents",
-		href: "/incidents",
-		icon: Warning,
-		isEnabled: ({ auth }) => auth?.role === "owner" || auth?.role === "admin",
-	},
-	operations: {
-		label: "Operations",
-		href: "/operations",
-		icon: Pulse,
-	},
-	traffic: {
-		label: "Traffic",
-		href: "/website/traffic",
-		icon: TrendUp,
-		isEnabled: ({ permissions }) => !!permissions?.traffic.read,
+	services: {
+		label: "Services",
+		href: "/services",
+		icon: Stack,
+		activeTab: null,
+		activeRoutes: [{ href: "/overview", activeTab: null }],
+		isEnabled: ({ permissions }) => !!permissions?.service.read,
 	},
 	servers: {
 		label: "Servers",
@@ -235,6 +239,30 @@ const NAVIGATION_DESTINATIONS = {
 		icon: HardDrives,
 		isEnabled: ({ permissions }) => !!permissions?.server.read,
 	},
+	monitoring: {
+		label: "Monitoring",
+		href: "/monitoring",
+		icon: ChartLineUp,
+	},
+	logs: {
+		label: "Logs",
+		href: "/logs",
+		icon: TerminalWindow,
+	},
+	schedules: {
+		label: "Schedules",
+		href: "/schedules",
+		icon: Clock,
+		isEnabled: (ctx) => isOwnerOrAdmin(ctx) && !!ctx.permissions?.organization.update,
+	},
+	notifications: {
+		label: "Notifications",
+		href: "/settings/notifications",
+		icon: Bell,
+		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.notification.read,
+	},
+
+	// Compute
 	docker: {
 		label: "Docker",
 		href: "/docker",
@@ -245,19 +273,116 @@ const NAVIGATION_DESTINATIONS = {
 	swarm: {
 		label: "Swarm",
 		href: "/swarm",
-		icon: Stack,
+		icon: CirclesFour,
 		isEnabled: ({ permissions }) => !!permissions?.docker.read,
 	},
-	runtime: {
-		label: "Runtime",
+	containers: {
+		label: "Containers",
 		href: "/containers",
-		icon: Cube,
+		icon: StackSimple,
 		isEnabled: ({ permissions }) => !!permissions?.docker.read,
 	},
+	virtualMachines: {
+		label: "Virtual Machines",
+		href: "/compute/virtual-machines",
+		icon: Desktop,
+		isEnabled: ({ permissions }) => !!permissions?.server.read,
+	},
+	images: {
+		label: "Images",
+		href: "/compute/images",
+		icon: Monitor,
+		isEnabled: ({ permissions }) => !!permissions?.server.read,
+	},
+	snapshots: {
+		label: "Snapshots",
+		href: "/compute/snapshots",
+		icon: Tray,
+		isEnabled: ({ permissions }) => !!permissions?.server.read,
+	},
+
+	// Databases
+	databases: {
+		label: "All Databases",
+		href: "/databases",
+		icon: Cylinder,
+		isEnabled: ({ permissions }) => !!permissions?.service.read,
+	},
+	postgresql: {
+		label: "PostgreSQL",
+		href: "/databases/postgresql",
+		icon: Table,
+		isEnabled: ({ permissions }) => !!permissions?.service.read,
+	},
+	mysql: {
+		label: "MySQL",
+		href: "/databases/mysql",
+		icon: Coins,
+		isEnabled: ({ permissions }) => !!permissions?.service.read,
+	},
+	mariadb: {
+		label: "MariaDB",
+		href: "/databases/mariadb",
+		icon: Fire,
+		isEnabled: ({ permissions }) => !!permissions?.service.read,
+	},
+	mongodb: {
+		label: "MongoDB",
+		href: "/databases/mongodb",
+		icon: TreeStructure,
+		isEnabled: ({ permissions }) => !!permissions?.service.read,
+	},
+	redis: {
+		label: "Redis",
+		href: "/databases/redis",
+		icon: Lightning,
+		isEnabled: ({ permissions }) => !!permissions?.service.read,
+	},
+	libsql: {
+		label: "LibSQL",
+		href: "/databases/libsql",
+		icon: Scroll,
+		isEnabled: ({ permissions }) => !!permissions?.service.read,
+	},
+
+	// Domains
+	domains: {
+		label: "All Domains",
+		href: "/domains",
+		icon: GlobeHemisphereWest,
+	},
+	dnsProviders: {
+		label: "DNS Providers",
+		href: "/settings/dns",
+		icon: GlobeHemisphereEast,
+		searchAliases: ["DNS"],
+		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.dnsProvider.read,
+	},
+	dnsZones: {
+		label: "DNS Zones",
+		href: "/domains/dns-zones",
+		icon: Link,
+		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.dnsProvider.read,
+	},
+	certificates: {
+		label: "SSL/TLS Certificates",
+		href: "/settings/certificates",
+		icon: Certificate,
+		searchAliases: ["Certificates", "SSL", "TLS"],
+		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.certificate.read,
+	},
+	redirects: {
+		label: "Redirects",
+		href: "/domains/redirects",
+		icon: ArrowBendUpRight,
+		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.dnsProvider.read,
+	},
+
+	// Networking
 	networks: {
 		label: "Networks",
 		href: "/networks",
-		icon: Network,
+		icon: ShareNetwork,
 		isEnabled: ({ permissions }) => !!permissions?.docker.read,
 	},
 	traefik: {
@@ -267,79 +392,76 @@ const NAVIGATION_DESTINATIONS = {
 		searchAliases: ["Traefik Manager"],
 		isEnabled: ({ permissions }) => !!permissions?.traefikFiles.read,
 	},
-	certificates: {
-		label: "SSL/TLS Certificates",
-		href: "/settings/certificates",
-		icon: Certificate,
-		searchAliases: ["Certificates"],
-		isEnabled: ({ permissions }) => !!permissions?.certificate.read,
+	privateNetworks: {
+		label: "Private Networks",
+		href: "/networking/private-networks",
+		icon: Tree,
+		isEnabled: ({ permissions }) => !!permissions?.server.read,
+	},
+	loadBalancers: {
+		label: "Load Balancers",
+		href: "/networking/load-balancers",
+		icon: ArrowsLeftRight,
+		isEnabled: ({ permissions }) => !!permissions?.server.read,
+	},
+	publicIps: {
+		label: "Public IPs",
+		href: "/networking/public-ips",
+		icon: Broadcast,
+		isEnabled: ({ permissions }) => !!permissions?.server.read,
+	},
+
+	// Storage
+	objectStorage: {
+		label: "Object Storage",
+		href: "/settings/destinations",
+		icon: Cloud,
+		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.objectStorage.read,
+	},
+	volumes: {
+		label: "Volumes",
+		href: "/storage/volumes",
+		icon: FolderOpen,
+		isEnabled: ({ permissions }) => !!permissions?.server.read,
+	},
+	backups: {
+		label: "Backups",
+		href: "/storage/backups",
+		icon: Archive,
+		isEnabled: ({ permissions }) => !!permissions?.server.read,
+	},
+
+	// Security
+	secrets: {
+		label: "Secrets",
+		href: "/settings/secrets",
+		icon: Vault,
+		searchAliases: ["Secrets Manager"],
+		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.vaultProvider.create,
 	},
 	sso: {
 		label: "Single Sign-On",
 		href: "/settings/sso",
 		icon: SignIn,
 		searchAliases: ["SSO", "Single Sign On"],
-		isEnabled: ({ permissions }) => !!permissions?.organization.update,
-	},
-	secrets: {
-		label: "Secrets",
-		href: "/settings/secrets",
-		icon: Vault,
-		searchAliases: ["Secrets Manager"],
-		isEnabled: ({ permissions }) => !!permissions?.vaultProvider.create,
-	},
-	gitProviders: {
-		label: "Git Providers",
-		href: "/settings/git-providers",
-		icon: GitBranch,
-		isEnabled: ({ permissions }) => !!permissions?.gitProviders.read,
-	},
-	containerRegistries: {
-		label: "Container Registries",
-		href: "/settings/registry",
-		icon: Package,
-		isEnabled: ({ permissions }) => !!permissions?.registry.read,
-	},
-	dnsProviders: {
-		label: "DNS Providers",
-		href: "/settings/dns",
-		icon: Globe,
-		isEnabled: ({ permissions }) => !!permissions?.dnsProvider.read,
-	},
-	objectStorage: {
-		label: "Object Storage",
-		href: "/settings/destinations",
-		icon: HardDrive,
-		isEnabled: ({ permissions }) => !!permissions?.objectStorage.read,
-	},
-	aiProviders: {
-		label: "AI Providers",
-		href: "/settings/ai",
-		icon: Robot,
-		isEnabled: ({ permissions }) => !!permissions?.organization.update,
-	},
-	webServer: {
-		label: "Instance Settings",
-		href: "/settings/server",
-		icon: SlidersHorizontal,
-		searchAliases: ["Web Server"],
-		isEnabled: ({ permissions }) => !!permissions?.organization.update,
-	},
-	storage: {
-		label: "Storage",
-		href: "/storage",
-		icon: Database,
-	},
-	team: {
-		label: "Users",
-		href: "/settings/users",
-		icon: Users,
-		isEnabled: ({ permissions }) => !!permissions?.member.read,
+		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.organization.update,
 	},
 	sessions: {
 		label: "Sessions",
 		href: "/settings/sessions",
 		icon: DeviceMobile,
+	},
+	sshKeys: {
+		label: "SSH Keys",
+		href: "/settings/ssh-keys",
+		icon: Key,
+		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.organization.update,
+	},
+	firewalls: {
+		label: "Firewalls",
+		href: "/security/firewalls",
+		icon: ShieldWarning,
+		isEnabled: ({ permissions }) => !!permissions?.organization.update,
 	},
 	auditLogs: {
 		label: "Audit Logs",
@@ -347,85 +469,132 @@ const NAVIGATION_DESTINATIONS = {
 		icon: ClipboardText,
 		isEnabled: ({ permissions }) => !!permissions?.auditLog.read,
 	},
+
+	// Integrations
+	gitProviders: {
+		label: "Git Providers",
+		href: "/settings/git-providers",
+		icon: GitBranch,
+		searchAliases: ["GitHub", "GitLab", "Gitea", "Bitbucket"],
+		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.gitProviders.read,
+	},
+	containerRegistries: {
+		label: "Container Registries",
+		href: "/settings/registry",
+		icon: Package,
+		searchAliases: ["Registry", "Docker Registry"],
+		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.registry.read,
+	},
+	aiProviders: {
+		label: "AI Providers",
+		href: "/settings/ai",
+		icon: Robot,
+		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.organization.update,
+	},
+	infrastructureProviders: {
+		label: "Infrastructure Providers",
+		href: "/settings/infrastructure-providers",
+		icon: Factory,
+		searchAliases: ["Proxmox", "Hetzner", "Cloud Providers"],
+		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.organization.update,
+	},
+	webhooks: {
+		label: "Webhooks",
+		href: "/settings/webhooks",
+		icon: WebhooksLogo,
+		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.organization.update,
+	},
+
+	// Organization
+	team: {
+		label: "Members",
+		href: "/settings/users",
+		icon: Users,
+		searchAliases: ["Users"],
+		isEnabled: ({ permissions }) => !!permissions?.member.read,
+	},
 	tags: {
 		label: "Tags",
 		href: "/settings/tags",
 		icon: TagSimple,
 		isEnabled: ({ permissions }) => !!permissions?.tag.read,
 	},
-	notifications: {
-		label: "Notifications",
-		href: "/settings/notifications",
-		icon: Bell,
-		isEnabled: ({ permissions }) => !!permissions?.notification.read,
+	teams: {
+		label: "Teams",
+		href: "/settings/teams",
+		icon: UsersThree,
+		isEnabled: ({ permissions }) => !!permissions?.organization.update,
 	},
-	apiKeys: {
+	roles: {
+		label: "Roles",
+		href: "/settings/roles",
+		icon: ShieldStar,
+		isEnabled: ({ permissions }) => !!permissions?.organization.update,
+	},
+	invitations: {
+		label: "Invitations",
+		href: "/settings/invitations",
+		icon: Envelope,
+		isEnabled: ({ permissions }) => !!permissions?.member.read,
+	},
+	organizationApiKeys: {
 		label: "Organization API Keys",
-		href: "/settings/api-keys",
-		icon: Key,
-		isEnabled: ({ permissions }) => !!permissions?.api.read,
+		href: "/settings/organization-api-keys",
+		icon: Fingerprint,
+		isEnabled: ({ permissions }) => !!permissions?.organization.update,
 	},
+	quotas: {
+		label: "Quotas",
+		href: "/settings/quotas",
+		icon: Gauge,
+		isEnabled: ({ permissions }) => !!permissions?.organization.update,
+	},
+
+	// Settings
+	webServer: {
+		label: "Instance Settings",
+		href: "/settings/server",
+		icon: SlidersHorizontal,
+		searchAliases: ["Web Server"],
+		isEnabled: ({ permissions }) => !!permissions?.organization.update,
+	},
+	updates: {
+		label: "Updates",
+		href: "/settings/updates",
+		icon: ArrowsClockwise,
+		isEnabled: ({ permissions }) => !!permissions?.organization.update,
+	},
+	maintenance: {
+		label: "Maintenance",
+		href: "/settings/maintenance",
+		icon: Wrench,
+		isEnabled: ({ permissions }) => !!permissions?.organization.update,
+	},
+
+	// Billing
 	billing: {
-		label: "Billing",
+		label: "Billing Overview",
 		href: "/settings/billing",
-		icon: CreditCard,
-		isEnabled: ({ permissions }) => !!permissions?.billing?.read,
-	},
-	profile: {
-		label: "Profile",
-		href: "/settings/profile",
-		icon: User,
-	},
-	workspaces: {
-		label: "Workspaces",
-		href: "/workspaces",
-		icon: Buildings,
-	},
-	applications: {
-		label: "Applications",
-		href: "/applications",
-		icon: AppWindow,
-	},
-	domains: {
-		label: "Domains",
-		href: "/domains",
-		icon: Link,
+		icon: Bank,
+		isEnabled: (ctx) => isOwnerOrAdmin(ctx) && !!ctx.permissions?.billing?.read,
 	},
 	usage: {
 		label: "Usage",
 		href: "/usage",
 		icon: ChartPie,
+		isEnabled: (ctx) => isOwnerOrAdmin(ctx) && !!ctx.permissions?.billing?.read,
 	},
-	capacity: {
-		label: "Capacity",
-		href: "/capacity",
-		icon: Gauge,
+	invoices: {
+		label: "Invoices",
+		href: "/settings/invoices",
+		icon: Receipt,
+		isEnabled: (ctx) => isOwnerOrAdmin(ctx) && !!ctx.permissions?.billing?.read,
 	},
-	platformServices: {
-		label: "Platform Services",
-		href: "/platform-services",
-		icon: Layers,
-	},
-	maintenance: {
-		label: "Maintenance",
-		href: "/maintenance",
-		icon: Wrench,
-	},
-	community: {
-		label: "Community",
-		href: "/website/community",
-		icon: Handshake,
-		isEnabled: ({ permissions }) => !!permissions?.community.read,
-	},
-	blog: {
-		label: "Blog",
-		href: "/website/blog",
-		icon: Newspaper,
-	},
-	careers: {
-		label: "Careers",
-		href: "/website/careers",
-		icon: Briefcase,
+	paymentMethods: {
+		label: "Payment Methods",
+		href: "/settings/payment-methods",
+		icon: Wallet,
+		isEnabled: (ctx) => isOwnerOrAdmin(ctx) && !!ctx.permissions?.billing?.read,
 	},
 } satisfies Record<string, NavigationDestination>;
 
@@ -433,274 +602,257 @@ type NavigationDestinationId = keyof typeof NAVIGATION_DESTINATIONS;
 
 /**
  * Cloud entitlement matrix: the minimum workspace licence required for each
- * destination. Keeping every destination in one exhaustive table makes the
- * Free → Pro → Enterprise expansion explicit and forces newly added pages to
- * declare their tier instead of silently defaulting to "available to everyone".
- *
- * Scope and semantics:
- * - Only the `cloud` product is gated. Self-hosted instances are unlicensed and
- *   never read this table.
- * - `free` is the Cloud baseline (no paid subscription); it is not a gate, so a
- *   missing licence still exposes Free destinations.
- * - `pro` corresponds to the marketed Startup plan and `enterprise` to the
- *   Enterprise plan. The licence tier is resolved by the sidebar from the
- *   active organization's subscription, not from this file.
- * - This table controls navigation visibility only. HardDrives-side authorization
- *   and plan limits remain authoritative for direct URL access and mutations.
+ * destination. Only the `cloud` product is gated. Self-hosted instances are
+ * unlicensed and never read this table.
  */
 const CLOUD_DESTINATION_MIN_LICENSE = {
 	home: "free",
 	projects: "free",
-	monitoring: "free",
-	services: "free",
 	deployments: "free",
-	schedules: "pro",
-	incidents: "free",
-	operations: "free",
-	traffic: "free",
+	services: "free",
 	servers: "free",
+	monitoring: "free",
+	logs: "free",
+	schedules: "pro",
+	notifications: "free",
 	docker: "free",
 	swarm: "free",
-	runtime: "free",
+	containers: "free",
+	virtualMachines: "pro",
+	images: "pro",
+	snapshots: "pro",
+	databases: "free",
+	postgresql: "free",
+	mysql: "free",
+	mariadb: "free",
+	mongodb: "free",
+	redis: "free",
+	libsql: "free",
+	domains: "free",
+	dnsProviders: "free",
+	dnsZones: "free",
+	certificates: "free",
+	redirects: "free",
 	networks: "free",
 	traefik: "free",
-	certificates: "free",
-	sso: "enterprise",
+	privateNetworks: "pro",
+	loadBalancers: "pro",
+	publicIps: "pro",
+	objectStorage: "pro",
+	volumes: "pro",
+	backups: "pro",
 	secrets: "pro",
+	sso: "enterprise",
+	sessions: "free",
+	sshKeys: "pro",
+	firewalls: "enterprise",
+	auditLogs: "enterprise",
 	gitProviders: "free",
 	containerRegistries: "pro",
-	dnsProviders: "free",
-	objectStorage: "pro",
 	aiProviders: "free",
-	webServer: "free",
-	storage: "free",
+	infrastructureProviders: "pro",
+	webhooks: "pro",
 	team: "pro",
-	sessions: "free",
-	auditLogs: "enterprise",
 	tags: "pro",
-	notifications: "free",
-	apiKeys: "pro",
-	billing: "free",
-	profile: "free",
-	workspaces: "free",
-	applications: "free",
-	domains: "free",
-	usage: "free",
-	capacity: "free",
-	platformServices: "free",
+	teams: "pro",
+	roles: "enterprise",
+	invitations: "pro",
+	organizationApiKeys: "pro",
+	quotas: "pro",
+	webServer: "free",
+	updates: "free",
 	maintenance: "free",
-	community: "free",
-	blog: "free",
-	careers: "free",
+	billing: "free",
+	usage: "free",
+	invoices: "free",
+	paymentMethods: "free",
 } satisfies Record<NavigationDestinationId, LicenseTier>;
 
 /**
- * Cloud keeps its established display labels. Self-Hosted reorganizes the
- * sidebar into functional sections and adopts clearer labels for these
- * destinations; the ids and routes stay unchanged in both editions.
- */
-const CLOUD_DESTINATION_LABELS: Partial<
-	Record<NavigationDestinationId, string>
-> = {
-	traefik: "Traefik Manager",
-	certificates: "Certificates",
-	sso: "SSO",
-	secrets: "Secrets Manager",
-	webServer: "Web Server",
-};
-
-/**
- * A destination as it appears in the shared navigation tree. Every environment
- * reads the same sections and groups; a placement only declares which
- * environments render it, plus any environment-specific label or licence.
- *
- * Cloud licence requirements normally come from
- * `CLOUD_DESTINATION_MIN_LICENSE`. `minLicense` remains available for the rare
- * placement that needs to override the shared entitlement.
+ * A page as it appears in the shared navigation tree. Every environment reads
+ * the same pages and folders; a placement only declares which environments
+ * render it, plus any environment-specific label or licence.
  */
 type NavigationPlacement = {
 	destination: NavigationDestinationId;
 	environments?: readonly NavigationEnvironment[];
-	/** A string applies to every environment; a map overrides per environment. */
 	label?: string | Partial<Record<NavigationEnvironment, string>>;
-	/** A tier applies to every environment; a map overrides per environment. */
 	minLicense?:
 		| LicenseTier
 		| Partial<Record<NavigationEnvironment, LicenseTier>>;
 };
 
-type NavigationGroupDefinition = {
+type NavigationFolderDefinition = {
 	id: string;
 	label: string;
-	icon?: IconType;
+	icon: IconType;
 	items: readonly NavigationPlacement[];
 	environments?: readonly NavigationEnvironment[];
 	minLicense?: LicenseTier;
+	capability?: string;
 	isEnabled?: (opts: NavigationContext) => boolean;
 };
-
-type NavigationSectionId =
-	| "overview"
-	| "infrastructure"
-	| "networkingEdge"
-	| "security"
-	| "integrations"
-	| "organization";
 
 /**
- * One shared section model across Self and Cloud. Each edition composes its
- * own section layout from the same placement declarations below, so destination
- * ids, labels, routes, icons and visibility rules are never duplicated. Empty
- * groups and sections are removed after filtering.
+ * Direct pages, in rendered order. The first page (Projects) is the default
+ * landing experience. Pages are filtered by environment, permission, licence
+ * and capability before rendering.
  */
-type NavigationSectionDefinition = {
-	id: NavigationSectionId;
-	label: string;
-	hideLabel?: boolean;
-	items?: readonly NavigationPlacement[];
-	groups?: readonly NavigationGroupDefinition[];
-	environments?: readonly NavigationEnvironment[];
-	minLicense?: LicenseTier;
-	isEnabled?: (opts: NavigationContext) => boolean;
-};
-
-/** Shared placement declarations, keyed by the stable destination id. */
-const PLACEMENTS = {
-	monitoring: { destination: "monitoring" },
-	services: { destination: "services" },
-	projects: { destination: "projects" },
-	deployments: { destination: "deployments" },
-	schedules: { destination: "schedules" },
-
-	servers: { destination: "servers" },
-	docker: { destination: "docker" },
-	swarm: { destination: "swarm" },
-	networks: { destination: "networks" },
-	objectStorage: { destination: "objectStorage" },
-	webServer: { destination: "webServer" },
-
-	traefik: { destination: "traefik" },
-	dnsProviders: { destination: "dnsProviders" },
-	certificates: { destination: "certificates" },
-
-	secrets: { destination: "secrets" },
-	sso: { destination: "sso" },
-	sessions: { destination: "sessions" },
-	auditLogs: { destination: "auditLogs" },
-
-	gitProviders: { destination: "gitProviders" },
-	containerRegistries: { destination: "containerRegistries" },
-	aiProviders: { destination: "aiProviders" },
-
-	team: { destination: "team" },
-	tags: { destination: "tags" },
-	notifications: { destination: "notifications" },
-} as const satisfies Record<string, NavigationPlacement>;
-
-const OVERVIEW_ITEMS: readonly NavigationPlacement[] = [
-	PLACEMENTS.monitoring,
-	PLACEMENTS.services,
-	PLACEMENTS.projects,
-	PLACEMENTS.deployments,
-	PLACEMENTS.schedules,
+const PRIMARY_PAGES: readonly NavigationPlacement[] = [
+	{ destination: "home" },
+	{ destination: "projects" },
 ];
 
 /**
- * Self-Hosted functional sections: flat, static headings with every
- * destination one click away. Section and destination order is intentional.
+ * Expandable folders, in rendered order. One level of nesting only. Folders
+ * without an authorized page disappear.
  */
-const SELF_NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
-	{ id: "overview", label: "Overview", items: OVERVIEW_ITEMS },
+const RESOURCE_FOLDERS: readonly NavigationFolderDefinition[] = [
 	{
-		id: "infrastructure",
-		label: "Infrastructure",
+		id: "workloads",
+		label: "Workloads",
+		icon: Rocket,
 		items: [
-			PLACEMENTS.servers,
-			PLACEMENTS.docker,
-			PLACEMENTS.swarm,
-			PLACEMENTS.networks,
-			PLACEMENTS.objectStorage,
-			PLACEMENTS.webServer,
+			{ destination: "deployments" },
+			{ destination: "services" },
+			{ destination: "schedules" },
 		],
 	},
 	{
-		id: "networkingEdge",
-		label: "Networking & Edge",
+		id: "observability",
+		label: "Observability",
+		icon: Pulse,
 		items: [
-			PLACEMENTS.traefik,
-			PLACEMENTS.dnsProviders,
-			PLACEMENTS.certificates,
+			{ destination: "monitoring" },
+			{ destination: "logs" },
+		],
+	},
+	{
+		id: "compute",
+		label: "Compute",
+		icon: Cpu,
+		items: [
+			{ destination: "servers" },
+			{ destination: "docker" },
+			{ destination: "swarm" },
+			{ destination: "containers" },
+			{ destination: "virtualMachines" },
+			{ destination: "images" },
+			{ destination: "snapshots" },
+		],
+	},
+	{
+		id: "databases",
+		label: "Databases",
+		icon: Database,
+		items: [
+			{ destination: "databases" },
+			{ destination: "postgresql" },
+			{ destination: "mysql" },
+			{ destination: "mariadb" },
+			{ destination: "mongodb" },
+			{ destination: "redis" },
+			{ destination: "libsql" },
+		],
+	},
+	{
+		id: "domains",
+		label: "Domains",
+		icon: Globe,
+		items: [
+			{ destination: "domains" },
+			{ destination: "dnsProviders" },
+			{ destination: "dnsZones" },
+			{ destination: "certificates" },
+			{ destination: "redirects" },
+		],
+	},
+	{
+		id: "networking",
+		label: "Networking",
+		icon: Network,
+		items: [
+			{ destination: "networks" },
+			{ destination: "traefik" },
+			{ destination: "privateNetworks" },
+			{ destination: "loadBalancers" },
+			{ destination: "publicIps" },
+		],
+	},
+	{
+		id: "storage",
+		label: "Storage",
+		icon: HardDrive,
+		items: [
+			{ destination: "objectStorage" },
+			{ destination: "volumes" },
+			{ destination: "backups" },
 		],
 	},
 	{
 		id: "security",
 		label: "Security",
+		icon: ShieldCheck,
 		items: [
-			PLACEMENTS.secrets,
-			PLACEMENTS.sso,
-			PLACEMENTS.sessions,
-			PLACEMENTS.auditLogs,
+			{ destination: "secrets" },
+			{ destination: "sso" },
+			{ destination: "sessions" },
+			{ destination: "sshKeys" },
+			{ destination: "firewalls" },
+			{ destination: "auditLogs" },
 		],
 	},
 	{
 		id: "integrations",
 		label: "Integrations",
+		icon: Plugs,
 		items: [
-			PLACEMENTS.gitProviders,
-			PLACEMENTS.containerRegistries,
-			PLACEMENTS.aiProviders,
+			{ destination: "gitProviders" },
+			{ destination: "containerRegistries" },
+			{ destination: "aiProviders" },
+			{ destination: "infrastructureProviders" },
+			{ destination: "webhooks" },
 		],
 	},
 	{
 		id: "organization",
 		label: "Organization",
-		items: [PLACEMENTS.team, PLACEMENTS.tags, PLACEMENTS.notifications],
-	},
-];
-
-/** Cloud preserves its existing three-section layout and destination order. */
-const CLOUD_NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
-	{ id: "overview", label: "Overview", items: OVERVIEW_ITEMS },
-	{
-		id: "infrastructure",
-		label: "Infrastructure",
+		icon: Buildings,
 		items: [
-			PLACEMENTS.servers,
-			PLACEMENTS.docker,
-			PLACEMENTS.swarm,
-			PLACEMENTS.networks,
-			PLACEMENTS.traefik,
-			PLACEMENTS.dnsProviders,
-			PLACEMENTS.webServer,
-			PLACEMENTS.objectStorage,
-			PLACEMENTS.certificates,
-			PLACEMENTS.sso,
-			PLACEMENTS.secrets,
-			PLACEMENTS.gitProviders,
-			PLACEMENTS.containerRegistries,
-			PLACEMENTS.aiProviders,
+			{ destination: "team" },
+			{ destination: "tags" },
+			{ destination: "teams" },
+			{ destination: "roles" },
+			{ destination: "invitations" },
+			{ destination: "organizationApiKeys" },
+			{ destination: "quotas" },
 		],
 	},
 	{
-		id: "organization",
-		label: "Organization",
+		id: "settings",
+		label: "Settings",
+		icon: GearSix,
 		items: [
-			PLACEMENTS.team,
-			PLACEMENTS.sessions,
-			PLACEMENTS.auditLogs,
-			PLACEMENTS.tags,
-			PLACEMENTS.notifications,
+			{ destination: "webServer" },
+			{ destination: "updates" },
+			{ destination: "maintenance" },
+			{ destination: "notifications" },
+		],
+	},
+	{
+		id: "billing",
+		label: "Billing",
+		icon: CreditCard,
+		environments: ["cloud"],
+		isEnabled: ({ billingAvailable }) => billingAvailable !== false,
+		items: [
+			{ destination: "billing" },
+			{ destination: "usage" },
+			{ destination: "invoices" },
+			{ destination: "paymentMethods" },
 		],
 	},
 ];
-
-const NAVIGATION_SECTIONS_BY_ENVIRONMENT: Record<
-	NavigationEnvironment,
-	readonly NavigationSectionDefinition[]
-> = {
-	self: SELF_NAVIGATION_SECTIONS,
-	cloud: CLOUD_NAVIGATION_SECTIONS,
-};
 
 type ExternalNavigationDestination = {
 	label: string;
@@ -792,10 +944,6 @@ export function isActiveRoute(opts: {
 	return routeMatches(opts);
 }
 
-/**
- * Environment visibility pass. Distinct from `isEnabled` (access control).
- * An omitted list means every environment; an empty list matches none.
- */
 function isInEnvironment(
 	environments: readonly NavigationEnvironment[] | undefined,
 	environment: NavigationEnvironment,
@@ -803,11 +951,6 @@ function isInEnvironment(
 	return !environments || environments.includes(environment);
 }
 
-/**
- * Licence visibility pass. A node declaring `minLicense` is only rendered when
- * the workspace tier is at least that high; an unlicensed context never
- * satisfies a tiered requirement.
- */
 function passesLicense(
 	minLicense: LicenseTier | undefined,
 	license: LicenseTier | null,
@@ -820,13 +963,22 @@ function passesLicense(
 type VisibilityRules = {
 	environments?: readonly NavigationEnvironment[];
 	minLicense?: LicenseTier;
+	capability?: string;
 	isEnabled?: (opts: NavigationContext) => boolean;
 };
 
 /**
- * Single visibility pass shared by sections, groups and destinations, so the
- * same rules apply whether an entry is rendered directly or inside a group.
+ * Returns true when the context exposes the requested operational capability.
+ * A missing capability list means no provider-backed capability is available,
+ * so a capability-gated destination stays hidden.
  */
+export function hasNavigationCapability(
+	context: Pick<NavigationContext, "capabilities">,
+	capability: string,
+): boolean {
+	return context.capabilities?.includes(capability) ?? false;
+}
+
 function isVisible(
 	node: VisibilityRules,
 	context: NavigationContext,
@@ -835,6 +987,7 @@ function isVisible(
 	return (
 		isInEnvironment(node.environments, environment) &&
 		passesLicense(node.minLicense, context.license ?? null) &&
+		(!node.capability || hasNavigationCapability(context, node.capability)) &&
 		(node.isEnabled?.(context) ?? true)
 	);
 }
@@ -862,10 +1015,6 @@ function minLicenseForEnvironment(
  * Licence required for a placement in a given environment. Cloud reads the
  * shared entitlement matrix; Self stays unlicensed unless a placement
  * explicitly opts into a tier.
- *
- * `free` is the baseline, so it resolves to no minimum rather than requiring a
- * non-null licence. This keeps an unlicensed Cloud context (for example while
- * subscription data is unavailable) on the Free menu instead of blanking it.
  */
 function requiredLicenseForPlacement(
 	placement: NavigationPlacement,
@@ -892,14 +1041,9 @@ function resolvePlacement(
 	const minLicense = requiredLicenseForPlacement(placement, environment);
 	if (!passesLicense(minLicense, context.license ?? null)) return undefined;
 
-	const fallbackLabel =
-		environment === "cloud"
-			? (CLOUD_DESTINATION_LABELS[placement.destination] ?? destination.label)
-			: destination.label;
-
 	return {
 		id: placement.destination,
-		label: labelForEnvironment(placement.label, fallbackLabel, environment),
+		label: labelForEnvironment(placement.label, destination.label, environment),
 		href: destination.href,
 		icon: destination.icon,
 		activeTab: destination.activeTab,
@@ -910,6 +1054,7 @@ function resolvePlacement(
 		searchAliases: destination.searchAliases
 			? [...destination.searchAliases]
 			: undefined,
+		capability: destination.capability,
 		isEnabled: destination.isEnabled,
 	};
 }
@@ -927,57 +1072,45 @@ function resolveItems(
 	return items;
 }
 
-function resolveSection(
-	section: NavigationSectionDefinition,
+function resolveFolder(
+	folder: NavigationFolderDefinition,
 	context: NavigationContext,
 	environment: NavigationEnvironment,
-): NavigationSection | undefined {
-	if (!isVisible(section, context, environment)) return undefined;
-
-	const items = resolveItems(section.items ?? [], context, environment);
-	const groups: NavigationGroup[] = [];
-
-	for (const group of section.groups ?? []) {
-		if (!isVisible(group, context, environment)) continue;
-		const groupItems = resolveItems(group.items, context, environment);
-		if (groupItems.length === 0) continue;
-		groups.push({
-			id: group.id,
-			label: group.label,
-			icon: group.icon,
-			items: groupItems,
-			minLicense: group.minLicense,
-			isEnabled: group.isEnabled,
-		});
-	}
-
-	if (items.length === 0 && groups.length === 0) return undefined;
+): NavigationFolder | undefined {
+	if (!isVisible(folder, context, environment)) return undefined;
+	const items = resolveItems(folder.items, context, environment);
+	if (items.length === 0) return undefined;
 
 	return {
-		id: section.id,
-		label: section.label,
-		hideLabel: section.hideLabel,
+		id: folder.id,
+		label: folder.label,
+		icon: folder.icon,
 		items,
-		groups: groups.length > 0 ? groups : undefined,
-		minLicense: section.minLicense,
-		isEnabled: section.isEnabled,
+		environments: folder.environments ? [...folder.environments] : undefined,
+		minLicense: folder.minLicense,
+		capability: folder.capability,
+		isEnabled: folder.isEnabled,
 	};
 }
 
 export function createNavigation(opts: {
 	environment: NavigationEnvironment;
+	billingAvailable?: boolean;
 	auth?: AuthQueryOutput;
 	permissions?: PermissionsOutput;
 	license?: LicenseTier | null;
+	capabilities?: readonly string[];
 	whitelabeling?: {
 		docsUrl?: string | null;
 		supportUrl?: string | null;
 	} | null;
 }): Navigation {
 	const context: NavigationContext = {
+		billingAvailable: opts.billingAvailable,
 		auth: opts.auth,
 		permissions: opts.permissions,
 		license: opts.license ?? null,
+		capabilities: opts.capabilities,
 	};
 
 	const external: ExternalNavigationItem[] = [];
@@ -1006,33 +1139,26 @@ export function createNavigation(opts: {
 		});
 	}
 
-	const sections: NavigationSection[] = [];
-	for (const section of NAVIGATION_SECTIONS_BY_ENVIRONMENT[opts.environment]) {
-		const resolved = resolveSection(section, context, opts.environment);
-		if (resolved) sections.push(resolved);
+	const items = resolveItems(PRIMARY_PAGES, context, opts.environment);
+	const folders: NavigationFolder[] = [];
+	for (const folder of RESOURCE_FOLDERS) {
+		const resolved = resolveFolder(folder, context, opts.environment);
+		if (resolved) folders.push(resolved);
 	}
 
-	return { sections, external };
+	return { items, folders, external };
 }
 
-/**
- * Flat rendering order of a section: direct items first, then each group in
- * declaration order. The sidebar and the breadcrumb both use this helper so
- * they can never disagree about which entry comes first.
- */
-export function navigationSectionItems(
-	section: NavigationSection,
-): NavigationItem[] {
+/** Flat rendering order: direct pages first, then each folder in order. */
+export function navigationItems(navigation: Navigation): NavigationItem[] {
 	return [
-		...section.items,
-		...(section.groups?.flatMap((group) => group.items) ?? []),
+		...navigation.items,
+		...(navigation.folders.flatMap((folder) => folder.items) ?? []),
 	];
 }
 
 /**
  * Single source of truth for whether a rendered navigation entry is active.
- * It accounts for the item's primary route, its optional `activeRoutes`, the
- * `activeTab` overrides and the `?tab=` query parameter.
  */
 export function isNavigationItemActive(
 	item: NavigationItem,
@@ -1051,28 +1177,25 @@ export function isNavigationItemActive(
 	);
 }
 
+export type NavigationActiveMatch = {
+	item: NavigationItem;
+	folder?: NavigationFolder;
+};
+
 export function findActiveNavigation(
 	navigation: Navigation,
 	location: { pathname: string; tab?: string },
-):
-	| {
-			section: NavigationSection;
-			group?: NavigationGroup;
-			item: NavigationItem;
-	  }
-	| undefined {
-	for (const section of navigation.sections) {
-		const direct = section.items.find((candidate) =>
+): NavigationActiveMatch | undefined {
+	const direct = navigation.items.find((candidate) =>
+		isNavigationItemActive(candidate, location),
+	);
+	if (direct) return { item: direct };
+
+	for (const folder of navigation.folders) {
+		const item = folder.items.find((candidate) =>
 			isNavigationItemActive(candidate, location),
 		);
-		if (direct) return { section, item: direct };
-
-		for (const group of section.groups ?? []) {
-			const item = group.items.find((candidate) =>
-				isNavigationItemActive(candidate, location),
-			);
-			if (item) return { section, group, item };
-		}
+		if (item) return { folder, item };
 	}
 
 	return undefined;
@@ -1080,69 +1203,47 @@ export function findActiveNavigation(
 
 /**
  * Flat, permission-filtered search entries for the navigation palette.
- * Presentation keeps the section and group labels as breadcrumbs.
  */
 export function navigationSearchEntries(
 	navigation: Navigation,
 ): NavigationSearchEntry[] {
 	const entries: NavigationSearchEntry[] = [];
 
-	for (const section of navigation.sections) {
-		for (const item of section.items) {
-			entries.push({
-				item,
-				sectionId: section.id,
-				sectionLabel: section.label,
-			});
-		}
-
-		for (const group of section.groups ?? []) {
-			for (const item of group.items) {
-				entries.push({
-					item,
-					sectionId: section.id,
-					sectionLabel: section.label,
-					groupLabel: group.label,
-				});
-			}
+	for (const item of navigation.items) {
+		entries.push({ item });
+	}
+	for (const folder of navigation.folders) {
+		for (const item of folder.items) {
+			entries.push({ item, folderId: folder.id, folderLabel: folder.label });
 		}
 	}
 
 	return entries;
 }
 
-export type NavigationActiveMatch = NonNullable<
-	ReturnType<typeof findActiveNavigation>
->;
-
 /**
- * Breadcrumb data derived from the same active navigation match as the sidebar.
- * Static section headings have no destination; only navigable parent groups
- * (if ever introduced) expose a link target.
+ * Breadcrumb data derived from the same active navigation match as the
+ * sidebar. A folder is the parent segment; section headings never appear.
  */
 export function navigationBreadcrumbs(
 	active: NavigationActiveMatch | undefined,
 ):
 	| {
-			sectionLabel: string;
 			itemLabel: string;
-			groupLabel?: string;
-			groupHref?: string;
+			folderLabel?: string;
 	  }
 	| undefined {
 	if (!active) return undefined;
 
 	return {
-		sectionLabel: active.section.label,
+		folderLabel: active.folder?.label,
 		itemLabel: active.item.label,
-		groupLabel: active.group?.label,
-		groupHref: active.group?.items[0]?.href,
 	};
 }
 
 /**
- * Filters permission-checked search entries by destination label, section label
- * and search aliases (previous display names kept discoverable after renames).
+ * Filters permission-checked search entries by page label, folder label and
+ * search aliases.
  */
 export function searchNavigationEntries(
 	entries: readonly NavigationSearchEntry[],
@@ -1155,8 +1256,7 @@ export function searchNavigationEntries(
 		[
 			entry.item.label,
 			...(entry.item.searchAliases ?? []),
-			entry.sectionLabel,
-			entry.groupLabel ?? "",
+			entry.folderLabel ?? "",
 		]
 			.join(" ")
 			.toLowerCase()

@@ -24,32 +24,28 @@ const StateCaption = ({ state }: { state: MetricState }) => {
 const MetricCard = ({ metric }: { metric: HomeMetric }) => {
 	const tone = HOME_TONES[metric.tone ?? "neutral"];
 	const Icon = metric.icon;
-	// Only a resolved value is shown as a figure; every other state is labelled
-	// so an absent datum can never be read as a zero.
 	const isResolved = metric.state === "available";
 
 	const body = (
-		<CardContent className="p-4 sm:p-5">
+		<CardContent className="flex h-full flex-col gap-3 p-4 sm:p-5">
 			<div className="flex items-start justify-between gap-3">
-				<div className="min-w-0">
-					<p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-						{metric.label}
-					</p>
-					<p
-						className={`mt-2 text-3xl font-semibold tracking-tight tabular-nums ${
-							isResolved ? "" : "text-muted-foreground"
-						}`}
-					>
-						{displayMetricValue(metric)}
-					</p>
-				</div>
+				<p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+					{metric.label}
+				</p>
 				{Icon && (
-					<div className={`rounded-lg bg-muted p-2 ${tone.text}`}>
-						<Icon className="size-4" aria-hidden />
-					</div>
+					<span className={`inline-flex size-7 items-center justify-center rounded-md border border-border bg-background ${tone.text}`}>
+						<Icon className="size-3.5" aria-hidden />
+					</span>
 				)}
 			</div>
-			<p className="mt-3 flex min-w-0 items-center gap-2 truncate text-xs text-muted-foreground">
+			<p
+				className={`text-[30px] font-medium leading-none tracking-[-0.03em] tabular-nums ${
+					isResolved ? "text-foreground" : "text-[20px] text-muted-foreground"
+				}`}
+			>
+				{displayMetricValue(metric)}
+			</p>
+			<p className="flex min-w-0 items-center gap-2 truncate text-[11px] text-muted-foreground">
 				{metric.description && <span>{metric.description}</span>}
 				{metric.state !== "available" && (
 					<span className="font-medium">
@@ -62,8 +58,10 @@ const MetricCard = ({ metric }: { metric: HomeMetric }) => {
 
 	return (
 		<Card
-			className={`min-w-0 overflow-hidden ${
-				metric.href ? "transition-colors hover:border-foreground/20" : ""
+			className={`min-w-0 gap-0 overflow-hidden py-0 ${
+				metric.href
+					? "transition-colors hover:border-foreground/20 focus-within:ring-2 focus-within:ring-ring"
+					: ""
 			}`}
 		>
 			{metric.href ? (

@@ -59,7 +59,6 @@ export const SearchCommand = () => {
 	const { data } = api.project.all.useQuery(undefined, {
 		enabled: !!session,
 	});
-	const { data: isCloud } = api.settings.isCloud.useQuery();
 
 	React.useEffect(() => {
 		const down = (e: KeyboardEvent) => {
@@ -77,7 +76,7 @@ export const SearchCommand = () => {
 		<div>
 			<CommandDialog open={open} onOpenChange={setOpen}>
 				<CommandInput
-					placeholder={"Search projects or settings"}
+					placeholder={"Search projects or services"}
 					value={search}
 					onValueChange={setSearch}
 				/>
@@ -164,68 +163,6 @@ export const SearchCommand = () => {
 						</CommandList>
 					</CommandGroup>
 					<CommandSeparator />
-					<CommandGroup heading={"Application"} hidden={true}>
-						<CommandItem
-							onSelect={() => {
-								router.push("/projects");
-								setOpen(false);
-							}}
-						>
-							Projects
-						</CommandItem>
-						<CommandItem
-							onSelect={() => {
-								router.push("/deployments");
-								setOpen(false);
-							}}
-						>
-							Deployments
-						</CommandItem>
-						{!isCloud && (
-							<>
-								<CommandItem
-									onSelect={() => {
-										router.push("/monitoring");
-										setOpen(false);
-									}}
-								>
-									Monitoring
-								</CommandItem>
-								<CommandItem
-									onSelect={() => {
-										router.push("/traefik");
-										setOpen(false);
-									}}
-								>
-									Traefik
-								</CommandItem>
-								<CommandItem
-									onSelect={() => {
-										router.push("/docker");
-										setOpen(false);
-									}}
-								>
-									Docker
-								</CommandItem>
-								<CommandItem
-									onSelect={() => {
-										router.push("/requests");
-										setOpen(false);
-									}}
-								>
-									Requests
-								</CommandItem>
-							</>
-						)}
-						<CommandItem
-							onSelect={() => {
-								router.push("/settings/server");
-								setOpen(false);
-							}}
-						>
-							Settings
-						</CommandItem>
-					</CommandGroup>
 				</CommandList>
 			</CommandDialog>
 		</div>

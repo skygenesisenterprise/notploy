@@ -33,14 +33,17 @@ const noData: SourceState = { isLoading: false, isError: false };
 
 export const useWorkspaceOverview = ({
 	includeServers = false,
+	includeMonitoring = false,
 }: {
 	includeServers?: boolean;
+	includeMonitoring?: boolean;
 } = {}) => {
 	const permissionsQuery = api.user.getPermissions.useQuery();
 	const permissions = permissionsQuery.data;
 	const canReadServices = !!permissions?.service.read;
 	const canReadDeployments = !!permissions?.deployment.read;
 	const canReadServers = !!permissions?.server.read;
+	const canReadMonitoring = !!permissions?.monitoring?.read;
 
 	const statsQuery = api.project.homeStats.useQuery();
 	const servicesQuery = api.overview.services.useQuery(undefined, {
@@ -57,6 +60,14 @@ export const useWorkspaceOverview = ({
 	const eventsQuery = api.operationalEvent.list.useQuery(undefined, {
 		refetchInterval: REFRESH_INTERVAL,
 	});
+	const monitoringQuery = api.server.getWorkspaceMetrics.useQuery(
+		{ workspace: { type: "global" }, dataPoints: "1" },
+		{
+			enabled: includeMonitoring && canReadMonitoring,
+			refetchInterval: REFRESH_INTERVAL,
+			refetchOnWindowFocus: false,
+		},
+	);
 
 	const permissionsState: SourceState = {
 		isLoading: permissionsQuery.isLoading,
@@ -72,6 +83,7 @@ export const useWorkspaceOverview = ({
 		deploymentsQuery.dataUpdatedAt,
 		serversQuery.dataUpdatedAt,
 		eventsQuery.dataUpdatedAt,
+		monitoringQuery.dataUpdatedAt,
 	);
 
 	return {
@@ -106,6 +118,15 @@ export const useWorkspaceOverview = ({
 				? {
 						isLoading: serversQuery.isLoading,
 						isError: serversQuery.isError,
+					}
+				: noData,
+		canReadMonitoring,
+		monitoring: monitoringQuery.data,
+		monitoringState:
+			includeMonitoring && canReadMonitoring
+				? {
+						isLoading: monitoringQuery.isLoading,
+						isError: monitoringQuery.isError,
 					}
 				: noData,
 		events: eventsQuery.data,

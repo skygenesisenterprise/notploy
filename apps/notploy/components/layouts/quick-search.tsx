@@ -4,7 +4,7 @@ import { CommandPalette, Button as NotployButton } from "@notploy/react";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import { useRouter } from "next/router";
 import { useEffect, useMemo, useState } from "react";
-import { api } from "@/utils/api";
+import { cn } from "@/lib/utils";
 import {
 	type Navigation,
 	type NavigationSearchEntry,
@@ -14,16 +14,17 @@ import {
 
 interface QuickSearchProps {
 	navigation: Navigation;
+	className?: string;
 }
 
 /**
- * Cloudflare-inspired quick search entry. Searches the same filtered
- * navigation tree, so it only exposes destinations allowed for the current
- * organization, permissions, licence and edition.
+ * Cloudflare-inspired quick search entry, rendered at the top of the sidebar
+ * above the direct destinations. Searches the same filtered navigation tree,
+ * so it only exposes destinations allowed for the current organization,
+ * permissions, licence and edition.
  */
-export function QuickSearch({ navigation }: QuickSearchProps) {
+export function QuickSearch({ navigation, className }: QuickSearchProps) {
 	const router = useRouter();
-	const { data: session } = api.user.session.useQuery();
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const [highlightedId, setHighlightedId] = useState<string | null>(null);
@@ -41,6 +42,22 @@ export function QuickSearch({ navigation }: QuickSearchProps) {
 			if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
 				event.preventDefault();
 				setOpen((previous) => !previous);
+				return;
+			}
+			// Cloudflare-style shortcut: `/` opens search when not typing.
+			if (event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+				const target = event.target as HTMLElement | null;
+				const tag = target?.tagName?.toLowerCase();
+				if (
+					tag === "input" ||
+					tag === "textarea" ||
+					tag === "select" ||
+					target?.isContentEditable
+				) {
+					return;
+				}
+				event.preventDefault();
+				setOpen(true);
 			}
 		};
 
@@ -81,15 +98,18 @@ export function QuickSearch({ navigation }: QuickSearchProps) {
 				size="sm"
 				onClick={() => setOpen(true)}
 				aria-label="Quick search"
-				aria-keyshortcuts="Control+K Meta+K"
+				aria-keyshortcuts="Control+K Meta+K /"
 				title="Quick search (Ctrl K)"
-				className="h-8 w-40 justify-start gap-2 rounded-lg border border-border bg-transparent px-2.5 text-xs font-normal text-notploy-subtle shadow-none hover:bg-accent lg:w-56"
+				className={cn(
+					"h-8 w-full justify-start gap-2 rounded-lg border border-border bg-transparent px-2.5 text-xs font-normal text-notploy-subtle shadow-none hover:bg-accent group-data-[state=collapsed]/sidebar:justify-center group-data-[state=collapsed]/sidebar:px-0",
+					className,
+				)}
 			>
 				<MagnifyingGlass className="size-4 shrink-0" />
-				<span className="min-w-0 flex-1 truncate text-left">
+				<span className="min-w-0 flex-1 truncate text-left group-data-[state=collapsed]/sidebar:hidden">
 					Quick search...
 				</span>
-				<kbd className="shrink-0 rounded border border-border bg-background px-1.5 py-0.5 font-sans text-[10px] leading-none text-notploy-subtle">
+				<kbd className="shrink-0 rounded border border-border bg-background px-1.5 py-0.5 font-sans text-[10px] leading-none text-notploy-subtle group-data-[state=collapsed]/sidebar:hidden">
 					{isMac ? "⌘ K" : "Ctrl K"}
 				</kbd>
 			</NotployButton>
@@ -123,10 +143,7 @@ export function QuickSearch({ navigation }: QuickSearchProps) {
 									key={entry.item.id}
 									value={entry}
 									title={entry.item.label}
-									breadcrumbs={[
-										entry.sectionLabel,
-										...(entry.groupLabel ? [entry.groupLabel] : []),
-									]}
+																			breadcrumbs={entry.folderLabel ? [entry.folderLabel] : []}
 									icon={<entry.item.icon aria-hidden className="size-4" />}
 									onClick={() => go(entry)}
 								/>

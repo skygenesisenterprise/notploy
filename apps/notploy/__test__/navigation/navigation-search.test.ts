@@ -22,7 +22,62 @@ function permissions(...grants: string[]): PermissionSet {
 }
 
 describe("navigation search entries", () => {
-	it("lists only destinations allowed for the current permissions and licence", () => {
+	it("indexes direct and nested pages with shared metadata", () => {
+		const entries = navigationSearchEntries(
+			createNavigation({
+				environment: "self",
+				permissions: permissions("service.read", "deployment.read"),
+			}),
+		);
+
+		expect(
+			searchNavigationEntries(entries, "Projects").map(
+				(entry) => entry.item.id,
+			),
+		).toEqual(["projects"]);
+		expect(
+			searchNavigationEntries(entries, "Services").map(
+				(entry) => entry.item.id,
+			),
+		).toEqual(["services"]);
+		expect(
+			searchNavigationEntries(entries, "Deployments").map(
+				(entry) => entry.item.id,
+			),
+		).toEqual(["deployments"]);
+	});
+
+	it("keeps folders searchable while collapsed and filters unauthorized pages", () => {
+		const entries = navigationSearchEntries(
+			createNavigation({
+				environment: "self",
+				permissions: permissions(
+					"certificate.read",
+					"registry.read",
+					"docker.read",
+					"dnsProvider.read",
+					"api.read",
+					"member.read",
+				),
+			}),
+		);
+		for (const [query, id] of Object.entries({
+			SSL: "certificates",
+			TLS: "certificates",
+			DNS: "dnsProviders",
+			registry: "containerRegistries",
+			Docker: "docker",
+			Users: "team",
+		})) {
+			expect(
+				searchNavigationEntries(entries, query).map((entry) => entry.item.id),
+			).toContain(id);
+		}
+		expect(searchNavigationEntries(entries, "API keys")).toEqual([]);
+		expect(searchNavigationEntries(entries, "SSO")).toEqual([]);
+	});
+
+	it("lists only pages allowed for the current permissions and licence", () => {
 		const navigation = createNavigation({
 			environment: "cloud",
 			permissions: permissions("service.read", "deployment.read"),
@@ -33,28 +88,41 @@ describe("navigation search entries", () => {
 		);
 
 		expect(ids).toEqual(
-			expect.arrayContaining(["projects", "services", "deployments"]),
+			expect.arrayContaining([
+				"projects",
+				"services",
+				"deployments",
+				"monitoring",
+				"logs",
+				"databases",
+				"postgresql",
+			]),
 		);
 		expect(ids).not.toContain("secrets");
 		expect(ids).not.toContain("sso");
 		expect(ids).not.toContain("billing");
+		expect(ids).not.toContain("virtualMachines");
 	});
 
-	it("keeps section labels as search breadcrumbs", () => {
+	it("reports the folder label as the search category", () => {
 		const navigation = createNavigation({
 			environment: "self",
-			permissions: permissions("server.read"),
+			permissions: permissions("server.read", "docker.read"),
 			license: null,
 		});
-		const entry = navigationSearchEntries(navigation).find(
-			(candidate) => candidate.item.id === "servers",
-		);
+		const entries = navigationSearchEntries(navigation);
 
-		expect(entry?.sectionLabel).toBe("Infrastructure");
-		expect(entry?.groupLabel).toBeUndefined();
+		const docker = entries.find((entry) => entry.item.id === "docker");
+		expect(docker?.folderLabel).toBe("Compute");
+		expect(
+			entries.find((entry) => entry.item.id === "servers")?.folderLabel,
+		).toBe("Compute");
+		expect(
+			entries.find((entry) => entry.item.id === "projects")?.folderLabel,
+		).toBeUndefined();
 	});
 
-	it("reports no parent group for flat routes", () => {
+	it("reports the parent folder for nested routes", () => {
 		const navigation = createNavigation({
 			environment: "self",
 			permissions: permissions("certificate.read"),
@@ -64,10 +132,10 @@ describe("navigation search entries", () => {
 			pathname: "/settings/certificates",
 		});
 
-		expect(active?.group).toBeUndefined();
+		expect(active?.folder?.id).toBe("domains");
 	});
 
-	it("keeps previous names searchable without exposing unauthorized destinations", () => {
+	it("supports old names without exposing unauthorized pages", () => {
 		const navigation = createNavigation({
 			environment: "self",
 			permissions: permissions("organization.update", "certificate.read"),
@@ -88,57 +156,7 @@ describe("navigation search entries", () => {
 				(entry) => entry.item.id,
 			),
 		).toEqual(["certificates"]);
-		expect(
-			searchNavigationEntries(entries, "Secrets Manager").map(
-				(entry) => entry.item.id,
-			),
-		).toEqual([]);
-		expect(
-			searchNavigationEntries(entries, "Traefik Manager").map(
-				(entry) => entry.item.id,
-			),
-		).toEqual([]);
-	});
-
-	it("uses the reorganized section names as search categories on Self", () => {
-		const entries = navigationSearchEntries(
-			createNavigation({
-				environment: "self",
-				permissions: permissions(
-					"service.read",
-					"deployment.read",
-					"organization.update",
-					"server.read",
-					"docker.read",
-					"traefikFiles.read",
-					"dnsProvider.read",
-					"certificate.read",
-					"vaultProvider.create",
-					"auditLog.read",
-					"gitProviders.read",
-					"registry.read",
-					"member.read",
-					"tag.read",
-					"notification.read",
-				),
-			}),
-		);
-
-		expect(
-			searchNavigationEntries(entries, "Networking & Edge").map(
-				(entry) => entry.item.id,
-			),
-		).toEqual(["traefik", "dnsProviders", "certificates"]);
-		expect(
-			searchNavigationEntries(entries, "Integrations").map(
-				(entry) => entry.item.id,
-			),
-		).toEqual(["gitProviders", "containerRegistries", "aiProviders"]);
-		expect(
-			entries.find((entry) => entry.item.id === "webServer")?.sectionLabel,
-		).toBe("Infrastructure");
-		expect(
-			entries.find((entry) => entry.item.id === "sessions")?.sectionLabel,
-		).toBe("Security");
+		expect(searchNavigationEntries(entries, "Secrets Manager")).toEqual([]);
+		expect(searchNavigationEntries(entries, "Traefik Manager")).toEqual([]);
 	});
 });

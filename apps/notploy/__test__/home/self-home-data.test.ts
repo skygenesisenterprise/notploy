@@ -104,7 +104,10 @@ describe("buildSelfHomeModel", () => {
 			state: "available",
 			description: "6 environments",
 		});
-		expect(metric(model, "workloads")).toMatchObject({ value: 9 });
+		expect(metric(model, "workloads")).toMatchObject({
+			value: 9,
+			description: "5 apps · 1 compose · 3 databases",
+		});
 		expect(metric(model, "deployments")).toMatchObject({
 			value: 1,
 			description: "1 in progress · 0 failed",

@@ -1,10 +1,12 @@
 import { AppWindow, Cube, Rocket, Stack } from "@phosphor-icons/react";
 import { buildActivityPanel } from "../home-activity";
+import { buildAttentionModel } from "../home-insights";
 import { metricState, resolvedValue } from "../home-state";
 import { workloadStatusGroup } from "../home-status";
 import type {
 	DeploymentFeedLike,
 	HomeActivityPanel,
+	HomeAttentionModel,
 	HomeMetric,
 	HomeStatusGroup,
 	HomeUsageRow,
@@ -45,6 +47,7 @@ export interface CloudHomeModel {
 	metrics: HomeMetric[];
 	statusGroups: HomeStatusGroup[];
 	activity: HomeActivityPanel;
+	attention: HomeAttentionModel;
 	/** Observed consumption per plan limit; `null` when not measurable here. */
 	usage: HomeUsageRow[] | null;
 	usageState: MetricState;
@@ -97,7 +100,7 @@ export const buildCloudHomeModel = (data: CloudHomeData): CloudHomeModel => {
 			value: resolvedValue(statsMetricState, stats?.services ?? null),
 			state: statsMetricState,
 			description: stats
-				? `${stats.status.running} running · ${stats.status.error} failed`
+				? `${stats.applications} apps · ${stats.compose} compose · ${stats.databases} databases`
 				: "Everything this workspace runs",
 			href: "/overview",
 			icon: Cube,
@@ -146,6 +149,24 @@ export const buildCloudHomeModel = (data: CloudHomeData): CloudHomeModel => {
 			canReadDeployments,
 			events,
 			eventsState,
+		}),
+		attention: buildAttentionModel({
+			services,
+			servicesState,
+			canReadServices,
+			activity,
+			activityState,
+			canReadDeployments,
+			events,
+			eventsState,
+			capacity: {
+				state: "not_applicable",
+				resources: [],
+				reportingServers: 0,
+				totalServers: 0,
+				sampledAt: null,
+				note: "",
+			},
 		}),
 		usage:
 			planUsageState === "available" && usage

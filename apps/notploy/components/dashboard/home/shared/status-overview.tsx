@@ -27,7 +27,7 @@ const SegmentBar = ({
 	total: number;
 }) => (
 	<div
-		className="flex h-2 w-full overflow-hidden rounded-full bg-muted"
+		className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted"
 		role="img"
 		aria-label={`${group.title}: ${group.segments
 			.map((segment) => `${segment.value} ${segment.label}`)
@@ -46,20 +46,20 @@ const SegmentBar = ({
 );
 
 const Legend = ({ group }: { group: HomeStatusGroup }) => (
-	<div className="grid grid-cols-2 gap-x-4 gap-y-2 pt-1">
+	<div className="grid grid-cols-2 gap-x-4 gap-y-2">
 		{group.segments.map((segment) => (
 			<div
 				key={segment.id}
-				className="flex items-center justify-between gap-2 text-xs"
+				className="flex items-center justify-between gap-2 font-mono text-[11px]"
 			>
 				<span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
 					<span
-						className={`size-2 shrink-0 rounded-full ${HOME_TONES[segment.tone].dot}`}
+						className={`size-1.5 shrink-0 rounded-full ${HOME_TONES[segment.tone].dot}`}
 						aria-hidden
 					/>
 					<span className="truncate">{segment.label}</span>
 				</span>
-				<span className="font-medium tabular-nums">{segment.value}</span>
+				<span className="tabular-nums text-foreground">{segment.value}</span>
 			</div>
 		))}
 	</div>
@@ -82,7 +82,15 @@ const PanelBody = ({ group }: { group: HomeStatusGroup }) => {
 
 	const total = segmentTotal(group.segments);
 	return (
-		<div className="space-y-4 p-4 pt-5 sm:p-5 sm:pt-5">
+		<div className="space-y-4 px-4 py-4 sm:px-5">
+			<div className="flex items-baseline gap-2">
+				<span className="text-[30px] font-medium leading-none tracking-[-0.03em] tabular-nums">
+					{total}
+				</span>
+				<span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+					services
+				</span>
+			</div>
 			{total > 0 ? (
 				<SegmentBar group={group} total={total} />
 			) : (
@@ -92,7 +100,7 @@ const PanelBody = ({ group }: { group: HomeStatusGroup }) => {
 			)}
 			<Legend group={group} />
 			{group.note && (
-				<p className="border-t pt-3 text-xs text-muted-foreground">
+				<p className="border-t border-border pt-3 text-[11px] leading-relaxed text-muted-foreground">
 					{group.note}
 				</p>
 			)}

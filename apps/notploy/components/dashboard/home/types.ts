@@ -106,11 +106,109 @@ export interface WorkspaceCounts {
 /** A workload as far as its recorded state is concerned. */
 export interface WorkloadLike {
 	status: string | null;
+	id?: string;
+	type?: string;
+	name?: string;
+	projectId?: string;
+	projectName?: string;
+	environmentId?: string;
+	environmentName?: string;
 }
 
 /** A machine as far as its administrative state is concerned. */
 export interface ServerLike {
 	serverStatus: "active" | "inactive";
+	serverId?: string;
+	name?: string;
+	serverType?: string;
+	/** Number of workloads Notploy records on this server (`server.all`). */
+	totalSum?: number;
+}
+
+/** One latest sample as exposed by the Notploy monitoring agent. */
+export interface MonitoringPointLike {
+	cpu: string;
+	cpuCores: number;
+	memUsedGB: string;
+	memTotal: string;
+	/** Percentage of `totalDisk` currently used. */
+	diskUsed: string;
+	totalDisk: string;
+	os?: string;
+	distro?: string;
+	timestamp: string;
+}
+
+/** One monitored server and the samples it answered with (`null` on error). */
+export interface MonitoringDatasetLike {
+	serverId: string;
+	name: string;
+	data: MonitoringPointLike[] | null;
+	error: string | null;
+}
+
+/** One aggregated resource figure of the latest monitoring sample. */
+export interface HomeCapacityResource {
+	id: "cpu" | "memory" | "storage";
+	label: string;
+	/** Percentage in `[0, 100]`, or `null` when no sample covers it. */
+	percentage: number | null;
+	detail: string;
+}
+
+/** Resource usage across the monitored servers. */
+export interface HomeCapacityModel {
+	state: MetricState;
+	message?: string;
+	resources: HomeCapacityResource[];
+	reportingServers: number;
+	totalServers: number;
+	sampledAt: string | null;
+	note: string;
+}
+
+/** One server row of the infrastructure overview. */
+export interface HomeInfrastructureRow {
+	serverId: string;
+	name: string;
+	/** Administrative status recorded by Notploy; not a reachability probe. */
+	status: "active" | "inactive";
+	serverType: string | null;
+	services: number | null;
+	cpu: number | null;
+	memory: number | null;
+	storage: number | null;
+	os: string | null;
+	sampledAt: string | null;
+	sampleError: string | null;
+}
+
+/** Infrastructure overview: each registered server and what it reports. */
+export interface HomeInfrastructureModel {
+	state: MetricState;
+	message?: string;
+	rows: HomeInfrastructureRow[];
+	note: string;
+}
+
+/** One verified actionable condition. */
+export interface HomeAttentionItem {
+	id: string;
+	severity: "critical" | "warning" | "info";
+	title: string;
+	description?: string;
+	resource?: string;
+	source: string;
+	href?: string;
+	meta?: string;
+}
+
+/** Actionable conditions found across the sources that answered. */
+export interface HomeAttentionModel {
+	state: MetricState;
+	items: HomeAttentionItem[];
+	total: number;
+	message?: string;
 }
 
 /** One side of a deployment (application or compose) and its location. */

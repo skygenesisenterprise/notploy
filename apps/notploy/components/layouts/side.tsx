@@ -3,7 +3,7 @@
 import { Sidebar, useSidebar } from "@notploy/react";
 import { usePathname } from "next/navigation";
 import { useRouter } from "next/router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { resolveAppEnvironment } from "@/lib/product";
 import { cn } from "@/lib/utils";
@@ -14,64 +14,15 @@ import { GlobalHeader } from "./global-header";
 import {
 	createNavigation,
 	findActiveNavigation,
-	isNavigationItemActive,
-	type Navigation,
 	type NavigationEnvironment,
 } from "./navigation";
 import { OrganizationSwitcher } from "./organization-switcher";
+import { QuickSearch } from "./quick-search";
+import { SidebarNavigation } from "./sidebar-navigation";
 import { useWorkspaceLicense } from "./use-workspace-license";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-
-interface SidebarNavigationProps {
-	navigation: Navigation;
-	pathname: string;
-	currentTab?: string;
-}
-
-/**
- * Flat, single-click navigation. Static section headings are rendered as
- * non-interactive labels; every visible destination is a direct menu button.
- */
-function SidebarNavigation({
-	navigation,
-	pathname,
-	currentTab,
-}: SidebarNavigationProps) {
-	const location = { pathname, tab: currentTab };
-
-	return (
-		<>
-			{navigation.sections.map((section) => (
-				<Sidebar.Group key={section.id} className="gap-0.5 pb-1">
-					{!section.hideLabel && section.label && (
-						<Sidebar.GroupLabel className="[&>div>div]:mb-1 [&>div>div]:mt-3 [&>div>div]:text-[12px] [&>div>div]:font-medium">
-							{section.label}
-						</Sidebar.GroupLabel>
-					)}
-					<Sidebar.Menu>
-						{section.items.map((item) => {
-							const isActive = isNavigationItemActive(item, location);
-							return (
-								<Sidebar.MenuButton
-									key={item.id}
-									icon={item.icon}
-									href={item.href}
-									active={isActive}
-									aria-current={isActive ? "page" : undefined}
-									tooltip={item.label}
-								>
-									{item.label}
-								</Sidebar.MenuButton>
-							);
-						})}
-					</Sidebar.Menu>
-				</Sidebar.Group>
-			))}
-		</>
-	);
-}
 
 function MobileCloser() {
 	const pathname = usePathname();
@@ -86,13 +37,24 @@ function MobileCloser() {
 	return null;
 }
 
-const SKELETON_SIDEBAR_SECTIONS = [
-	["w-24", "w-20", "w-20", "w-24", "w-20"],
-	["w-20", "w-16", "w-16", "w-20", "w-28", "w-32"],
-	["w-16", "w-28", "w-36"],
-	["w-16", "w-28", "w-20", "w-24"],
-	["w-24", "w-32", "w-24"],
-	["w-16", "w-16", "w-28"],
+const SKELETON_DIRECT_ITEMS = [
+	"w-20",
+	"w-24",
+	"w-20",
+	"w-20",
+	"w-20",
+	"w-24",
+	"w-24",
+] as const;
+const SKELETON_FOLDER_ITEMS = [
+	"w-20",
+	"w-16",
+	"w-24",
+	"w-20",
+	"w-20",
+	"w-24",
+	"w-24",
+	"w-20",
 ] as const;
 
 const SKELETON_FOOTER_ITEMS = ["w-28", "w-20"] as const;
@@ -110,31 +72,38 @@ function PageSkeleton() {
 						<Skeleton className="h-4 w-32" />
 						<Skeleton className="ml-auto size-3.5 rounded" />
 					</div>
-					<div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden px-3 pb-2">
-						{SKELETON_SIDEBAR_SECTIONS.map((widths, sectionIndex) => (
-							<div
-								key={SKELETON_SIDEBAR_SECTIONS[sectionIndex]?.join("-")}
-								className="flex flex-col gap-1 pb-2"
-							>
-								<div className="flex h-7 items-center px-2">
-									<Skeleton className="h-3 w-20" />
+					<div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden px-3 pb-2">
+						<div className="pb-2">
+							<Skeleton className="h-8 w-full rounded-lg" />
+						</div>
+						<div className="flex flex-col gap-0.5 pb-1">
+							{SKELETON_DIRECT_ITEMS.map((width, itemIndex) => (
+								<div
+									key={`direct-${width}-${itemIndex}`}
+									className="flex h-8.5 items-center gap-2 px-2"
+								>
+									<Skeleton className="size-4 shrink-0 rounded" />
+									<Skeleton className={cn("h-3.5", width)} />
 								</div>
-								{widths.map((width, itemIndex) => (
-									<div
-										key={`${width}-${itemIndex}`}
-										className="flex h-8.5 items-center gap-2 px-2"
-									>
-										<Skeleton className="size-4.5 shrink-0 rounded" />
-										<Skeleton className={cn("h-3.5", width)} />
-									</div>
-								))}
-							</div>
-						))}
+							))}
+						</div>
+						<div className="my-1.5 border-b border-border" />
+						<div className="flex flex-col gap-0.5 pb-1">
+							{SKELETON_FOLDER_ITEMS.map((width, itemIndex) => (
+								<div
+									key={`folder-${width}-${itemIndex}`}
+									className="flex h-8.5 items-center gap-2 px-2"
+								>
+									<Skeleton className="size-4 shrink-0 rounded" />
+									<Skeleton className={cn("h-3.5", width)} />
+								</div>
+							))}
+						</div>
 					</div>
 					<div className="flex shrink-0 flex-col gap-0.5 border-t border-border px-3 py-2">
 						{SKELETON_FOOTER_ITEMS.map((width) => (
 							<div key={width} className="flex h-8.5 items-center gap-2 px-2">
-								<Skeleton className="size-4.5 shrink-0 rounded" />
+								<Skeleton className="size-4 shrink-0 rounded" />
 								<Skeleton className={cn("h-3.5", width)} />
 							</div>
 						))}
@@ -176,6 +145,11 @@ export default function Page({ children, pageTitle }: Props) {
 		undefined,
 	);
 	const [isLoaded, setIsLoaded] = useState(false);
+	const handleOpenChange = useCallback((open: boolean) => {
+		setDefaultOpen(open);
+		// biome-ignore lint/suspicious/noDocumentCookie: persist desktop sidebar preference.
+		document.cookie = `${SIDEBAR_COOKIE_NAME}=${open}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
+	}, []);
 
 	useEffect(() => {
 		const cookieValue = document.cookie
@@ -229,22 +203,28 @@ export default function Page({ children, pageTitle }: Props) {
 	// Render the sidebar tree only when session, permissions and product all
 	// answered, so the menu never shows an empty or wrong tree first.
 	const isNavigationReady =
-		!authLoading && !permissionsLoading && !isCloudLoading && !productLoading;
+		!authLoading &&
+		!permissionsLoading &&
+		!isCloudLoading &&
+		!productLoading &&
+		license !== undefined;
 
 	const resolvedEnvironment = resolveAppEnvironment({ product, isCloud });
 	const environment: NavigationEnvironment =
 		resolvedEnvironment === "self" ? "self" : "cloud";
+	const billingAvailable = resolvedEnvironment === "cloud" && isCloud === true;
 
 	const navigation = useMemo(
 		() =>
 			createNavigation({
 				environment,
+				billingAvailable,
 				auth,
 				permissions,
 				license,
 				whitelabeling,
 			}),
-		[environment, auth, permissions, license, whitelabeling],
+		[environment, billingAvailable, auth, permissions, license, whitelabeling],
 	);
 
 	const currentTab =
@@ -267,11 +247,8 @@ export default function Page({ children, pageTitle }: Props) {
 	return (
 		<Sidebar.Provider
 			defaultOpen={defaultOpen}
-			onOpenChange={(open) => {
-				setDefaultOpen(open);
-				// biome-ignore lint/suspicious/noDocumentCookie: this sets the cookie to keep the sidebar state.
-				document.cookie = `${SIDEBAR_COOKIE_NAME}=${open}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
-			}}
+			onOpenChange={handleOpenChange}
+			animationDuration={150}
 			variant="sidebar"
 			collapsible="icon"
 			className="flex h-svh min-h-0 flex-col overflow-hidden bg-background"
@@ -286,10 +263,14 @@ export default function Page({ children, pageTitle }: Props) {
 						<Sidebar.Close className="ml-auto md:hidden" />
 					</Sidebar.Header>
 					<Sidebar.Content>
+						<div className="px-3 pb-2 group-data-[state=collapsed]/sidebar:px-2">
+							<QuickSearch navigation={navigation} />
+						</div>
 						<SidebarNavigation
 							navigation={navigation}
 							pathname={pathname}
-							currentTab={currentTab}
+							active={activeNavigation}
+							key={auth?.organizationId}
 						/>
 					</Sidebar.Content>
 					{navigation.external.length > 0 && (
@@ -302,6 +283,7 @@ export default function Page({ children, pageTitle }: Props) {
 										href={item.href}
 										target="_blank"
 										rel="noopener noreferrer"
+										aria-label={item.label}
 										tooltip={item.label}
 									>
 										{item.label}

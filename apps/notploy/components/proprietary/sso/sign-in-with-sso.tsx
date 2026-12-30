@@ -103,7 +103,7 @@ export function SignInWithSSO({
 
 			const { data, error } = await authClient.signIn.sso({
 				email: values.email,
-				callbackURL: "/projects",
+				callbackURL: "/home",
 				errorCallbackURL: "/",
 			});
 			if (error) {
@@ -137,7 +137,7 @@ export function SignInWithSSO({
 				toast.error(error.message ?? "Invalid directory credentials");
 				return;
 			}
-			window.location.href = "/projects";
+			window.location.href = "/home";
 		} catch (err) {
 			toast.error(
 				err instanceof Error ? err.message : "Failed to sign in with directory",

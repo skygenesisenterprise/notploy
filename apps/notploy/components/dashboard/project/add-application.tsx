@@ -72,13 +72,23 @@ type AddTemplate = z.infer<typeof AddTemplateSchema>;
 interface Props {
 	environmentId: string;
 	projectName?: string;
+	/** Controlled opening, used by the dashboard Create New menu. */
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 }
 
-export const AddApplication = ({ environmentId, projectName }: Props) => {
+export const AddApplication = ({
+	environmentId,
+	projectName,
+	open,
+	onOpenChange,
+}: Props) => {
 	const utils = api.useUtils();
 	const { servers, showLocalOption, validate } = useDeploymentSources();
 	const { defaultSource } = useDeploymentSourceOptions("application");
-	const [visible, setVisible] = useState(false);
+	const [internalVisible, setInternalVisible] = useState(false);
+	const visible = open ?? internalVisible;
+	const setVisible = onOpenChange ?? setInternalVisible;
 	const slug = slugify(projectName);
 
 	const shouldShowServerDropdown = servers.length > 0;
@@ -131,15 +141,17 @@ export const AddApplication = ({ environmentId, projectName }: Props) => {
 
 	return (
 		<Dialog open={visible} onOpenChange={setVisible}>
-			<DialogTrigger className="w-full">
-				<DropdownMenuItem
-					className="w-full cursor-pointer space-x-3"
-					onSelect={(e) => e.preventDefault()}
-				>
-					<Folder className="size-4 text-muted-foreground" />
-					<span>Application</span>
-				</DropdownMenuItem>
-			</DialogTrigger>
+			{open === undefined ? (
+				<DialogTrigger className="w-full">
+					<DropdownMenuItem
+						className="w-full cursor-pointer space-x-3"
+						onSelect={(e) => e.preventDefault()}
+					>
+						<Folder className="size-4 text-muted-foreground" />
+						<span>Application</span>
+					</DropdownMenuItem>
+				</DialogTrigger>
+			) : null}
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>Create</DialogTitle>

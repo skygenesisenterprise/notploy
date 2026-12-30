@@ -213,11 +213,20 @@ type AddDatabase = z.infer<typeof mySchema>;
 interface Props {
 	environmentId: string;
 	projectName?: string;
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 }
 
-export const AddDatabase = ({ environmentId, projectName }: Props) => {
+export const AddDatabase = ({
+	environmentId,
+	projectName,
+	open,
+	onOpenChange,
+}: Props) => {
 	const utils = api.useUtils();
-	const [visible, setVisible] = useState(false);
+	const [internalVisible, setInternalVisible] = useState(false);
+	const visible = open ?? internalVisible;
+	const setVisible = onOpenChange ?? setInternalVisible;
 	const slug = slugify(projectName);
 	const { servers, showLocalOption, validate } = useDeploymentSources();
 	const libsqlMutation = api.libsql.create.useMutation();
@@ -369,15 +378,17 @@ export const AddDatabase = ({ environmentId, projectName }: Props) => {
 
 	return (
 		<Dialog open={visible} onOpenChange={setVisible}>
-			<DialogTrigger className="w-full">
-				<DropdownMenuItem
-					className="w-full cursor-pointer space-x-3"
-					onSelect={(e) => e.preventDefault()}
-				>
-					<Database className="size-4 text-muted-foreground" />
-					<span>Database</span>
-				</DropdownMenuItem>
-			</DialogTrigger>
+			{open === undefined ? (
+				<DialogTrigger className="w-full">
+					<DropdownMenuItem
+						className="w-full cursor-pointer space-x-3"
+						onSelect={(e) => e.preventDefault()}
+					>
+						<Database className="size-4 text-muted-foreground" />
+						<span>Database</span>
+					</DropdownMenuItem>
+				</DialogTrigger>
+			) : null}
 			<DialogContent className="md:max-h-[90vh]  sm:max-w-2xl">
 				<DialogHeader>
 					<DialogTitle>Databases</DialogTitle>

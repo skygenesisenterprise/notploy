@@ -77,7 +77,7 @@ const nextConfig = {
 		return [
 			{
 				source: "/dashboard",
-				destination: "/projects",
+				destination: "/home",
 				permanent: false,
 			},
 			{

@@ -5,14 +5,11 @@ import { AccountMenu } from "./account-menu";
 import { HelpMenu } from "./help-menu";
 import {
 	type Navigation,
+	type NavigationActiveMatch,
 	type NavigationEnvironment,
-	type NavigationGroup,
-	type NavigationItem,
-	type NavigationSection,
 	navigationBreadcrumbs,
 } from "./navigation";
 import { NotificationsButton } from "./notifications-button";
-import { QuickSearch } from "./quick-search";
 
 const GITHUB_URL = "https://github.com/skygenesisenterprise/notploy";
 
@@ -24,13 +21,7 @@ interface GlobalHeaderProps {
 	notployVersion?: string;
 	canManageUpdates: boolean;
 	updateTag?: string | null;
-	activeNavigation?:
-		| {
-				section: NavigationSection;
-				group?: NavigationGroup;
-				item: NavigationItem;
-		  }
-		| undefined;
+	activeNavigation?: NavigationActiveMatch | undefined;
 	standaloneTitle?: string;
 }
 
@@ -57,21 +48,15 @@ export function GlobalHeader({
 		<header className="z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-4">
 			<NotploySidebar.Trigger />
 
-			<div className="flex min-w-0 flex-1 items-center">
-				<Breadcrumbs size="sm" className="mr-0">
+			<div className="@container flex min-w-0 flex-1 items-center">
+				<Breadcrumbs size="sm" className="mr-0 min-w-0 max-w-full">
 					{breadcrumbs ? (
 						<>
-							<span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-notploy-subtle">
-								{breadcrumbs.sectionLabel}
-							</span>
-							<Breadcrumbs.Separator />
-							{breadcrumbs.groupLabel && breadcrumbs.groupHref && (
-								<>
-									<Breadcrumbs.Link href={breadcrumbs.groupHref}>
-										{breadcrumbs.groupLabel}
-									</Breadcrumbs.Link>
+							{breadcrumbs.folderLabel && (
+								<span className="hidden shrink-0 items-center gap-2 whitespace-nowrap text-notploy-subtle @min-[18rem]:flex">
+									{breadcrumbs.folderLabel}
 									<Breadcrumbs.Separator />
-								</>
+								</span>
 							)}
 							<Breadcrumbs.Current>{breadcrumbs.itemLabel}</Breadcrumbs.Current>
 						</>
@@ -82,9 +67,6 @@ export function GlobalHeader({
 			</div>
 
 			<div className="ml-auto flex shrink-0 items-center gap-1">
-				<div className="hidden sm:block">
-					<QuickSearch navigation={navigation} />
-				</div>
 				<HelpMenu
 					environment={environment}
 					appName={appName}

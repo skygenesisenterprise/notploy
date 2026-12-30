@@ -73,11 +73,20 @@ type AddCompose = z.infer<typeof AddComposeSchema>;
 interface Props {
 	environmentId: string;
 	projectName?: string;
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 }
 
-export const AddCompose = ({ environmentId, projectName }: Props) => {
+export const AddCompose = ({
+	environmentId,
+	projectName,
+	open,
+	onOpenChange,
+}: Props) => {
 	const utils = api.useUtils();
-	const [visible, setVisible] = useState(false);
+	const [internalVisible, setInternalVisible] = useState(false);
+	const visible = open ?? internalVisible;
+	const setVisible = onOpenChange ?? setInternalVisible;
 	const slug = slugify(projectName);
 	const { servers, showLocalOption, validate } = useDeploymentSources();
 	const { defaultSource } = useDeploymentSourceOptions("compose");
@@ -139,15 +148,17 @@ export const AddCompose = ({ environmentId, projectName }: Props) => {
 
 	return (
 		<Dialog open={visible} onOpenChange={setVisible}>
-			<DialogTrigger className="w-full">
-				<DropdownMenuItem
-					className="w-full cursor-pointer space-x-3"
-					onSelect={(e) => e.preventDefault()}
-				>
-					<Circuitry className="size-4 text-muted-foreground" />
-					<span>Compose</span>
-				</DropdownMenuItem>
-			</DialogTrigger>
+			{open === undefined ? (
+				<DialogTrigger className="w-full">
+					<DropdownMenuItem
+						className="w-full cursor-pointer space-x-3"
+						onSelect={(e) => e.preventDefault()}
+					>
+						<Circuitry className="size-4 text-muted-foreground" />
+						<span>Compose</span>
+					</DropdownMenuItem>
+				</DialogTrigger>
+			) : null}
 			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle>Create Compose</DialogTitle>

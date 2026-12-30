@@ -5,13 +5,22 @@ import {
 	Rocket,
 } from "@phosphor-icons/react";
 import { buildActivityPanel } from "../home-activity";
+import {
+	buildAttentionModel,
+	buildCapacityModel,
+	buildInfrastructureModel,
+} from "../home-insights";
 import { metricState, resolvedValue } from "../home-state";
 import { serverStatusGroup, workloadStatusGroup } from "../home-status";
 import type {
 	DeploymentFeedLike,
 	HomeActivityPanel,
+	HomeAttentionModel,
+	HomeCapacityModel,
+	HomeInfrastructureModel,
 	HomeMetric,
 	HomeStatusGroup,
+	MonitoringDatasetLike,
 	OperationalEventFeedLike,
 	ServerLike,
 	SourceState,
@@ -39,12 +48,18 @@ export interface SelfHomeData {
 	canReadServers: boolean;
 	events: OperationalEventFeedLike | undefined;
 	eventsState: SourceState;
+	monitoring?: MonitoringDatasetLike[];
+	monitoringState?: SourceState;
+	canReadMonitoring?: boolean;
 }
 
 export interface SelfHomeModel {
 	metrics: HomeMetric[];
 	statusGroups: HomeStatusGroup[];
 	activity: HomeActivityPanel;
+	capacity: HomeCapacityModel;
+	infrastructure: HomeInfrastructureModel;
+	attention: HomeAttentionModel;
 	/** No project and no service: the instance has nothing to summarise yet. */
 	isEmpty: boolean;
 	/** At least one operational source failed: the page is showing partial data. */
@@ -68,6 +83,11 @@ export const buildSelfHomeModel = (data: SelfHomeData): SelfHomeModel => {
 		eventsState,
 	} = data;
 
+	const canReadMonitoring = !!data.canReadMonitoring;
+	const monitoringState = data.monitoringState ?? {
+		isLoading: false,
+		isError: false,
+	};
 	const statsMetricState = metricState(statsState);
 	const deploymentsState = metricState(activityState, canReadDeployments);
 	const serversMetricState = metricState(serversState, canReadServers);
@@ -98,7 +118,7 @@ export const buildSelfHomeModel = (data: SelfHomeData): SelfHomeModel => {
 			value: resolvedValue(statsMetricState, stats?.services ?? null),
 			state: statsMetricState,
 			description: stats
-				? `${stats.status.running} running · ${stats.status.error} failed`
+				? `${stats.applications} apps · ${stats.compose} compose · ${stats.databases} databases`
 				: "Applications, compose stacks and databases",
 			href: "/overview",
 			icon: Cube,
@@ -148,6 +168,12 @@ export const buildSelfHomeModel = (data: SelfHomeData): SelfHomeModel => {
 		}),
 	];
 
+	const capacity = buildCapacityModel({
+		monitoring: data.monitoring,
+		monitoringState,
+		canReadMonitoring,
+	});
+
 	return {
 		metrics,
 		statusGroups,
@@ -157,6 +183,26 @@ export const buildSelfHomeModel = (data: SelfHomeData): SelfHomeModel => {
 			canReadDeployments,
 			events,
 			eventsState,
+		}),
+		capacity,
+		infrastructure: buildInfrastructureModel({
+			servers,
+			serversState,
+			canReadServers,
+			monitoring: data.monitoring,
+			monitoringState,
+			canReadMonitoring,
+		}),
+		attention: buildAttentionModel({
+			services,
+			servicesState,
+			canReadServices,
+			activity,
+			activityState,
+			canReadDeployments,
+			events,
+			eventsState,
+			capacity,
 		}),
 		isEmpty:
 			statsMetricState === "available" &&

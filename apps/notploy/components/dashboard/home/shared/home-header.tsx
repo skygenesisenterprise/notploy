@@ -1,40 +1,53 @@
 import type * as React from "react";
-import { Badge } from "@/components/ui/badge";
+import { HomeEyebrow } from "./home-primitives";
 
 interface HomeHeaderProps {
 	title: string;
-	description: string;
-	/** What the page covers — instance, workspace or operator scope. */
+	/** Contextual scope label, e.g. "Self-hosted instance". */
+	eyebrow?: string;
+	/** Kept for compatibility; the header favours concise metadata over prose. */
+	description?: string;
 	scope: string;
 	scopeDetail?: string;
+	/** Compact contextual metadata (edition, last update, version…). */
+	meta?: React.ReactNode;
 	actions?: React.ReactNode;
 }
 
 /**
- * Contextual header: title, description, scope and the actions available in
- * this environment. The scope is stated explicitly because the same route
- * serves three very different perimeters.
+ * Page header in the website's section-header language: mono eyebrow, a
+ * restrained title and one line of verified metadata. Explanatory paragraphs
+ * are intentionally avoided.
  */
 export const HomeHeader = ({
 	title,
-	description,
+	eyebrow,
 	scope,
 	scopeDetail,
+	meta,
 	actions,
 }: HomeHeaderProps) => (
-	<header className="flex flex-wrap items-start justify-between gap-3">
-		<div className="min-w-0 space-y-1">
-			<h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-			<p className="max-w-2xl text-sm text-muted-foreground">{description}</p>
-			<div className="flex flex-wrap items-center gap-2 pt-1">
-				<Badge variant="secondary">{scope}</Badge>
-				{scopeDetail && (
-					<span className="text-xs text-muted-foreground">{scopeDetail}</span>
-				)}
+	<header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
+		<div className="min-w-0 space-y-2">
+			<HomeEyebrow label={eyebrow ?? scope} />
+			<div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+				<h1 className="text-[28px] font-medium leading-tight tracking-[-0.03em] sm:text-[30px]">
+					{title}
+				</h1>
+				{scopeDetail ? (
+					<span className="font-mono text-[11px] text-muted-foreground">
+						{scopeDetail}
+					</span>
+				) : null}
 			</div>
+			{meta ? (
+				<div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-muted-foreground">
+					{meta}
+				</div>
+			) : null}
 		</div>
-		{actions && (
+		{actions ? (
 			<div className="flex flex-wrap items-center gap-2">{actions}</div>
-		)}
+		) : null}
 	</header>
 );
