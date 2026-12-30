@@ -41,6 +41,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build shared React package
+        run: pnpm --filter @notploy/react run build
+
       - name: Type-check and build server
         run: |
           pnpm --filter @notploy/server typecheck
