@@ -235,7 +235,7 @@ export const WelcomeSubscription = () => {
 							/>
 						),
 						complete: () => (
-							<CompleteIntro onFinish={() => close("/home")} />
+							<CompleteIntro onFinish={() => close("/projects")} />
 						),
 					})}
 				</div>

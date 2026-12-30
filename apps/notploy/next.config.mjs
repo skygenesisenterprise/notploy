@@ -77,7 +77,7 @@ const nextConfig = {
 		return [
 			{
 				source: "/dashboard",
-				destination: "/home",
+				destination: "/projects",
 				permanent: false,
 			},
 			{
@@ -102,7 +102,12 @@ const nextConfig = {
 					destination: `${apiInternalUrl}/api/:path*`,
 				},
 			],
-			afterFiles: [],
+			afterFiles: [
+				{
+					source: "/services",
+					destination: "/overview",
+				},
+			],
 			fallback: [],
 		};
 	},

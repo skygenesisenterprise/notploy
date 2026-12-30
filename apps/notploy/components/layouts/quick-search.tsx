@@ -92,13 +92,13 @@ export function QuickSearch({ navigation }: QuickSearchProps) {
 				aria-label="Quick search"
 				aria-keyshortcuts="Control+K Meta+K"
 				title="Quick search (Ctrl K)"
-				className="h-8 w-full justify-start gap-2 rounded-lg border border-border bg-transparent px-2.5 text-xs font-normal text-notploy-subtle shadow-none hover:bg-accent group-data-[state=collapsed]/sidebar:w-8 group-data-[state=collapsed]/sidebar:justify-center group-data-[state=collapsed]/sidebar:px-0"
+				className="h-8 w-40 justify-start gap-2 rounded-lg border border-border bg-transparent px-2.5 text-xs font-normal text-notploy-subtle shadow-none hover:bg-accent lg:w-56"
 			>
 				<MagnifyingGlass className="size-4 shrink-0" />
-				<span className="min-w-0 flex-1 truncate text-left group-data-[state=collapsed]/sidebar:hidden">
+				<span className="min-w-0 flex-1 truncate text-left">
 					Quick search...
 				</span>
-				<kbd className="shrink-0 rounded border border-border bg-background px-1.5 py-0.5 font-sans text-[10px] leading-none text-notploy-subtle group-data-[state=collapsed]/sidebar:hidden">
+				<kbd className="shrink-0 rounded border border-border bg-background px-1.5 py-0.5 font-sans text-[10px] leading-none text-notploy-subtle">
 					{isMac ? "⌘ K" : "Ctrl K"}
 				</kbd>
 			</NotployButton>

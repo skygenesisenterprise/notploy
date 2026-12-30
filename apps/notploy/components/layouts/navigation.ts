@@ -13,7 +13,6 @@ import {
 	Cube,
 	Database,
 	DeviceMobile,
-	FlowArrow,
 	Folder,
 	Gauge,
 	GitBranch,
@@ -30,15 +29,12 @@ import {
 	Newspaper,
 	Package,
 	Path,
-	PlugsConnected,
 	Pulse,
-	Question,
 	Robot,
 	Rocket,
 	ShieldCheck,
 	SidebarSimple,
 	SignIn,
-	SlidersHorizontal,
 	SquaresFour,
 	Stack,
 	TagSimple,
@@ -50,6 +46,7 @@ import {
 	Wrench,
 } from "@phosphor-icons/react";
 import type { inferRouterOutputs } from "@trpc/server";
+import { createElement } from "react";
 import type { AppRouter } from "@/server/api/root";
 
 type AuthQueryOutput = inferRouterOutputs<AppRouter>["user"]["get"];
@@ -194,9 +191,10 @@ const NAVIGATION_DESTINATIONS = {
 	},
 	services: {
 		label: "Services",
-		href: "/overview",
+		href: "/services",
 		icon: SquaresFour,
 		activeTab: null,
+		activeRoutes: [{ href: "/overview", activeTab: null }],
 		isEnabled: ({ permissions }) => !!permissions?.service.read,
 	},
 	deployments: {
@@ -261,7 +259,7 @@ const NAVIGATION_DESTINATIONS = {
 		isEnabled: ({ permissions }) => !!permissions?.docker.read,
 	},
 	traefik: {
-		label: "Traefik",
+		label: "Traefik Manager",
 		href: "/traefik",
 		icon: SidebarSimple,
 		isEnabled: ({ permissions }) => !!permissions?.traefikFiles.read,
@@ -326,13 +324,13 @@ const NAVIGATION_DESTINATIONS = {
 		icon: Database,
 	},
 	team: {
-		label: "Members",
+		label: "Users",
 		href: "/settings/users",
 		icon: Users,
 		isEnabled: ({ permissions }) => !!permissions?.member.read,
 	},
 	sessions: {
-		label: "Organization Sessions",
+		label: "Sessions",
 		href: "/settings/sessions",
 		icon: DeviceMobile,
 	},
@@ -519,11 +517,7 @@ type NavigationGroupDefinition = {
 	isEnabled?: (opts: NavigationContext) => boolean;
 };
 
-type NavigationSectionId =
-	| "primary"
-	| "build-deploy"
-	| "infrastructure"
-	| "organization";
+type NavigationSectionId = "overview" | "infrastructure" | "organization";
 
 /**
  * One shared section model across Self and Cloud. Sections and groups keep the
@@ -544,138 +538,45 @@ type NavigationSectionDefinition = {
 
 const NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
 	{
-		id: "primary",
-		label: "Primary",
-		hideLabel: true,
+		id: "overview",
+		label: "Overview",
 		items: [
-			{ destination: "home" },
+			{ destination: "monitoring" },
+			{ destination: "services", environments: ["self", "cloud"] },
 			{ destination: "projects" },
 			{ destination: "deployments" },
-		],
-		groups: [
-			{
-				id: "observability",
-				label: "Observability",
-				icon: Pulse,
-				items: [
-					{ destination: "monitoring", environments: ["self"] },
-					{ destination: "incidents", environments: ["self", "cloud"] },
-					{ destination: "traffic", environments: ["self", "cloud"] },
-				],
-			},
-		],
-	},
-	{
-		id: "build-deploy",
-		label: "Build & Deploy",
-		groups: [
-			{
-				id: "applications",
-				label: "Applications",
-				icon: AppWindow,
-				items: [{ destination: "services", environments: ["self", "cloud"] }],
-			},
-			{
-				id: "automation",
-				label: "Automation",
-				icon: FlowArrow,
-				items: [{ destination: "schedules", environments: ["self", "cloud"] }],
-			},
-			{
-				id: "integrations",
-				label: "Integrations",
-				icon: PlugsConnected,
-				items: [
-					{ destination: "gitProviders" },
-					{ destination: "containerRegistries" },
-					{ destination: "aiProviders", environments: ["self", "cloud"] },
-				],
-			},
-			{
-				id: "storage-databases",
-				label: "Storage & Databases",
-				icon: Database,
-				items: [{ destination: "objectStorage" }],
-			},
+			{ destination: "schedules", environments: ["self", "cloud"] },
 		],
 	},
 	{
 		id: "infrastructure",
 		label: "Infrastructure",
-		groups: [
-			{
-				id: "compute",
-				label: "Compute",
-				icon: HardDrives,
-				items: [
-					{ destination: "servers", environments: ["self", "cloud"] },
-					{ destination: "docker", environments: ["self", "cloud"] },
-					{ destination: "swarm", environments: ["self", "cloud"] },
-					{ destination: "runtime", environments: ["self", "cloud"] },
-				],
-			},
-			{
-				id: "networking",
-				label: "Networking",
-				icon: Network,
-				items: [
-					{ destination: "networks", environments: ["self", "cloud"] },
-					{ destination: "traefik", environments: ["self", "cloud"] },
-					{ destination: "webServer", environments: ["self"] },
-				],
-			},
-			{
-				id: "domains-dns",
-				label: "Domains & DNS",
-				icon: Globe,
-				items: [{ destination: "dnsProviders" }],
-			},
-			{
-				id: "security",
-				label: "Security",
-				icon: ShieldCheck,
-				items: [{ destination: "certificates" }, { destination: "secrets" }],
-			},
+		items: [
+			{ destination: "servers", environments: ["self", "cloud"] },
+			{ destination: "docker", environments: ["self", "cloud"] },
+			{ destination: "swarm", environments: ["self", "cloud"] },
+			{ destination: "networks", environments: ["self", "cloud"] },
+			{ destination: "traefik", environments: ["self", "cloud"] },
+			{ destination: "dnsProviders" },
+			{ destination: "webServer" },
+			{ destination: "objectStorage" },
+			{ destination: "certificates" },
+			{ destination: "sso", environments: ["self", "cloud"] },
+			{ destination: "secrets" },
+			{ destination: "gitProviders" },
+			{ destination: "containerRegistries" },
+			{ destination: "aiProviders", environments: ["self", "cloud"] },
 		],
 	},
 	{
 		id: "organization",
-		label: "Manage organization",
-		groups: [
-			{
-				id: "team-access",
-				label: "Team & Access",
-				icon: Users,
-				items: [
-					{ destination: "team", environments: ["self", "cloud"] },
-					{ destination: "sso", environments: ["self", "cloud"] },
-				],
-			},
-			{
-				id: "activity",
-				label: "Activity",
-				icon: ClipboardText,
-				items: [
-					{ destination: "auditLogs", environments: ["self", "cloud"] },
-					{ destination: "sessions", environments: ["self", "cloud"] },
-				],
-			},
-			{
-				id: "usage-billing",
-				label: "Usage & Billing",
-				icon: CreditCard,
-				items: [{ destination: "billing", environments: ["cloud"] }],
-			},
-			{
-				id: "settings",
-				label: "Settings",
-				icon: SlidersHorizontal,
-				items: [
-					{ destination: "notifications", environments: ["self", "cloud"] },
-					{ destination: "apiKeys", environments: ["cloud"] },
-					{ destination: "tags", environments: ["self", "cloud"] },
-				],
-			},
+		label: "Organization",
+		items: [
+			{ destination: "team", environments: ["self", "cloud"] },
+			{ destination: "sessions", environments: ["self", "cloud"] },
+			{ destination: "auditLogs", environments: ["self", "cloud"] },
+			{ destination: "tags", environments: ["self", "cloud"] },
+			{ destination: "notifications", environments: ["self", "cloud"] },
 		],
 	},
 ];
@@ -688,6 +589,20 @@ type ExternalNavigationDestination = {
 	isEnabled?: (opts: NavigationContext) => boolean;
 };
 
+const DiscordLogoIcon = (({ className }: { className?: string }) =>
+	createElement(
+		"svg",
+		{
+			viewBox: "0 0 24 24",
+			fill: "currentColor",
+			"aria-hidden": "true",
+			className,
+		},
+		createElement("path", {
+			d: "M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z",
+		}),
+	)) as unknown as IconType;
+
 const EXTERNAL_DESTINATIONS = {
 	documentation: {
 		label: "Documentation",
@@ -697,7 +612,7 @@ const EXTERNAL_DESTINATIONS = {
 	support: {
 		label: "Support",
 		href: "https://discord.gg/GUkDugVh34",
-		icon: Question,
+		icon: DiscordLogoIcon,
 	},
 } satisfies Record<string, ExternalNavigationDestination>;
 

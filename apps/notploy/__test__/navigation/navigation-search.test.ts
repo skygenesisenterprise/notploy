@@ -32,14 +32,14 @@ describe("navigation search entries", () => {
 		);
 
 		expect(ids).toEqual(
-			expect.arrayContaining(["home", "projects", "services", "deployments"]),
+			expect.arrayContaining(["projects", "services", "deployments"]),
 		);
 		expect(ids).not.toContain("secrets");
 		expect(ids).not.toContain("sso");
 		expect(ids).not.toContain("billing");
 	});
 
-	it("keeps section and group labels as search breadcrumbs", () => {
+	it("keeps section labels as search breadcrumbs", () => {
 		const navigation = createNavigation({
 			environment: "self",
 			permissions: permissions("server.read"),
@@ -50,10 +50,10 @@ describe("navigation search entries", () => {
 		);
 
 		expect(entry?.sectionLabel).toBe("Infrastructure");
-		expect(entry?.groupLabel).toBe("Compute");
+		expect(entry?.groupLabel).toBeUndefined();
 	});
 
-	it("reports the active parent group for nested routes", () => {
+	it("reports no parent group for flat routes", () => {
 		const navigation = createNavigation({
 			environment: "self",
 			permissions: permissions("certificate.read"),
@@ -63,6 +63,6 @@ describe("navigation search entries", () => {
 			pathname: "/settings/certificates",
 		});
 
-		expect(active?.group?.id).toBe("security");
+		expect(active?.group).toBeUndefined();
 	});
 });

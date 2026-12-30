@@ -32,7 +32,6 @@ import { DashboardLayout } from "@/components/layouts/dashboard-layout";
 import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
 import { StatusTooltip } from "@/components/shared/status-tooltip";
 import {
-	Card,
 	CardContent,
 	CardDescription,
 	CardHeader,
@@ -87,106 +86,99 @@ const Libsql = (
 			<UseKeyboardNav forPage="libsql" />
 
 			<div className="flex flex-col gap-4">
-				<Card className="h-full bg-sidebar  p-2.5 rounded-xl w-full">
-					<div className="rounded-xl bg-background shadow-md ">
-						<CardHeader className="flex flex-row justify-between items-center">
-							<div className="flex min-w-0 flex-col gap-1">
-								<CardTitle className="text-xl flex flex-row gap-2 items-center">
-									<StatusTooltip status={data?.applicationStatus} />
-									<AdvanceBreadcrumb hideEnvironment />
-								</CardTitle>
-								{data?.description && (
-									<CardDescription>{data?.description}</CardDescription>
-								)}
+				<CardHeader className="flex flex-row justify-between items-center">
+					<div className="flex min-w-0 flex-col gap-1">
+						<CardTitle className="text-xl flex flex-row gap-2 items-center">
+							<StatusTooltip status={data?.applicationStatus} />
+							<AdvanceBreadcrumb hideEnvironment />
+						</CardTitle>
+						{data?.description && (
+							<CardDescription>{data?.description}</CardDescription>
+						)}
+					</div>
+					<div className="flex flex-col h-fit w-fit gap-2">
+						<div className="flex flex-row gap-2 justify-end">
+							<UpdateLibsql libsqlId={libsqlId} />
+							{(auth?.role === "owner" || auth?.canCreateServices) && (
+								<TransferService
+									id={libsqlId}
+									type="libsql"
+									serverId={data?.serverId}
+								/>
+							)}
+							{(auth?.role === "owner" || auth?.canCreateServices) && (
+								<MoveService
+									id={libsqlId}
+									type="libsql"
+									currentEnvironmentId={
+										typeof environmentId === "string"
+											? environmentId
+											: undefined
+									}
+								/>
+							)}
+							{(auth?.role === "owner" || auth?.canDeleteServices) && (
+								<DeleteService id={libsqlId} type="libsql" />
+							)}
+						</div>
+					</div>
+				</CardHeader>
+				<CardContent className="space-y-2 py-8 border-t">
+					{data?.server?.serverStatus === "inactive" ? (
+						<div className="flex h-[55vh] border-2 rounded-xl border-dashed p-4">
+							<div className="max-w-3xl mx-auto flex flex-col items-center justify-center self-center gap-3">
+								<HardDrives className="size-10 text-muted-foreground self-center" />
+								<span className="text-center text-base text-muted-foreground">
+									This service is hosted on the server {data.server.name}, but
+									this server has been disabled because your current plan
+									doesn't include enough servers. Please purchase more servers
+									to regain access to this application.
+								</span>
+								<span className="text-center text-base text-muted-foreground">
+									Go to{" "}
+									<Link href="/settings/billing" className="text-primary">
+										Billing
+									</Link>
+								</span>
 							</div>
-							<div className="flex flex-col h-fit w-fit gap-2">
-								<div className="flex flex-row gap-2 justify-end">
-									<UpdateLibsql libsqlId={libsqlId} />
-									{(auth?.role === "owner" || auth?.canCreateServices) && (
-										<TransferService
-											id={libsqlId}
-											type="libsql"
-											serverId={data?.serverId}
-										/>
-									)}
-									{(auth?.role === "owner" || auth?.canCreateServices) && (
-										<MoveService
-											id={libsqlId}
-											type="libsql"
-											currentEnvironmentId={
-												typeof environmentId === "string"
-													? environmentId
-													: undefined
-											}
-										/>
-									)}
-									{(auth?.role === "owner" || auth?.canDeleteServices) && (
-										<DeleteService id={libsqlId} type="libsql" />
-									)}
-								</div>
-							</div>
-						</CardHeader>
-						<CardContent className="space-y-2 py-8 border-t">
-							{data?.server?.serverStatus === "inactive" ? (
-								<div className="flex h-[55vh] border-2 rounded-xl border-dashed p-4">
-									<div className="max-w-3xl mx-auto flex flex-col items-center justify-center self-center gap-3">
-										<HardDrives className="size-10 text-muted-foreground self-center" />
-										<span className="text-center text-base text-muted-foreground">
-											This service is hosted on the server {data.server.name},
-											but this server has been disabled because your current
-											plan doesn't include enough servers. Please purchase more
-											servers to regain access to this application.
-										</span>
-										<span className="text-center text-base text-muted-foreground">
-											Go to{" "}
-											<Link
-												href="/settings/billing"
-												className="text-primary"
-											>
-												Billing
-											</Link>
-										</span>
-									</div>
-								</div>
-							) : (
-								<Tabs
-									value={tab}
-									defaultValue="general"
-									className="w-full"
-									onValueChange={handleTabChange}
-								>
-									<ServiceNavigation
-										items={navItems}
-										value={tab}
-										onValueChange={handleTabChange}
-									/>
+						</div>
+					) : (
+						<Tabs
+							value={tab}
+							defaultValue="general"
+							className="w-full"
+							onValueChange={handleTabChange}
+						>
+							<ServiceNavigation
+								items={navItems}
+								value={tab}
+								onValueChange={handleTabChange}
+							/>
 
-									<TabsContent value="general">
-										<div className="flex flex-col gap-4 pt-2.5">
-											<ShowGeneralLibsql libsqlId={libsqlId} />
-											<ShowInternalLibsqlCredentials libsqlId={libsqlId} />
-											<ShowExternalLibsqlCredentials libsqlId={libsqlId} />
-										</div>
-									</TabsContent>
-									<TabsContent value="environment">
-										<div className="flex flex-col gap-4 pt-2.5">
-											<ShowEnvironment id={libsqlId} type="libsql" />
-										</div>
-									</TabsContent>
-									<TabsContent value="monitoring">
-										<div className="pt-2.5">
-											<div className="flex flex-col gap-4 border rounded-lg p-6">
-												{data?.serverId && isCloud ? (
-													<ContainerPaidMonitoring
-														appName={data?.appName || ""}
-														baseUrl={`${data?.serverId ? `http://${data?.server?.ipAddress}:${data?.server?.metricsConfig?.server?.port}` : "http://localhost:4500"}`}
-														token={
-															data?.server?.metricsConfig?.server?.token || ""
-														}
-													/>
-												) : (
-													<>
-														{/* {monitoring?.enabledFeatures && (
+							<TabsContent value="general">
+								<div className="flex flex-col gap-4 pt-2.5">
+									<ShowGeneralLibsql libsqlId={libsqlId} />
+									<ShowInternalLibsqlCredentials libsqlId={libsqlId} />
+									<ShowExternalLibsqlCredentials libsqlId={libsqlId} />
+								</div>
+							</TabsContent>
+							<TabsContent value="environment">
+								<div className="flex flex-col gap-4 pt-2.5">
+									<ShowEnvironment id={libsqlId} type="libsql" />
+								</div>
+							</TabsContent>
+							<TabsContent value="monitoring">
+								<div className="pt-2.5">
+									<div className="flex flex-col gap-4 border rounded-lg p-6">
+										{data?.serverId && isCloud ? (
+											<ContainerPaidMonitoring
+												appName={data?.appName || ""}
+												baseUrl={`${data?.serverId ? `http://${data?.server?.ipAddress}:${data?.server?.metricsConfig?.server?.port}` : "http://localhost:4500"}`}
+												token={data?.server?.metricsConfig?.server?.token || ""}
+											/>
+										) : (
+											<>
+												{/* {monitoring?.enabledFeatures && (
 															<div className="flex flex-row border w-fit p-4 rounded-lg items-center gap-2">
 																<Label className="text-muted-foreground">
 																	Change Monitoring
@@ -208,43 +200,38 @@ const Libsql = (
 															/>
 														) : (
 															<div> */}
-														<ContainerFreeMonitoring
-															appName={data?.appName || ""}
-														/>
-														{/* </div> */}
-														{/* )} */}
-													</>
-												)}
-											</div>
-										</div>
-									</TabsContent>
-									<TabsContent value="logs">
-										<div className="flex flex-col gap-4  pt-2.5">
-											<ShowDockerLogs
-												serverId={data?.serverId || ""}
-												appName={data?.appName || ""}
-												serviceId={data?.libsqlId}
-											/>
-										</div>
-									</TabsContent>
-									<TabsContent value="backups">
-										<div className="flex flex-col gap-4 pt-2.5">
-											<ServiceBackups id={libsqlId} kind="libsql" />
-										</div>
-									</TabsContent>
-									<TabsContent value="advanced">
-										<div className="flex flex-col gap-4 pt-2.5">
-											<ShowDatabaseAdvancedSettings
-												id={libsqlId}
-												type="libsql"
-											/>
-										</div>
-									</TabsContent>
-								</Tabs>
-							)}
-						</CardContent>
-					</div>
-				</Card>
+												<ContainerFreeMonitoring
+													appName={data?.appName || ""}
+												/>
+												{/* </div> */}
+												{/* )} */}
+											</>
+										)}
+									</div>
+								</div>
+							</TabsContent>
+							<TabsContent value="logs">
+								<div className="flex flex-col gap-4  pt-2.5">
+									<ShowDockerLogs
+										serverId={data?.serverId || ""}
+										appName={data?.appName || ""}
+										serviceId={data?.libsqlId}
+									/>
+								</div>
+							</TabsContent>
+							<TabsContent value="backups">
+								<div className="flex flex-col gap-4 pt-2.5">
+									<ServiceBackups id={libsqlId} kind="libsql" />
+								</div>
+							</TabsContent>
+							<TabsContent value="advanced">
+								<div className="flex flex-col gap-4 pt-2.5">
+									<ShowDatabaseAdvancedSettings id={libsqlId} type="libsql" />
+								</div>
+							</TabsContent>
+						</Tabs>
+					)}
+				</CardContent>
 			</div>
 		</div>
 	);
@@ -305,7 +292,7 @@ export async function getServerSideProps(
 			return {
 				redirect: {
 					permanent: false,
-					destination: "/home",
+					destination: "/projects",
 				},
 			};
 		}

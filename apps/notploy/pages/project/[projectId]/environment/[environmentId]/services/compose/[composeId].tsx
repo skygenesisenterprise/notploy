@@ -42,7 +42,6 @@ import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
 import { StatusTooltip } from "@/components/shared/status-tooltip";
 
 import {
-	Card,
 	CardContent,
 	CardDescription,
 	CardHeader,
@@ -157,149 +156,144 @@ const Service = (
 		<div className="pb-10">
 			<UseKeyboardNav forPage="compose" />
 			<div className="w-full">
-				<Card className="h-full bg-sidebar p-2.5 rounded-xl w-full">
-					<div className="rounded-xl bg-background shadow-md ">
-						<div className="flex flex-col gap-4">
-							<CardHeader className="flex flex-row justify-between items-center">
-								<div className="flex min-w-0 flex-col gap-1">
-									<CardTitle className="text-xl flex flex-row gap-2 items-center">
-										<StatusTooltip status={displayStatus} />
-										<AdvanceBreadcrumb hideEnvironment />
-									</CardTitle>
-									{data?.description && (
-										<CardDescription>{data?.description}</CardDescription>
-									)}
-								</div>
-								<div className="flex flex-col h-fit w-fit gap-2">
-									<div className="flex flex-row gap-2 justify-end">
-										{permissions?.service.create && (
-											<UpdateCompose composeId={composeId} />
-										)}
-
-										{permissions?.service.create && (
-											<TransferService
-												id={composeId}
-												type="compose"
-												serverId={data?.serverId}
-											/>
-										)}
-										{permissions?.service.create && (
-											<MoveService
-												id={composeId}
-												type="compose"
-												currentEnvironmentId={
-													typeof environmentId === "string"
-														? environmentId
-														: undefined
-												}
-											/>
-										)}
-										{permissions?.service.delete && (
-											<DeleteService id={composeId} type="compose" />
-										)}
-									</div>
-								</div>
-							</CardHeader>
+				<div className="flex flex-col gap-4">
+					<CardHeader className="flex flex-row justify-between items-center">
+						<div className="flex min-w-0 flex-col gap-1">
+							<CardTitle className="text-xl flex flex-row gap-2 items-center">
+								<StatusTooltip status={displayStatus} />
+								<AdvanceBreadcrumb hideEnvironment />
+							</CardTitle>
+							{data?.description && (
+								<CardDescription>{data?.description}</CardDescription>
+							)}
 						</div>
-						<CardContent className="space-y-2 py-8 border-t">
-							{data?.server?.serverStatus === "inactive" ? (
-								<div className="flex h-[55vh] border-2 rounded-xl border-dashed p-4">
-									<div className="max-w-3xl mx-auto flex flex-col items-center justify-center self-center gap-3">
-										<HardDrives className="size-10 text-muted-foreground self-center" />
-										<span className="text-center text-base text-muted-foreground">
-											This service is hosted on the server {data.server.name},
-											but this server has been disabled because your current
-											plan doesn't include enough servers. Please purchase more
-											servers to regain access to this application.
-										</span>
-										<span className="text-center text-base text-muted-foreground">
-											Go to{" "}
-											<Link
-												href="/settings/billing"
-												className="text-primary"
-											>
-												Billing
-											</Link>
-										</span>
-									</div>
-								</div>
-							) : (
-								<Tabs
-									value={tab}
-									defaultValue="general"
-									className="w-full"
-									onValueChange={handleTabChange}
-								>
-									<ServiceNavigation
-										items={navItems}
-										value={tab}
-										onValueChange={handleTabChange}
+						<div className="flex flex-col h-fit w-fit gap-2">
+							<div className="flex flex-row gap-2 justify-end">
+								{permissions?.service.create && (
+									<UpdateCompose composeId={composeId} />
+								)}
+
+								{permissions?.service.create && (
+									<TransferService
+										id={composeId}
+										type="compose"
+										serverId={data?.serverId}
 									/>
+								)}
+								{permissions?.service.create && (
+									<MoveService
+										id={composeId}
+										type="compose"
+										currentEnvironmentId={
+											typeof environmentId === "string"
+												? environmentId
+												: undefined
+										}
+									/>
+								)}
+								{permissions?.service.delete && (
+									<DeleteService id={composeId} type="compose" />
+								)}
+							</div>
+						</div>
+					</CardHeader>
+				</div>
+				<CardContent className="space-y-2 py-8 border-t">
+					{data?.server?.serverStatus === "inactive" ? (
+						<div className="flex h-[55vh] border-2 rounded-xl border-dashed p-4">
+							<div className="max-w-3xl mx-auto flex flex-col items-center justify-center self-center gap-3">
+								<HardDrives className="size-10 text-muted-foreground self-center" />
+								<span className="text-center text-base text-muted-foreground">
+									This service is hosted on the server {data.server.name}, but
+									this server has been disabled because your current plan
+									doesn't include enough servers. Please purchase more servers
+									to regain access to this application.
+								</span>
+								<span className="text-center text-base text-muted-foreground">
+									Go to{" "}
+									<Link href="/settings/billing" className="text-primary">
+										Billing
+									</Link>
+								</span>
+							</div>
+						</div>
+					) : (
+						<Tabs
+							value={tab}
+							defaultValue="general"
+							className="w-full"
+							onValueChange={handleTabChange}
+						>
+							<ServiceNavigation
+								items={navItems}
+								value={tab}
+								onValueChange={handleTabChange}
+							/>
 
-									<TabsContent value="general">
-										<div className="flex flex-col gap-4 pt-2.5">
-											<ShowGeneralCompose composeId={composeId} />
-										</div>
-									</TabsContent>
-									{permissions?.envVars.read && (
-										<TabsContent value="environment">
-											<div className="flex flex-col gap-4 pt-2.5">
-												<ShowEnvironment id={composeId} type="compose" />
-											</div>
-										</TabsContent>
-									)}
-									{(permissions?.service.create ||
-										permissions?.volumeBackup.read) && (
-										<TabsContent value="backups">
-											<div className="flex flex-col gap-4 pt-2.5">
-												<ServiceBackups
-													id={composeId}
-													kind="compose"
+							<TabsContent value="general">
+								<div className="flex flex-col gap-4 pt-2.5">
+									<ShowGeneralCompose composeId={composeId} />
+								</div>
+							</TabsContent>
+							{permissions?.envVars.read && (
+								<TabsContent value="environment">
+									<div className="flex flex-col gap-4 pt-2.5">
+										<ShowEnvironment id={composeId} type="compose" />
+									</div>
+								</TabsContent>
+							)}
+							{(permissions?.service.create ||
+								permissions?.volumeBackup.read) && (
+								<TabsContent value="backups">
+									<div className="flex flex-col gap-4 pt-2.5">
+										<ServiceBackups
+											id={composeId}
+											kind="compose"
+											serverId={data?.serverId || ""}
+											canDatabase={!!permissions?.service.create}
+											canVolume={!!permissions?.volumeBackup.read}
+										/>
+									</div>
+								</TabsContent>
+							)}
+
+							{permissions?.schedule.read && (
+								<TabsContent value="schedules">
+									<div className="flex flex-col gap-4 pt-2.5">
+										<ShowSchedules id={composeId} scheduleType="compose" />
+									</div>
+								</TabsContent>
+							)}
+							{permissions?.service.read && (
+								<TabsContent value="containers">
+									<div className="flex flex-col gap-4 pt-2.5">
+										<ShowComposeContainers
+											serverId={data?.serverId || undefined}
+											appName={data?.appName || ""}
+											appType={data?.composeType || "docker-compose"}
+											serviceId={data?.composeId}
+										/>
+									</div>
+								</TabsContent>
+							)}
+
+							{permissions?.monitoring.read && (
+								<TabsContent value="monitoring">
+									<div className="pt-2.5">
+										<div className="flex flex-col border rounded-lg ">
+											{data?.serverId && isManagedCloud ? (
+												<ComposePaidMonitoring
 													serverId={data?.serverId || ""}
-													canDatabase={!!permissions?.service.create}
-													canVolume={!!permissions?.volumeBackup.read}
-												/>
-											</div>
-										</TabsContent>
-									)}
-
-									{permissions?.schedule.read && (
-										<TabsContent value="schedules">
-											<div className="flex flex-col gap-4 pt-2.5">
-												<ShowSchedules id={composeId} scheduleType="compose" />
-											</div>
-										</TabsContent>
-									)}
-									{permissions?.service.read && (
-										<TabsContent value="containers">
-											<div className="flex flex-col gap-4 pt-2.5">
-												<ShowComposeContainers
-													serverId={data?.serverId || undefined}
+													baseUrl={`${data?.serverId ? `http://${data?.server?.ipAddress}:${data?.server?.metricsConfig?.server?.port}` : "http://localhost:4500"}`}
 													appName={data?.appName || ""}
+													token={
+														data?.server?.metricsConfig?.server?.token || ""
+													}
 													appType={data?.composeType || "docker-compose"}
-													serviceId={data?.composeId}
 												/>
-											</div>
-										</TabsContent>
-									)}
-
-									{permissions?.monitoring.read && (
-										<TabsContent value="monitoring">
-											<div className="pt-2.5">
-												<div className="flex flex-col border rounded-lg ">
-													{data?.serverId && isManagedCloud ? (
-														<ComposePaidMonitoring
-															serverId={data?.serverId || ""}
-															baseUrl={`${data?.serverId ? `http://${data?.server?.ipAddress}:${data?.server?.metricsConfig?.server?.port}` : "http://localhost:4500"}`}
-															appName={data?.appName || ""}
-															token={
-																data?.server?.metricsConfig?.server?.token || ""
-															}
-															appType={data?.composeType || "docker-compose"}
-														/>
-													) : (
-														<>
-															{/* {monitoring?.enabledFeatures &&
+											) : (
+												<>
+													{/* {monitoring?.enabledFeatures &&
 															isCloud &&
 															data?.serverId && (
 																<div className="flex flex-row border w-fit p-4 rounded-lg items-center gap-2 m-4">
@@ -323,86 +317,84 @@ const Service = (
 																appType={data?.composeType || "docker-compose"}
 															/>
 														) : ( */}
-															{/* <div> */}
-															<ComposeFreeMonitoring
-																serverId={data?.serverId || ""}
-																appName={data?.appName || ""}
-																appType={data?.composeType || "docker-compose"}
-															/>
-															{/* </div> */}
-															{/* )} */}
-														</>
-													)}
-												</div>
-											</div>
-										</TabsContent>
-									)}
-
-									{permissions?.logs.read && (
-										<TabsContent value="logs">
-											<div className="flex flex-col gap-4 pt-2.5">
-												{data?.composeType === "docker-compose" ? (
-													<ShowDockerLogsCompose
+													{/* <div> */}
+													<ComposeFreeMonitoring
 														serverId={data?.serverId || ""}
 														appName={data?.appName || ""}
 														appType={data?.composeType || "docker-compose"}
-														serviceId={data?.composeId}
 													/>
-												) : (
-													<ShowDockerLogsStack
-														serverId={data?.serverId || ""}
-														appName={data?.appName || ""}
-														serviceId={data?.composeId}
-													/>
-												)}
-											</div>
-										</TabsContent>
-									)}
-
-									{permissions?.deployment.read && (
-										<TabsContent value="deployments" className="w-full pt-2.5">
-											<div className="flex flex-col gap-4 border rounded-lg">
-												<ShowDeployments
-													id={composeId}
-													type="compose"
-													serverId={data?.serverId || ""}
-													refreshToken={data?.refreshToken || ""}
-												/>
-											</div>
-										</TabsContent>
-									)}
-
-									{permissions?.domain.read && (
-										<TabsContent value="domains">
-											<div className="flex flex-col gap-4 pt-2.5">
-												<ShowDomains id={composeId} type="compose" />
-											</div>
-										</TabsContent>
-									)}
-
-									<TabsContent value="patches" className="w-full">
-										<div className="flex flex-col gap-4 pt-2.5">
-											<ShowPatches id={composeId} type="compose" />
+													{/* </div> */}
+													{/* )} */}
+												</>
+											)}
 										</div>
-									</TabsContent>
-
-									{permissions?.service.create && (
-										<TabsContent value="advanced">
-											<div className="flex flex-col gap-4 pt-2.5">
-												<AddCommandCompose composeId={composeId} />
-												<ShowVolumes id={composeId} type="compose" />
-												<ShowImport composeId={composeId} />
-												<AssignComposeNetworks composeId={composeId} />
-												<IsolatedDeploymentTab composeId={composeId} />
-												<FreshVolumes composeId={composeId} />
-											</div>
-										</TabsContent>
-									)}
-								</Tabs>
+									</div>
+								</TabsContent>
 							)}
-						</CardContent>
-					</div>
-				</Card>
+
+							{permissions?.logs.read && (
+								<TabsContent value="logs">
+									<div className="flex flex-col gap-4 pt-2.5">
+										{data?.composeType === "docker-compose" ? (
+											<ShowDockerLogsCompose
+												serverId={data?.serverId || ""}
+												appName={data?.appName || ""}
+												appType={data?.composeType || "docker-compose"}
+												serviceId={data?.composeId}
+											/>
+										) : (
+											<ShowDockerLogsStack
+												serverId={data?.serverId || ""}
+												appName={data?.appName || ""}
+												serviceId={data?.composeId}
+											/>
+										)}
+									</div>
+								</TabsContent>
+							)}
+
+							{permissions?.deployment.read && (
+								<TabsContent value="deployments" className="w-full pt-2.5">
+									<div className="flex flex-col gap-4 border rounded-lg">
+										<ShowDeployments
+											id={composeId}
+											type="compose"
+											serverId={data?.serverId || ""}
+											refreshToken={data?.refreshToken || ""}
+										/>
+									</div>
+								</TabsContent>
+							)}
+
+							{permissions?.domain.read && (
+								<TabsContent value="domains">
+									<div className="flex flex-col gap-4 pt-2.5">
+										<ShowDomains id={composeId} type="compose" />
+									</div>
+								</TabsContent>
+							)}
+
+							<TabsContent value="patches" className="w-full">
+								<div className="flex flex-col gap-4 pt-2.5">
+									<ShowPatches id={composeId} type="compose" />
+								</div>
+							</TabsContent>
+
+							{permissions?.service.create && (
+								<TabsContent value="advanced">
+									<div className="flex flex-col gap-4 pt-2.5">
+										<AddCommandCompose composeId={composeId} />
+										<ShowVolumes id={composeId} type="compose" />
+										<ShowImport composeId={composeId} />
+										<AssignComposeNetworks composeId={composeId} />
+										<IsolatedDeploymentTab composeId={composeId} />
+										<FreshVolumes composeId={composeId} />
+									</div>
+								</TabsContent>
+							)}
+						</Tabs>
+					)}
+				</CardContent>
 			</div>
 		</div>
 	);
@@ -464,7 +456,7 @@ export async function getServerSideProps(
 			return {
 				redirect: {
 					permanent: false,
-					destination: "/home",
+					destination: "/projects",
 				},
 			};
 		}

@@ -17,8 +17,8 @@ export function SignInWithGithub({ display = "full" }: Props) {
 		try {
 			const { error } = await authClient.signIn.social({
 				provider: "github",
-				callbackURL: "/home",
-				newUserCallbackURL: "/home?signup=github",
+				callbackURL: "/projects",
+				newUserCallbackURL: "/projects?signup=github",
 				errorCallbackURL: "/",
 			});
 			if (error) {

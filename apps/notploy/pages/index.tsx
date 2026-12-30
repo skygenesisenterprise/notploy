@@ -204,7 +204,7 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 
 			if (status === "approved" && token) {
 				toast.success("Logged in successfully");
-				router.push("/home");
+				router.push("/projects");
 				return;
 			}
 			if (status === "expired") {
@@ -270,7 +270,7 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 			}
 
 			toast.success("Logged in successfully");
-			router.push("/home");
+			router.push("/projects");
 		} catch (caught) {
 			if (!isCeremonyCancellation(caught)) {
 				const message =
@@ -323,7 +323,7 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 			}
 
 			toast.success("Logged in successfully");
-			router.push("/home");
+			router.push("/projects");
 		} catch {
 			toast.error("An error occurred while logging in");
 		} finally {
@@ -352,7 +352,7 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 			}
 
 			toast.success("Logged in successfully");
-			router.push("/home");
+			router.push("/projects");
 		} catch {
 			toast.error("An error occurred while verifying 2FA code");
 		} finally {
@@ -387,7 +387,7 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 				}
 
 				toast.success("Logged in successfully");
-				router.push("/home");
+				router.push("/projects");
 				return;
 			}
 
@@ -404,7 +404,7 @@ export default function Home({ IS_CLOUD, enforceSSO }: Props) {
 			}
 
 			toast.success("Logged in successfully");
-			router.push("/home");
+			router.push("/projects");
 		} catch {
 			toast.error("An error occurred while verifying backup code");
 		} finally {
@@ -800,7 +800,7 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
 				return {
 					redirect: {
 						permanent: false,
-						destination: "/home",
+						destination: "/projects",
 					},
 				};
 			}
@@ -831,7 +831,7 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
 		return {
 			redirect: {
 				permanent: false,
-				destination: "/home",
+				destination: "/projects",
 			},
 		};
 	}

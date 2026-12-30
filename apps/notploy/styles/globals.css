@@ -285,10 +285,70 @@ body[data-scroll-locked] [data-slot="sidebar-inset"] {
 		--overlay: rgba(0, 0, 0, 0.2);
 	}
 
+	/*
+	 * Dark theme aligned with the Notploy website (web/apps/website/styles/tailwind.css):
+	 * near-black canvas, warm off-white text and warm neutral surfaces.
+	 */
 	[data-mode="dark"] {
 		color-scheme: dark;
 		--terminal-paste: rgba(255, 255, 255, 0.2);
 		--overlay: rgba(0, 0, 0, 0.5);
+
+		--background: oklch(0.1913 0 0);
+		--foreground: oklch(0.9173 0.0133 82.4015);
+		--card: oklch(0.2264 0 0);
+		--card-foreground: oklch(0.9173 0.0133 82.4015);
+		--popover: oklch(0.2264 0 0);
+		--popover-foreground: oklch(0.9173 0.0133 82.4015);
+		--primary: oklch(0.852 0.0205 100.6306);
+		--primary-foreground: oklch(0.3329 0 0);
+		--secondary: oklch(0.252 0 0);
+		--secondary-foreground: oklch(0.852 0.0205 100.6306);
+		--muted: oklch(0.285 0 0);
+		--muted-foreground: oklch(0.6348 0.0113 81.7875);
+		--accent: oklch(0.3329 0 0);
+		--accent-foreground: oklch(0.852 0.0205 100.6306);
+		--destructive: oklch(0.6368 0.2078 25.3313);
+		--destructive-foreground: oklch(1 0 0);
+		--border: oklch(0.2931 0 0);
+		--input: oklch(0.2931 0 0);
+		--ring: oklch(0.852 0.0205 100.6306);
+		--chart-1: oklch(0.6863 0.1743 34.2614);
+		--chart-2: oklch(0.859 0.0209 74.6369);
+		--chart-3: oklch(0.6348 0.0113 81.7875);
+		--chart-4: oklch(0.4681 0.0069 84.5829);
+		--chart-5: oklch(0.3523 0 0);
+		--sidebar: oklch(0.1913 0 0);
+		--sidebar-foreground: oklch(0.9173 0.0133 82.4015);
+		--sidebar-primary: oklch(0.852 0.0205 100.6306);
+		--sidebar-primary-foreground: oklch(0.3329 0 0);
+		--sidebar-accent: oklch(0.3329 0 0);
+		--sidebar-accent-foreground: oklch(0.852 0.0205 100.6306);
+		--sidebar-border: oklch(0.2931 0 0);
+		--sidebar-ring: oklch(0.852 0.0205 100.6306);
+		--tracking-normal: 0.01em;
+
+		/* Library tokens used directly by components (text-notploy-*, bg-notploy-*). */
+		--color-notploy-canvas: oklch(0.1913 0 0);
+		--color-notploy-elevated: oklch(0.2264 0 0);
+		--color-notploy-recessed: oklch(0.252 0 0);
+		--color-notploy-base: oklch(0.2264 0 0);
+		--color-notploy-tint: oklch(0.3329 0 0);
+		--color-notploy-contrast: oklch(0.852 0.0205 100.6306);
+		--color-notploy-overlay: oklch(0.2264 0 0);
+		--color-notploy-control: oklch(0.2264 0 0);
+		--color-notploy-interact: oklch(0.3329 0 0);
+		--color-notploy-fill: oklch(0.285 0 0);
+		--color-notploy-fill-hover: oklch(0.3329 0 0);
+		--color-notploy-line: oklch(0.2931 0 0);
+		--color-notploy-hairline: oklch(0.2931 0 0);
+		--color-notploy-focus: oklch(0.852 0.0205 100.6306);
+		--text-color-notploy-default: oklch(0.9173 0.0133 82.4015);
+		--text-color-notploy-strong: oklch(0.9173 0.0133 82.4015);
+		--text-color-notploy-subtle: oklch(0.6348 0.0113 81.7875);
+		--text-color-notploy-inactive: oklch(0.4681 0.0069 84.5829);
+		--text-color-notploy-placeholder: oklch(0.4681 0.0069 84.5829);
+		--text-color-notploy-danger: oklch(0.6368 0.2078 25.3313);
 	}
 }
 
@@ -617,6 +677,12 @@ body[data-scroll-locked] [data-slot="sidebar-inset"] {
 			animation: none;
 		}
 	}
+}
+
+/* Keep the sidebar surface and states aligned with the rest of the panel. */
+[data-sidebar-wrapper] {
+	--sidebar-bg: var(--background);
+	--sidebar-active-bg: var(--accent);
 }
 
 @media (prefers-reduced-motion: reduce) {

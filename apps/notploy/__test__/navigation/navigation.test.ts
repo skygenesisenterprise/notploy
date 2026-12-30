@@ -70,31 +70,9 @@ function groupIds(navigation: Navigation): string[] {
 	);
 }
 
-const SECTION_IDS = [
-	"primary",
-	"build-deploy",
-	"infrastructure",
-	"organization",
-] as const;
+const SECTION_IDS = ["overview", "infrastructure", "organization"] as const;
 
-const SECTION_LABELS = [
-	"Primary",
-	"Build & Deploy",
-	"Infrastructure",
-	"Manage organization",
-] as const;
-
-const CANONICAL_GROUPS: Record<string, readonly string[]> = {
-	primary: ["observability"],
-	"build-deploy": [
-		"applications",
-		"automation",
-		"integrations",
-		"storage-databases",
-	],
-	infrastructure: ["compute", "networking", "domains-dns", "security"],
-	organization: ["team-access", "activity", "usage-billing", "settings"],
-};
+const SECTION_LABELS = ["Overview", "Infrastructure", "Organization"] as const;
 
 function create(
 	environment: NavigationEnvironment,
@@ -109,112 +87,101 @@ function create(
 }
 
 const SELF_EXACT = [
-	"home",
+	"monitoring",
+	"services",
 	"projects",
 	"deployments",
-	"monitoring",
-	"traffic",
-	"services",
 	"schedules",
+	"servers",
+	"docker",
+	"swarm",
+	"networks",
+	"traefik",
+	"dnsProviders",
+	"webServer",
+	"objectStorage",
+	"certificates",
+	"sso",
+	"secrets",
 	"gitProviders",
 	"containerRegistries",
 	"aiProviders",
-	"objectStorage",
-	"servers",
-	"docker",
-	"swarm",
-	"runtime",
-	"networks",
-	"traefik",
-	"webServer",
-	"dnsProviders",
-	"certificates",
-	"secrets",
 	"team",
-	"sso",
-	"auditLogs",
 	"sessions",
-	"notifications",
+	"auditLogs",
 	"tags",
+	"notifications",
 ];
 
 const CLOUD_FREE_EXACT = [
-	"home",
+	"monitoring",
+	"services",
 	"projects",
 	"deployments",
-	"traffic",
-	"services",
-	"gitProviders",
-	"aiProviders",
 	"servers",
 	"docker",
 	"swarm",
-	"runtime",
 	"networks",
 	"traefik",
 	"dnsProviders",
+	"webServer",
 	"certificates",
+	"gitProviders",
+	"aiProviders",
 	"sessions",
-	"billing",
 	"notifications",
 ];
 
 const CLOUD_PRO_EXACT = [
-	"home",
+	"monitoring",
+	"services",
 	"projects",
 	"deployments",
-	"traffic",
-	"services",
 	"schedules",
-	"gitProviders",
-	"containerRegistries",
-	"aiProviders",
-	"objectStorage",
 	"servers",
 	"docker",
 	"swarm",
-	"runtime",
 	"networks",
 	"traefik",
 	"dnsProviders",
+	"webServer",
+	"objectStorage",
 	"certificates",
 	"secrets",
+	"gitProviders",
+	"containerRegistries",
+	"aiProviders",
 	"team",
 	"sessions",
-	"billing",
-	"notifications",
-	"apiKeys",
 	"tags",
+	"notifications",
 ];
 
 const CLOUD_ENTERPRISE_EXACT = [
-	"home",
+	"monitoring",
+	"services",
 	"projects",
 	"deployments",
-	"traffic",
-	"services",
 	"schedules",
-	"gitProviders",
-	"containerRegistries",
-	"aiProviders",
-	"objectStorage",
 	"servers",
 	"docker",
 	"swarm",
-	"runtime",
 	"networks",
 	"traefik",
 	"dnsProviders",
+	"webServer",
+	"objectStorage",
 	"certificates",
-	"secrets",
-	"team",
 	"sso",
-	"auditLogs",
+	"secrets",
+	"gitProviders",
+	"containerRegistries",
+	"aiProviders",
+	"team",
 	"sessions",
-	"billing",
-	"notifications",
-	"apiKeys",
+	"auditLogs",
 	"tags",
+	"notifications",
 ];
 
 describe("navigation environments", () => {
@@ -222,16 +189,24 @@ describe("navigation environments", () => {
 		expect(itemIds(create("self"))).toEqual(SELF_EXACT);
 	});
 
-	it("keeps the exact Cloud set and excludes self-only destinations", () => {
+	it("keeps the exact Cloud set matching Self-hosted destinations", () => {
 		expect(itemIds(create("cloud"))).toEqual(CLOUD_ENTERPRISE_EXACT);
 	});
 
-	it("shows Incidents only to instance administrators", () => {
-		expect(itemIds(create("self"))).not.toContain("incidents");
-		const navigation = create("self", {
-			auth: { role: "owner" } as unknown as NavigationOptions["auth"],
-		});
-		expect(itemIds(navigation)).toContain("incidents");
+	it("does not show removed legacy destinations", () => {
+		const ids = itemIds(create("self"));
+
+		for (const id of [
+			"incidents",
+			"operations",
+			"traffic",
+			"runtime",
+			"storage",
+			"billing",
+			"apiKeys",
+		]) {
+			expect(ids).not.toContain(id);
+		}
 	});
 });
 
@@ -279,7 +254,6 @@ describe("navigation licences", () => {
 				"dnsProviders",
 				"certificates",
 				"notifications",
-				"billing",
 				"sessions",
 			]),
 		);
@@ -296,7 +270,6 @@ describe("navigation licences", () => {
 				"schedules",
 				"tags",
 				"team",
-				"apiKeys",
 			]),
 		);
 		expect(ids).not.toContain("sso");
@@ -316,7 +289,6 @@ describe("navigation licences", () => {
 				"auditLogs",
 				"tags",
 				"team",
-				"apiKeys",
 			]),
 		);
 	});
@@ -364,34 +336,25 @@ describe("navigation licences", () => {
 		}
 	});
 
-	it("applies licences inside groups and removes empty groups", () => {
-		const free = create("cloud", { license: "free" });
-		const pro = create("cloud", { license: "pro" });
-		const enterprise = create("cloud", { license: "enterprise" });
+	it("filters organization entries by licence", () => {
+		const organizationItems = (license: "free" | "pro" | "enterprise") =>
+			create("cloud", { license })
+				.sections.find((section) => section.id === "organization")
+				?.items.map((item) => item.id);
 
-		const group = (navigation: Navigation, id: string) =>
-			navigation.sections
-				.find((section) => section.id === "organization")
-				?.groups?.find((candidate) => candidate.id === id);
-
-		expect(group(free, "activity")?.items.map((item) => item.id)).toEqual([
+		expect(organizationItems("free")).toEqual(["sessions", "notifications"]);
+		expect(organizationItems("pro")).toEqual([
+			"team",
 			"sessions",
-		]);
-		expect(group(pro, "activity")?.items.map((item) => item.id)).toEqual([
-			"sessions",
-		]);
-		expect(group(enterprise, "activity")?.items.map((item) => item.id)).toEqual([
-			"auditLogs",
-			"sessions",
-		]);
-
-		expect(group(free, "settings")?.items.map((item) => item.id)).toEqual([
-			"notifications",
-		]);
-		expect(group(pro, "settings")?.items.map((item) => item.id)).toEqual([
-			"notifications",
-			"apiKeys",
 			"tags",
+			"notifications",
+		]);
+		expect(organizationItems("enterprise")).toEqual([
+			"team",
+			"sessions",
+			"auditLogs",
+			"tags",
+			"notifications",
 		]);
 	});
 });
@@ -401,9 +364,8 @@ describe("navigation permissions", () => {
 		const navigation = create("self", { permissions: undefined });
 
 		expect(itemIds(navigation)).toEqual([
-			"home",
-			"projects",
 			"monitoring",
+			"projects",
 			"sessions",
 		]);
 	});
@@ -411,7 +373,11 @@ describe("navigation permissions", () => {
 	it("keeps entries that are not permission-guarded", () => {
 		const navigation = create("cloud", { permissions: undefined });
 
-		expect(itemIds(navigation)).toEqual(["home", "projects", "sessions"]);
+		expect(itemIds(navigation)).toEqual([
+			"monitoring",
+			"projects",
+			"sessions",
+		]);
 	});
 
 	it("never lets a licence bypass permission checks", () => {
@@ -420,10 +386,14 @@ describe("navigation permissions", () => {
 			permissions: permissions(),
 		});
 
-		expect(itemIds(navigation)).toEqual(["home", "projects", "sessions"]);
+		expect(itemIds(navigation)).toEqual([
+			"monitoring",
+			"projects",
+			"sessions",
+		]);
 	});
 
-	it("keeps the same rules for direct items and grouped items", () => {
+	it("filters infrastructure entries by permission", () => {
 		const navigation = create("self", {
 			permissions: permissions("server.read"),
 		});
@@ -431,15 +401,10 @@ describe("navigation permissions", () => {
 			(section) => section.id === "infrastructure",
 		);
 
-		expect(infrastructure?.groups?.map((group) => group.id)).toEqual([
-			"compute",
-		]);
-		expect(infrastructure?.groups?.[0]?.items.map((item) => item.id)).toEqual([
-			"servers",
-		]);
+		expect(infrastructure?.items.map((item) => item.id)).toEqual(["servers"]);
 	});
 
-	it("removes a group when every entry is filtered out", () => {
+	it("keeps unguarded entries when every guarded entry is filtered out", () => {
 		const navigation = create("self", {
 			permissions: permissions("docker.read"),
 		});
@@ -447,13 +412,16 @@ describe("navigation permissions", () => {
 			(section) => section.id === "infrastructure",
 		);
 
-		expect(infrastructure?.groups?.map((group) => group.id)).toEqual([
-			"compute",
-			"networking",
+		expect(infrastructure?.items.map((item) => item.id)).toEqual([
+			"docker",
+			"swarm",
+			"networks",
 		]);
 		expect(
-			infrastructure?.groups?.find((group) => group.id === "security"),
-		).toBeUndefined();
+			navigation.sections
+				.find((section) => section.id === "organization")
+				?.items.map((item) => item.id),
+		).toEqual(["sessions"]);
 	});
 });
 
@@ -469,35 +437,19 @@ describe("navigation structure", () => {
 			expect(navigation.sections.map((section) => section.label)).toEqual(
 				SECTION_LABELS,
 			);
-			expect(
-				navigation.sections.find((section) => section.id === "primary")
-					?.hideLabel,
-			).toBe(true);
 
 			for (const section of navigation.sections) {
-				expect(
-					section.items.length + (section.groups?.length ?? 0),
-				).toBeGreaterThan(0);
-				for (const group of section.groups ?? []) {
-					expect(group.items.length).toBeGreaterThan(0);
-					expect(group.label.length).toBeGreaterThan(0);
-				}
+				expect(section.items.length).toBeGreaterThan(0);
 			}
 		},
 	);
 
 	it.each<NavigationEnvironment>(["self", "cloud"])(
-		"keeps the same group logic in %s",
+		"renders a flat list with no groups in %s",
 		(environment) => {
 			const navigation = create(environment);
 
-			for (const section of navigation.sections) {
-				const groups = section.groups?.map((group) => group.id) ?? [];
-				const canonical = CANONICAL_GROUPS[section.id] ?? [];
-				expect(groups).toEqual(
-					canonical.filter((group) => groups.includes(group)),
-				);
-			}
+			expect(groupIds(navigation)).toEqual([]);
 		},
 	);
 
@@ -588,14 +540,14 @@ describe("navigation structure", () => {
 		expect(findItem(self, "docker")?.label).toBe("Docker");
 		expect(findItem(self, "tags")?.label).toBe("Tags");
 		expect(findItem(cloud, "tags")?.label).toBe("Tags");
-		expect(findItem(self, "team")?.label).toBe("Members");
-		expect(findItem(cloud, "team")?.label).toBe("Members");
+		expect(findItem(self, "team")?.label).toBe("Users");
+		expect(findItem(cloud, "team")?.label).toBe("Users");
 		expect(findItem(self, "secrets")?.label).toBe("Secrets Manager");
 		expect(findItem(self, "containerRegistries")?.label).toBe(
 			"Container Registries",
 		);
-		expect(findItem(self, "traefik")?.label).toBe("Traefik");
-		expect(findItem(self, "sessions")?.label).toBe("Organization Sessions");
+		expect(findItem(self, "traefik")?.label).toBe("Traefik Manager");
+		expect(findItem(self, "sessions")?.label).toBe("Sessions");
 	});
 });
 
@@ -659,23 +611,23 @@ describe("navigation routes", () => {
 		).toBe(false);
 	});
 
-	it("finds the active destination in a group", () => {
+	it("finds the active destination in a flat section", () => {
 		const active = findActiveNavigation(create("self"), {
 			pathname: "/settings/certificates",
 		});
 
 		expect(active?.section.id).toBe("infrastructure");
-		expect(active?.group?.id).toBe("security");
+		expect(active?.group).toBeUndefined();
 		expect(active?.item.id).toBe("certificates");
 	});
 
 	it("finds the active destination on cloud", () => {
 		const active = findActiveNavigation(create("cloud"), {
-			pathname: "/settings/billing",
+			pathname: "/settings/users",
 		});
 
 		expect(active?.section.id).toBe("organization");
-		expect(active?.item.id).toBe("billing");
+		expect(active?.item.id).toBe("team");
 	});
 
 	it("navigates nested project pages to Projects", () => {
@@ -683,7 +635,7 @@ describe("navigation routes", () => {
 			pathname: "/project/abc/environment/def",
 		});
 
-		expect(active?.section.id).toBe("primary");
+		expect(active?.section.id).toBe("overview");
 		expect(active?.item.id).toBe("projects");
 	});
 

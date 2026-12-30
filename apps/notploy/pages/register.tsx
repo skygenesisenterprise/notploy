@@ -238,7 +238,7 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
 			return {
 				redirect: {
 					permanent: false,
-					destination: "/home",
+					destination: "/projects",
 				},
 			};
 		}

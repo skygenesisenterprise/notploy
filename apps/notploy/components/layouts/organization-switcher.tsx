@@ -111,7 +111,10 @@ export function OrganizationSwitcher() {
 					className="h-9 w-full max-w-full justify-start gap-2 px-1.5 group-data-[state=collapsed]/sidebar:w-8 group-data-[state=collapsed]/sidebar:justify-center group-data-[state=collapsed]/sidebar:px-0"
 					aria-label={`Organization: ${organizationDisplayName}. Switch organization`}
 				>
-					<Logo className="size-5 shrink-0" />
+					<Logo
+						className="size-5 shrink-0"
+						logoUrl={activeOrganization?.logo ?? undefined}
+					/>
 					<span className="min-w-0 flex-1 truncate text-left text-sm font-medium group-data-[state=collapsed]/sidebar:hidden">
 						{organizationDisplayName}
 					</span>

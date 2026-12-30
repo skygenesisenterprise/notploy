@@ -3,7 +3,7 @@
 import { Sidebar, useSidebar } from "@notploy/react";
 import { usePathname } from "next/navigation";
 import { useRouter } from "next/router";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { resolveAppEnvironment } from "@/lib/product";
 import { cn } from "@/lib/utils";
@@ -20,15 +20,6 @@ import {
 	type NavigationItem,
 } from "./navigation";
 import { OrganizationSwitcher } from "./organization-switcher";
-import { QuickSearch } from "./quick-search";
-import {
-	clearRecentIds,
-	isRecentEligible,
-	RecentsMenu,
-	readRecentIds,
-	recentScopeKey,
-	recordRecentId,
-} from "./recent-navigation";
 import { useWorkspaceLicense } from "./use-workspace-license";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
@@ -59,8 +50,6 @@ interface SidebarNavigationProps {
 	pathname: string;
 	currentTab?: string;
 	activeGroupId?: string;
-	recentIds: string[];
-	onClearRecents: () => void;
 }
 
 function SidebarNavigation({
@@ -68,8 +57,6 @@ function SidebarNavigation({
 	pathname,
 	currentTab,
 	activeGroupId,
-	recentIds,
-	onClearRecents,
 }: SidebarNavigationProps) {
 	const [openGroups, setOpenGroups] =
 		useState<Record<string, boolean>>(readGroupPreferences);
@@ -121,26 +108,7 @@ function SidebarNavigation({
 						</Sidebar.GroupLabel>
 					)}
 					<Sidebar.Menu>
-						{section.items.map((item) => (
-							<Fragment key={item.id}>
-								{renderItem(item)}
-								{section.id === "primary" && item.id === "home" && (
-									<RecentsMenu
-										navigation={navigation}
-										recentIds={recentIds}
-										location={location}
-										open={openGroups.recents ?? false}
-										onOpenChange={(next) =>
-											setOpenGroups((previous) => ({
-												...previous,
-												recents: next,
-											}))
-										}
-										onClear={onClearRecents}
-									/>
-								)}
-							</Fragment>
-						))}
+						{section.items.map((item) => renderItem(item))}
 						{section.groups?.map((group) => {
 							if (group.items.length === 1) {
 								return renderItem(group.items[0] as NavigationItem);
@@ -230,13 +198,28 @@ function MobileCloser() {
 	return null;
 }
 
-function SidebarFooterToggle() {
-	return (
-		<div className="flex w-full min-w-0 items-center">
-			<Sidebar.Trigger />
-		</div>
-	);
-}
+const SKELETON_SIDEBAR_SECTIONS = [
+	["w-20", "w-24", "w-28", "w-24", "w-28", "w-24"],
+	[
+		"w-24",
+		"w-20",
+		"w-20",
+		"w-24",
+		"w-32",
+		"w-28",
+		"w-24",
+		"w-28",
+		"w-28",
+		"w-16",
+		"w-32",
+		"w-28",
+		"w-40",
+		"w-24",
+	],
+	["w-16", "w-24", "w-24", "w-16", "w-28"],
+] as const;
+
+const SKELETON_FOOTER_ITEMS = ["w-28", "w-20"] as const;
 
 function PageSkeleton() {
 	return (
@@ -244,36 +227,62 @@ function PageSkeleton() {
 			className="flex h-svh flex-col overflow-hidden bg-background"
 			aria-busy="true"
 		>
-			<div className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-3">
-				<Skeleton className="size-6 shrink-0 rounded-md" />
-				<Skeleton className="h-4 w-36" />
-				<Skeleton className="ml-auto size-8 rounded-full" />
-			</div>
 			<div className="flex min-h-0 flex-1">
-				<div className="hidden w-[260px] shrink-0 flex-col gap-2 border-r border-border p-3 md:flex">
-					<Skeleton className="h-8 w-full rounded-md" />
-					<Skeleton className="mt-2 h-3 w-20" />
-					{["w-28", "w-24", "w-32"].map((width) => (
-						<div key={width} className="flex h-8 items-center gap-2 px-2">
-							<Skeleton className="size-4 shrink-0 rounded" />
-							<Skeleton className={cn("h-3.5", width)} />
-						</div>
-					))}
-					<Skeleton className="mt-3 h-3 w-24" />
-					{["w-28", "w-20", "w-24"].map((width) => (
-						<div key={width} className="flex h-8 items-center gap-2 px-2">
-							<Skeleton className="size-4 shrink-0 rounded" />
-							<Skeleton className={cn("h-3.5", width)} />
-						</div>
-					))}
-				</div>
-				<div className="min-w-0 flex-1 overflow-hidden p-4 md:p-6">
-					<Skeleton className="h-8 w-56 max-w-full" />
-					<Skeleton className="mt-2 h-4 w-80 max-w-full" />
-					<div className="mt-6 grid gap-4 lg:grid-cols-2">
-						{["a", "b", "c", "d"].map((key) => (
-							<Skeleton key={key} className="h-44 w-full rounded-lg" />
+				<div className="hidden w-[260px] shrink-0 flex-col border-r border-border md:flex">
+					<div className="flex h-14 shrink-0 items-center gap-2 px-3">
+						<Skeleton className="size-5 shrink-0 rounded-md" />
+						<Skeleton className="h-4 w-32" />
+						<Skeleton className="ml-auto size-3.5 rounded" />
+					</div>
+					<div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden px-3 pb-2">
+						{SKELETON_SIDEBAR_SECTIONS.map((widths, sectionIndex) => (
+							<div
+								key={SKELETON_SIDEBAR_SECTIONS[sectionIndex]?.join("-")}
+								className="flex flex-col gap-1 pb-2"
+							>
+								<div className="flex h-7 items-center px-2">
+									<Skeleton className="h-3 w-20" />
+								</div>
+								{widths.map((width, itemIndex) => (
+									<div
+										key={`${width}-${itemIndex}`}
+										className="flex h-8.5 items-center gap-2 px-2"
+									>
+										<Skeleton className="size-4.5 shrink-0 rounded" />
+										<Skeleton className={cn("h-3.5", width)} />
+									</div>
+								))}
+							</div>
 						))}
+					</div>
+					<div className="flex shrink-0 flex-col gap-0.5 border-t border-border px-3 py-2">
+						{SKELETON_FOOTER_ITEMS.map((width) => (
+							<div key={width} className="flex h-8.5 items-center gap-2 px-2">
+								<Skeleton className="size-4.5 shrink-0 rounded" />
+								<Skeleton className={cn("h-3.5", width)} />
+							</div>
+						))}
+					</div>
+				</div>
+				<div className="flex min-h-0 min-w-0 flex-1 flex-col">
+					<div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
+						<Skeleton className="size-8.5 shrink-0 rounded-lg" />
+						<Skeleton className="h-4 w-24" />
+						<div className="ml-auto flex shrink-0 items-center gap-1">
+							<Skeleton className="hidden h-8 w-40 rounded-lg sm:block lg:w-56" />
+							<Skeleton className="size-8 rounded-lg" />
+							<Skeleton className="size-8 rounded-lg" />
+							<Skeleton className="size-8 rounded-full" />
+						</div>
+					</div>
+					<div className="min-h-0 flex-1 overflow-hidden p-4 md:p-6">
+						<Skeleton className="h-8 w-56 max-w-full" />
+						<Skeleton className="mt-2 h-4 w-80 max-w-full" />
+						<div className="mt-6 grid gap-4 lg:grid-cols-2">
+							{["a", "b", "c", "d"].map((key) => (
+								<Skeleton key={key} className="h-44 w-full rounded-lg" />
+							))}
+						</div>
 					</div>
 				</div>
 			</div>
@@ -317,7 +326,6 @@ export default function Page({ children, pageTitle }: Props) {
 		api.settings.isCloud.useQuery();
 	const { data: product, isLoading: productLoading } =
 		api.settings.getProduct.useQuery();
-	const { data: activeOrganization } = api.organization.active.useQuery();
 	const license = useWorkspaceLicense();
 
 	// Update management is Self-only. Avoid any update API request on Cloud and
@@ -376,28 +384,6 @@ export default function Page({ children, pageTitle }: Props) {
 			? pageTitle
 			: undefined;
 
-	const recentScope = recentScopeKey(auth?.user?.id, activeOrganization?.id);
-	const [recentIds, setRecentIds] = useState<string[]>([]);
-
-	useEffect(() => {
-		setRecentIds(readRecentIds(window.localStorage, recentScope));
-	}, [recentScope]);
-
-	const activeItemId = activeNavigation?.item.id;
-	const activeItemHref = activeNavigation?.item.href;
-
-	useEffect(() => {
-		if (!activeItemId || !activeItemHref) return;
-		if (!isRecentEligible({ id: activeItemId, href: activeItemHref })) return;
-		const next = recordRecentId(window.localStorage, recentScope, activeItemId);
-		setRecentIds(next);
-	}, [activeItemId, activeItemHref, recentScope]);
-
-	const clearRecents = () => {
-		clearRecentIds(window.localStorage, recentScope);
-		setRecentIds([]);
-	};
-
 	if (!isLoaded || !isNavigationReady) {
 		return <PageSkeleton />;
 	}
@@ -423,22 +409,32 @@ export default function Page({ children, pageTitle }: Props) {
 						</div>
 						<Sidebar.Close className="ml-auto md:hidden" />
 					</Sidebar.Header>
-					<div className="shrink-0 px-3 pt-2 pb-1 group-data-[state=collapsed]/sidebar:px-2">
-						<QuickSearch navigation={navigation} />
-					</div>
 					<Sidebar.Content>
 						<SidebarNavigation
 							navigation={navigation}
 							pathname={pathname}
 							currentTab={currentTab}
 							activeGroupId={activeNavigation?.group?.id}
-							recentIds={recentIds}
-							onClearRecents={clearRecents}
 						/>
 					</Sidebar.Content>
-					<Sidebar.Footer>
-						<SidebarFooterToggle />
-					</Sidebar.Footer>
+					{navigation.external.length > 0 && (
+						<Sidebar.Footer className="h-auto items-stretch py-2 px-3 group-data-[state=collapsed]/sidebar:px-2">
+							<Sidebar.Menu className="gap-y-0.5">
+								{navigation.external.map((item) => (
+									<Sidebar.MenuButton
+										key={item.id}
+										icon={item.icon}
+										href={item.href}
+										target="_blank"
+										rel="noopener noreferrer"
+										tooltip={item.label}
+									>
+										{item.label}
+									</Sidebar.MenuButton>
+								))}
+							</Sidebar.Menu>
+						</Sidebar.Footer>
+					)}
 				</Sidebar>
 				<div className="flex min-h-0 min-w-0 flex-1 flex-col">
 					<GlobalHeader

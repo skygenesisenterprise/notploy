@@ -1,14 +1,13 @@
 import { useRouter } from "next/router";
-import { useEffect } from "react";
 import { api } from "@/utils/api";
 import { ImpersonationBar } from "../dashboard/impersonation/impersonation-bar";
 import { HubSpotWidget } from "../shared/HubSpotWidget";
 import Page from "./side";
 
 const DASHBOARD_PAGE_TITLES: Record<string, string> = {
-	"/home": "Home",
 	"/projects": "Projects",
 	"/overview": "Services",
+	"/services": "Services",
 	"/deployments": "Deployments",
 	"/schedules": "Schedules",
 	"/docker": "Docker",
@@ -89,17 +88,13 @@ function getDashboardPageTitle(
 	if (pathname === "/settings/dns/[dnsProviderId]") {
 		return "DNS Provider";
 	}
-	if (
-		pathname === "/settings/destinations/[objectStorageProviderId]"
-	) {
+	if (pathname === "/settings/destinations/[objectStorageProviderId]") {
 		return "Object Storage";
 	}
 	if (pathname === "/settings/dns/[dnsProviderId]/[zoneId]") {
 		return "DNS Zone";
 	}
-	if (
-		pathname === "/project/[projectId]/environment/[environmentId]"
-	) {
+	if (pathname === "/project/[projectId]/environment/[environmentId]") {
 		return "Environment";
 	}
 
@@ -143,21 +138,6 @@ export const DashboardLayout = ({ children, metaName }: Props) => {
 	});
 
 	const isChatEnabled = isCloud === true && currentPlan === "startup";
-
-	const { data: onboardingStatus } = api.project.onboardingStatus.useQuery();
-	const shouldRedirectToOnboarding =
-		router.pathname !== "/home" &&
-		onboardingStatus?.shouldShowOnboarding === true;
-
-	useEffect(() => {
-		if (shouldRedirectToOnboarding) {
-			router.replace("/home");
-		}
-	}, [shouldRedirectToOnboarding, router]);
-
-	if (shouldRedirectToOnboarding) {
-		return null;
-	}
 
 	return (
 		<>

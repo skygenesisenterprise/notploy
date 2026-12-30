@@ -145,7 +145,7 @@ const Invitation = ({
 			if (isCloud) {
 				pushToDataLayer("sign_up", { method: "invitation" });
 			}
-			router.push("/home");
+			router.push("/projects");
 		} catch {
 			toast.error("An error occurred while creating your account");
 		}

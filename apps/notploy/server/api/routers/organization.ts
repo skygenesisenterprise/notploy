@@ -102,6 +102,7 @@ export const organizationRouter = createTRPCRouter({
 							),
 						),
 				),
+			orderBy: (organization, { asc }) => [asc(organization.createdAt)],
 			with: {
 				members: {
 					where: eq(member.userId, ctx.user.id),

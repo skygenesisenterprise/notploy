@@ -45,7 +45,6 @@ import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
 import { StatusTooltip } from "@/components/shared/status-tooltip";
 
 import {
-	Card,
 	CardContent,
 	CardDescription,
 	CardHeader,
@@ -138,110 +137,105 @@ const Service = (
 		<div className="pb-10">
 			<UseKeyboardNav forPage="application" />
 			<div className="w-full">
-				<Card className="h-full bg-sidebar p-2.5 rounded-xl w-full">
-					<div className="rounded-xl bg-background shadow-md ">
-						<CardHeader className="flex flex-row justify-between items-center">
-							<div className="flex min-w-0 flex-col gap-1">
-								<CardTitle className="text-xl flex flex-row gap-2 items-center">
-									<StatusTooltip status={data?.applicationStatus} />
-									<AdvanceBreadcrumb hideEnvironment />
-								</CardTitle>
-								{data?.description && (
-									<CardDescription>{data?.description}</CardDescription>
-								)}
+				<CardHeader className="flex flex-row justify-between items-center">
+					<div className="flex min-w-0 flex-col gap-1">
+						<CardTitle className="text-xl flex flex-row gap-2 items-center">
+							<StatusTooltip status={data?.applicationStatus} />
+							<AdvanceBreadcrumb hideEnvironment />
+						</CardTitle>
+						{data?.description && (
+							<CardDescription>{data?.description}</CardDescription>
+						)}
+					</div>
+					<div className="flex flex-col h-fit w-fit gap-2">
+						<div className="flex flex-row gap-2 justify-end">
+							{permissions?.service.create && (
+								<UpdateApplication applicationId={applicationId} />
+							)}
+							{permissions?.service.create && (
+								<TransferService
+									id={applicationId}
+									type="application"
+									serverId={data?.serverId}
+								/>
+							)}
+							{permissions?.service.create && (
+								<MoveService
+									id={applicationId}
+									type="application"
+									currentEnvironmentId={
+										typeof environmentId === "string"
+											? environmentId
+											: undefined
+									}
+								/>
+							)}
+							{permissions?.service.delete && (
+								<DeleteService id={applicationId} type="application" />
+							)}
+						</div>
+					</div>
+				</CardHeader>
+				<CardContent className="space-y-2 py-8 border-t">
+					{data?.server?.serverStatus === "inactive" ? (
+						<div className="flex h-[55vh] border-2 rounded-xl border-dashed p-4">
+							<div className="max-w-3xl mx-auto flex flex-col items-center justify-center self-center gap-3">
+								<HardDrives className="size-10 text-muted-foreground self-center" />
+								<span className="text-center text-base text-muted-foreground">
+									This service is hosted on the server {data.server.name}, but
+									this server has been disabled because your current plan
+									doesn't include enough servers. Please purchase more servers
+									to regain access to this application.
+								</span>
+								<span className="text-center text-base text-muted-foreground">
+									Go to{" "}
+									<Link href="/settings/billing" className="text-primary">
+										Billing
+									</Link>
+								</span>
 							</div>
-							<div className="flex flex-col h-fit w-fit gap-2">
-								<div className="flex flex-row gap-2 justify-end">
-									{permissions?.service.create && (
-										<UpdateApplication applicationId={applicationId} />
-									)}
-									{permissions?.service.create && (
-										<TransferService
-											id={applicationId}
-											type="application"
-											serverId={data?.serverId}
-										/>
-									)}
-									{permissions?.service.create && (
-										<MoveService
-											id={applicationId}
-											type="application"
-											currentEnvironmentId={
-												typeof environmentId === "string"
-													? environmentId
-													: undefined
-											}
-										/>
-									)}
-									{permissions?.service.delete && (
-										<DeleteService id={applicationId} type="application" />
-									)}
+						</div>
+					) : (
+						<Tabs
+							value={tab}
+							defaultValue="general"
+							className="w-full"
+							onValueChange={handleTabChange}
+						>
+							<ServiceNavigation
+								items={navItems}
+								value={tab}
+								onValueChange={handleTabChange}
+							/>
+
+							<TabsContent value="general">
+								<div className="flex flex-col gap-4 pt-2.5">
+									<ShowGeneralApplication applicationId={applicationId} />
 								</div>
-							</div>
-						</CardHeader>
-						<CardContent className="space-y-2 py-8 border-t">
-							{data?.server?.serverStatus === "inactive" ? (
-								<div className="flex h-[55vh] border-2 rounded-xl border-dashed p-4">
-									<div className="max-w-3xl mx-auto flex flex-col items-center justify-center self-center gap-3">
-										<HardDrives className="size-10 text-muted-foreground self-center" />
-										<span className="text-center text-base text-muted-foreground">
-											This service is hosted on the server {data.server.name},
-											but this server has been disabled because your current
-											plan doesn't include enough servers. Please purchase more
-											servers to regain access to this application.
-										</span>
-										<span className="text-center text-base text-muted-foreground">
-											Go to{" "}
-											<Link
-												href="/settings/billing"
-												className="text-primary"
-											>
-												Billing
-											</Link>
-										</span>
+							</TabsContent>
+							{permissions?.envVars.read && (
+								<TabsContent value="environment">
+									<div className="flex flex-col gap-4 pt-2.5">
+										<ShowEnvironment applicationId={applicationId} />
 									</div>
-								</div>
-							) : (
-								<Tabs
-									value={tab}
-									defaultValue="general"
-									className="w-full"
-									onValueChange={handleTabChange}
-								>
-									<ServiceNavigation
-										items={navItems}
-										value={tab}
-										onValueChange={handleTabChange}
-									/>
+								</TabsContent>
+							)}
 
-									<TabsContent value="general">
-										<div className="flex flex-col gap-4 pt-2.5">
-											<ShowGeneralApplication applicationId={applicationId} />
-										</div>
-									</TabsContent>
-									{permissions?.envVars.read && (
-										<TabsContent value="environment">
-											<div className="flex flex-col gap-4 pt-2.5">
-												<ShowEnvironment applicationId={applicationId} />
-											</div>
-										</TabsContent>
-									)}
-
-									{permissions?.monitoring.read && (
-										<TabsContent value="monitoring">
-											<div className="pt-2.5">
-												<div className="flex flex-col gap-4 border rounded-lg p-6">
-													{data?.serverId && isCloud ? (
-														<ContainerPaidMonitoring
-															appName={data?.appName || ""}
-															baseUrl={`${data?.serverId ? `http://${data?.server?.ipAddress}:${data?.server?.metricsConfig?.server?.port}` : "http://localhost:4500"}`}
-															token={
-																data?.server?.metricsConfig?.server?.token || ""
-															}
-														/>
-													) : (
-														<>
-															{/* {monitoring?.enabledFeatures &&
+							{permissions?.monitoring.read && (
+								<TabsContent value="monitoring">
+									<div className="pt-2.5">
+										<div className="flex flex-col gap-4 border rounded-lg p-6">
+											{data?.serverId && isCloud ? (
+												<ContainerPaidMonitoring
+													appName={data?.appName || ""}
+													baseUrl={`${data?.serverId ? `http://${data?.server?.ipAddress}:${data?.server?.metricsConfig?.server?.port}` : "http://localhost:4500"}`}
+													token={
+														data?.server?.metricsConfig?.server?.token || ""
+													}
+												/>
+											) : (
+												<>
+													{/* {monitoring?.enabledFeatures &&
 															isCloud &&
 															data?.serverId && (
 																<div className="flex flex-row border w-fit p-4 rounded-lg items-center gap-2">
@@ -255,7 +249,7 @@ const Service = (
 																</div>
 															)} */}
 
-															{/* {toggleMonitoring ? (
+													{/* {toggleMonitoring ? (
 															<ContainerPaidMonitoring
 																appName={data?.appName || ""}
 																baseUrl={`http://${monitoring?.serverIp}:${monitoring?.metricsConfig?.server?.port}`}
@@ -264,106 +258,104 @@ const Service = (
 																}
 															/>
 														) : ( */}
-															<div>
-																<ContainerFreeMonitoring
-																	appName={data?.appName || ""}
-																/>
-															</div>
-															{/* )} */}
-														</>
-													)}
-												</div>
-											</div>
-										</TabsContent>
-									)}
-
-									{permissions?.logs.read && (
-										<TabsContent value="logs">
-											<div className="flex flex-col gap-4 pt-2.5">
-												<ShowDockerLogs
-													appName={data?.appName || ""}
-													serverId={data?.serverId || ""}
-													serviceId={data?.applicationId}
-												/>
-											</div>
-										</TabsContent>
-									)}
-									{permissions?.schedule.read && (
-										<TabsContent value="schedules">
-											<div className="flex flex-col gap-4 pt-2.5">
-												<ShowSchedules
-													id={applicationId}
-													scheduleType="application"
-												/>
-											</div>
-										</TabsContent>
-									)}
-									{permissions?.deployment.read && (
-										<TabsContent value="deployments" className="w-full pt-2.5">
-											<div className="flex flex-col gap-4 ">
-												<ShowDeployments
-													id={applicationId}
-													type="application"
-													serverId={data?.serverId || ""}
-													refreshToken={data?.refreshToken || ""}
-												/>
-											</div>
-										</TabsContent>
-									)}
-									{permissions?.volumeBackup.read && (
-										<TabsContent value="backups" className="w-full pt-2.5">
-											<div className="flex flex-col gap-4 ">
-												<ServiceBackups
-													id={applicationId}
-													kind="application"
-													serverId={data?.serverId || ""}
-												/>
-											</div>
-										</TabsContent>
-									)}
-									{permissions?.deployment.read && (
-										<TabsContent value="preview-deployments" className="w-full">
-											<div className="flex flex-col gap-4 pt-2.5">
-												<ShowPreviewDeployments applicationId={applicationId} />
-											</div>
-										</TabsContent>
-									)}
-									{permissions?.domain.read && (
-										<TabsContent value="domains" className="w-full">
-											<div className="flex flex-col gap-4 pt-2.5">
-												<ShowDomains id={applicationId} type="application" />
-											</div>
-										</TabsContent>
-									)}
-									<TabsContent value="patches" className="w-full">
-										<div className="flex flex-col gap-4 pt-2.5">
-											<ShowPatches id={applicationId} type="application" />
+													<div>
+														<ContainerFreeMonitoring
+															appName={data?.appName || ""}
+														/>
+													</div>
+													{/* )} */}
+												</>
+											)}
 										</div>
-									</TabsContent>
-									{permissions?.service.create && (
-										<TabsContent value="advanced">
-											<div className="flex flex-col gap-4 pt-2.5">
-												<AddCommand applicationId={applicationId} />
-												<ShowClusterSettings
-													id={applicationId}
-													type="application"
-												/>
-												<ShowBuildServer applicationId={applicationId} />
-												<ShowResources id={applicationId} type="application" />
-												<ShowVolumes id={applicationId} type="application" />
-												<AssignNetworks id={applicationId} type="application" />
-												<ShowRedirects applicationId={applicationId} />
-												<ShowSecurity applicationId={applicationId} />
-												<ShowPorts applicationId={applicationId} />
-												<ShowTraefikConfig applicationId={applicationId} />
-											</div>
-										</TabsContent>
-									)}
-								</Tabs>
+									</div>
+								</TabsContent>
 							)}
-						</CardContent>
-					</div>
-				</Card>
+
+							{permissions?.logs.read && (
+								<TabsContent value="logs">
+									<div className="flex flex-col gap-4 pt-2.5">
+										<ShowDockerLogs
+											appName={data?.appName || ""}
+											serverId={data?.serverId || ""}
+											serviceId={data?.applicationId}
+										/>
+									</div>
+								</TabsContent>
+							)}
+							{permissions?.schedule.read && (
+								<TabsContent value="schedules">
+									<div className="flex flex-col gap-4 pt-2.5">
+										<ShowSchedules
+											id={applicationId}
+											scheduleType="application"
+										/>
+									</div>
+								</TabsContent>
+							)}
+							{permissions?.deployment.read && (
+								<TabsContent value="deployments" className="w-full pt-2.5">
+									<div className="flex flex-col gap-4 ">
+										<ShowDeployments
+											id={applicationId}
+											type="application"
+											serverId={data?.serverId || ""}
+											refreshToken={data?.refreshToken || ""}
+										/>
+									</div>
+								</TabsContent>
+							)}
+							{permissions?.volumeBackup.read && (
+								<TabsContent value="backups" className="w-full pt-2.5">
+									<div className="flex flex-col gap-4 ">
+										<ServiceBackups
+											id={applicationId}
+											kind="application"
+											serverId={data?.serverId || ""}
+										/>
+									</div>
+								</TabsContent>
+							)}
+							{permissions?.deployment.read && (
+								<TabsContent value="preview-deployments" className="w-full">
+									<div className="flex flex-col gap-4 pt-2.5">
+										<ShowPreviewDeployments applicationId={applicationId} />
+									</div>
+								</TabsContent>
+							)}
+							{permissions?.domain.read && (
+								<TabsContent value="domains" className="w-full">
+									<div className="flex flex-col gap-4 pt-2.5">
+										<ShowDomains id={applicationId} type="application" />
+									</div>
+								</TabsContent>
+							)}
+							<TabsContent value="patches" className="w-full">
+								<div className="flex flex-col gap-4 pt-2.5">
+									<ShowPatches id={applicationId} type="application" />
+								</div>
+							</TabsContent>
+							{permissions?.service.create && (
+								<TabsContent value="advanced">
+									<div className="flex flex-col gap-4 pt-2.5">
+										<AddCommand applicationId={applicationId} />
+										<ShowClusterSettings
+											id={applicationId}
+											type="application"
+										/>
+										<ShowBuildServer applicationId={applicationId} />
+										<ShowResources id={applicationId} type="application" />
+										<ShowVolumes id={applicationId} type="application" />
+										<AssignNetworks id={applicationId} type="application" />
+										<ShowRedirects applicationId={applicationId} />
+										<ShowSecurity applicationId={applicationId} />
+										<ShowPorts applicationId={applicationId} />
+										<ShowTraefikConfig applicationId={applicationId} />
+									</div>
+								</TabsContent>
+							)}
+						</Tabs>
+					)}
+				</CardContent>
 			</div>
 		</div>
 	);
@@ -427,7 +419,7 @@ export async function getServerSideProps(
 			return {
 				redirect: {
 					permanent: false,
-					destination: "/home",
+					destination: "/projects",
 				},
 			};
 		}
