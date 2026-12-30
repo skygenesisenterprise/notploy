@@ -4,9 +4,24 @@ set -eu
 PORT="${PORT:-80}"
 NGINX_CONF="${NGINX_CONF:-/etc/nginx/conf.d/default.conf}"
 
+case "$PORT" in
+  ""|*[!0-9]*)
+    echo "[docs] invalid PORT: ${PORT}" >&2
+    exit 1
+    ;;
+esac
+
+if [ "$PORT" -lt 1 ] || [ "$PORT" -gt 65535 ] || [ "$PORT" -eq 3001 ]; then
+  echo "[docs] PORT must be between 1 and 65535 (excluding 3001, used by the Nitro server): ${PORT}" >&2
+  exit 1
+fi
+
 if [ "$PORT" != "80" ]; then
   sed -i "s/listen 80;/listen ${PORT};/g" "$NGINX_CONF"
 fi
+
+# Fail fast with a readable message instead of letting supervisord restart a broken nginx.
+nginx -t
 
 echo "[docs] starting nginx on :${PORT}"
 
@@ -23,7 +38,8 @@ pidfile=/tmp/supervisord.pid
 directory=/app/web/apps/docs
 command=node .output/server/index.mjs
 user=nextjs
-environment=NODE_ENV="production",HOST="0.0.0.0",PORT="3001"
+environment=NODE_ENV="production",HOST="0.0.0.0",PORT="3001",HOME="/tmp"
+priority=10
 autorestart=true
 startsecs=5
 startretries=3
@@ -36,6 +52,7 @@ stderr_logfile_maxbytes=0
 
 [program:nginx]
 command=/usr/sbin/nginx -g "daemon off;"
+priority=20
 autorestart=true
 stopasgroup=true
 killasgroup=true

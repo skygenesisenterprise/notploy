@@ -19,8 +19,8 @@ Open http://localhost:3000 with your browser to see the result.
 ## Docker
 
 The Docker build uses the repository root as its context and builds a Next.js
-standalone server behind nginx (port `80` inside the container, reverse-proxied
-to the Node.js server on `127.0.0.1:3000` via supervisord). The reverse-proxy
+standalone server behind nginx (port `80` by default, reverse-proxied
+to the Node.js server on `127.0.0.1:3001` via supervisord). The reverse-proxy
 configuration lives in `nginx.conf` and is copied to
 `/etc/nginx/conf.d/default.conf` in the image (`PORT` changes are applied to its
 `listen` directive at container startup). `@notploy/react` is built from source

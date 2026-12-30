@@ -1,12 +1,14 @@
 # syntax=docker/dockerfile:1
 
-# Notploy website (web/apps/website) — production image.
+# Notploy website (web/apps/website) — prod (`runner`) and dev (`dev`) images.
 # Build context: repository root.
 #
 # Stack: Next.js (App Router), standalone output.
 #
-#   docker build -f web/apps/website/Dockerfile -t notploy-website .
+#   docker build -f web/apps/website/Dockerfile --target runner -t notploy-website .
 #   docker run --rm -p 3000:80 notploy-website
+#   make docker-up website    # --profile prod, target runner
+#   make docker-dev website   # --profile dev,  target dev (hot reload)
 
 FROM node:24.4.0-slim AS base
 ENV PNPM_HOME="/pnpm"
@@ -68,6 +70,43 @@ RUN pnpm --filter=@notploy/react exec sh -c "tsx scripts/css-build.ts && node sc
 RUN pnpm --filter=@notploy/website run build
 
 # ---------------------------------------------------------------------------
+# Development (Next.js dev server, hot reload through Compose bind mounts)
+# Workdir /usr/src/app keeps the prod image at /app untouched: Compose mounts
+# host sources only over /usr/src/app, so the same service definition works
+# for both profiles.
+# ---------------------------------------------------------------------------
+FROM base AS dev
+WORKDIR /usr/src/app
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/web/apps/website/node_modules ./web/apps/website/node_modules
+COPY --from=deps /app/packages/react/packages/react/node_modules ./packages/react/packages/react/node_modules
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+COPY packages/react/packages/react ./packages/react/packages/react
+COPY web/apps/website ./web/apps/website
+
+# Public build-time envs (inlined by Next.js when present).
+ARG NEXT_PUBLIC_SITE_URL
+ARG NEXT_PUBLIC_OPENPANEL_CLIENT_ID
+ARG NEXT_PUBLIC_NOTPLOY_TRAFFIC_ENDPOINT
+ARG NEXT_PUBLIC_NOTPLOY_TRAFFIC_KEY
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
+ENV NEXT_PUBLIC_OPENPANEL_CLIENT_ID=$NEXT_PUBLIC_OPENPANEL_CLIENT_ID
+ENV NEXT_PUBLIC_NOTPLOY_TRAFFIC_ENDPOINT=$NEXT_PUBLIC_NOTPLOY_TRAFFIC_ENDPOINT
+ENV NEXT_PUBLIC_NOTPLOY_TRAFFIC_KEY=$NEXT_PUBLIC_NOTPLOY_TRAFFIC_KEY
+
+# @notploy/react's dist/ is gitignored and excluded from the build context.
+RUN pnpm --filter=@notploy/react exec sh -c "tsx scripts/css-build.ts && node scripts/run-pack.mjs"
+
+WORKDIR /usr/src/app/web/apps/website
+EXPOSE 3000
+ENV NODE_ENV=development
+ENV WEBSITE_MODE=development
+ENV NEXT_TELEMETRY_DISABLED=1
+
+CMD ["sh", "-c", "pnpm --filter=@notploy/website exec next dev --hostname 0.0.0.0 --port ${PORT:-3000}"]
+
+# ---------------------------------------------------------------------------
 # Runtime (Next.js standalone server + nginx + supervisor)
 # ---------------------------------------------------------------------------
 FROM node:24.4.0-slim AS runner
@@ -91,7 +130,9 @@ COPY web/apps/website/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --chmod=0755 web/apps/website/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 WORKDIR /app/web/apps/website
-EXPOSE 80
+# Default 80 for `docker run -p 3000:80`; Compose overrides PORT to
+# ${WEBSITE_PORT:-3000} so prod nginx and `next dev` publish the same port.
+EXPOSE 80 3000
 ENV PORT=80
 
 # Check through nginx so this also verifies the Node.js upstream.

@@ -1,26 +1,50 @@
 # Notploy marketing website (web/apps/website).
-# Build context is the repository root (pnpm workspace).
-# Runtime: Next.js standalone server (web/apps/website/.next/standalone/server.js) behind nginx.
 #
-#   docker compose -f web/apps/website/docker-compose.yml up --build
-#   # then open http://localhost:3000
+# One service, one image (`notploy-website:local`), with prod/dev selected by
+# profiles and build target — mirroring the root docker-compose.yml:
+#
+#   Production:  make docker-up website -> WEBSITE_BUILD_TARGET=runner \
+#                docker compose --profile prod up -d --build
+#                (Next.js standalone behind nginx, http://localhost:3000)
+#   Development: make docker-dev website -> WEBSITE_BUILD_TARGET=dev NODE_ENV=development \
+#                WEBSITE_RESTART_POLICY=no docker compose --profile dev up --build --watch
+#                (Next.js dev server with hot reload, http://localhost:3000)
+#
+# A Compose file cannot switch a build target from a profile, so `make` passes
+# the target and mode variables; both modes publish the same host port
+# (`WEBSITE_PORT`, default 3000) and stop the other app when ports collide.
+# The dev image runs from /usr/src/app and bind-mounts host sources there;
+# the production image runs from /app, so those mounts are inert in prod.
+
+name: notploy-website
+
+x-website-build: &website-build
+  context: ../../..
+  dockerfile: web/apps/website/Dockerfile
+  target: ${WEBSITE_BUILD_TARGET:-runner}
+  args:
+    PNPM_VERSION: ${PNPM_VERSION:-12.23.0}
+    NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+    NEXT_PUBLIC_OPENPANEL_CLIENT_ID: ${NEXT_PUBLIC_OPENPANEL_CLIENT_ID:-}
+    NEXT_PUBLIC_NOTPLOY_TRAFFIC_ENDPOINT: ${NEXT_PUBLIC_NOTPLOY_TRAFFIC_ENDPOINT:-}
+    NEXT_PUBLIC_NOTPLOY_TRAFFIC_KEY: ${NEXT_PUBLIC_NOTPLOY_TRAFFIC_KEY:-}
 
 services:
   website:
-    build:
-      context: ../../..
-      dockerfile: web/apps/website/Dockerfile
-      args:
-        PNPM_VERSION: ${PNPM_VERSION:-12.23.0}
-        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
-        NEXT_PUBLIC_OPENPANEL_CLIENT_ID: ${NEXT_PUBLIC_OPENPANEL_CLIENT_ID:-}
-        NEXT_PUBLIC_NOTPLOY_TRAFFIC_ENDPOINT: ${NEXT_PUBLIC_NOTPLOY_TRAFFIC_ENDPOINT:-}
-        NEXT_PUBLIC_NOTPLOY_TRAFFIC_KEY: ${NEXT_PUBLIC_NOTPLOY_TRAFFIC_KEY:-}
-    image: notploy-website:local
+    profiles: ["prod", "dev"]
+    build: *website-build
+    image: ${WEBSITE_IMAGE:-notploy-website:local}
     container_name: notploy-website
-    restart: unless-stopped
+    restart: ${WEBSITE_RESTART_POLICY:-unless-stopped}
     environment:
-      PORT: 80
+      NODE_ENV: ${NODE_ENV:-production}
+      WEBSITE_MODE: ${WEBSITE_MODE:-production}
+      # Prod: nginx listens on PORT (entrypoint.sh rewrites default.conf and
+      # proxies to the Next.js standalone server on 3001).
+      # Dev:  `next dev` listens on PORT.
+      PORT: ${WEBSITE_PORT:-3000}
+      HOST: 0.0.0.0
+      NEXT_TELEMETRY_DISABLED: "1"
       # Runtime secrets (optional). The contact form needs RESEND_API_KEY;
       # HubSpot/Ghost power the sales and careers sections.
       RESEND_API_KEY: ${RESEND_API_KEY:-}
@@ -31,4 +55,18 @@ services:
       GHOST_URL: ${GHOST_URL:-}
       GHOST_KEY: ${GHOST_KEY:-}
     ports:
-      - "${WEBSITE_PORT:-3000}:80"
+      - "${WEBSITE_PORT:-3000}:${WEBSITE_PORT:-3000}"
+    volumes:
+      # Development hot reload: host sources over the dev image's /usr/src/app,
+      # so Next.js sees edits immediately. Inert in the production image,
+      # which runs from /app. Dependencies and .next stay owned by the image
+      # (host node_modules holds binaries for another platform).
+      - ./:/usr/src/app/web/apps/website
+      - /usr/src/app/web/apps/website/node_modules
+      - /usr/src/app/web/apps/website/.next
+    develop:
+      watch:
+        # Sources are bind-mounted above; only a dependency change needs a
+        # rebuild. Event-driven — no periodic restart.
+        - action: rebuild
+          path: ../../../pnpm-lock.yaml

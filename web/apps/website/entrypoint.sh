@@ -11,8 +11,8 @@ case "$PORT" in
     ;;
 esac
 
-if [ "$PORT" -lt 1 ] || [ "$PORT" -gt 65535 ] || [ "$PORT" -eq 3000 ]; then
-  echo "[website] PORT must be between 1 and 65535 (excluding 3000, used by the Next.js server): ${PORT}" >&2
+if [ "$PORT" -lt 1 ] || [ "$PORT" -gt 65535 ] || [ "$PORT" -eq 3001 ]; then
+  echo "[website] PORT must be between 1 and 65535 (excluding 3001, used by the Next.js server): ${PORT}" >&2
   exit 1
 fi
 
@@ -38,7 +38,7 @@ pidfile=/tmp/supervisord.pid
 directory=/app/web/apps/website
 command=node server.js
 user=nextjs
-environment=NODE_ENV="production",NEXT_TELEMETRY_DISABLED="1",HOSTNAME="0.0.0.0",HOST="0.0.0.0",PORT="3000",HOME="/tmp"
+environment=NODE_ENV="production",NEXT_TELEMETRY_DISABLED="1",HOSTNAME="0.0.0.0",HOST="0.0.0.0",PORT="3001",HOME="/tmp"
 priority=10
 autorestart=true
 startsecs=5

@@ -1,21 +1,62 @@
 # Notploy documentation site (web/apps/docs).
-# Build context is the repository root (pnpm workspace).
-# Runtime: Nitro node-server (web/apps/docs/.output/server/index.mjs) behind nginx.
 #
-#   docker compose -f web/apps/docs/docker-compose.yml up --build
-#   # then open http://localhost:3001  (redirects to /docs/core)
+# One service, one image (`notploy-docs:local`), with prod/dev selected by
+# profiles and build target — mirroring the root docker-compose.yml:
+#
+#   Production:  make docker-up docs   -> DOCS_BUILD_TARGET=runner \
+#                docker compose --profile prod up -d --build
+#                (Vite + Nitro node-server behind nginx, http://localhost:3002)
+#   Development: make docker-dev docs  -> DOCS_BUILD_TARGET=dev NODE_ENV=development \
+#                DOCS_RESTART_POLICY=no docker compose --profile dev up --build --watch
+#                (Vite dev server with hot reload, http://localhost:3002)
+#
+# A Compose file cannot switch a build target from a profile, so `make` passes
+# the target and mode variables; both modes publish the same host port
+# (`DOCS_PORT`, default 3002) and stop the other app when ports collide.
+# The dev image runs from /usr/src/app and bind-mounts host sources there;
+# the production image runs from /app, so those mounts are inert in prod.
+
+name: notploy-docs
+
+x-docs-build: &docs-build
+  context: ../../..
+  dockerfile: web/apps/docs/Dockerfile
+  target: ${DOCS_BUILD_TARGET:-runner}
+  args:
+    PNPM_VERSION: ${PNPM_VERSION:-12.23.0}
+    NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://docs.notploy.com}
+    NEXT_PUBLIC_NOTPLOY_TRAFFIC_ENDPOINT: ${NEXT_PUBLIC_NOTPLOY_TRAFFIC_ENDPOINT:-}
+    NEXT_PUBLIC_NOTPLOY_TRAFFIC_KEY: ${NEXT_PUBLIC_NOTPLOY_TRAFFIC_KEY:-}
 
 services:
   docs:
-    build:
-      context: ../../..
-      dockerfile: web/apps/docs/Dockerfile
-      args:
-        PNPM_VERSION: ${PNPM_VERSION:-12.23.0}
-    image: notploy-docs:local
+    profiles: ["prod", "dev"]
+    build: *docs-build
+    image: ${DOCS_IMAGE:-notploy-docs:local}
     container_name: notploy-docs
-    restart: unless-stopped
+    restart: ${DOCS_RESTART_POLICY:-unless-stopped}
     environment:
-      PORT: 80
+      NODE_ENV: ${NODE_ENV:-production}
+      DOCS_MODE: ${DOCS_MODE:-production}
+      # Prod: nginx listens on PORT (entrypoint.sh rewrites default.conf and
+      # proxies to the Nitro node-server on 3001).
+      # Dev:  Vite dev server listens on PORT.
+      PORT: ${DOCS_PORT:-3002}
+      HOST: 0.0.0.0
     ports:
-      - "${DOCS_PORT:-3001}:80"
+      - "${DOCS_PORT:-3002}:${DOCS_PORT:-3002}"
+    volumes:
+      # Development hot reload: host sources over the dev image's /usr/src/app,
+      # so Vite HMR sees edits immediately. Inert in the production image,
+      # which runs from /app. Dependencies and generated output stay owned by
+      # the image (host node_modules holds binaries for another platform).
+      - ./:/usr/src/app/web/apps/docs
+      - /usr/src/app/web/apps/docs/node_modules
+      - /usr/src/app/web/apps/docs/.output
+      - /usr/src/app/web/apps/docs/.vite
+    develop:
+      watch:
+        # Sources are bind-mounted above; only a dependency change needs a
+        # rebuild. Event-driven — no periodic restart.
+        - action: rebuild
+          path: ../../../pnpm-lock.yaml
