@@ -3,7 +3,6 @@
 import clsx from "clsx";
 import { Monitor, Moon, Sun } from "lucide-react";
 import type { ThemePreference } from "@/lib/theme";
-import { LanguageSelector } from "../LanguageSelector";
 import { useTheme } from "../ThemeProvider";
 
 const THEME_OPTIONS: {
@@ -21,8 +20,6 @@ export function FooterPreferences() {
 
 	return (
 		<div className="flex flex-wrap items-center gap-2">
-			<LanguageSelector />
-
 			<div
 				role="group"
 				aria-label="Theme"

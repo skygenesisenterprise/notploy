@@ -118,6 +118,7 @@ export const destinationList: NavigationDestination[] = [
 	route("contact-sales", "company", "Contact sales", "Ask about commercial options and support.", "/contact-sales"),
 	route("solutions-overview", "solution", "Explore all solutions", "Find the Notploy approach for your use case and organisation.", "/solutions"),
 	route("resources-overview", "resource", "Explore resources", "Guides, community, support and company information.", "/resources"),
+	route("badges", "resource", "Badges", "Show that your project runs on Notploy.", "/badges"),
 	route("developer-hub", "developer", "Developer Hub", "Documentation, tools and integrations for developers.", "/developers"),
 
 	// Solutions — use cases

@@ -38,17 +38,6 @@ export function NavigationActions() {
 				/>
 
 				<LinkButton
-					href={headerActions.signIn.href}
-					variant="ghost"
-					size="sm"
-					target="_blank"
-					rel="noopener noreferrer"
-					className="inline-flex h-8 text-muted-foreground no-underline! hover:text-foreground max-xl:hidden"
-				>
-					{headerActions.signIn.label}
-				</LinkButton>
-
-				<LinkButton
 					href={headerActions.contactSales.href}
 					variant="outline"
 					size="sm"
@@ -58,13 +47,15 @@ export function NavigationActions() {
 				</LinkButton>
 
 				<LinkButton
-					href={headerActions.signUp.href}
+					href={headerActions.signIn.href}
 					variant="primary"
 					size="sm"
-					className="group ml-1 inline-flex h-8 no-underline!"
+					target="_blank"
+					rel="noopener noreferrer"
+					className="group ml-1 inline-flex h-8 no-underline! bg-white text-black border-white hover:bg-white/90 hover:text-black"
 				>
 					<span className="flex items-center gap-1">
-						{headerActions.signUp.label}
+						{headerActions.signIn.label}
 						<ChevronRight
 							className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
 							aria-hidden="true"

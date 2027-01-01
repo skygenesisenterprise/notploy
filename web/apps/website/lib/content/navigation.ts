@@ -237,12 +237,14 @@ const resourcesMenu: NavigationMenu = {
 		"/support",
 		"/security",
 		"/brand",
+		"/badges",
 	],
 	columns: [
 		column("Learn", [
 			["blog", "book"],
 			["tutorials"],
 			["templates"],
+			["badges"],
 			["changelog"],
 			["examples"],
 		]),

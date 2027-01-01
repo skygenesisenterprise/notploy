@@ -15,6 +15,7 @@ const BASE_INTERNAL_PATHS = [
 	"/products",
 	"/solutions",
 	"/resources",
+	"/badges",
 	"/infrastructure",
 	"/company",
 	"/products/network-edge",

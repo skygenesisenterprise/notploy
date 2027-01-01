@@ -245,16 +245,6 @@ export function MobileNavigation() {
 
 						<div className="grid grid-cols-2 gap-2">
 							<LinkButton
-								href={headerActions.signIn.href}
-								variant="outline"
-								target="_blank"
-								rel="noopener noreferrer"
-								onClick={close}
-								className="h-10 w-full justify-center rounded-lg no-underline!"
-							>
-								{headerActions.signIn.label}
-							</LinkButton>
-							<LinkButton
 								href={headerActions.contactSales.href}
 								variant="outline"
 								onClick={close}
@@ -263,12 +253,14 @@ export function MobileNavigation() {
 								{headerActions.contactSales.label}
 							</LinkButton>
 							<LinkButton
-								href={headerActions.signUp.href}
+								href={headerActions.signIn.href}
 								variant="primary"
+								target="_blank"
+								rel="noopener noreferrer"
 								onClick={close}
-								className="group col-span-2 h-10 w-full justify-center gap-1 rounded-lg no-underline!"
+								className="h-10 w-full justify-center gap-1 rounded-lg no-underline! bg-white text-black border-white hover:bg-white/90 hover:text-black"
 							>
-								{headerActions.signUp.label}
+								{headerActions.signIn.label}
 								<ArrowRight
 									className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
 									aria-hidden="true"

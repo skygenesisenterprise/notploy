@@ -183,6 +183,7 @@ export const footerColumns: FooterColumn[] = [
 					{ label: "Templates", href: links.templates, external: true },
 					{ label: "Tutorials", href: "/resources/tutorials" },
 					{ label: "Community", href: links.discord, external: true },
+					{ label: "Badges", href: "/badges" },
 					{ label: "Support", href: "/resources/support" },
 				],
 			},

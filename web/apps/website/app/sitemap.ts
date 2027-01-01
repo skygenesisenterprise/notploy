@@ -38,6 +38,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 		entry("/infrastructure", 0.8),
 		...infrastructurePages.map((page) => entry(page.path, 0.75)),
 		entry("/resources", 0.7),
+		entry("/badges", 0.7),
 		...resourcePages.map((page) => entry(page.path, 0.65)),
 		entry("/company", 0.6),
 		...companyPages.map((page) => entry(page.path, 0.55)),
