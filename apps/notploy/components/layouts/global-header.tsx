@@ -43,6 +43,12 @@ export function GlobalHeader({
 		navigation.external.find((item) => item.id === "support")?.href ??
 		"https://discord.gg/GUkDugVh34";
 	const breadcrumbs = navigationBreadcrumbs(activeNavigation);
+	const parentLabel = breadcrumbs?.sectionLabel ?? breadcrumbs?.folderLabel;
+	// Section and folder headings link back to the first page of that group.
+	const parentHref =
+		activeNavigation?.section?.items[0]?.href ??
+		activeNavigation?.folder?.items[0]?.href ??
+		activeNavigation?.item.href;
 
 	return (
 		<header className="z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-4">
@@ -52,12 +58,17 @@ export function GlobalHeader({
 				<Breadcrumbs size="sm" className="mr-0 min-w-0 max-w-full">
 					{breadcrumbs ? (
 						<>
-							{breadcrumbs.folderLabel && (
-								<span className="hidden shrink-0 items-center gap-2 whitespace-nowrap text-notploy-subtle @min-[18rem]:flex">
-									{breadcrumbs.folderLabel}
-									<Breadcrumbs.Separator />
-								</span>
-							)}
+							{parentLabel &&
+								(parentHref ? (
+									<Breadcrumbs.Link href={parentHref}>
+										{parentLabel}
+									</Breadcrumbs.Link>
+								) : (
+									<span className="flex shrink-0 items-center whitespace-nowrap text-notploy-subtle">
+										{parentLabel}
+									</span>
+								))}
+							{parentLabel && <Breadcrumbs.Separator />}
 							<Breadcrumbs.Current>{breadcrumbs.itemLabel}</Breadcrumbs.Current>
 						</>
 					) : standaloneTitle ? (
@@ -67,16 +78,18 @@ export function GlobalHeader({
 			</div>
 
 			<div className="ml-auto flex shrink-0 items-center gap-1">
-				<HelpMenu
-					environment={environment}
-					appName={appName}
-					product={product}
-					notployVersion={notployVersion}
-					docsHref={docsHref}
-					supportUrl={supportUrl}
-					canManageUpdates={canManageUpdates}
-					updateTag={updateTag}
-				/>
+				{environment === "cloud" && (
+					<HelpMenu
+						environment={environment}
+						appName={appName}
+						product={product}
+						notployVersion={notployVersion}
+						docsHref={docsHref}
+						supportUrl={supportUrl}
+						canManageUpdates={canManageUpdates}
+						updateTag={updateTag}
+					/>
+				)}
 				<NotificationsButton />
 				<a
 					href={GITHUB_URL}

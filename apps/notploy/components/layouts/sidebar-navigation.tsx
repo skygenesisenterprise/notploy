@@ -3,10 +3,12 @@
 import { Popover, Sidebar, useSidebar } from "@notploy/react";
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import type {
-	Navigation,
-	NavigationActiveMatch,
-	NavigationFolder,
+import {
+	isNavigationItemActive,
+	type Navigation,
+	type NavigationActiveMatch,
+	type NavigationFolder,
+	navigationItems,
 } from "./navigation";
 
 const row =
@@ -122,8 +124,8 @@ interface SidebarNavigationProps {
 }
 
 /**
- * Renders the unified sidebar: direct destinations first, a single separator,
- * then expandable resource folders. Internal section labels are never shown.
+ * Self-hosted renders flat, labelled sections where every destination is one
+ * click away. Cloud renders direct pages followed by expandable folders.
  */
 export function SidebarNavigation({
 	navigation,
@@ -131,6 +133,56 @@ export function SidebarNavigation({
 	active,
 }: SidebarNavigationProps) {
 	const { isMobile, setOpenMobile } = useSidebar();
+
+	if (navigation.layout === "sections") {
+		const activeId =
+			active?.item.id ??
+			navigationItems(navigation).find((item) =>
+				isNavigationItemActive(item, { pathname }),
+			)?.id;
+
+		return (
+			<nav aria-label="Dashboard" className="flex flex-col">
+				{navigation.sections.map((section) => (
+					<Sidebar.Group key={section.id} className="gap-0.5 pb-1">
+						{!section.hideLabel && section.label && (
+							<Sidebar.GroupLabel className="[&>div>div]:mb-1 [&>div>div]:mt-3 [&>div>div]:text-[12px] [&>div>div]:font-medium">
+								{section.label}
+							</Sidebar.GroupLabel>
+						)}
+						<Sidebar.Menu>
+							{section.items.map((item) => {
+								const isActive = activeId === item.id;
+								return (
+									<Sidebar.MenuButton
+										key={item.id}
+										icon={
+											<item.icon
+												aria-hidden
+												className="size-4 shrink-0 text-notploy-subtle"
+											/>
+										}
+										href={item.href}
+										active={isActive}
+										aria-current={isActive ? "page" : undefined}
+										aria-label={item.label}
+										tooltip={item.label}
+										className={cn(row, isActive && "font-semibold")}
+										onClick={() => {
+											if (isMobile) setOpenMobile(false);
+										}}
+									>
+										{item.label}
+									</Sidebar.MenuButton>
+								);
+							})}
+						</Sidebar.Menu>
+					</Sidebar.Group>
+				))}
+			</nav>
+		);
+	}
+
 	const directItems = navigation.items;
 	const groups = navigation.folders;
 

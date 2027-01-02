@@ -32,7 +32,10 @@ import { ac, adminRole, memberRole, ownerRole } from "./access-control";
 import { betterAuthSecret } from "./auth-secret";
 import { ldapSso } from "./plugins/ldap-sso";
 import { socialSso } from "./plugins/social-sso";
-import { webauthnTwoFactor } from "./plugins/webauthn-two-factor";
+import {
+	webauthnTwoFactor,
+	type TwoFactorMethodSummary,
+} from "./plugins/webauthn-two-factor";
 import {
 	buildTrustedOrigins,
 	coerceTrustedOriginRequest,
@@ -779,4 +782,32 @@ export const validateRequest = async (request: IncomingMessage) => {
 	}
 
 	return await buildSessionAuthContext(session);
+};
+
+/**
+ * The second factor a password step left pending, read from the signed
+ * two-factor cookie Better Auth sets after the password.
+ *
+ * `null` means the request carries no challenge that can be completed — no
+ * cookie, an expired one, or one already consumed — which is how the
+ * `/two-factor` page tells a genuine sign-in challenge apart from a cold visit
+ * and sends it back to sign-in.
+ *
+ * Only meaningful for unauthenticated requests: a session is resolved by
+ * `validateRequest` before this is consulted, and a session user's factor is
+ * read from settings, not from a pending challenge.
+ */
+export const resolvePendingTwoFactorChallenge = async (
+	request: IncomingMessage,
+): Promise<TwoFactorMethodSummary | null> => {
+	try {
+		const summary = await api.getTwoFactorMethod({
+			headers: new Headers({
+				cookie: request.headers.cookie || "",
+			}),
+		});
+		return summary ?? null;
+	} catch {
+		return null;
+	}
 };

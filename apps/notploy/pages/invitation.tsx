@@ -1,5 +1,9 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { getUserByToken, IS_CLOUD } from "@notploy/server";
+import {
+	getConfiguredProduct,
+	getUserByToken,
+	IS_CLOUD,
+} from "@notploy/server";
 import type { GetServerSidePropsContext } from "next";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -23,6 +27,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { pushToDataLayer } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
+import { type AppLandingPath, resolveLandingPath } from "@/lib/product";
 import { appRouter } from "@/server/api/root";
 import { api } from "@/utils/api";
 import { generateServerSideHelper } from "@/utils/create-server-helpers";
@@ -77,6 +82,7 @@ interface Props {
 	invitation: Awaited<ReturnType<typeof getUserByToken>>;
 	isCloud: boolean;
 	userAlreadyExists: boolean;
+	landingPath: AppLandingPath;
 }
 
 const Invitation = ({
@@ -84,6 +90,7 @@ const Invitation = ({
 	invitation,
 	isCloud,
 	userAlreadyExists,
+	landingPath,
 }: Props) => {
 	const router = useRouter();
 	const { config: whitelabeling } = useWhitelabelingPublic();
@@ -145,7 +152,7 @@ const Invitation = ({
 			if (isCloud) {
 				pushToDataLayer("sign_up", { method: "invitation" });
 			}
-			router.push("/home");
+			router.push(landingPath);
 		} catch {
 			toast.error("An error occurred while creating your account");
 		}
@@ -340,6 +347,9 @@ export async function getServerSideProps(ctx: GetServerSidePropsContext) {
 	const { query } = ctx;
 
 	const token = query.token;
+	const landingPath = resolveLandingPath({
+		product: getConfiguredProduct(),
+	});
 
 	// if (IS_CLOUD) {
 	// 	return {
@@ -370,6 +380,7 @@ export async function getServerSideProps(ctx: GetServerSidePropsContext) {
 					token: token,
 					invitation: invitation,
 					userAlreadyExists: true,
+					landingPath,
 				},
 			};
 		}
@@ -389,6 +400,7 @@ export async function getServerSideProps(ctx: GetServerSidePropsContext) {
 				isCloud: IS_CLOUD,
 				token: token,
 				invitation: invitation,
+				landingPath,
 			},
 		};
 	} catch (error) {

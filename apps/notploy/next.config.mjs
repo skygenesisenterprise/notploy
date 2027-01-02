@@ -76,8 +76,9 @@ const nextConfig = {
 	async redirects() {
 		return [
 			{
+				// Let the root page resolve the product-specific landing path.
 				source: "/dashboard",
-				destination: "/home",
+				destination: "/",
 				permanent: false,
 			},
 			{

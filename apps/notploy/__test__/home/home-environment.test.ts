@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveAppEnvironment } from "@/lib/product";
+import { resolveAppEnvironment, resolveLandingPath } from "@/lib/product";
 
 /**
  * Environment resolution is the single decision that selects a homepage
@@ -45,5 +45,28 @@ describe("resolveAppEnvironment", () => {
 		expect(
 			resolveAppEnvironment({ product: undefined, isCloud: undefined }),
 		).toBe("self");
+	});
+});
+
+describe("resolveLandingPath", () => {
+	it("sends self-hosted to Projects", () => {
+		expect(resolveLandingPath({ product: "self", isCloud: false })).toBe(
+			"/projects",
+		);
+	});
+
+	it("sends cloud and console to Home", () => {
+		expect(resolveLandingPath({ product: "cloud", isCloud: true })).toBe(
+			"/home",
+		);
+		expect(resolveLandingPath({ product: "console", isCloud: true })).toBe(
+			"/home",
+		);
+	});
+
+	it("keeps an explicit self product even if the legacy cloud flag is set", () => {
+		expect(resolveLandingPath({ product: "self", isCloud: true })).toBe(
+			"/projects",
+		);
 	});
 });

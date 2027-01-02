@@ -43,3 +43,22 @@ export const resolveAppEnvironment = ({
 	if (product === "cloud" || (product === undefined && isCloud)) return "cloud";
 	return "self";
 };
+
+/** Default authenticated landing page for an environment. */
+export type AppLandingPath = "/home" | "/projects";
+
+/**
+ * Root landing route shared by the `/` redirect and post-sign-in flows.
+ *
+ * Self-hosted lands on Projects; Cloud (and Console) land on Home.
+ */
+export const resolveLandingPath = ({
+	product,
+	isCloud,
+}: {
+	product: AppProduct | null | undefined;
+	isCloud?: boolean;
+}): AppLandingPath =>
+	resolveAppEnvironment({ product, isCloud }) === "self"
+		? "/projects"
+		: "/home";

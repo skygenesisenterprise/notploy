@@ -1,5 +1,10 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { IS_CLOUD, isAdminPresent, validateRequest } from "@notploy/server";
+import {
+	getConfiguredProduct,
+	IS_CLOUD,
+	isAdminPresent,
+	validateRequest,
+} from "@notploy/server";
 import { Plus, UserPlus } from "@phosphor-icons/react";
 import type { GetServerSidePropsContext } from "next";
 import Link from "next/link";
@@ -27,6 +32,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { pushToDataLayer } from "@/lib/analytics";
 import { authClient } from "@/lib/auth-client";
+import { resolveLandingPath } from "@/lib/product";
 import { appRouter } from "@/server/api/root";
 import { generateServerSideHelper } from "@/utils/create-server-helpers";
 
@@ -238,7 +244,9 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
 			return {
 				redirect: {
 					permanent: false,
-					destination: "/home",
+					destination: resolveLandingPath({
+						product: getConfiguredProduct(),
+					}),
 				},
 			};
 		}

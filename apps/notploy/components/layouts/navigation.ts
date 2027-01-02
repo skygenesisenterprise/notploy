@@ -153,16 +153,34 @@ export type NavigationFolder = {
 	isEnabled?: (opts: NavigationContext) => boolean;
 };
 
-export type Navigation = {
-	/** Direct pages rendered before the separator. */
+/** A flat, labelled section of pages. */
+export type NavigationSection = {
+	id: string;
+	label: string;
+	hideLabel?: boolean;
 	items: NavigationItem[];
-	/** Expandable folders rendered after the separator. */
+	environments?: NavigationEnvironment[];
+	minLicense?: LicenseTier;
+	capability?: string;
+	isEnabled?: (opts: NavigationContext) => boolean;
+};
+
+export type Navigation = {
+	/** Sidebar structure: flat sections (self-hosted) or folders (cloud). */
+	layout: "sections" | "folders";
+	/** Direct pages rendered before the separator in the folders layout. */
+	items: NavigationItem[];
+	/** Flat labelled sections rendered in the sections layout. */
+	sections: NavigationSection[];
+	/** Expandable folders rendered in the folders layout. */
 	folders: NavigationFolder[];
 	external: ExternalNavigationItem[];
 };
 
 export type NavigationSearchEntry = {
 	item: NavigationItem;
+	sectionId?: string;
+	sectionLabel?: string;
 	folderId?: string;
 	folderLabel?: string;
 };
@@ -253,13 +271,15 @@ const NAVIGATION_DESTINATIONS = {
 		label: "Schedules",
 		href: "/schedules",
 		icon: Clock,
-		isEnabled: (ctx) => isOwnerOrAdmin(ctx) && !!ctx.permissions?.organization.update,
+		isEnabled: (ctx) =>
+			isOwnerOrAdmin(ctx) && !!ctx.permissions?.organization.update,
 	},
 	notifications: {
 		label: "Notifications",
 		href: "/settings/notifications",
 		icon: Bell,
-		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.notification.read,
+		isEnabled: (ctx) =>
+			isNotMember(ctx) && !!ctx.permissions?.notification.read,
 	},
 
 	// Compute
@@ -416,7 +436,8 @@ const NAVIGATION_DESTINATIONS = {
 		label: "Object Storage",
 		href: "/settings/destinations",
 		icon: Cloud,
-		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.objectStorage.read,
+		isEnabled: (ctx) =>
+			isNotMember(ctx) && !!ctx.permissions?.objectStorage.read,
 	},
 	volumes: {
 		label: "Volumes",
@@ -437,14 +458,16 @@ const NAVIGATION_DESTINATIONS = {
 		href: "/settings/secrets",
 		icon: Vault,
 		searchAliases: ["Secrets Manager"],
-		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.vaultProvider.create,
+		isEnabled: (ctx) =>
+			isNotMember(ctx) && !!ctx.permissions?.vaultProvider.create,
 	},
 	sso: {
 		label: "Single Sign-On",
 		href: "/settings/sso",
 		icon: SignIn,
 		searchAliases: ["SSO", "Single Sign On"],
-		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.organization.update,
+		isEnabled: (ctx) =>
+			isNotMember(ctx) && !!ctx.permissions?.organization.update,
 	},
 	sessions: {
 		label: "Sessions",
@@ -455,7 +478,8 @@ const NAVIGATION_DESTINATIONS = {
 		label: "SSH Keys",
 		href: "/settings/ssh-keys",
 		icon: Key,
-		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.organization.update,
+		isEnabled: (ctx) =>
+			isNotMember(ctx) && !!ctx.permissions?.organization.update,
 	},
 	firewalls: {
 		label: "Firewalls",
@@ -476,7 +500,8 @@ const NAVIGATION_DESTINATIONS = {
 		href: "/settings/git-providers",
 		icon: GitBranch,
 		searchAliases: ["GitHub", "GitLab", "Gitea", "Bitbucket"],
-		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.gitProviders.read,
+		isEnabled: (ctx) =>
+			isNotMember(ctx) && !!ctx.permissions?.gitProviders.read,
 	},
 	containerRegistries: {
 		label: "Container Registries",
@@ -489,20 +514,23 @@ const NAVIGATION_DESTINATIONS = {
 		label: "AI Providers",
 		href: "/settings/ai",
 		icon: Robot,
-		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.organization.update,
+		isEnabled: (ctx) =>
+			isNotMember(ctx) && !!ctx.permissions?.organization.update,
 	},
 	infrastructureProviders: {
 		label: "Infrastructure Providers",
 		href: "/settings/infrastructure-providers",
 		icon: Factory,
 		searchAliases: ["Proxmox", "Hetzner", "Cloud Providers"],
-		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.organization.update,
+		isEnabled: (ctx) =>
+			isNotMember(ctx) && !!ctx.permissions?.organization.update,
 	},
 	webhooks: {
 		label: "Webhooks",
 		href: "/settings/webhooks",
 		icon: WebhooksLogo,
-		isEnabled: (ctx) => isNotMember(ctx) && !!ctx.permissions?.organization.update,
+		isEnabled: (ctx) =>
+			isNotMember(ctx) && !!ctx.permissions?.organization.update,
 	},
 
 	// Organization
@@ -670,8 +698,9 @@ const CLOUD_DESTINATION_MIN_LICENSE = {
 
 /**
  * A page as it appears in the shared navigation tree. Every environment reads
- * the same pages and folders; a placement only declares which environments
- * render it, plus any environment-specific label or licence.
+ * the same pages; a placement only declares which environments render it, plus
+ * any environment-specific label or licence. Each environment composes its own
+ * sidebar layout below.
  */
 type NavigationPlacement = {
 	destination: NavigationDestinationId;
@@ -686,6 +715,17 @@ type NavigationFolderDefinition = {
 	id: string;
 	label: string;
 	icon: IconType;
+	items: readonly NavigationPlacement[];
+	environments?: readonly NavigationEnvironment[];
+	minLicense?: LicenseTier;
+	capability?: string;
+	isEnabled?: (opts: NavigationContext) => boolean;
+};
+
+type NavigationSectionDefinition = {
+	id: string;
+	label: string;
+	hideLabel?: boolean;
 	items: readonly NavigationPlacement[];
 	environments?: readonly NavigationEnvironment[];
 	minLicense?: LicenseTier;
@@ -722,10 +762,7 @@ const RESOURCE_FOLDERS: readonly NavigationFolderDefinition[] = [
 		id: "observability",
 		label: "Observability",
 		icon: Pulse,
-		items: [
-			{ destination: "monitoring" },
-			{ destination: "logs" },
-		],
+		items: [{ destination: "monitoring" }, { destination: "logs" }],
 	},
 	{
 		id: "compute",
@@ -850,6 +887,56 @@ const RESOURCE_FOLDERS: readonly NavigationFolderDefinition[] = [
 			{ destination: "usage" },
 			{ destination: "invoices" },
 			{ destination: "paymentMethods" },
+		],
+	},
+];
+
+/**
+ * Self-hosted sidebar: flat sections with static headings and every
+ * destination one click away. Labels and order mirror the self-hosted
+ * reference layout.
+ */
+const SELF_NAVIGATION_SECTIONS: readonly NavigationSectionDefinition[] = [
+	{
+		id: "overview",
+		label: "Overview",
+		items: [
+			{ destination: "services" },
+			{ destination: "monitoring" },
+			{ destination: "projects" },
+			{ destination: "deployments" },
+			{ destination: "schedules" },
+		],
+	},
+	{
+		id: "infrastructure",
+		label: "Infrastructure",
+		items: [
+			{ destination: "servers" },
+			{ destination: "docker" },
+			{ destination: "swarm" },
+			{ destination: "networks" },
+			{ destination: "traefik", label: "Traefik Manager" },
+			{ destination: "dnsProviders" },
+			{ destination: "webServer", label: "Web Server" },
+			{ destination: "objectStorage" },
+			{ destination: "certificates", label: "Certificates" },
+			{ destination: "sso", label: "SSO" },
+			{ destination: "secrets", label: "Secrets Manager" },
+			{ destination: "gitProviders" },
+			{ destination: "containerRegistries" },
+			{ destination: "aiProviders" },
+		],
+	},
+	{
+		id: "organization",
+		label: "Organization",
+		items: [
+			{ destination: "team", label: "Users" },
+			{ destination: "sessions" },
+			{ destination: "auditLogs" },
+			{ destination: "tags" },
+			{ destination: "notifications" },
 		],
 	},
 ];
@@ -1072,6 +1159,27 @@ function resolveItems(
 	return items;
 }
 
+function resolveSection(
+	section: NavigationSectionDefinition,
+	context: NavigationContext,
+	environment: NavigationEnvironment,
+): NavigationSection | undefined {
+	if (!isVisible(section, context, environment)) return undefined;
+	const items = resolveItems(section.items, context, environment);
+	if (items.length === 0) return undefined;
+
+	return {
+		id: section.id,
+		label: section.label,
+		hideLabel: section.hideLabel,
+		items,
+		environments: section.environments ? [...section.environments] : undefined,
+		minLicense: section.minLicense,
+		capability: section.capability,
+		isEnabled: section.isEnabled,
+	};
+}
+
 function resolveFolder(
 	folder: NavigationFolderDefinition,
 	context: NavigationContext,
@@ -1139,6 +1247,22 @@ export function createNavigation(opts: {
 		});
 	}
 
+	if (opts.environment === "self") {
+		const sections: NavigationSection[] = [];
+		for (const section of SELF_NAVIGATION_SECTIONS) {
+			const resolved = resolveSection(section, context, opts.environment);
+			if (resolved) sections.push(resolved);
+		}
+
+		return {
+			layout: "sections",
+			items: [],
+			sections,
+			folders: [],
+			external,
+		};
+	}
+
 	const items = resolveItems(PRIMARY_PAGES, context, opts.environment);
 	const folders: NavigationFolder[] = [];
 	for (const folder of RESOURCE_FOLDERS) {
@@ -1146,11 +1270,30 @@ export function createNavigation(opts: {
 		if (resolved) folders.push(resolved);
 	}
 
-	return { items, folders, external };
+	return {
+		layout: "folders",
+		items,
+		sections: [],
+		folders,
+		external,
+	};
 }
 
-/** Flat rendering order: direct pages first, then each folder in order. */
+/** Flat rendering order of a section. */
+export function navigationSectionItems(
+	section: NavigationSection,
+): NavigationItem[] {
+	return [...section.items];
+}
+
+/** Flat rendering order across the active layout. */
 export function navigationItems(navigation: Navigation): NavigationItem[] {
+	if (navigation.layout === "sections") {
+		return navigation.sections.flatMap((section) =>
+			navigationSectionItems(section),
+		);
+	}
+
 	return [
 		...navigation.items,
 		...(navigation.folders.flatMap((folder) => folder.items) ?? []),
@@ -1179,6 +1322,7 @@ export function isNavigationItemActive(
 
 export type NavigationActiveMatch = {
 	item: NavigationItem;
+	section?: NavigationSection;
 	folder?: NavigationFolder;
 };
 
@@ -1186,6 +1330,17 @@ export function findActiveNavigation(
 	navigation: Navigation,
 	location: { pathname: string; tab?: string },
 ): NavigationActiveMatch | undefined {
+	if (navigation.layout === "sections") {
+		for (const section of navigation.sections) {
+			const item = section.items.find((candidate) =>
+				isNavigationItemActive(candidate, location),
+			);
+			if (item) return { section, item };
+		}
+
+		return undefined;
+	}
+
 	const direct = navigation.items.find((candidate) =>
 		isNavigationItemActive(candidate, location),
 	);
@@ -1209,6 +1364,19 @@ export function navigationSearchEntries(
 ): NavigationSearchEntry[] {
 	const entries: NavigationSearchEntry[] = [];
 
+	if (navigation.layout === "sections") {
+		for (const section of navigation.sections) {
+			for (const item of section.items) {
+				entries.push({
+					item,
+					sectionId: section.id,
+					sectionLabel: section.label,
+				});
+			}
+		}
+		return entries;
+	}
+
 	for (const item of navigation.items) {
 		entries.push({ item });
 	}
@@ -1223,27 +1391,29 @@ export function navigationSearchEntries(
 
 /**
  * Breadcrumb data derived from the same active navigation match as the
- * sidebar. A folder is the parent segment; section headings never appear.
+ * sidebar. Self-hosted exposes its section heading; Cloud exposes its folder.
  */
 export function navigationBreadcrumbs(
 	active: NavigationActiveMatch | undefined,
 ):
 	| {
 			itemLabel: string;
+			sectionLabel?: string;
 			folderLabel?: string;
 	  }
 	| undefined {
 	if (!active) return undefined;
 
 	return {
-		folderLabel: active.folder?.label,
+		...(active.section ? { sectionLabel: active.section.label } : {}),
+		...(active.folder ? { folderLabel: active.folder.label } : {}),
 		itemLabel: active.item.label,
 	};
 }
 
 /**
- * Filters permission-checked search entries by page label, folder label and
- * search aliases.
+ * Filters permission-checked search entries by page label, section/folder
+ * label and search aliases.
  */
 export function searchNavigationEntries(
 	entries: readonly NavigationSearchEntry[],
@@ -1256,6 +1426,7 @@ export function searchNavigationEntries(
 		[
 			entry.item.label,
 			...(entry.item.searchAliases ?? []),
+			entry.sectionLabel ?? "",
 			entry.folderLabel ?? "",
 		]
 			.join(" ")

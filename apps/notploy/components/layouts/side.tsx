@@ -114,7 +114,6 @@ function PageSkeleton() {
 						<Skeleton className="size-8.5 shrink-0 rounded-lg" />
 						<Skeleton className="h-4 w-24" />
 						<div className="ml-auto flex shrink-0 items-center gap-1">
-							<Skeleton className="hidden h-8 w-40 rounded-lg sm:block lg:w-56" />
 							<Skeleton className="size-8 rounded-lg" />
 							<Skeleton className="size-8 rounded-lg" />
 							<Skeleton className="size-8 rounded-full" />
@@ -263,9 +262,11 @@ export default function Page({ children, pageTitle }: Props) {
 						<Sidebar.Close className="ml-auto md:hidden" />
 					</Sidebar.Header>
 					<Sidebar.Content>
-						<div className="px-3 pb-2 group-data-[state=collapsed]/sidebar:px-2">
-							<QuickSearch navigation={navigation} />
-						</div>
+						{navigation.layout === "folders" && (
+							<div className="px-3 pb-2 group-data-[state=collapsed]/sidebar:px-2">
+								<QuickSearch navigation={navigation} />
+							</div>
+						)}
 						<SidebarNavigation
 							navigation={navigation}
 							pathname={pathname}

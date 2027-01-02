@@ -50,6 +50,8 @@ interface SignInWithSSOProps {
 	 * (managed cloud, where an organization may not have SSO configured).
 	 */
 	enforce?: boolean;
+	/** Destination after a successful sign-in (environment-specific landing). */
+	landingPath?: "/home" | "/projects";
 }
 
 /**
@@ -61,6 +63,7 @@ interface SignInWithSSOProps {
 export function SignInWithSSO({
 	children,
 	enforce = false,
+	landingPath = "/home",
 }: SignInWithSSOProps) {
 	const utils = api.useUtils();
 	const [expanded, setExpanded] = useState(enforce);
@@ -103,7 +106,7 @@ export function SignInWithSSO({
 
 			const { data, error } = await authClient.signIn.sso({
 				email: values.email,
-				callbackURL: "/home",
+				callbackURL: landingPath,
 				errorCallbackURL: "/",
 			});
 			if (error) {
@@ -137,7 +140,7 @@ export function SignInWithSSO({
 				toast.error(error.message ?? "Invalid directory credentials");
 				return;
 			}
-			window.location.href = "/home";
+			window.location.href = landingPath;
 		} catch (err) {
 			toast.error(
 				err instanceof Error ? err.message : "Failed to sign in with directory",

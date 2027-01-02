@@ -18,10 +18,9 @@ interface QuickSearchProps {
 }
 
 /**
- * Cloudflare-inspired quick search entry, rendered at the top of the sidebar
- * above the direct destinations. Searches the same filtered navigation tree,
- * so it only exposes destinations allowed for the current organization,
- * permissions, licence and edition.
+ * Cloudflare-inspired quick search entry. Searches the same filtered navigation
+ * tree, so it only exposes destinations allowed for the current organization,
+ * permissions, licence and edition. Rendered in the Cloud sidebar.
  */
 export function QuickSearch({ navigation, className }: QuickSearchProps) {
 	const router = useRouter();
@@ -45,7 +44,12 @@ export function QuickSearch({ navigation, className }: QuickSearchProps) {
 				return;
 			}
 			// Cloudflare-style shortcut: `/` opens search when not typing.
-			if (event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+			if (
+				event.key === "/" &&
+				!event.metaKey &&
+				!event.ctrlKey &&
+				!event.altKey
+			) {
 				const target = event.target as HTMLElement | null;
 				const tag = target?.tagName?.toLowerCase();
 				if (
@@ -143,7 +147,13 @@ export function QuickSearch({ navigation, className }: QuickSearchProps) {
 									key={entry.item.id}
 									value={entry}
 									title={entry.item.label}
-																			breadcrumbs={entry.folderLabel ? [entry.folderLabel] : []}
+									breadcrumbs={
+										entry.sectionLabel
+											? [entry.sectionLabel]
+											: entry.folderLabel
+												? [entry.folderLabel]
+												: []
+									}
 									icon={<entry.item.icon aria-hidden className="size-4" />}
 									onClick={() => go(entry)}
 								/>

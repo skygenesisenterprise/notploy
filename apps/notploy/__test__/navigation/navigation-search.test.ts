@@ -47,7 +47,7 @@ describe("navigation search entries", () => {
 		).toEqual(["deployments"]);
 	});
 
-	it("keeps folders searchable while collapsed and filters unauthorized pages", () => {
+	it("keeps sections searchable and filters unauthorized pages", () => {
 		const entries = navigationSearchEntries(
 			createNavigation({
 				environment: "self",
@@ -104,7 +104,7 @@ describe("navigation search entries", () => {
 		expect(ids).not.toContain("virtualMachines");
 	});
 
-	it("reports the folder label as the search category", () => {
+	it("reports the section label for Self-Hosted search entries", () => {
 		const navigation = createNavigation({
 			environment: "self",
 			permissions: permissions("server.read", "docker.read"),
@@ -113,26 +113,54 @@ describe("navigation search entries", () => {
 		const entries = navigationSearchEntries(navigation);
 
 		const docker = entries.find((entry) => entry.item.id === "docker");
-		expect(docker?.folderLabel).toBe("Compute");
+		expect(docker?.sectionLabel).toBe("Infrastructure");
+		expect(docker?.folderLabel).toBeUndefined();
 		expect(
-			entries.find((entry) => entry.item.id === "servers")?.folderLabel,
-		).toBe("Compute");
+			entries.find((entry) => entry.item.id === "servers")?.sectionLabel,
+		).toBe("Infrastructure");
+		expect(
+			entries.find((entry) => entry.item.id === "projects")?.sectionLabel,
+		).toBe("Overview");
+	});
+
+	it("reports the folder label for Cloud search entries", () => {
+		const navigation = createNavigation({
+			environment: "cloud",
+			permissions: permissions("server.read", "docker.read"),
+			license: "pro",
+		});
+		const entries = navigationSearchEntries(navigation);
+
+		const docker = entries.find((entry) => entry.item.id === "docker");
+		expect(docker?.folderLabel).toBe("Compute");
+		expect(docker?.sectionLabel).toBeUndefined();
 		expect(
 			entries.find((entry) => entry.item.id === "projects")?.folderLabel,
 		).toBeUndefined();
 	});
 
-	it("reports the parent folder for nested routes", () => {
-		const navigation = createNavigation({
+	it("reports the parent section in Self and folder in Cloud", () => {
+		const self = createNavigation({
 			environment: "self",
 			permissions: permissions("certificate.read"),
 			license: null,
 		});
-		const active = findActiveNavigation(navigation, {
+		const activeSelf = findActiveNavigation(self, {
 			pathname: "/settings/certificates",
 		});
+		expect(activeSelf?.section?.id).toBe("infrastructure");
+		expect(activeSelf?.folder).toBeUndefined();
 
-		expect(active?.folder?.id).toBe("domains");
+		const cloud = createNavigation({
+			environment: "cloud",
+			permissions: permissions("certificate.read"),
+			license: "pro",
+		});
+		const activeCloud = findActiveNavigation(cloud, {
+			pathname: "/settings/certificates",
+		});
+		expect(activeCloud?.folder?.id).toBe("domains");
+		expect(activeCloud?.section).toBeUndefined();
 	});
 
 	it("supports old names without exposing unauthorized pages", () => {

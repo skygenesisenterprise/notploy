@@ -18,6 +18,9 @@
 @source "../types";
 @source "../../packages/status/src";
 @source "../../packages/server/src";
+/* @notploy/react Breadcrumbs toggles its wrappers with `hidden sm:contents`.
+   Emit the responsive utility in the app layer so it overrides `.hidden`. */
+@source inline("sm:contents");
 
 @plugin "tailwindcss-animate";
 @plugin "@tailwindcss/typography";
